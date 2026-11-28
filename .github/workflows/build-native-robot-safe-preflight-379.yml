@@ -1,8 +1,8 @@
-name: Build Scalp Atlas 637 - rotation live and demo MG
+name: Build Scalp Atlas 637 - QT Demo trailing-zero candidate
 
 on:
   push:
-    branches: [test/chart-result-transient-ocr, test/637-demo-debit-recovery, fix/637-calculator-readback-recovery]
+    branches: [test/demo-2070-4320-readback]
     paths:
       - '.github/workflows/build-native-robot-safe-preflight-379.yml'
       - '.github/native-overlay/TouchTestActivity.kt'
