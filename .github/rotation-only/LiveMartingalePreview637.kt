@@ -110,9 +110,14 @@ internal object LiveMartingalePreview637 {
   }
   // The broker may display its minimum 1 while the editable buffer is empty.
   // Allow this only after the final deletion, not as a final stake confirmation.
-  fun calculatorStepEcho(raw:String,step:CalculatorKey):Boolean =
-    calculatorEcho(raw,step.after) ||
+  fun calculatorStepEcho(raw:String,step:CalculatorKey,inputRaw:String?=null):Boolean {
+    // G24 video: the upper preview displays "$2" while the lower editable
+    // field displays "2.". A numeric comparison alone cannot prove DOT.
+    if(step.key=="." && inputRaw!=null &&
+      (!inputRaw.contains('.') || !calculatorEcho(inputRaw,step.after)))return false
+    return calculatorEcho(raw,step.after) ||
       (step.key=="DELETE" && step.after.isEmpty() && calculatorEcho(raw,"1"))
+  }
   fun calculatorBeforeEcho(raw:String,step:CalculatorKey):Boolean =
     calculatorEcho(raw,step.before) ||
       (step.before.isEmpty() && step.key!="DELETE" && calculatorEcho(raw,"1"))
@@ -187,7 +192,7 @@ internal object LiveMartingalePreview637 {
   // Read-only OCR evidence. Deliberately separate from stake-edit authorization.
   data class VisualLabel(val text:String,val left:Float,val top:Float,val right:Float,val bottom:Float)
   data class KeyPoint(val x:Float,val y:Float)
-  data class CalculatorLayout(val raw:String,val keys:Map<String,KeyPoint>,val top:Float,val bottom:Float)
+  data class CalculatorLayout(val raw:String,val keys:Map<String,KeyPoint>,val top:Float,val bottom:Float,val inputRaw:String?=null)
   data class CalculatorFrame(val at:Long,val pair:String,val balance:Long,val layout:CalculatorLayout)
   // Calculator and history captions are independent boundaries. All ten digits
   // must form the screenshot-confirmed grid before deriving dot/backspace.
@@ -229,7 +234,17 @@ internal object LiveMartingalePreview637 {
       .map{it.text.trim().removePrefix("$").trim().replace(',','.')}
       .filter{it.matches(Regex("""\d{0,5}(?:\.\d{0,2})?"""))}.distinct()
     val raw=values.singleOrNull() ?: return null
-    return CalculatorLayout(raw,keys,title.bottom,history.top)
+    // The lower amount control is independent of the large calculator preview.
+    // Use its actual input string when OCR can see it, never a chart price or
+    // the historical preset amounts. Reject contradictory or ambiguous reads.
+    val inputs=all.filter{center(it).y in .73f.. .78f &&
+      it.left in .50f.. .68f && it.right<=.86f && it.bottom-it.top<=.05f}
+      .map{it.text.trim().removePrefix("$").trim().replace(',','.')}
+      .filter{it.matches(Regex("""\d{1,5}(?:\.\d{0,2})?"""))}.distinct()
+    if(inputs.size>1 && inputs.any{!calculatorEcho(it,raw)})return null
+    if(inputs.any{!calculatorEcho(it,raw)})return null
+    val input=inputs.singleOrNull()
+    return CalculatorLayout(raw,keys,title.bottom,history.top,input)
   }
   fun readDisplayedStake(labels:List<VisualLabel>, lineLabels:List<VisualLabel> = emptyList()):Long? {
     val anchors=labels.filter {
