@@ -310,7 +310,7 @@ object RotationPayoutReader {
         session.steps=cleared
         session.index=0
         session.retriedIndex=-1
-      }else if(!LiveMartingalePreview637.calculatorStepEcho(raw,last)){
+      }else if(!LiveMartingalePreview637.calculatorStepEcho(raw,last,layout.inputRaw)){
         if(LiveMartingalePreview637.calculatorBeforeEcho(raw,last) && now-session.sentAt<4_000L)
           return "MG • AȘTEPT CIFRA"
         if(LiveMartingalePreview637.canRetryUnchangedKey(raw,last,now-session.sentAt,
