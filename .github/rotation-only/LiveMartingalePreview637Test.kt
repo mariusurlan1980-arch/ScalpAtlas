@@ -118,6 +118,26 @@ fun main(){
   check(LiveMartingalePreview637.calculatorLayout(keypad+klabel("7",500,950))==null)
   check(LiveMartingalePreview637.calculatorLayout(keypad.filter{!it.text.startsWith("$")})==null)
 
+  // Motorola G24 recording, 720 x 1612, around 00:30.
+  fun videoLabel(value:String,x:Int,y:Int,w:Int=16,h:Int=25)=
+    LiveMartingalePreview637.VisualLabel(value,(x-w/2f)/720,(y-h/2f)/1612,
+      (x+w/2f)/720,(y+h/2f)/1612)
+  val videoKeypad=listOf(videoLabel("Calculator",140,646,100),
+    videoLabel("Istoric tranzacții",167,1003,158),
+    videoLabel("$2",273,559,48,35),
+    videoLabel("7",177,705),videoLabel("8",360,705),videoLabel("9",543,705),
+    videoLabel("4",177,775),videoLabel("5",360,775),videoLabel("6",543,775),
+    videoLabel("1",177,846),videoLabel("2",360,846),videoLabel("3",543,846),
+    videoLabel("0",360,916),videoLabel("2.",396,1218,28))
+  val videoLayout=checkNotNull(echo.calculatorLayout(videoKeypad))
+  check(videoLayout.raw=="2" && videoLayout.inputRaw=="2.")
+  val dot=LiveMartingalePreview637.CalculatorKey(".","2","2.")
+  check(echo.calculatorStepEcho(videoLayout.raw,dot,videoLayout.inputRaw))
+  check(!echo.calculatorStepEcho("2",dot,"2"))
+  check(echo.calculatorLayout(videoKeypad.dropLast(1)+videoLabel("3.",396,1218,28))==null)
+  check(echo.calculatorLayout(videoKeypad.dropLast(1))?.inputRaw==null)
+
+
   check(LiveMartingalePreview637.entryBalance(155897L,109L,155788L,155897L,true)==155788L)
   check(LiveMartingalePreview637.entryBalance(155897L,109L,155897L,155788L,true)==155788L)
   check(LiveMartingalePreview637.entryBalance(155897L,109L,155788L,155700L,true)==null)
