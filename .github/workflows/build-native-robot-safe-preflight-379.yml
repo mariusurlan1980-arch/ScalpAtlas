@@ -2591,6 +2591,13 @@ jobs:
           assert 'sustainedQuiet && !settled' in pause and 'releasedWithoutResult' in pause
           assert s.index('if(tradePause.releasedWithoutResult)') < s.index('TouchTestService.applyVerifiedMg637(request.pkg')
           assert 'suspendMg' in observer and 'suspendMg' in s and 'clearChart' in observer
+          # A lost receipt may release navigation, but cannot silently rearm MG.
+          suspended=observer.split('mgSuspended?.let{reason->',1)[1].split('val fmt=',1)[0]
+          assert 'render(reason)' in suspended and 'return' in suspended
+          assert 'baseline=' not in suspended and 'mgSuspended=null' not in suspended
+          assert 'allowQuietRearm' not in observer and 'allowQuietRearm' not in s
+          release=s.split('if(tradePause.releasedWithoutResult){',1)[1].split('if(request!=null)',1)[0]
+          assert 'liveReader?.suspendMg(reason)' in release and 'return 500L' in release
           assert 'queuedMg=QueuedMg' in s and 'if(!tradePause.isLocked() &&' in s and 'freshQuiet' in s
           assert s.index('tradePause.remaining(now)') < s.index('TouchTestService.applyVerifiedMg637(request.pkg')
           assert s.index('tradePause.remaining(now)') < s.index('val result=TouchTestService.navigateOpenFxList')
