@@ -281,7 +281,7 @@ object RotationPayoutReader {
     if(visual!=null && optical==null && session.sentAt>0L)return "MG • AȘTEPT CITIREA CIFREI"
     if(accessible!=null && optical!=null && !LiveMartingalePreview637.calculatorEcho(accessible.raw,optical.raw))
       return "MG • CITIRI CALCULATOR DIFERITE"
-    val layout=optical ?: accessible
+    val layout=optical?.let{LiveMartingalePreview637.mergeCalculatorInput(it,accessible)} ?: accessible
     if(layout==null){
       val panelVisible=labels.any{it.value.equals("Calculator",true)}
       if(LiveMartingalePreview637.calculatorReadyForReadback(

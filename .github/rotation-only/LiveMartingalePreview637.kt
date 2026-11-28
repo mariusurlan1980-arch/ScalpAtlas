@@ -150,6 +150,16 @@ internal object LiveMartingalePreview637 {
   }
   // The G24 video shows a padded preview ($43.20) and a shorter actual
   // editable buffer (43.2). The deletion count must follow the latter.
+  // A fresh optical keypad can miss the lower editable field. Use the
+  // independently located accessibility field only if previews agree.
+  // Never guess the buffer length from a padded preview.
+  fun mergeCalculatorInput(optical:CalculatorLayout,accessible:CalculatorLayout?):CalculatorLayout {
+    if(optical.inputRaw!=null || accessible==null ||
+      !calculatorEcho(optical.raw,accessible.raw))return optical
+    val input=accessible.inputRaw ?: return optical
+    if(!calculatorEcho(input,optical.raw))return optical
+    return optical.copy(inputRaw=input)
+  }
   fun calculatorKeysFromInput(input:String?,preview:String,previous:Long,target:Long):List<CalculatorKey>? {
     if(previous !in ladder || target !in ladder)return null
     val expected=String.format(java.util.Locale.ROOT,"%d.%02d",previous/100L,previous%100L)
@@ -273,10 +283,10 @@ internal object LiveMartingalePreview637 {
         it.bottom<=anchor.bottom+.09f && it.right<=.93f &&
         it.bottom-it.top<=.05f
     }.mapNotNull {
-      val m=Regex("""^\$?\s*(\d{1,5})[.,](\d{2})\s*(?:USD)?$""",RegexOption.IGNORE_CASE)
+      val m=Regex("""^\$?\s*(\d{1,5})[.,](\d{1,2})\s*(?:USD)?$""",RegexOption.IGNORE_CASE)
         .matchEntire(it.text.trim()) ?: return@mapNotNull null
       val cents=(m.groupValues[1].toLongOrNull() ?: return@mapNotNull null)*100+
-        (m.groupValues[2].toLongOrNull() ?: return@mapNotNull null)
+        (m.groupValues[2].padEnd(2,'0').toLongOrNull() ?: return@mapNotNull null)
       cents.takeIf { it in 1L..10_000_000L }
     }.distinct()
     return candidates.singleOrNull()
@@ -390,10 +400,10 @@ internal object LiveMartingalePreview637 {
       it.left>=.15f && it.right<=.83f && it.top>=.19f && it.bottom<=.69f &&
         it.bottom-it.top<=.055f
     }.mapNotNull{
-      val m=Regex("""^[▲▼△▽↗↘]?\s*\$\s*(\d{1,5})[.,](\d{2})$""")
+      val m=Regex("""^[▲▼△▽↗↘]?\s*\$\s*(\d{1,5})[.,](\d{1,2})$""")
         .matchEntire(it.text.trim()) ?: return@mapNotNull null
       val whole=m.groupValues[1].toLongOrNull() ?: return@mapNotNull null
-      val fraction=m.groupValues[2].toLongOrNull() ?: return@mapNotNull null
+      val fraction=m.groupValues[2].padEnd(2,'0').toLongOrNull() ?: return@mapNotNull null
       (whole*100L+fraction).takeIf{it in ladder}
     }
     val values=candidates(labels)

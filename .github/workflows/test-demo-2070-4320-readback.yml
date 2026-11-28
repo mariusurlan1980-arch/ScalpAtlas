@@ -1,0 +1,13 @@
+name: Demo trailing-zero regression
+on:
+  push:
+    branches: [test/demo-2070-4320-readback]
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run offline Kotlin regression (no broker access or APK publishing)
+        run: |
+          kotlinc .github/rotation-only/LiveMartingalePreview637.kt .github/rotation-only/TradePause637.kt .github/rotation-only/LiveMartingalePreview637Test.kt -include-runtime -d /tmp/demo-readback.jar
+          java -jar /tmp/demo-readback.jar
