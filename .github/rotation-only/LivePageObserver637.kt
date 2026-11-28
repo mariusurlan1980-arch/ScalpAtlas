@@ -50,7 +50,6 @@ internal class LivePageObserver637(
   private var zeroResult:LiveMartingalePreview637.Result?=null
   private var reported:String?=null
   private var mgSuspended:String?=null
-  private var quietRearm:LiveMartingalePreview637.QuietRearm?=null
   private var keypadFrame:LiveMartingalePreview637.CalculatorFrame?=null
   fun calculatorFrame(now:Long,pair:String,balance:Long)=keypadFrame?.takeIf{
     now-it.at in 0L..2_500L && it.pair==pair && it.balance==balance
@@ -192,7 +191,7 @@ internal class LivePageObserver637(
       health(if(freshChart)2 else 1,captured,
         "Payout "+snap.payout+"% • sold: "+(bal?.let(LiveMartingalePreview637::format)?:"necunoscut")+
         " • caut 92%")
-      render("LIVE • SOLD "+(bal?.let(LiveMartingalePreview637::format)?:"?")+" • PAYOUT "+snap.payout+"%")
+      render(mgSuspended ?: ("LIVE • SOLD "+(bal?.let(LiveMartingalePreview637::format)?:"?")+" • PAYOUT "+snap.payout+"%"))
       return
     }
     // An unreadable keypad is not evidence that the calculator has closed.
@@ -211,20 +210,10 @@ internal class LivePageObserver637(
         " • sold: "+(if(bal!=null)"citit" else "necunoscut")+
         " • poziții: "+(snap.openCount?.toString() ?: if(visualQuiet)"liber vizual" else "necunoscute")+
         " • MG: "+(if(baseline!=null)"sold memorat" else "aștept sold stabil"))
+    // An unknown settlement is sticky for this running session. A new idle
+    // balance cannot prove the old outcome or authorize a new MG baseline.
     mgSuspended?.let{reason->
-      val recovery=quietRearm
-      if(recovery==null || !recovery.observe(snap.pkg,displayedStake,bal,captured,clearChart)){
-        render(if(recovery!=null && displayedStake!=null && displayedStake>LiveMartingalePreview637.ladder.first())
-          "MG • REZULTAT NECONFIRMAT • MIZĂ RIDICATĂ • NU REARMEZ"
-          else reason);return
-      }
-      // This is a fresh independent order baseline, not a recovered result.
-      // Do not fabricate the missed result or retroactively increase the stake.
-      if(displayedStake==null || bal==null)return
-      baseline=Sample(pair,snap.pkg,displayedStake,bal);baselineAt=captured
-      idleCandidate=baseline;idleCandidateAt=captured
-      mgSuspended=null;quietRearm=null;reported=null
-      render("MG REARMAT • ORDIN VECHI NECONFIRMAT")
+      render(reason)
       return
     }
     val fmt=LiveMartingalePreview637::format
@@ -360,9 +349,8 @@ internal class LivePageObserver637(
     else -> "SOLD INIȚIAL NECONFIRMAT"
   }
   fun reportEdit(value:String){reported=value;render(value)}
-  fun suspendMg(reason:String,allowQuietRearm:Boolean=false){
+  fun suspendMg(reason:String){
     mgSuspended=reason
-    quietRearm=if(allowQuietRearm)LiveMartingalePreview637.QuietRearm() else null
     attempt=null;baseline=null;entryLatch=null;unmatchedActive=false
     idleCandidate=null;idleCandidateAt=0L;candidate=null;zeroResult=null
     zeroAt=0L;zeroLastAt=0L;reported=reason
