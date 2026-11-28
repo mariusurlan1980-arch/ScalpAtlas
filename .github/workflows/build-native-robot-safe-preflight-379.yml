@@ -1,8 +1,8 @@
-name: Build Scalp Atlas 637 - QT Demo trailing-zero candidate
+name: Build Scalp Atlas 637 - QT Demo manual stake reference candidate
 
 on:
   push:
-    branches: [test/demo-2070-4320-readback]
+    branches: [test/demo-manual-stake-reference]
     paths:
       - '.github/workflows/build-native-robot-safe-preflight-379.yml'
       - '.github/native-overlay/TouchTestActivity.kt'
