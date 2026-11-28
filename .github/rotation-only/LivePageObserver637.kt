@@ -283,8 +283,8 @@ internal class LivePageObserver637(
       render(when {
         attempt!=null -> "MG • TRADE MEMORAT • "+(bal?.let(fmt)?:"?")
         unmatchedActive -> "MG • "+entryFailure.ifEmpty{"SOLD INIȚIAL NECONFIRMAT"}
-        reported!=null -> reported!!
         armed -> "MG ARMAT • "+fmt(baseline!!.balance)+" • "+fmt(baseline!!.stake)
+        reported!=null -> reported!!
         debit -> "MG • VERIFIC SOLDUL"
         !chartText -> "MG • VERIFIC GRAFICUL"
         displayedStake==null || bal==null -> "MG • VERIFIC MIZĂ/SOLD"
@@ -347,6 +347,18 @@ internal class LivePageObserver637(
     attempt!=null -> "SOLD FINAL NECONFIRMAT"
     entryFailure.isNotEmpty() -> entryFailure
     else -> "SOLD INIȚIAL NECONFIRMAT"
+  }
+  // Called only after the overlay's two fresh matching chart readbacks.
+  // Carry the verified post-settlement balance and new stake into the next
+  // entry latch, rather than waiting for a separate idle sampling cycle.
+  fun confirmEditedBaseline(pkg:String,pair:String,stake:Long,balance:Long,at:Long):Boolean {
+    if(closed || mgSuspended!=null || attempt!=null || unmatchedActive ||
+      stake !in LiveMartingalePreview637.ladder || balance<stake)return false
+    val sample=Sample(pair,pkg,stake,balance)
+    baseline=sample;baselineAt=at
+    idleCandidate=sample;idleCandidateAt=at
+    reported=null
+    return true
   }
   fun reportEdit(value:String){reported=value;render(value)}
   fun suspendMg(reason:String){
