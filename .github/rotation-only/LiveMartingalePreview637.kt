@@ -452,6 +452,11 @@ internal object LiveMartingalePreview637 {
     }}
     return (lines+independent).map{it.second}.distinct().singleOrNull()
   }
+  // Only a quiet, independently identified chart can invalidate a stale
+  // pre-entry stake reference. Never discard a live order or infer a result.
+  fun invalidateIdleStakeReference(quiet:Boolean,calculatorVisible:Boolean,previousStake:Long?,observedStake:Long?):Boolean =
+    quiet && (calculatorVisible || (previousStake!=null && observedStake!=null && previousStake!=observedStake))
+
   fun stableIdleSample(previousBalance:Long?,previousStake:Long?,balance:Long,stake:Long,
     age:Long,sameAccount:Boolean):Boolean =
     sameAccount && previousBalance==balance && previousStake==stake && age in 1_000L..15_000L

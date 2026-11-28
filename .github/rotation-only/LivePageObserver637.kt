@@ -220,6 +220,17 @@ internal class LivePageObserver637(
     val now=SystemClock.elapsedRealtime()
     val pending=attempt
     if(pending==null){
+      // A manual stake change is not an outcome. Invalidate the old idle
+      // reference before the next order; never arm from an open calculator.
+      if(!positive && !unmatchedActive && demoFrame &&
+        LiveMartingalePreview637.invalidateIdleStakeReference(clearChart,calculatorVisible,
+          baseline?.stake ?: idleCandidate?.stake,displayedStake)){
+        baseline=null;baselineAt=0L;idleCandidate=null;idleCandidateAt=0L;reported=null
+      }
+      if(!positive && !unmatchedActive && calculatorVisible){
+        render("MG • AȘTEPT ÎNCHIDEREA CALCULATORULUI")
+        return
+      }
       val previous=baseline
       val debit=chartText && previous!=null &&
         LiveMartingalePreview637.entryDebit(displayedStake,previous.balance,bal,

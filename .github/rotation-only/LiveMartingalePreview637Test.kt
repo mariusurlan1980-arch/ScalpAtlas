@@ -26,6 +26,16 @@ fun main(){
   check(bootPreview.startupCalculatorKeys("1.09")==null)
 
   val echo=LiveMartingalePreview637
+  // Manual edit while idle must discard the stale stake but cannot settle
+  // an active or ambiguous order. Two stable post-edit samples are required.
+  check(echo.invalidateIdleStakeReference(true,false,2070L,4320L))
+  check(echo.invalidateIdleStakeReference(true,true,2070L,2070L))
+  check(!echo.invalidateIdleStakeReference(false,true,2070L,4320L))
+  check(!echo.invalidateIdleStakeReference(true,false,4320L,4320L))
+  check(!echo.invalidateIdleStakeReference(true,false,4320L,null))
+  check(!echo.stableIdleSample(151836L,2070L,151836L,4320L,1500L,true))
+  check(echo.stableIdleSample(151836L,4320L,151836L,4320L,1500L,true))
+  check(!echo.stableIdleSample(151836L,4320L,151836L,4320L,500L,true))
   check(echo.calculatorEcho("1","1.0"))
   check(echo.calculatorEcho("1.00","1."))
   check(echo.calculatorEcho("2,28","2.28"))
