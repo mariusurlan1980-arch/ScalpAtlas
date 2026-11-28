@@ -1,8 +1,8 @@
-name: Build Scalp Atlas 637 - QT Demo manual stake reference candidate
+name: Build Scalp Atlas 637 - QT Demo calculator opening candidate
 
 on:
   push:
-    branches: [test/demo-manual-stake-reference]
+    branches: [test/demo-calculator-open-control]
     paths:
       - '.github/workflows/build-native-robot-safe-preflight-379.yml'
       - '.github/native-overlay/TouchTestActivity.kt'
