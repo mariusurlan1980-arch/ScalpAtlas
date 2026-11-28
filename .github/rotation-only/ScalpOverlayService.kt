@@ -203,9 +203,17 @@ class ScalpOverlayService : Service() {
             if(!stopped && projection===p && pending!=null && Looper.myLooper()==handler.looper){
               val (request,check)=pending
               if(check.observe(value,at,quiet && pkg==request.pkg && pair==request.pair && balance==request.balance)){
-                verifyingMg=null;mgEditBlocked=null
-                val msg="MG CONFIRMAT "+LiveMartingalePreview637.format(request.target)
-                liveReader?.reportEdit(msg);liveStatus?.text=msg
+                verifyingMg=null
+                // Arm the next cycle only from the confirmed demo readback.
+                if(liveReader?.confirmEditedBaseline(request.pkg,request.pair,request.target,request.balance,at)==true){
+                  mgEditBlocked=null
+                  val msg="MG ARMAT • "+LiveMartingalePreview637.format(request.balance)+" • "+LiveMartingalePreview637.format(request.target)
+                  liveStatus?.text=msg
+                }else{
+                  mgEditBlocked="MG • REFERINȚĂ NOUĂ NECONFIRMATĂ"
+                  liveReader?.suspendMg(mgEditBlocked!!)
+                  liveStatus?.text=mgEditBlocked
+                }
               }
             }
           },
