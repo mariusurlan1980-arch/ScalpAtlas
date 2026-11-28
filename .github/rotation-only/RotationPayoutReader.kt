@@ -293,9 +293,12 @@ object RotationPayoutReader {
       else "MG • TASTE CALCULATOR NECONFIRMATE"
     }
     val raw=layout.raw
-    if(session.previous==100L && session.target==109L && !session.startupPrepared){
-      session.steps=LiveMartingalePreview637.startupCalculatorKeys(raw)
-        ?: return "MG • VALOARE INIȚIALĂ DIFERITĂ"
+    if(!session.startupPrepared){
+      session.steps=if(session.previous==100L && session.target==109L)
+        LiveMartingalePreview637.startupCalculatorKeys(layout.inputRaw ?: raw)
+          ?: return "MG • VALOARE INIȚIALĂ DIFERITĂ"
+      else LiveMartingalePreview637.calculatorKeysFromInput(layout.inputRaw,raw,session.previous,session.target)
+          ?: return "MG • AȘTEPT CITIREA CÂMPULUI SUMĂ"
       session.startupPrepared=true
     }
     val desired=String.format(Locale.ROOT,"%d.%02d",session.target/100L,session.target%100L)
