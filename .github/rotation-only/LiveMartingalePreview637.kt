@@ -146,6 +146,20 @@ internal object LiveMartingalePreview637 {
     (closing || allKeysSent) && !panelVisible && !opticalPanel && chartStake==target
   fun calculatorKeys(from:String,target:Long):List<CalculatorKey>? {
     if(!Regex("""\d{1,5}\.\d{2}""").matches(from) || target !in ladder)return null
+    return calculatorKeysForBuffer(from,target)
+  }
+  // The G24 video shows a padded preview ($43.20) and a shorter actual
+  // editable buffer (43.2). The deletion count must follow the latter.
+  fun calculatorKeysFromInput(input:String?,preview:String,previous:Long,target:Long):List<CalculatorKey>? {
+    if(previous !in ladder || target !in ladder)return null
+    val expected=String.format(java.util.Locale.ROOT,"%d.%02d",previous/100L,previous%100L)
+    if(!calculatorEcho(preview,expected))return null
+    // A trailing zero may be present only in the padded display.
+    val from=(input ?: if(previous%10L!=0L)expected else return null).trim().replace(',','.')
+    if(!Regex("""\d{1,5}(?:\.\d{0,2})?""").matches(from) || !calculatorEcho(from,expected))return null
+    return calculatorKeysForBuffer(from,target)
+  }
+  private fun calculatorKeysForBuffer(from:String,target:Long):List<CalculatorKey> {
     val desired=String.format(java.util.Locale.ROOT,"%d.%02d",target/100L,target%100L)
     val prefix=from.zip(desired).takeWhile{it.first==it.second}.size
     val steps=mutableListOf<CalculatorKey>()
