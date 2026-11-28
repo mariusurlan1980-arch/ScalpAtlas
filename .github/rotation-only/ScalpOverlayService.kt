@@ -358,10 +358,10 @@ class ScalpOverlayService : Service() {
       if(tradePause.releasedWithoutResult){
         verifyingMg=null;resetWaitStarted=null
         val reason="MG • ORDIN NECONFIRMAT • "+(liveReader?.diagnostic() ?: "REZULTAT NECONFIRMAT")
-        // Do not clear a previously failed stake edit. Only receipt failures
-        // can rearm for a new manual order after a clean idle baseline.
-        if(mgEditBlocked==null)liveReader?.suspendMg(reason,allowQuietRearm=true)
-        say("REVERIFIC SOLDUL • FĂRĂ EDITARE")
+        // Keep the unknown result visible; never silently establish a new
+        // MG baseline from an unexplained post-order balance.
+        if(mgEditBlocked==null)liveReader?.suspendMg(reason)
+        say("REZULTAT NECONFIRMAT • FĂRĂ EDITARE")
         return 500L
       }
       // Only a verified settlement may reach the editor. Recheck open count
