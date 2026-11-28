@@ -137,6 +137,18 @@ fun main(){
   check(echo.calculatorLayout(videoKeypad.dropLast(1)+videoLabel("3.",396,1218,28))==null)
   check(echo.calculatorLayout(videoKeypad.dropLast(1))?.inputRaw==null)
 
+  // Padded preview versus exact editable buffer from the G24 recording.
+  val shortBuffer=checkNotNull(echo.calculatorKeysFromInput("43.2","43.20",4320L,109L))
+  val longBuffer=checkNotNull(echo.calculatorKeysFromInput("43.20","43.20",4320L,109L))
+  check(shortBuffer.count{it.key=="DELETE"}==4)
+  check(longBuffer.count{it.key=="DELETE"}==5)
+  check(shortBuffer.first().after=="43.")
+  check(shortBuffer.last().after=="1.09")
+  check(echo.calculatorKeysFromInput(null,"43.20",4320L,109L)==null)
+  check(echo.calculatorKeysFromInput("43.3","43.20",4320L,109L)==null)
+  check(echo.calculatorKeysFromInput(null,"1.09",109L,228L)==echo.calculatorKeys("1.09",228L))
+
+
 
   check(LiveMartingalePreview637.entryBalance(155897L,109L,155788L,155897L,true)==155788L)
   check(LiveMartingalePreview637.entryBalance(155897L,109L,155897L,155788L,true)==155788L)
