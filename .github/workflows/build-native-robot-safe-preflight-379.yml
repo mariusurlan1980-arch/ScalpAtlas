@@ -2621,6 +2621,13 @@ jobs:
           editor=(d/'RotationPayoutReader.kt').read_text()
           assert 'ACTION_SET_TEXT' in editor and 'permitsEdit' in editor and 'MG • SET_TEXT TRIMIS' in editor
           assert 'EditReadback' in preview and 'stakeReadback' in observer and 'verifyingMg' in s
+          confirmed=s.split('if(check.observe(value,at,quiet',1)[1].split('applyStake={',1)[0]
+          assert 'confirmEditedBaseline(request.pkg,request.pair,request.target,request.balance,at)' in confirmed
+          assert confirmed.index('confirmEditedBaseline(') < confirmed.index('mgEditBlocked=null')
+          baseline=observer.split('fun confirmEditedBaseline(',1)[1].split('fun reportEdit(',1)[0]
+          assert 'mgSuspended!=null' in baseline and 'attempt!=null' in baseline
+          assert 'baseline=sample;baselineAt=at' in baseline and 'idleCandidate=sample' in baseline
+          assert 'reported=null' in baseline
           assert 'mgEditBlocked' in s and 'readBadgeCount' in preview
           assert 'visualClosureVerified' in editor and 'positiveOpenBadge637(svc)==null' in editor
           assert 'if(!stillAuthorized() || svc.rootInActiveWindow!=chart.root || positiveOpenBadge637(svc)!=null)' in editor
