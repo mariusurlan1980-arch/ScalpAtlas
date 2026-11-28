@@ -51,6 +51,11 @@ internal class LivePageObserver637(
   private var reported:String?=null
   private var mgSuspended:String?=null
   private var keypadFrame:LiveMartingalePreview637.CalculatorFrame?=null
+  private data class PanelEvidence(val at:Long,val pair:String,val balance:Long)
+  private var panelEvidence:PanelEvidence?=null
+  fun calculatorCaptionSeen(now:Long,pair:String,balance:Long)=panelEvidence?.let{
+    now-it.at in 0L..2_500L && it.pair==pair && it.balance==balance
+  }==true
   fun calculatorFrame(now:Long,pair:String,balance:Long)=keypadFrame?.takeIf{
     now-it.at in 0L..2_500L && it.pair==pair && it.balance==balance
   }
@@ -147,7 +152,7 @@ internal class LivePageObserver637(
     val snap=TouchTestService.readLiveSnapshot637(readOnlyAnyPayout=true)
     val pair=TouchTestService.readVisibleFxPair(false)
     if(snap==null || pair==null){
-      keypadFrame=null
+      keypadFrame=null;panelEvidence=null
       if(badge==null && !visualBadge)position(captured,false,false)
       zeroAt=0L;zeroLastAt=0L;zeroResult=null
       if(captured-idleCandidateAt>15_000L){idleCandidate=null;idleCandidateAt=0L}
@@ -197,6 +202,8 @@ internal class LivePageObserver637(
     // An unreadable keypad is not evidence that the calculator has closed.
     val calculatorVisible=keypadFrame!=null || LiveMartingalePreview637.calculatorCaptionVisible(labels+lineLabels) ||
       (labels+lineLabels).any { it.text.trim().equals("Calculator",true) && it.top in .30f.. .65f }
+    panelEvidence=if(calculatorVisible && demoFrame && chartText && snap.payout==92 &&
+      !positive && bal!=null) PanelEvidence(captured,pair,bal) else null
     stakeReadback(snap.pkg,pair,displayedStake,bal,captured,clearChart && !calculatorVisible,
       stake,visualStake,calculatorVisible)
     val stakeDetail=when {

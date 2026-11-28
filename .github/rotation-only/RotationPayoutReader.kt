@@ -265,7 +265,7 @@ object RotationPayoutReader {
   }
 
   internal fun calculatorStep637(svc:AccessibilityService,expectedPackage:String,expectedBalance:Long,
-    session:CalculatorSession,now:Long,overlay:Rect,visual:LiveMartingalePreview637.CalculatorFrame?,allowed:()->Boolean):String {
+    session:CalculatorSession,now:Long,overlay:Rect,visual:LiveMartingalePreview637.CalculatorFrame?,opticalCaption:Boolean,allowed:()->Boolean):String {
     if(session.closeRejected)return "MG • ÎNCHIDERE CALCULATOR REFUZATĂ"
     if(!allowed())return "MG • CONT NECONFIRMAT"
     val chart=readChart(svc,false).first ?: return "MG • CALCULATOR NECITIT"
@@ -287,9 +287,9 @@ object RotationPayoutReader {
       val panelVisible=labels.any{it.value.equals("Calculator",true)} || LiveMartingalePreview637.calculatorCaptionVisible(header)
       if(LiveMartingalePreview637.calculatorReadyForReadback(
           session.closing,session.steps.isNotEmpty() && session.index==session.steps.size,
-          panelVisible,visual!=null,readLiveSnapshot637(svc)?.stake,session.target))
+          panelVisible,visual!=null || opticalCaption,readLiveSnapshot637(svc)?.stake,session.target))
         return "MG • SET_TEXT TRIMIS"
-      return if(!panelVisible && visual==null && session.index==0 && !session.closing)
+      return if(!panelVisible && visual==null && !opticalCaption && session.index==0 && !session.closing)
         "MG • DESCHIDERE CALCULATOR NECONFIRMATĂ"
       else "MG • TASTE CALCULATOR NECONFIRMATE"
     }

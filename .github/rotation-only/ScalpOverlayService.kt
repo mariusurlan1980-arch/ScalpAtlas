@@ -432,7 +432,8 @@ class ScalpOverlayService : Service() {
       val result=if(session!=null && !tradePause.isLocked() && freshPosition &&
         TouchTestService.positiveOpenBadge637()==null)
         TouchTestService.stepCalculator637(request.pkg,request.pair,request.balance,session,now,bounds(),
-          liveReader?.calculatorFrame(now,request.pair,request.balance))
+          liveReader?.calculatorFrame(now,request.pair,request.balance),
+          liveReader?.calculatorCaptionSeen(now,request.pair,request.balance)==true)
       else "MG • AȘTEPT CALCULATORUL"
       if(result=="MG • SET_TEXT TRIMIS"){
         openingMg=null;calculatorMg=null
