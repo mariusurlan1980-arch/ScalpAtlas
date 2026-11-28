@@ -221,11 +221,12 @@ object RotationPayoutReader {
       val field=amounts.map{it.rect}.distinct().singleOrNull()
         ?:return "MG • CONTROL SUMĂ NEIDENTIFICAT"
       if(field.bottom>=sellTop || field.left<w*.48f)return "MG • CONTROL SUMĂ NEIDENTIFICAT"
-      if(control!=null){
-        val controlBounds=Rect();control.getBoundsInScreen(controlBounds)
-        if(!controlBounds.contains(field))return "MG • CONTROL SUMĂ NEIDENTIFICAT"
-      }
-      val opened=tapAmountPoint637(svc,chart,field.centerX(),field.centerY(),overlayBounds,stillAuthorized)
+      val controlBounds=control?.let{node->Rect().also{node.getBoundsInScreen(it)}}
+      if(controlBounds!=null && !controlBounds.contains(field))return "MG • CONTROL SUMĂ NEIDENTIFICAT"
+      fun bounds(r:Rect)=LiveMartingalePreview637.TapBounds(r.left,r.top,r.right,r.bottom)
+      val point=LiveMartingalePreview637.amountOpenPoint(bounds(field),controlBounds?.let(::bounds),
+        bounds(overlayBounds),w,h,sellTop) ?: return "MG • CÂMP SUMĂ ACOPERIT"
+      val opened=tapAmountPoint637(svc,chart,point.x,point.y,overlayBounds,stillAuthorized)
       return if(opened)"MG • EDITOR DESCHIS" else "MG • DESCHIDERE REFUZATĂ"
     }
     if(!stillAuthorized() || svc.rootInActiveWindow!=chart.root || positiveOpenBadge637(svc)!=null)
@@ -283,7 +284,7 @@ object RotationPayoutReader {
       return "MG • CITIRI CALCULATOR DIFERITE"
     val layout=optical?.let{LiveMartingalePreview637.mergeCalculatorInput(it,accessible)} ?: accessible
     if(layout==null){
-      val panelVisible=labels.any{it.value.equals("Calculator",true)}
+      val panelVisible=labels.any{it.value.equals("Calculator",true)} || LiveMartingalePreview637.calculatorCaptionVisible(header)
       if(LiveMartingalePreview637.calculatorReadyForReadback(
           session.closing,session.steps.isNotEmpty() && session.index==session.steps.size,
           panelVisible,visual!=null,readLiveSnapshot637(svc)?.stake,session.target))

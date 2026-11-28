@@ -1,0 +1,13 @@
+name: Demo calculator opening regression
+on:
+  push:
+    branches: [test/demo-calculator-open-control]
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run offline Kotlin regression (no broker access)
+        run: |
+          kotlinc .github/rotation-only/LiveMartingalePreview637.kt .github/rotation-only/TradePause637.kt .github/rotation-only/LiveMartingalePreview637Test.kt -include-runtime -d /tmp/demo-opening.jar
+          java -jar /tmp/demo-opening.jar

@@ -139,6 +139,19 @@ fun main(){
     videoLabel("4",177,775),videoLabel("5",360,775),videoLabel("6",543,775),
     videoLabel("1",177,846),videoLabel("2",360,846),videoLabel("3",543,846),
     videoLabel("0",360,916),videoLabel("2.",396,1218,28))
+  // Opening targets: use the contained amount control rather than a
+  // narrow text node. Never select a covered or trade-button coordinate.
+  val amountLabel=LiveMartingalePreview637.TapBounds(390,1190,455,1225)
+  val amountControl=LiveMartingalePreview637.TapBounds(350,1175,610,1240)
+  val noCover=LiveMartingalePreview637.TapBounds(0,0,0,0)
+  val targetPoint=echo.amountOpenPoint(amountLabel,amountControl,noCover,720,1612,1280)
+  check(targetPoint==LiveMartingalePreview637.TapPoint(480,1207))
+  check(echo.amountOpenPoint(amountLabel,amountControl,LiveMartingalePreview637.TapBounds(470,1190,490,1230),720,1612,1280)==null)
+  check(echo.amountOpenPoint(amountLabel,LiveMartingalePreview637.TapBounds(350,1175,610,1300),noCover,720,1612,1280)==LiveMartingalePreview637.TapPoint(422,1207))
+  check(echo.amountOpenPoint(amountLabel,null,noCover,720,1612,1200)==null)
+  check(echo.calculatorCaptionVisible(videoKeypad.take(1)))
+  check(echo.calculatorLayout(videoKeypad.take(1))==null)
+  check(!echo.calculatorCaptionVisible(videoKeypad.drop(1)))
   val videoLayout=checkNotNull(echo.calculatorLayout(videoKeypad))
   check(videoLayout.raw=="2" && videoLayout.inputRaw=="2.")
   val dot=LiveMartingalePreview637.CalculatorKey(".","2","2.")

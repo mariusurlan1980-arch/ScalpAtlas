@@ -218,6 +218,29 @@ internal object LiveMartingalePreview637 {
   data class KeyPoint(val x:Float,val y:Float)
   data class CalculatorLayout(val raw:String,val keys:Map<String,KeyPoint>,val top:Float,val bottom:Float,val inputRaw:String?=null)
   data class CalculatorFrame(val at:Long,val pair:String,val balance:Long,val layout:CalculatorLayout)
+  // The caption alone is diagnostic evidence of an open panel, not
+  // authorization to tap a key. Full keypad geometry is still mandatory.
+  fun calculatorCaptionVisible(labels:List<VisualLabel>):Boolean = labels.any {
+    it.text.trim().equals("Calculator",true) && it.left in .08f.. .40f &&
+      (it.top+it.bottom)/2 in .37f.. .50f
+  }
+  // The verified clickable parent may be wider than its text. Use its
+  // center only when it contains the original amount label and is confined
+  // to the amount zone, clear of both the overlay and the trade buttons.
+  data class TapBounds(val left:Int,val top:Int,val right:Int,val bottom:Int){
+    fun contains(x:Int,y:Int)=x>=left && x<right && y>=top && y<bottom
+  }
+  data class TapPoint(val x:Int,val y:Int)
+  fun amountOpenPoint(field:TapBounds,control:TapBounds?,overlay:TapBounds,w:Int,h:Int,sellTop:Int):TapPoint? {
+    fun safe(b:TapBounds)=b.left>=w*.48f && b.right<=w*.96f &&
+      b.top>=0 && b.bottom<sellTop && b.right>b.left && b.bottom>b.top &&
+      b.bottom-b.top<=h*.075f
+    if(!safe(field))return null
+    val b=control?.takeIf{safe(it) && it.left<=field.left && it.top<=field.top &&
+      it.right>=field.right && it.bottom>=field.bottom} ?: field
+    val point=TapPoint(b.left+(b.right-b.left)/2,b.top+(b.bottom-b.top)/2)
+    return point.takeUnless{overlay.contains(it.x,it.y)}
+  }
   // Calculator and history captions are independent boundaries. All ten digits
   // must form the screenshot-confirmed grid before deriving dot/backspace.
   fun calculatorLayout(labels:List<VisualLabel>,lines:List<VisualLabel> = emptyList()):CalculatorLayout? {

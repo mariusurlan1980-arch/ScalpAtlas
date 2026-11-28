@@ -2634,7 +2634,7 @@ jobs:
           for forbidden in ('performGlobalAction','advanceDemoHistory'):
               assert forbidden not in editor, forbidden
           assert editor.count('performAction(AccessibilityNodeInfo.ACTION_CLICK)')==0
-          assert editor.count('val opened=tapAmountPoint637(svc,chart,field.centerX(),field.centerY(),overlayBounds,stillAuthorized)')==1
+          assert editor.count('val opened=tapAmountPoint637(svc,chart,point.x,point.y,overlayBounds,stillAuthorized)')==1 and 'amountOpenPoint' in editor
           assert 'canRecoverClosedEdit' in preview and 'canRecoverClosedEdit' in s
           assert 'clearChart && !calculatorVisible' in observer
           assert 'if(!allowOpen)return' in editor and 'r.bottom>=sellTop' in editor

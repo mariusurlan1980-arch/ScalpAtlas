@@ -195,9 +195,8 @@ internal class LivePageObserver637(
       return
     }
     // An unreadable keypad is not evidence that the calculator has closed.
-    val calculatorVisible=keypadFrame!=null || (labels+lineLabels).any {
-      it.text.trim().equals("Calculator",true) && it.top in .30f.. .65f
-    }
+    val calculatorVisible=keypadFrame!=null || LiveMartingalePreview637.calculatorCaptionVisible(labels+lineLabels) ||
+      (labels+lineLabels).any { it.text.trim().equals("Calculator",true) && it.top in .30f.. .65f }
     stakeReadback(snap.pkg,pair,displayedStake,bal,captured,clearChart && !calculatorVisible,
       stake,visualStake,calculatorVisible)
     val stakeDetail=when {
