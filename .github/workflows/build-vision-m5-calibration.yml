@@ -1,7 +1,7 @@
-name: SA 639 unified Demo pilot
+name: SA 640 continuous Demo
 on:
   push:
-    branches: [test/sa-639-rotation-demo]
+    branches: [test/sa-640-continuous-demo]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,13 +24,13 @@ jobs:
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
       - name: Test observer and virtual ledger
         run: |
-          kotlinc .github/vision-observer/VisionObserverM5.kt .github/vision-observer/VisionEvaluationM5.kt .github/vision-observer/VisionLiveBridgeM5.kt .github/vision-observer/VisionLiveBridgeM5Test.kt .github/vision-observer/VisionObserverM5Test.kt .github/vision-observer/VisionDemoExecutionM5.kt .github/vision-observer/VisionCalibrationM5.kt .github/vision-observer/VisionChartProofM5.kt .github/vision-observer/VisionChartProofM5Test.kt .github/vision-observer/VisionRotation639.kt .github/vision-observer/VisionRotation639Test.kt -include-runtime -d /tmp/vision-tests.jar
+          kotlinc .github/vision-observer/VisionObserverM5.kt .github/vision-observer/VisionEvaluationM5.kt .github/vision-observer/VisionLiveBridgeM5.kt .github/vision-observer/VisionLiveBridgeM5Test.kt .github/vision-observer/VisionObserverM5Test.kt .github/vision-observer/VisionDemoExecutionM5.kt .github/vision-observer/VisionCalibrationM5.kt .github/vision-observer/VisionChartProofM5.kt .github/vision-observer/VisionChartProofM5Test.kt .github/vision-observer/VisionRotation639.kt .github/vision-observer/VisionRotation639Test.kt .github/vision-observer/VisionCycle640.kt .github/vision-observer/VisionCycle640Test.kt -include-runtime -d /tmp/vision-tests.jar
           java -jar /tmp/vision-tests.jar
       - name: Prepare isolated application
         run: |
           mkdir -p .github/vision-android/app/src/main/java/com/scalpatlas/app .github/vision-android/app/src/main/res/drawable-nodpi
           cp scalp-atlas-new/assets/app-icon.png .github/vision-android/app/src/main/res/drawable-nodpi/sa_icon.png
-          cp .github/vision-observer/VisionRotation639.kt .github/vision-observer/VisionObserverM5.kt .github/vision-observer/VisionCalibrationM5.kt .github/vision-observer/VisionChartProofM5.kt .github/vision-observer/VisionLiveBridgeM5.kt .github/vision-observer/VisionEvaluationM5.kt .github/vision-observer/VisionDemoExecutionM5.kt .github/vision-android/app/src/main/java/com/scalpatlas/app/
+          cp .github/vision-observer/VisionCycle640.kt .github/vision-observer/VisionRotation639.kt .github/vision-observer/VisionObserverM5.kt .github/vision-observer/VisionCalibrationM5.kt .github/vision-observer/VisionChartProofM5.kt .github/vision-observer/VisionLiveBridgeM5.kt .github/vision-observer/VisionEvaluationM5.kt .github/vision-observer/VisionDemoExecutionM5.kt .github/vision-android/app/src/main/java/com/scalpatlas/app/
           if grep -R -E 'performAction|ACTION_SET_TEXT|performGlobalAction' .github/vision-android/app/src; then exit 1; fi
           test "$(grep -R -c 'dispatchGesture(' .github/vision-android/app/src/main/java | awk -F: '{n+=$NF} END{print n}')" = 2
           grep -Fq 'putBoolean("attempted",true)' .github/vision-android/app/src/main/java/com/scalpatlas/app/VisionDemoTouch.kt
@@ -44,9 +44,9 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.scalpatlas.livealerts'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "application-label:'SCALP ATLAS'"
-          cp "$APK" ScalpAtlas-SA-639-demo-pilot-G24.apk
+          cp "$APK" ScalpAtlas-SA-640-auto-demo-G24.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-SA-639-demo-pilot-G24
-          path: ScalpAtlas-SA-639-demo-pilot-G24.apk
+          name: ScalpAtlas-SA-640-auto-demo-G24
+          path: ScalpAtlas-SA-640-auto-demo-G24.apk
           if-no-files-found: error

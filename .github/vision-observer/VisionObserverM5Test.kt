@@ -72,5 +72,6 @@ fun main(){
   testVisionBridge()
   testChartProof()
   testRotation639()
+  testCycle640()
   println("PASS pixel recognition, wick geometry, observed excursion, two confirmations, demo and scale guards")
 }

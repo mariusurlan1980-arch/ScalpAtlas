@@ -21,7 +21,7 @@ class VisionDemoTouch:AccessibilityService(){
   override fun onInterrupt(){active=null}
   override fun onDestroy(){active=null;super.onDestroy()}
   private data class Label(val text:String,val rect:Rect)
-  private data class Verified(val pkg:String,val target:Rect,val windowId:Int)
+  private data class Verified(val pkg:String,val target:Rect,val windowId:Int,val balance:Long)
   private fun verify(pair:String,side:VisionDemoExecutionM5.Side):Verified?{
     val root=rootInActiveWindow ?: return null
     val pkg=root.packageName?.toString() ?: return null
@@ -81,11 +81,13 @@ class VisionDemoTouch:AccessibilityService(){
       return hit.rect
     }
     val buy=button(true) ?: return null;val sell=button(false) ?: return null
-    return Verified(pkg,if(side==VisionDemoExecutionM5.Side.BUY)buy else sell,root.windowId)
+    val balance=headerBalance(ls,w,h) ?: return null
+    if(balance<109)return null
+    return Verified(pkg,if(side==VisionDemoExecutionM5.Side.BUY)buy else sell,root.windowId,balance)
   }
   private data class Nav(val pkg:String,val windowId:Int,val w:Int,val h:Int,val labels:List<Label>)
-  private fun navSnapshot():Nav?{
-    if(getSharedPreferences("vision_demo_pilot",MODE_PRIVATE).getBoolean("attempted",false))return null
+  private fun navSnapshot(allowLocked:Boolean=false):Nav?{
+    if(!allowLocked && locked())return null
     val root=rootInActiveWindow ?: return null
     val pkg=root.packageName?.toString() ?: return null
     if(pkg !in setOf("com.pocketoption.broker","com.potradeweb"))return null
@@ -114,7 +116,7 @@ class VisionDemoTouch:AccessibilityService(){
     if(ls.none{it.rect.centerY()<h*.16 && Regex("""(?i)\bQT\s*Demo\b""").containsMatchIn(it.text)})return null
     val count=Regex("""(?i)^(?:open (?:positions|trades)|poziții deschise|pozitii deschise|tranzacții deschise|tranzactii deschise)\s*:\s*(\d{1,4})$""")
     val count2=Regex("""(?i)^(\d{1,4})\s+(?:open (?:positions|trades)|poziții deschise|pozitii deschise|tranzacții deschise|tranzactii deschise)$""")
-    if(ls.mapNotNull{(count.matchEntire(it.text) ?: count2.matchEntire(it.text))?.groupValues?.get(1)?.toIntOrNull()}.distinct().singleOrNull()!=0)return null
+    if(!allowLocked && ls.mapNotNull{(count.matchEntire(it.text) ?: count2.matchEntire(it.text))?.groupValues?.get(1)?.toIntOrNull()}.distinct().singleOrNull()!=0)return null
     return Nav(pkg,root.windowId,w,h,ls)
   }
   private val currency=Regex("""[A-Z]{3}/[A-Z]{3}(?: OTC)?""")
@@ -161,15 +163,53 @@ class VisionDemoTouch:AccessibilityService(){
     if(next!=null)rotation.selected(next,now)
     return if(next!=null)"CONFIRM "+next else "LISTĂ VALUTE"
   }
+  private fun headerBalance(ls:List<Label>,w:Int,h:Int):Long?{
+    val account=ls.filter{it.rect.centerY()<h*.16 && Regex("""(?i)\bQT\s*Demo\b""").containsMatchIn(it.text)}
+    if(account.isEmpty())return null
+    val cash=Regex("""^[$]\s*(\d{1,3}(?:,\d{3})+|\d+)\.(\d{2})$""")
+    return ls.filter{it.rect.centerY()<h*.16 && it.rect.centerX()>w*.35 &&
+      account.any{a->kotlin.math.abs(a.rect.centerY()-it.rect.centerY())<h*.065}}
+      .mapNotNull{cash.matchEntire(it.text)?.let{m->
+        (m.groupValues[1].replace(",","")+m.groupValues[2]).toLongOrNull()}}.distinct().singleOrNull()
+  }
+  private val store get()=getSharedPreferences("vision_demo_pilot",MODE_PRIVATE)
+  private var cycle:VisionCycle640?=null
+  internal fun locked()=store.getBoolean("attempted",false)
+  private fun position(n:Nav):Int?{
+    val p=Regex("""(?i)^(?:open (?:positions|trades)|poziții deschise|pozitii deschise|tranzacții deschise|tranzactii deschise)\s*:\s*(\d{1,4})$""")
+    val q=Regex("""(?i)^(\d{1,4})\s+(?:open (?:positions|trades)|poziții deschise|pozitii deschise|tranzacții deschise|tranzactii deschise)$""")
+    return n.labels.mapNotNull{(p.matchEntire(it.text) ?: q.matchEntire(it.text))?.groupValues?.get(1)?.toIntOrNull()}.distinct().singleOrNull()
+  }
+  internal fun monitor(now:Long):String{
+    if(!locked())return "AUTO DEMO • AȘTEPT SEMNAL"
+    val c=cycle ?: return "ORDIN NECONFIRMAT • SESIUNE ÎNTRERUPTĂ"
+    val n=navSnapshot(true) ?: return "PAUZĂ • CONT NECONFIRMAT"
+    if(n.pkg!=store.getString("pkg",null))return "PAUZĂ • BROKER SCHIMBAT"
+    val pair=n.labels.filter{it.rect.centerY()<n.h*.23 && currency.matches(it.text)}.map{it.text}.distinct().singleOrNull()
+      ?: return "PAUZĂ • PERECHE NECITITĂ"
+    val bal=headerBalance(n.labels,n.w,n.h) ?: return "PAUZĂ • SOLD NECITIT"
+    val count=position(n) ?: return "PAUZĂ • NUMĂR ORDINE NECITIT"
+    return when(c.sample(VisionCycle640.Sample(pair,now,count,bal))){
+      VisionCycle640.State.WAIT_OPEN -> "AȘTEPT CONFIRMARE ORDIN"
+      VisionCycle640.State.ACTIVE -> "TRADE ACTIV • ROTAȚIE PAUZĂ"
+      VisionCycle640.State.WAIT_CLOSE -> "VERIFIC ÎNCHIDEREA"
+      VisionCycle640.State.UNKNOWN -> "ORDIN NECONFIRMAT • FĂRĂ REARMARE"
+      VisionCycle640.State.CLOSED -> {
+        if(store.edit().putBoolean("attempted",false).commit()){cycle=null;"ÎNCHIS CONFIRMAT • AUTO REARMAT"}
+        else "BLOCAT • MEMORIE"
+      }
+    }
+  }
   internal fun submit(signal:VisionDemoExecutionM5.Signal,overlay:Rect):String{
     val store=getSharedPreferences("vision_demo_pilot",MODE_PRIVATE)
-    if(store.getBoolean("attempted",false))return "BLOCAT: PROBĂ DEJA TRANSMISĂ"
+    if(store.getBoolean("attempted",false))return "BLOCAT: ORDIN ANTERIOR NECONFIRMAT"
     if(SystemClock.elapsedRealtime()-signal.captured !in 0L..2000L)return "BLOCAT: SEMNAL VECHI"
     val a=verify(signal.pair,signal.side) ?: return "BLOCAT: DEMO / MIZĂ / TIMP / ZERO ORDINE NECONFIRMAT"
     val b=verify(signal.pair,signal.side) ?: return "BLOCAT: GRAFIC SCHIMBAT"
     if(a!=b || overlay.contains(b.target.centerX(),b.target.centerY()))return "BLOCAT: ȚINTĂ NECONFIRMATĂ"
     if(SystemClock.elapsedRealtime()-signal.captured !in 0L..2000L)return "BLOCAT: SEMNAL EXPIRAT"
-    if(!store.edit().putBoolean("attempted",true).putString("pair",signal.pair).putString("side",signal.side.name).commit())return "BLOCAT: MEMORIE"
+    if(!store.edit().putBoolean("attempted",true).putString("pair",signal.pair).putString("side",signal.side.name).putString("pkg",b.pkg).commit())return "BLOCAT: MEMORIE"
+    cycle=VisionCycle640(signal.pair,b.balance,SystemClock.elapsedRealtime())
     val root=rootInActiveWindow ?: return "GEST NECONFIRMAT • OPRIT"
     if(root.packageName?.toString()!=b.pkg || root.windowId!=b.windowId || verify(signal.pair,signal.side)!=b)return "GEST NECONFIRMAT • OPRIT"
     val path=Path().apply{moveTo(b.target.exactCenterX(),b.target.exactCenterY())}

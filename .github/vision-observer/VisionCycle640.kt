@@ -1,0 +1,42 @@
+package com.scalpatlas.app
+
+/** Only releases a known single Demo attempt using independently observed
+ * debit, two open readings and two settled readings on the same chart. */
+internal class VisionCycle640(private val pair:String,private val before:Long,private val sent:Long){
+  data class Sample(val pair:String,val at:Long,val count:Int,val balance:Long)
+  enum class State { WAIT_OPEN, ACTIVE, WAIT_CLOSE, CLOSED, UNKNOWN }
+  var state=State.WAIT_OPEN;private set
+  private var firstOpen:Long?=null
+  private var opened:Long?=null
+  private var firstClose:Long?=null
+  private var closeBalance:Long?=null
+  private var last=-1L
+  fun sample(s:Sample):State{
+    if(state==State.CLOSED || state==State.UNKNOWN)return state
+    if(s.at<=last || s.at<sent)return state
+    last=s.at
+    if(s.pair!=pair || s.count !in 0..1){state=State.UNKNOWN;return state}
+    if(opened==null){
+      if(s.at-sent>15000){state=State.UNKNOWN;return state}
+      if(s.count==1 && s.balance==before-109L){
+        val first=firstOpen
+        if(first==null)firstOpen=s.at
+        else if(s.at-first>=1000){opened=first;state=State.ACTIVE}
+      }else firstOpen=null
+      return state
+    }
+    if(s.count==1){
+      firstClose=null;closeBalance=null
+      if(s.balance!=before-109L || s.at-sent>345000)state=State.UNKNOWN
+      return state
+    }
+    if(s.at-sent<300000){state=State.UNKNOWN;return state}
+    if(s.at-sent>345000 || s.balance !in setOf(before-109L,before,before+100L)){
+      state=State.UNKNOWN;return state
+    }
+    val previous=firstClose
+    if(previous==null || closeBalance!=s.balance){firstClose=s.at;closeBalance=s.balance;state=State.WAIT_CLOSE}
+    else if(s.at-previous>=2000)state=State.CLOSED
+    return state
+  }
+}

@@ -84,6 +84,11 @@ class VisionService:Service(){
             .addOnSuccessListener{result->
               if(stopped)return@addOnSuccessListener
               try{
+                val touch=VisionDemoTouch.active
+                val wasLocked=pilotDone
+                val monitor=if(auto && touch!=null)touch.monitor(SystemClock.elapsedRealtime()) else ""
+                pilotDone=auto && (touch?.locked() ?: true)
+                if(wasLocked && !pilotDone){bridge.invalidate();rotation.invalidate();selecting=false}
                 val lines=result.textBlocks.flatMap{it.lines}
                 val compact=result.text.uppercase(java.util.Locale.ROOT).replace(Regex("\\s+"),"")
                 val h=bitmap.height
@@ -97,6 +102,7 @@ class VisionService:Service(){
                 val menu=lines.any{it.text.trim().equals("Valute",true)||it.text.trim().equals("Currencies",true)}
                 val canRotate=auto && !pilotDone
                 val text=when{
+                  auto && pilotDone -> monitor.ifBlank{"PAUZĂ • ACCESIBILITATE SA"}
                   demo && menu && selecting && canRotate -> VisionDemoTouch.active?.rotate(null,rotation,overlayRect(),now) ?: "ACCESIBILITATE SA OPRITĂ"
                   !demo -> "AȘTEPT QT DEMO"
                   !m5 || !payout || covered -> "VERIFIC M5 / 92% / GRAFIC"
@@ -124,9 +130,9 @@ class VisionService:Service(){
                           val v=panel;val pos=IntArray(2);v?.getLocationOnScreen(pos)
                           val overlay=Rect(pos[0],pos[1],pos[0]+(v?.width ?: 0),pos[1]+(v?.height ?: 0))
                           val result=VisionDemoTouch.active?.submit(signal,overlay) ?: "ACCESIBILITATE SA OPRITĂ"
-                          if(!result.startsWith("BLOCAT:") && !result.startsWith("ACCESIBILITATE"))pilotDone=true
+                          pilotDone=VisionDemoTouch.active?.locked() ?: true
                           result
-                        }else if(auto && pilotDone)"PROBĂ TERMINATĂ • FĂRĂ REPETARE" else if(auto)"AUTO DEMO • AȘTEPT SEMNAL" else "VIRTUAL · FĂRĂ APĂSARE"
+                        }else if(auto && pilotDone)"TRADE ACTIV • AȘTEPT ÎNCHIDEREA" else if(auto)"AUTO DEMO • AȘTEPT SEMNAL" else "VIRTUAL · FĂRĂ APĂSARE"
                         val remaining=rotation.confirmed(proof.pair,now)
                         val rot=if(canRotate && !pilotDone && signal==null && status.pending==null && remaining==0L){
                           bridge.invalidate();selecting=true
@@ -150,7 +156,7 @@ class VisionService:Service(){
     val root=LinearLayout(this).apply{
       orientation=LinearLayout.VERTICAL;setPadding(12,8,12,8);setBackgroundColor(Color.rgb(28,39,53))
     }
-    root.addView(TextView(this).apply{text="SA · M5 DEMO PILOT";setTextColor(Color.WHITE);textSize=12f})
+    root.addView(TextView(this).apply{text="SA · AUTO DEMO";setTextColor(Color.WHITE);textSize=12f})
     label=TextView(this).apply{text="AȘTEPT GRAFICUL";setTextColor(Color.WHITE);textSize=12f}
     root.addView(label)
     root.addView(Button(this).apply{text="STOP";textSize=11f;setOnClickListener{stopSelf()}})
