@@ -22,6 +22,17 @@ internal fun testVisionBridge(){
   check(bridge.onFrame(frame(304,4000),100,120,px(2)).pending==null)
   val entry=bridge.onFrame(frame(306,6000),100,120,px(2))
   check(entry.message=="SEMNAL VIRTUAL BUY" && entry.pending?.expiry==606000L)
+  val confirmed=checkNotNull(entry.confirmed)
+  check(confirmed.pair=="CAD/CHF OTC" && confirmed.captured==6000L && confirmed.side==VisionDemoExecutionM5.Side.BUY)
+  val gate=VisionDemoExecutionM5()
+  val proof=VisionDemoExecutionM5.Preflight("broker",confirmed.pair,6000,true,false,true,92,109,300,true,true)
+  var sends=0
+  val fake:(VisionDemoExecutionM5.Side,String)->String={side,_->sends++;"GEST QT DEMO "+side.name+" TRANSMIS"}
+  check(gate.execute(confirmed,6000,proof,fake).startsWith("BLOCAT") && sends==0)
+  check(gate.arm(true,true))
+  check(gate.execute(confirmed,6000,proof,fake).startsWith("GEST QT DEMO BUY") && sends==1)
+  check(gate.execute(confirmed,6001,proof,fake).startsWith("BLOCAT") && sends==1)
+  check(bridge.onFrame(frame(307,7000),100,120,px(2)).confirmed==null)
   // Replays with a missing period cannot pretend to verify an expiry quote.
   check(bridge.onFrame(frame(606,306000).copy(realVisible=true),100,120,px(2)).stats.wins==0)
   val done=bridge.onFrame(frame(606,306100).copy(quoteTicks=100010L),100,120,px(2))

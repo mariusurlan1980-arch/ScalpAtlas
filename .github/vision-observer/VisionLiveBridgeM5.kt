@@ -13,7 +13,7 @@ internal class VisionLiveBridgeM5 {
     val quoteTicks:Long?,val quoteScale:Int?
   )
   data class Status(val message:String,val stats:VisionEvaluationM5.Stats,
-    val pending:VisionEvaluationM5.Entry?)
+    val pending:VisionEvaluationM5.Entry?,val confirmed:VisionDemoExecutionM5.Signal?=null)
   private val detector=VisionObserverM5.Session()
   private val evaluation=VisionEvaluationM5()
   private var lastCapture=-1L
@@ -21,7 +21,7 @@ internal class VisionLiveBridgeM5 {
   private var lastPair=""
   private var lastAcceptedCapture=-1L
   fun records()=evaluation.records()
-  private fun status(message:String)=Status(message,evaluation.stats(),evaluation.active())
+  private fun status(message:String,confirmed:VisionDemoExecutionM5.Signal?=null)=Status(message,evaluation.stats(),evaluation.active(),confirmed)
   fun onFrame(c:Chart,width:Int,height:Int,pixel:(Int,Int)->Int):Status {
     if(c.captured<=lastCapture)return status("CADRU DUPLICAT / VECHI")
     lastCapture=c.captured
@@ -68,7 +68,11 @@ internal class VisionLiveBridgeM5 {
       if(quote==null){return status("SEMNAL FARA COTATIE VERIFICATA")}
       // Detection uses monotonic capture time; evaluation uses broker time.
       if(evaluation.enter(frame.copy(at=now),observed,quote))
-        return status("SEMNAL VIRTUAL "+if(observed.color==VisionObserverM5.Color.GREEN)"BUY" else "SELL")
+        {
+          val side=if(observed.color==VisionObserverM5.Color.GREEN)VisionDemoExecutionM5.Side.BUY else VisionDemoExecutionM5.Side.SELL
+          val signal=VisionDemoExecutionM5.Signal(c.pair,candleId,c.captured,side)
+          return status("SEMNAL VIRTUAL "+side.name,signal)
+        }
     }
     return status("OBSERV M5")
   }

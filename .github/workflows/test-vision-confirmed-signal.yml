@@ -1,0 +1,13 @@
+name: Vision M5 confirmed signal to simulated execution
+on:
+  push:
+    branches: [test/vision-m5-confirmed-signal]
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test optical sequence, virtual ledger and fake execution
+        run: |
+          kotlinc .github/vision-observer/VisionObserverM5.kt .github/vision-observer/VisionEvaluationM5.kt .github/vision-observer/VisionLiveBridgeM5.kt .github/vision-observer/VisionLiveBridgeM5Test.kt .github/vision-observer/VisionObserverM5Test.kt .github/vision-observer/VisionDemoExecutionM5.kt -include-runtime -d /tmp/vision-confirmed.jar
+          java -jar /tmp/vision-confirmed.jar
