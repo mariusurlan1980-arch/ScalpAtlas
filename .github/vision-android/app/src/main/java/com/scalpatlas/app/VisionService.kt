@@ -1,0 +1,130 @@
+package com.scalpatlas.app
+
+import android.app.*
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.graphics.*
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.media.ImageReader
+import android.media.projection.*
+import android.os.*
+import android.view.*
+import android.widget.*
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+
+/** Independent screen-only calibration service. No accessibility or network control. */
+class VisionService:Service(){
+  private val main=Handler(Looper.getMainLooper())
+  private val thread=HandlerThread("VisionCapture")
+  private val recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+  private var projection:MediaProjection?=null
+  private var display:VirtualDisplay?=null
+  private var reader:ImageReader?=null
+  private var panel:LinearLayout?=null
+  private var label:TextView?=null
+  private var wm:WindowManager?=null
+  @Volatile private var stopped=false
+  private var busy=false
+  private var last=0L
+  override fun onBind(intent:Intent?)=null
+  override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
+    if(projection!=null)return START_NOT_STICKY
+    val nm=getSystemService(NotificationManager::class.java)
+    nm.createNotificationChannel(NotificationChannel("vision","Scalp Atlas Vision",NotificationManager.IMPORTANCE_LOW))
+    val notice=Notification.Builder(this,"vision").setSmallIcon(android.R.drawable.ic_menu_view)
+      .setContentTitle("Scalp Atlas Vision • calibrare").setContentText("Observator fără comenzi").setOngoing(true).build()
+    if(Build.VERSION.SDK_INT>=29)startForeground(638,notice,ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+    else startForeground(638,notice)
+    try{
+      @Suppress("DEPRECATION")
+      val data=if(Build.VERSION.SDK_INT>=33)intent?.getParcelableExtra("data",Intent::class.java)
+        else intent?.getParcelableExtra<Intent>("data")
+      if(data==null){stopSelf();return START_NOT_STICKY}
+      val p=getSystemService(MediaProjectionManager::class.java).getMediaProjection(intent?.getIntExtra("code",0) ?: 0,data)
+      projection=p
+      p.registerCallback(object:MediaProjection.Callback(){override fun onStop(){stopSelf()}},main)
+      wm=getSystemService(WindowManager::class.java)
+      val metrics=android.util.DisplayMetrics()
+      @Suppress("DEPRECATION")
+      wm!!.defaultDisplay.getRealMetrics(metrics)
+      makePanel()
+      thread.start()
+      val handler=Handler(thread.looper)
+      val images=ImageReader.newInstance(metrics.widthPixels,metrics.heightPixels,PixelFormat.RGBA_8888,2)
+      reader=images
+      display=p.createVirtualDisplay("VisionM5",metrics.widthPixels,metrics.heightPixels,metrics.densityDpi,
+        DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,images.surface,null,handler)
+      images.setOnImageAvailableListener({source->
+        val image=try{source.acquireLatestImage()}catch(_:Exception){null} ?: return@setOnImageAvailableListener
+        val now=SystemClock.elapsedRealtime()
+        if(stopped || busy || now-last<1500L){image.close();return@setOnImageAvailableListener}
+        last=now
+        val bitmap=try{
+          val plane=image.planes[0];val raw=Bitmap.createBitmap(plane.rowStride/plane.pixelStride,image.height,Bitmap.Config.ARGB_8888)
+          raw.copyPixelsFromBuffer(plane.buffer)
+          val crop=Bitmap.createBitmap(raw,0,0,image.width,image.height)
+          if(raw!==crop)raw.recycle()
+          crop
+        }catch(_:Throwable){null}finally{image.close()}
+        if(bitmap==null)return@setOnImageAvailableListener
+        busy=true
+        try{
+          recognizer.process(InputImage.fromBitmap(bitmap,0))
+            .addOnSuccessListener{result->
+              if(stopped)return@addOnSuccessListener
+              try{
+                val lines=result.textBlocks.flatMap{it.lines}
+                val compact=result.text.uppercase(java.util.Locale.ROOT).replace(Regex("\\s+"),"")
+                val h=bitmap.height
+                val header=lines.filter{(it.boundingBox?.centerY() ?: h)<h*.15}.joinToString(" "){it.text}
+                  .uppercase(java.util.Locale.ROOT).replace(Regex("\\s+"),"")
+                val demo=header.contains("QTDEMO") && !compact.contains("QTREAL")
+                val m5=lines.any{it.text.trim().equals("M5",true) && (it.boundingBox?.centerY() ?: 0) in (h*.19).toInt()..(h*.74).toInt()}
+                val payout=lines.count{it.text.contains("92%") && (it.boundingBox?.centerY() ?: 0)>h*.76}>=2
+                val covered=compact.contains("CALCULATOR") || compact.contains("TRANZACȚIIFINALIZATE")
+                val text=when{
+                  !demo -> "AȘTEPT QT DEMO"
+                  !m5 || !payout || covered -> "VERIFIC M5 / 92% / GRAFIC"
+                  else -> {
+                    val c=VisionCalibrationM5.scan(bitmap.width,bitmap.height,bitmap::getPixel)
+                    if(c==null)"LUMÂNĂRI NECONFIRMATE"
+                    else {
+                      fun color(k:VisionObserverM5.Candle)=if(k.color==VisionObserverM5.Color.GREEN)"VERDE" else "ROȘU"
+                      val p1=c.previous;val p2=c.current
+                      "CANDIDATE: "+color(p1)+" / "+color(p2)+"\nCorp: "+p1.body+" / "+p2.body+" px\nFitil 2: "+(p2.top-p2.high)+" / "+(p2.low-p2.bottom)+" px\nFĂRĂ SEMNAL VALIDAT"
+                    }
+                  }
+                }
+                main.post{if(!stopped)label?.text=text}
+              }catch(_:Throwable){main.post{if(!stopped)label?.text="CADRU NECITIT"}}
+            }.addOnFailureListener{main.post{if(!stopped)label?.text="OCR NECITIT"}}
+            .addOnCompleteListener{bitmap.recycle();handler.post{busy=false}}
+        }catch(_:Throwable){bitmap.recycle();busy=false}
+      },handler)
+    }catch(_:Throwable){stopSelf()}
+    return START_NOT_STICKY
+  }
+  private fun makePanel(){
+    val root=LinearLayout(this).apply{
+      orientation=LinearLayout.VERTICAL;setPadding(12,8,12,8);setBackgroundColor(Color.rgb(28,39,53))
+    }
+    root.addView(TextView(this).apply{text="VISION M5 · CALIBRARE";setTextColor(Color.WHITE);textSize=12f})
+    label=TextView(this).apply{text="AȘTEPT GRAFICUL";setTextColor(Color.WHITE);textSize=12f}
+    root.addView(label)
+    root.addView(Button(this).apply{text="STOP";textSize=11f;setOnClickListener{stopSelf()}})
+    val params=WindowManager.LayoutParams((resources.displayMetrics.density*180).toInt(),-2,
+      WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT)
+    params.gravity=Gravity.BOTTOM or Gravity.END
+    params.y=(resources.displayMetrics.density*44).toInt()
+    wm!!.addView(root,params);panel=root
+  }
+  override fun onDestroy(){
+    stopped=true
+    try{panel?.let{wm?.removeView(it)}}catch(_:Throwable){}
+    try{display?.release();reader?.close();projection?.stop();recognizer.close()}catch(_:Throwable){}
+    thread.quitSafely();super.onDestroy()
+  }
+}

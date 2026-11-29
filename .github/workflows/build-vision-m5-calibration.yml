@@ -1,0 +1,42 @@
+name: Android Vision M5 calibration build
+on:
+  push:
+    branches: [test/vision-m5-android-calibration]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install SDK
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Test observer and virtual ledger
+        run: |
+          kotlinc .github/vision-observer/VisionObserverM5.kt .github/vision-observer/VisionEvaluationM5.kt .github/vision-observer/VisionLiveBridgeM5.kt .github/vision-observer/VisionLiveBridgeM5Test.kt .github/vision-observer/VisionObserverM5Test.kt -include-runtime -d /tmp/vision-tests.jar
+          java -jar /tmp/vision-tests.jar
+      - name: Prepare isolated application
+        run: |
+          mkdir -p .github/vision-android/app/src/main/java/com/scalpatlas/app
+          cp .github/vision-observer/VisionObserverM5.kt .github/vision-observer/VisionCalibrationM5.kt .github/vision-android/app/src/main/java/com/scalpatlas/app/
+          if grep -R -E 'dispatchGesture|AccessibilityService|performAction|ACTION_SET_TEXT' .github/vision-android/app/src; then exit 1; fi
+      - name: Assemble signed debug calibration APK
+        working-directory: .github/vision-android
+        run: gradle :app:assembleDebug --no-daemon
+      - name: Verify package and signature
+        run: |
+          APK=.github/vision-android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.scalpatlas.visionm5'"
+          cp "$APK" ScalpAtlas-Vision-M5-calibrare-G24.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScalpAtlas-Vision-M5-calibrare-G24
+          path: ScalpAtlas-Vision-M5-calibrare-G24.apk
+          if-no-files-found: error
