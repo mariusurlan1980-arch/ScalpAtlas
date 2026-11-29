@@ -18,6 +18,43 @@ internal object VisionChartProofM5 {
     }
     return merged
   }
+  /** OCR may put a nearby high/low price on the clock line or split
+   * HH:MM:SS and UTC+N into separate words. Reconstruct only explicit
+   * clock digits and timezone from the small upper-left clock region. */
+  private fun clockParts(labels:List<Label>,w:Int,h:Int):Set<List<Int>>{
+    val zone=labels.filter{it.x in 0..(w*.45).toInt() &&
+      it.y in (h*.16).toInt()..(h*.23).toInt()}
+    val time=Regex("(?<![\\d:])(\\d{2}):(\\d{2}):(\\d{2})(?![\\d:])")
+    val offset=Regex("UTC([+-]\\d{1,2})(?!\\d)")
+    val full=Regex("(?<![\\d:])(\\d{2}):(\\d{2}):(\\d{2})\\s*UTC([+-]\\d{1,2})(?!\\d)")
+    val candidates=mutableSetOf<List<Int>>()
+    fun add(text:String){
+      full.findAll(normalize(text)).forEach{m->
+        val values=m.groupValues.drop(1).map{it.toInt()}
+        candidates.add(values)
+      }
+    }
+    zone.forEach{add(it.text)}
+    // Pair explicit time and explicit timezone only when their centers
+    // lie on the same line and the timezone is immediately to the right.
+    for(t in zone.filter{time.matches(it.text)}){
+      for(z in zone.filter{it.x>t.x && it.x-t.x<w*.24 &&
+        kotlin.math.abs(it.y-t.y)<h*.010 && offset.matches(it.text)}){
+        add(t.text+" "+z.text)
+      }
+      for(u in zone.filter{it.text=="UTC" && it.x>t.x &&
+        it.x-t.x<w*.20 && kotlin.math.abs(it.y-t.y)<h*.010}){
+        for(o in zone.filter{Regex("[+-]\\d{1,2}").matches(it.text) &&
+          it.x>u.x && it.x-u.x<w*.10 && kotlin.math.abs(it.y-u.y)<h*.010}){
+          add(t.text+" "+u.text+o.text)
+        }
+      }
+    }
+    // Conflicting independently read time digits must never authorize an entry.
+    val clocks=zone.flatMap{time.findAll(it.text).map{m->m.groupValues.drop(1).map{v->v.toInt()}}.toList()}.distinct()
+    if(clocks.size!=1 || candidates.any{it.take(3)!=clocks.single()})return emptySet()
+    return candidates
+  }
   private fun clockEpoch(seconds:Int,offsetHours:Int,now:Long):Long?{
     val localNow=now+offsetHours*3600L
     val day=Math.floorDiv(localNow,86400L)*86400L
@@ -40,9 +77,9 @@ internal object VisionChartProofM5 {
     val fullPairs=pairHits.filter{it.text.endsWith(" OTC")}
     val pair=(if(fullPairs.isNotEmpty())fullPairs else pairHits).singleOrNull()?.text ?: return fail("PERECHE NECITITĂ")
     if(pairHits.any{it.text.removeSuffix(" OTC")!=pair.removeSuffix(" OTC")})return fail("PERECHE AMBIGUĂ")
-    val clock=one(Regex("(\\d{2}):(\\d{2}):(\\d{2}) UTC([+-]\\d{1,2})"),{it.x<w*.45 && it.y in (h*.16).toInt()..(h*.23).toInt()})?.second ?: return fail("CEAS NECITIT")
-    val hh=clock.groupValues[1].toInt();val mm=clock.groupValues[2].toInt();val ss=clock.groupValues[3].toInt()
-    val offset=clock.groupValues[4].toIntOrNull() ?: return fail("FUS ORAR NECITIT")
+    val clocks=clockParts(labels,w,h)
+    val clock=clocks.singleOrNull() ?: return fail(if(clocks.isEmpty())"CEAS NECITIT" else "CEAS AMBIGUU")
+    val (hh,mm,ss,offset)=clock
     if(hh>23 || mm>59 || ss>59 || offset !in -12..14)return fail("CEAS INVALID")
     val seconds=hh*3600+mm*60+ss
     val brokerSecond=if(wallNow==null)dayStart+seconds else clockEpoch(seconds,offset,wallNow) ?: return fail("CEAS DECALAT")
