@@ -72,11 +72,16 @@ class ScalpOverlayService : Service() {
   private var lastQuietAt647=0L
   private val recovery650=com.scalpatlas.app.VisionRecovery650()
   private fun boot651():Int=try{android.provider.Settings.Global.getInt(contentResolver,"boot_count",-1)}catch(_:Throwable){-1}
+  private var lastPersistedPositive652=0L
   private fun restoreRecovery651(now:Long){
     val boot=boot651()
     val saved=orderStore647.getLong("attemptAt651",-1L)
     val sameBoot=boot>=0 && orderStore647.getInt("boot651",-2)==boot
-    recovery650.begin(now,if(sameBoot && saved in 1L..now)saved else null,legacy=saved<0L)
+    val modified=try{java.io.File(applicationInfo.dataDir,"shared_prefs/sa647_demo_order.xml").lastModified()}catch(_:Throwable){0L}
+    val legacyAge=if(saved<0L && orderStore647.getBoolean("attempted",false))
+      com.scalpatlas.app.legacyAttempt652(now,System.currentTimeMillis(),modified) else null
+    val known=if(sameBoot && saved in 1L..now)saved else legacyAge
+    recovery650.begin(now,known,legacy=saved<0L)
   }
   private var recoveryPair650=""
   private var recoveryPkg650=""
@@ -181,7 +186,13 @@ class ScalpOverlayService : Service() {
     latestQuietFrame=if(!positive && quiet)at else 0L
     tradePause.observe(at,positive,quiet)
     if(orderStore647.getBoolean("attempted",false)){
-      if(positive){recovery650.positive(at);resetRecovery650()}
+      if(positive){
+        recovery650.positive(at);resetRecovery650()
+        if(lastPersistedPositive652==0L || at-lastPersistedPositive652>=5_000L){
+          if(orderStore647.edit().putLong("attemptAt651",at).putInt("boot651",boot651()).commit())
+            lastPersistedPositive652=at
+        }
+      }
       else if(!quiet)resetRecovery650()
     }
   }
@@ -400,7 +411,14 @@ class ScalpOverlayService : Service() {
       cycle647?.tick(now)
       val recoverable=cycle647==null || cycle647?.state==com.scalpatlas.app.VisionCycle640.State.UNKNOWN
       if(recoverable && automaticRecovery650(now))return 500L
-      say(if(recoverable) "RECUPERARE AUTO • VERIFIC GRAFICUL" else "AUTO DEMO • ORDIN ÎN VERIFICARE");return 500L
+      if(recoverable){
+        val quiet=(recovery650.remainingQuiet(now)+999L)/1000L
+        val protection=(recovery650.remainingProtection(now)+999L)/1000L
+        say(if(quiet>0L) "GRAFIC LIBER • VERIFIC "+quiet+" S"
+          else if(protection>0L) "ORDIN INCERT • PROTECȚIE "+protection+" S"
+          else "RECUPERARE • VERIFIC FINAL")
+      }else say("AUTO DEMO • ORDIN ÎN VERIFICARE")
+      return 500L
     }
     val protection=tradePause.remaining(now)
     if(protection!=null){
