@@ -11,6 +11,14 @@ internal class VisionCycle640(private val pair:String,private val before:Long,pr
   private var firstClose:Long?=null
   private var closeBalance:Long?=null
   private var last=-1L
+  // Clock expiry is fail-closed even when no readable broker frames arrive.
+  fun tick(now:Long):State{
+    if(state==State.CLOSED || state==State.UNKNOWN)return state
+    val openAt=opened
+    if((openAt==null && now-sent>45_000L) ||
+      (openAt!=null && now-openAt>345_000L))state=State.UNKNOWN
+    return state
+  }
   fun sample(s:Sample):State{
     if(state==State.CLOSED || state==State.UNKNOWN)return state
     if(s.at<=last || s.at<sent)return state
@@ -27,12 +35,13 @@ internal class VisionCycle640(private val pair:String,private val before:Long,pr
     }
     if(s.count==1){
       firstClose=null;closeBalance=null
-      if(s.balance!=before-109L || s.at-sent>345000)state=State.UNKNOWN
+      state=State.ACTIVE
+      if(s.balance!=before-109L || s.at-opened!!>345_000L)state=State.UNKNOWN
       return state
     }
     // A briefly unreadable open badge must not be treated as a closed order.
-    if(s.at-sent<300000){firstClose=null;closeBalance=null;return state}
-    if(s.at-sent>345000 || s.balance !in setOf(before-109L,before,before+100L)){
+    if(s.at-opened!!<300_000L){firstClose=null;closeBalance=null;state=State.ACTIVE;return state}
+    if(s.at-opened!!>345_000L || s.balance !in setOf(before-109L,before,before+100L)){
       state=State.UNKNOWN;return state
     }
     val previous=firstClose
