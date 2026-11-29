@@ -1,7 +1,7 @@
-name: Android Vision M5 calibration build
+name: Android Vision M5 live virtual observer
 on:
   push:
-    branches: [test/vision-m5-android-calibration]
+    branches: [test/vision-m5-live-read]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,12 +24,12 @@ jobs:
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
       - name: Test observer and virtual ledger
         run: |
-          kotlinc .github/vision-observer/VisionObserverM5.kt .github/vision-observer/VisionEvaluationM5.kt .github/vision-observer/VisionLiveBridgeM5.kt .github/vision-observer/VisionLiveBridgeM5Test.kt .github/vision-observer/VisionObserverM5Test.kt -include-runtime -d /tmp/vision-tests.jar
+          kotlinc .github/vision-observer/VisionObserverM5.kt .github/vision-observer/VisionEvaluationM5.kt .github/vision-observer/VisionLiveBridgeM5.kt .github/vision-observer/VisionLiveBridgeM5Test.kt .github/vision-observer/VisionObserverM5Test.kt .github/vision-observer/VisionDemoExecutionM5.kt .github/vision-observer/VisionCalibrationM5.kt .github/vision-observer/VisionChartProofM5.kt -include-runtime -d /tmp/vision-tests.jar
           java -jar /tmp/vision-tests.jar
       - name: Prepare isolated application
         run: |
           mkdir -p .github/vision-android/app/src/main/java/com/scalpatlas/app
-          cp .github/vision-observer/VisionObserverM5.kt .github/vision-observer/VisionCalibrationM5.kt .github/vision-android/app/src/main/java/com/scalpatlas/app/
+          cp .github/vision-observer/VisionObserverM5.kt .github/vision-observer/VisionCalibrationM5.kt .github/vision-observer/VisionChartProofM5.kt .github/vision-observer/VisionLiveBridgeM5.kt .github/vision-observer/VisionEvaluationM5.kt .github/vision-observer/VisionDemoExecutionM5.kt .github/vision-android/app/src/main/java/com/scalpatlas/app/
           if grep -R -E 'dispatchGesture|AccessibilityService|performAction|ACTION_SET_TEXT' .github/vision-android/app/src; then exit 1; fi
       - name: Assemble signed debug calibration APK
         working-directory: .github/vision-android
@@ -40,9 +40,9 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.scalpatlas.visionm5'"
-          cp "$APK" ScalpAtlas-Vision-M5-calibrare-G24.apk
+          cp "$APK" ScalpAtlas-Vision-M5-observator-G24.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-Vision-M5-calibrare-G24
-          path: ScalpAtlas-Vision-M5-calibrare-G24.apk
+          name: ScalpAtlas-Vision-M5-observator-G24
+          path: ScalpAtlas-Vision-M5-observator-G24.apk
           if-no-files-found: error

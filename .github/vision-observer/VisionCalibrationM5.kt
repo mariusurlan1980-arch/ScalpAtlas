@@ -6,7 +6,7 @@ internal object VisionCalibrationM5 {
     val previous:VisionObserverM5.Candle,val current:VisionObserverM5.Candle)
   fun scan(w:Int,h:Int,pixel:(Int,Int)->Int):Candidate? {
     if(w<200 || h<400)return null
-    val y0=(h*.21).toInt();val y1=(h*.72).toInt()
+    val y0=(h*.20).toInt();val y1=(h*.70).toInt()
     val left=(w*.08).toInt();val right=(w*.83).toInt()
     data class Band(val start:Int,val end:Int,val color:VisionObserverM5.Color)
     val groups=mutableListOf<Band>()
@@ -25,13 +25,13 @@ internal object VisionCalibrationM5 {
       }
     }
     if(color!=null)groups.add(Band(start,right,color))
-    val g=groups.takeLast(2)
+    val g=groups.filter{it.end-it.start+1 in 5..(w*.045).toInt()}.takeLast(2)
     if(g.size!=2)return null
     val a=g[0];val b=g[1]
     val aw=a.end-a.start+1;val bw=b.end-b.start+1
     if(aw !in 5..(w*.045).toInt() || bw !in 5..(w*.045).toInt() ||
       kotlin.math.abs(aw-bw)>2)return null
-    val ax=(a.start+a.end)/2;val bx=(b.start+b.end)/2;val half=minOf(aw,bw)/2
+    val ax=(a.start+a.end)/2;val bx=(b.start+b.end)/2;val half=(minOf(aw,bw)-1)/2
     if(bx-ax<=2*half || bx-ax>6*half)return null
     val previous=VisionObserverM5.read(w,h,ax,half,y0,y1,pixel) ?: return null
     val current=VisionObserverM5.read(w,h,bx,half,y0,y1,pixel) ?: return null

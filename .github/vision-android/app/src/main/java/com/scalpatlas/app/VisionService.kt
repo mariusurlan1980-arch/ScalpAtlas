@@ -29,6 +29,7 @@ class VisionService:Service(){
   @Volatile private var stopped=false
   private var busy=false
   private var last=0L
+  private var bridge=VisionLiveBridgeM5()
   override fun onBind(intent:Intent?)=null
   override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
     if(projection!=null)return START_NOT_STICKY
@@ -85,7 +86,8 @@ class VisionService:Service(){
                 val demo=header.contains("QTDEMO") && !compact.contains("QTREAL")
                 val m5=lines.any{it.text.trim().equals("M5",true) && (it.boundingBox?.centerY() ?: 0) in (h*.19).toInt()..(h*.74).toInt()}
                 val payout=lines.count{it.text.contains("92%") && (it.boundingBox?.centerY() ?: 0)>h*.76}>=2
-                val covered=compact.contains("CALCULATOR") || compact.contains("TRANZACȚIIFINALIZATE")
+                val covered=compact.contains("CALCULATOR") || compact.contains("TRANZACȚIIFINALIZATE") || compact.contains("TRADEACTIV")
+                if(!demo || !m5 || !payout || covered)bridge=VisionLiveBridgeM5()
                 val text=when{
                   !demo -> "AȘTEPT QT DEMO"
                   !m5 || !payout || covered -> "VERIFIC M5 / 92% / GRAFIC"
@@ -95,7 +97,18 @@ class VisionService:Service(){
                     else {
                       fun color(k:VisionObserverM5.Candle)=if(k.color==VisionObserverM5.Color.GREEN)"VERDE" else "ROȘU"
                       val p1=c.previous;val p2=c.current
-                      "CANDIDATE: "+color(p1)+" / "+color(p2)+"\nCorp: "+p1.body+" / "+p2.body+" px\nFitil 2: "+(p2.top-p2.high)+" / "+(p2.low-p2.bottom)+" px\nFĂRĂ SEMNAL VALIDAT"
+                      val labels=lines.mapNotNull{l->l.boundingBox?.let{VisionChartProofM5.Label(l.text,it.centerX(),it.centerY())}}
+                      val dayStart=System.currentTimeMillis()/86400000L*86400L
+                      val proof=VisionChartProofM5.read(labels,bitmap.width,h,c,dayStart)
+                      if(proof==null){
+                        "CANDIDATE: "+color(p1)+" / "+color(p2)+"\nCorp: "+p1.body+" / "+p2.body+" px\nANCORĂ / PREȚ NECONFIRMAT"
+                      }else{
+                        val status=bridge.onFrame(VisionLiveBridgeM5.Chart(proof.pair,proof.brokerSecond,now,
+                          true,false,true,92,true,proof.scaleKey,c.previousX,c.currentX,c.halfWidth,
+                          (h*.20).toInt(),(h*.70).toInt(),true,proof.ticks,proof.decimals),bitmap.width,h,bitmap::getPixel)
+                        val stats=status.stats
+                        status.message+"\n"+color(p1)+" / "+color(p2)+"\nW "+stats.wins+" L "+stats.losses+" D "+stats.draws+" ? "+stats.unknown+"\nVIRTUAL · FĂRĂ APĂSARE"
+                      }
                     }
                   }
                 }
