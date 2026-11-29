@@ -17,7 +17,7 @@ internal class VisionCycle640(private val pair:String,private val before:Long,pr
     last=s.at
     if(s.pair!=pair || s.count !in 0..1){state=State.UNKNOWN;return state}
     if(opened==null){
-      if(s.at-sent>15000){state=State.UNKNOWN;return state}
+      if(s.at-sent>45000){state=State.UNKNOWN;return state}
       if(s.count==1 && s.balance==before-109L){
         val first=firstOpen
         if(first==null)firstOpen=s.at
@@ -30,7 +30,8 @@ internal class VisionCycle640(private val pair:String,private val before:Long,pr
       if(s.balance!=before-109L || s.at-sent>345000)state=State.UNKNOWN
       return state
     }
-    if(s.at-sent<300000){state=State.UNKNOWN;return state}
+    // A briefly unreadable open badge must not be treated as a closed order.
+    if(s.at-sent<300000){firstClose=null;closeBalance=null;return state}
     if(s.at-sent>345000 || s.balance !in setOf(before-109L,before,before+100L)){
       state=State.UNKNOWN;return state
     }
