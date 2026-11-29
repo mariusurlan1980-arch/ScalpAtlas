@@ -252,14 +252,17 @@ internal class LivePageObserver637(
     if(clearChart && demoFrame && !covered && snap.payout==92 && displayedStake==109L){
       val w=bitmap.width;val h=bitmap.height
       val c=com.scalpatlas.app.VisionCalibrationM5.scan(w,h,bitmap::getPixel)
+      var proofFailure="PERECHE DIFERITĂ"
       val proof=c?.let{candidate->
-        val ls=lineLabels.map{l->com.scalpatlas.app.VisionChartProofM5.Label(l.text,((l.left+l.right)*w/2).toInt(),((l.top+l.bottom)*h/2).toInt())}
-        com.scalpatlas.app.VisionChartProofM5.read(ls,w,h,candidate,System.currentTimeMillis()/86400000L*86400L)
+        fun convert(items:List<LiveMartingalePreview637.VisualLabel>)=items.map{l->com.scalpatlas.app.VisionChartProofM5.Label(l.text,((l.left+l.right)*w/2).toInt(),((l.top+l.bottom)*h/2).toInt())}
+        val ls=com.scalpatlas.app.VisionChartProofM5.merge(convert(lineLabels),convert(labels),w,h)
+        val wallNow=System.currentTimeMillis()/1000L
+        com.scalpatlas.app.VisionChartProofM5.read(ls,w,h,candidate,wallNow/86400L*86400L,wallNow){proofFailure=it}
       }
       if(c!=null && proof!=null && proof.pair==pair){
         val status=bridge.onFrame(com.scalpatlas.app.VisionLiveBridgeM5.Chart(pair,proof.brokerSecond,captured,true,false,true,92,true,proof.scaleKey,c.previousX,c.currentX,c.halfWidth,(h*.20).toInt(),(h*.70).toInt(),true,proof.ticks,proof.decimals),w,h,bitmap::getPixel,trackVirtual=false)
         signal=status.confirmed;diagnostic=status.message
-      }else {bridge.invalidate();diagnostic=if(c==null)"ȘOC • CORP/FITIL NECITIT" else "ȘOC • CEAS/PREȚ NECITIT"}
+      }else {bridge.invalidate();diagnostic=if(c==null)"ȘOC • CORP/FITIL NECITIT" else "ȘOC • "+proofFailure}
     }else {
       bridge.invalidate()
       diagnostic=when {
