@@ -16,9 +16,9 @@ class MainActivity:Activity(){
     val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(32,48,32,32);setBackgroundColor(Color.rgb(17,24,39))}
     fun line(s:String,size:Float){root.addView(TextView(this).apply{text=s;textSize=size;setTextColor(Color.WHITE);setPadding(0,12,0,12)})}
     root.addView(ImageView(this).apply{setImageResource(R.drawable.sa_icon);layoutParams=LinearLayout.LayoutParams(140,140)})
-    line("SCALP ATLAS · 649",25f)
+    line("SCALP ATLAS · 650",25f)
     line("ROTAȚIE 30 s • QT Demo • 92%",19f)
-    line("Rotație + ȘOC M5. Miză fixă 1,09 USD. Pentru ordin incert: verifică lipsa pozițiilor, apoi ține apăsat ochiul când apare indicația.",15f)
+    line("Rotație + ȘOC M5. Miză fixă 1,09 USD. Recuperare automată după confirmarea graficului liber.",15f)
     line(TouchTestService.accessDiagnostic(this),14f)
     root.addView(CheckBox(this).apply{text="ACTIVEAZĂ AUTO DEMO";setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->auto647=checked}})
     root.addView(Button(this).apply{text="ACCESIBILITATE SA";setOnClickListener{startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}})
