@@ -70,5 +70,6 @@ fun main(){
   check(ledger.expire(1232001)?.outcome==VisionEvaluationM5.Outcome.UNKNOWN)
   check(ledger.stats()==VisionEvaluationM5.Stats(4,1,1,1,1,0))
   testVisionBridge()
+  testChartProof()
   println("PASS pixel recognition, wick geometry, observed excursion, two confirmations, demo and scale guards")
 }

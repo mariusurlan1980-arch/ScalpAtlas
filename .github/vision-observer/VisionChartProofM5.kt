@@ -8,6 +8,9 @@ internal object VisionChartProofM5 {
   fun read(labels:List<Label>,w:Int,h:Int,c:VisionCalibrationM5.Candidate,dayStart:Long):Proof? {
     fun one(re:Regex,region:(Label)->Boolean)=labels.filter(region).mapNotNull{l->
       re.matchEntire(l.text.trim())?.let{l to it}}.singleOrNull()
+    // A monetary badge in the plot is an open/closing order, not a candle.
+    if(labels.any{it.y in (h*.20).toInt()..(h*.70).toInt() &&
+      Regex("""(?:[$]\s*\d|\d\s*USD)""",RegexOption.IGNORE_CASE).containsMatchIn(it.text)})return null
     val pair=one(Regex("([A-Z]{3}/[A-Z]{3})(?: OTC)?"),{it.y in (h*.12).toInt()..(h*.20).toInt()})?.first?.text?.trim() ?: return null
     val clock=one(Regex("(\\d{2}):(\\d{2}):(\\d{2}) UTC[+-]\\d{1,2}"),{it.x<w*.45 && it.y in (h*.16).toInt()..(h*.23).toInt()})?.second ?: return null
     val hh=clock.groupValues[1].toInt();val mm=clock.groupValues[2].toInt();val ss=clock.groupValues[3].toInt()

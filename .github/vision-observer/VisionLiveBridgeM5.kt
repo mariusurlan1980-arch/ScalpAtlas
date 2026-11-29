@@ -21,6 +21,7 @@ internal class VisionLiveBridgeM5 {
   private var lastPair=""
   private var lastAcceptedCapture=-1L
   fun records()=evaluation.records()
+  fun invalidate(){detector.reset()}
   private fun status(message:String,confirmed:VisionDemoExecutionM5.Signal?=null)=Status(message,evaluation.stats(),evaluation.active(),confirmed)
   fun onFrame(c:Chart,width:Int,height:Int,pixel:(Int,Int)->Int):Status {
     if(c.captured<=lastCapture)return status("CADRU DUPLICAT / VECHI")

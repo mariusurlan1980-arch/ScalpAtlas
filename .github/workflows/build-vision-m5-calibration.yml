@@ -24,7 +24,7 @@ jobs:
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
       - name: Test observer and virtual ledger
         run: |
-          kotlinc .github/vision-observer/VisionObserverM5.kt .github/vision-observer/VisionEvaluationM5.kt .github/vision-observer/VisionLiveBridgeM5.kt .github/vision-observer/VisionLiveBridgeM5Test.kt .github/vision-observer/VisionObserverM5Test.kt .github/vision-observer/VisionDemoExecutionM5.kt .github/vision-observer/VisionCalibrationM5.kt .github/vision-observer/VisionChartProofM5.kt -include-runtime -d /tmp/vision-tests.jar
+          kotlinc .github/vision-observer/VisionObserverM5.kt .github/vision-observer/VisionEvaluationM5.kt .github/vision-observer/VisionLiveBridgeM5.kt .github/vision-observer/VisionLiveBridgeM5Test.kt .github/vision-observer/VisionObserverM5Test.kt .github/vision-observer/VisionDemoExecutionM5.kt .github/vision-observer/VisionCalibrationM5.kt .github/vision-observer/VisionChartProofM5.kt .github/vision-observer/VisionChartProofM5Test.kt -include-runtime -d /tmp/vision-tests.jar
           java -jar /tmp/vision-tests.jar
       - name: Prepare isolated application
         run: |
