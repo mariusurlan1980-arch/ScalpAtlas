@@ -50,3 +50,31 @@ internal class VisionCycle640(private val pair:String,private val before:Long,pr
     return state
   }
 }
+
+/** Recovery of an uncertain DEMO attempt, not an order outcome.
+ * Never unlock on elapsed time or missing position labels alone. */
+internal class VisionRecovery650 {
+  private var notBefore=Long.MAX_VALUE
+  private var first=-1L
+  private var last=-1L
+  private var key=""
+  fun begin(at:Long){
+    notBefore=at+360_000L
+    invalidate()
+  }
+  fun invalidate(){first=-1L;last=-1L;key=""}
+  fun positive(at:Long){
+    notBefore=maxOf(notBefore,at+360_000L)
+    invalidate()
+  }
+  fun observe(at:Long, identity:String, clear:Boolean){
+    if(!clear || identity.isBlank()){invalidate();return}
+    if(identity!=key || at-last !in 1L..3_500L){
+      first=at;key=identity
+    }
+    last=at
+  }
+  fun ready(now:Long):Boolean =
+    now>=notBefore && first>=0L && last-first>=15_000L &&
+      now-last in 0L..2_000L
+}
