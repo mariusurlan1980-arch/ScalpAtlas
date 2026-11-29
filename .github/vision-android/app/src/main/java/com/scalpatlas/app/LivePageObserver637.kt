@@ -25,9 +25,11 @@ internal class LivePageObserver637(
   private val brokerTiming:(Long,Long?)->Unit,
   private val stakeReadback:(String,String,Long?,Long?,Long,Boolean,Long?,Long?,Boolean)->Unit,
   private val applyStake:(String,String,Long,Long,Long)->String,
-  private val shock:(ShockFrame647)->String?
+  private val shock:(ShockFrame647)->String?,
+  private val orderPending:()->Boolean
 ) {
   private val bridge=com.scalpatlas.app.VisionLiveBridgeM5(visibleWick=true)
+  private val mainExecutor=java.util.concurrent.Executor{ task -> main.post(task) }
   data class ShockFrame647(val pair:String,val pkg:String,val at:Long,val count:Int?,val balance:Long?,val stake:Long?,val clear:Boolean,val signal:com.scalpatlas.app.VisionDemoExecutionM5.Signal?,val recoveryClear:Boolean=false,val recoveryExplicitZero:Boolean=false,val recoveryOpticalFooter:Boolean=false)
   private val worker=HandlerThread("ScalpLiveRead637")
   private var reader:ImageReader?=null
@@ -117,7 +119,7 @@ internal class LivePageObserver637(
       }
       try{
         recognizer.process(InputImage.fromBitmap(bitmap,0))
-          .addOnSuccessListener{ result ->
+          .addOnSuccessListener(mainExecutor){ result ->
             if(!closed) {
               fun label(text:String,rect:android.graphics.Rect?)=rect?.let {
                 LiveMartingalePreview637.VisualLabel(text,
@@ -130,7 +132,7 @@ internal class LivePageObserver637(
               inspect(result.textBlocks.map{it.text},labels,lineLabels,captured,visualBadge,bitmap)
             }
           }
-          .addOnCompleteListener{
+          .addOnCompleteListener(mainExecutor){
             bitmap.recycle(); handler.post{busy=false}
           }
       }catch(_:Throwable){bitmap.recycle();busy=false}
@@ -212,6 +214,41 @@ internal class LivePageObserver637(
     var signal:com.scalpatlas.app.VisionDemoExecutionM5.Signal?=null
     var diagnostic="ȘOC • AȘTEPT GRAFIC"
     val covered=LiveMartingalePreview637.calculatorCaptionVisible(labels+lineLabels)
+    val count=if((snap.openCount ?: 0)>0)snap.openCount else if(badge!=null)badge else if(clearChart && !covered)0 else null
+    // Recovery requires an independently readable visual account, balance,
+    // amount and position area; absence of one accessibility label is insufficient.
+    // On the broker's ordinary chart, the zero-count label may be absent.
+    // Require readable visual chart identity and footer plus non-conflicting
+    // monetary evidence; retain stricter evidence for timestamp-less fast recovery.
+    val recoveryClear=demoFrame && chartText && clearChart && !covered &&
+      snap.payout==92 && bal!=null && displayedStake==109L &&
+      (visualBalance!=null || visualStake==109L) &&
+      (snap.openCount==0 || visualQuiet) && (hint.tabSeen || snap.tradesFooterSeen) &&
+      hint.positive==null && zoneCount==null
+    val explicitZero=recoveryClear && snap.openCount==0 &&
+      visualBalance!=null && visualStake==109L && hint.tabSeen
+    val recoveryDetail=when {
+      positive || marker!=null || hint.positive!=null || zoneCount!=null -> "POZIȚIE / MARCAJ DETECTAT"
+      !chartText || !demoFrame -> "QT DEMO / PERECHE NECITITĂ"
+      covered -> "CALCULATOR DESCHIS"
+      snap.payout!=92 -> "PAYOUT DIFERIT"
+      bal==null -> "SOLD NECONFIRMAT"
+      displayedStake!=109L -> "MIZĂ NECONFIRMATĂ"
+      visualBalance==null && visualStake!=109L -> "CITIRE OPTICĂ NECONFIRMATĂ"
+      !hint.tabSeen && !snap.tradesFooterSeen -> "ZONĂ POZIȚII NECITITĂ"
+      recoveryClear -> "GRAFIC LIBER • DOVEZI STABILE?"
+      else -> "GRAFIC NECONFIRMAT"
+    }
+
+    // Reconcile existing orders before expensive candle scanning. Never
+    // consume a new SHOC signal while the previous order is unresolved.
+    if(orderPending()){
+      bridge.invalidate()
+      val action=shock(ShockFrame647(pair,snap.pkg,captured,count,bal,displayedStake,clearChart && !covered,null,recoveryClear,explicitZero,recoveryClear && hint.tabSeen))
+      render(if(action=="ORDIN VECHI • RECUPERARE AUTOMATĂ" || action=="ORDIN INCERT • VERIFIC GRAFICUL") recoveryDetail
+        else action ?: "ORDIN • VERIFICARE ÎN CURS")
+      return
+    }
     if(clearChart && demoFrame && !covered && snap.payout==92 && displayedStake==109L){
       val w=bitmap.width;val h=bitmap.height
       val c=com.scalpatlas.app.VisionCalibrationM5.scan(w,h,bitmap::getPixel)
@@ -233,34 +270,11 @@ internal class LivePageObserver637(
         else -> "ȘOC • GRAFIC OCUPAT"
       }
     }
-    val count=if((snap.openCount ?: 0)>0)snap.openCount else if(badge!=null)badge else if(clearChart && !covered)0 else null
-    // Recovery requires an independently readable visual account, balance,
-    // amount and position area; absence of one accessibility label is insufficient.
-    // On the broker's ordinary chart, the zero-count label may be absent.
-    // Require readable visual chart identity and footer plus non-conflicting
-    // monetary evidence; retain stricter evidence for timestamp-less fast recovery.
-    val recoveryClear=demoFrame && chartText && clearChart && !covered &&
-      snap.payout==92 && bal!=null && displayedStake==109L &&
-      (visualBalance!=null || visualStake==109L) &&
-      (snap.openCount==0 || visualQuiet) && (hint.tabSeen || snap.tradesFooterSeen) &&
-      hint.positive==null && zoneCount==null
-    val explicitZero=recoveryClear && snap.openCount==0 &&
-      visualBalance!=null && visualStake==109L && hint.tabSeen
     val action=shock(ShockFrame647(pair,snap.pkg,captured,count,bal,displayedStake,clearChart && !covered,signal,recoveryClear,explicitZero,recoveryClear && hint.tabSeen))
-    val recoveryDetail=when {
-      positive || marker!=null || hint.positive!=null || zoneCount!=null -> "POZIȚIE / MARCAJ DETECTAT"
-      !chartText || !demoFrame -> "QT DEMO / PERECHE NECITITĂ"
-      covered -> "CALCULATOR DESCHIS"
-      snap.payout!=92 -> "PAYOUT DIFERIT"
-      bal==null -> "SOLD NECONFIRMAT"
-      displayedStake!=109L -> "MIZĂ NECONFIRMATĂ"
-      visualBalance==null && visualStake!=109L -> "CITIRE OPTICĂ NECONFIRMATĂ"
-      !hint.tabSeen && !snap.tradesFooterSeen -> "ZONĂ POZIȚII NECITITĂ"
-      recoveryClear -> "GRAFIC LIBER • DOVEZI STABILE?"
-      else -> "GRAFIC NECONFIRMAT"
-    }
-    render(if(action=="ORDIN VECHI • RECUPERARE AUTOMATĂ" || action=="ORDIN INCERT • VERIFIC GRAFICUL") recoveryDetail
-      else action ?: if(positive)"LIVE • TRADE ACTIV" else diagnostic)
+    // Once a signal is emitted, the next candidate must reconfirm twice.
+    // The service also remembers every dispatched candle to prevent repeats.
+    if(signal!=null)bridge.invalidate()
+    render(action ?: if(positive)"LIVE • TRADE ACTIV" else diagnostic)
   }
 
   fun close(){
