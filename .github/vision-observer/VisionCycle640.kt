@@ -57,24 +57,34 @@ internal class VisionRecovery650 {
   private var notBefore=Long.MAX_VALUE
   private var first=-1L
   private var last=-1L
+  private var strongFirst=-1L
   private var key=""
-  fun begin(at:Long){
-    notBefore=at+360_000L
+  private var legacyFast=false
+  // Same-boot monotonic timestamps preserve the original safety window across updates.
+  // Unknown legacy age is eligible for fast recovery only with explicit zero positions.
+  fun begin(at:Long, previousAttempt:Long?=null, legacy:Boolean=false){
+    notBefore=(previousAttempt?.takeIf{it in 1L..at} ?: at)+360_000L
+    legacyFast=legacy
     invalidate()
   }
-  fun invalidate(){first=-1L;last=-1L;key=""}
+  fun invalidate(){first=-1L;last=-1L;strongFirst=-1L;key=""}
   fun positive(at:Long){
     notBefore=maxOf(notBefore,at+360_000L)
+    legacyFast=false
     invalidate()
   }
-  fun observe(at:Long, identity:String, clear:Boolean){
+  fun observe(at:Long, identity:String, clear:Boolean, explicitZero:Boolean=false){
     if(!clear || identity.isBlank()){invalidate();return}
     if(identity!=key || at-last !in 1L..3_500L){
-      first=at;key=identity
+      first=at;key=identity;strongFirst=-1L
     }
+    if(!explicitZero)strongFirst=-1L
+    else if(strongFirst<0L)strongFirst=at
     last=at
   }
-  fun ready(now:Long):Boolean =
-    now>=notBefore && first>=0L && last-first>=15_000L &&
-      now-last in 0L..2_000L
+  fun ready(now:Long, explicitZeroNow:Boolean=false):Boolean {
+    val fresh=first>=0L && last-first>=15_000L && now-last in 0L..2_000L
+    val legacyProof=legacyFast && explicitZeroNow && strongFirst>=0L && last-strongFirst>=15_000L
+    return fresh && (now>=notBefore || legacyProof)
+  }
 }
