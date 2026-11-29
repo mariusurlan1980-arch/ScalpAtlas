@@ -17,12 +17,13 @@ class MainActivity:Activity(){
       orientation=LinearLayout.VERTICAL;setPadding(32,48,32,32);setBackgroundColor(Color.rgb(17,24,39))
     }
     fun line(s:String,size:Float){root.addView(TextView(this).apply{text=s;textSize=size;setTextColor(Color.WHITE);setPadding(0,12,0,12)})}
-    line("SCALP ATLAS VISION M5",25f)
+    root.addView(ImageView(this).apply{setImageResource(R.drawable.sa_icon);layoutParams=LinearLayout.LayoutParams(140,140);contentDescription="Sigla SA"})
+    line("SCALP ATLAS · 638",25f)
     line("Calibrare vizuală • numai QT Demo",17f)
     line("Pilot experimental: o singură apăsare automată în QT Demo, numai la semnal confirmat. Nu schimbă miza și nu rotește perechile.",15f)
     val auto=CheckBox(this).apply{text="ACTIVEAZĂ O PROBĂ AUTO DEMO";setTextColor(Color.WHITE)}
     root.addView(auto)
-    root.addView(Button(this).apply{text="ACCESIBILITATE VISION";setOnClickListener{startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}})
+    root.addView(Button(this).apply{text="ACCESIBILITATE SA";setOnClickListener{startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}})
     auto.setOnCheckedChangeListener{_,checked->autoRequested=checked}
     root.addView(Button(this).apply{text="PORNEȘTE OBSERVAREA";setOnClickListener{
       if(!Settings.canDrawOverlays(this@MainActivity)){

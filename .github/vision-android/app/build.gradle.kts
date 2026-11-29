@@ -6,11 +6,11 @@ android {
     namespace = "com.scalpatlas.app"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.scalpatlas.visionm5"
+        applicationId = "com.scalpatlas.livealerts"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2-demo-pilot"
+        versionCode = 638
+        versionName = "638-SA-demo-pilot"
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }

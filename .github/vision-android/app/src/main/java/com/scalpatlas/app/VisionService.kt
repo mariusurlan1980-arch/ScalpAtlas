@@ -37,9 +37,9 @@ class VisionService:Service(){
     if(projection!=null)return START_NOT_STICKY
     auto=intent?.getBooleanExtra("auto",false)==true
     val nm=getSystemService(NotificationManager::class.java) ?: run { stopSelf();return START_NOT_STICKY }
-    nm.createNotificationChannel(NotificationChannel("vision","Scalp Atlas Vision",NotificationManager.IMPORTANCE_LOW))
+    nm.createNotificationChannel(NotificationChannel("vision","Scalp Atlas",NotificationManager.IMPORTANCE_LOW))
     val notice=Notification.Builder(this,"vision").setSmallIcon(android.R.drawable.ic_menu_view)
-      .setContentTitle("Scalp Atlas Vision • calibrare").setContentText("Observator fără comenzi").setOngoing(true).build()
+      .setContentTitle("Scalp Atlas • calibrare").setContentText("Observator fără comenzi").setOngoing(true).build()
     if(Build.VERSION.SDK_INT>=29)startForeground(638,notice,ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
     else startForeground(638,notice)
     try{
@@ -115,7 +115,7 @@ class VisionService:Service(){
                         val command=if(auto && !pilotDone && signal!=null){
                           val v=panel;val pos=IntArray(2);v?.getLocationOnScreen(pos)
                           val overlay=Rect(pos[0],pos[1],pos[0]+(v?.width ?: 0),pos[1]+(v?.height ?: 0))
-                          val result=VisionDemoTouch.active?.submit(signal,overlay) ?: "ACCESIBILITATE VISION OPRITĂ"
+                          val result=VisionDemoTouch.active?.submit(signal,overlay) ?: "ACCESIBILITATE SA OPRITĂ"
                           if(!result.startsWith("BLOCAT:") && !result.startsWith("ACCESIBILITATE"))pilotDone=true
                           result
                         }else if(auto && pilotDone)"PROBĂ TERMINATĂ • FĂRĂ REPETARE" else if(auto)"AUTO DEMO • AȘTEPT SEMNAL" else "VIRTUAL · FĂRĂ APĂSARE"
@@ -137,7 +137,7 @@ class VisionService:Service(){
     val root=LinearLayout(this).apply{
       orientation=LinearLayout.VERTICAL;setPadding(12,8,12,8);setBackgroundColor(Color.rgb(28,39,53))
     }
-    root.addView(TextView(this).apply{text="VISION M5 · DEMO PILOT";setTextColor(Color.WHITE);textSize=12f})
+    root.addView(TextView(this).apply{text="SA · M5 DEMO PILOT";setTextColor(Color.WHITE);textSize=12f})
     label=TextView(this).apply{text="AȘTEPT GRAFICUL";setTextColor(Color.WHITE);textSize=12f}
     root.addView(label)
     root.addView(Button(this).apply{text="STOP";textSize=11f;setOnClickListener{stopSelf()}})

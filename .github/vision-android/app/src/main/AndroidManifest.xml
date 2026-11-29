@@ -2,14 +2,14 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
-    <application android:label="Scalp Atlas Vision" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false">
-      <activity android:name=".MainActivity" android:exported="true">
+    <application android:label="SCALP ATLAS" android:icon="@drawable/sa_icon" android:roundIcon="@drawable/sa_icon" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false">
+      <activity android:name="com.scalpatlas.app.MainActivity" android:exported="true">
         <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
       </activity>
-      <service android:name=".VisionDemoTouch" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:label="Scalp Atlas Vision Demo">
+      <service android:name="com.scalpatlas.app.VisionDemoTouch" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:label="Scalp Atlas • Demo">
         <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
         <meta-data android:name="android.accessibilityservice" android:resource="@xml/vision_accessibility"/>
       </service>
-      <service android:name=".VisionService" android:exported="false" android:foregroundServiceType="mediaProjection"/>
+      <service android:name="com.scalpatlas.app.VisionService" android:exported="false" android:foregroundServiceType="mediaProjection"/>
     </application>
 </manifest>

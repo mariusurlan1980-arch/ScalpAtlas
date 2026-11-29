@@ -1,7 +1,7 @@
-name: Android Vision M5 one-shot Demo pilot
+name: SA 638 unified Demo pilot
 on:
   push:
-    branches: [test/vision-m5-auto-demo-pilot]
+    branches: [test/sa-unified-demo-pilot]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -28,7 +28,8 @@ jobs:
           java -jar /tmp/vision-tests.jar
       - name: Prepare isolated application
         run: |
-          mkdir -p .github/vision-android/app/src/main/java/com/scalpatlas/app
+          mkdir -p .github/vision-android/app/src/main/java/com/scalpatlas/app .github/vision-android/app/src/main/res/drawable-nodpi
+          cp scalp-atlas-new/assets/app-icon.png .github/vision-android/app/src/main/res/drawable-nodpi/sa_icon.png
           cp .github/vision-observer/VisionObserverM5.kt .github/vision-observer/VisionCalibrationM5.kt .github/vision-observer/VisionChartProofM5.kt .github/vision-observer/VisionLiveBridgeM5.kt .github/vision-observer/VisionEvaluationM5.kt .github/vision-observer/VisionDemoExecutionM5.kt .github/vision-android/app/src/main/java/com/scalpatlas/app/
           if grep -R -E 'performAction|ACTION_SET_TEXT|performGlobalAction' .github/vision-android/app/src; then exit 1; fi
           test "$(grep -R -c 'dispatchGesture(' .github/vision-android/app/src/main/java | awk -F: '{n+=$NF} END{print n}')" = 1
@@ -40,11 +41,12 @@ jobs:
         run: |
           APK=.github/vision-android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.scalpatlas.visionm5'"
-          cp "$APK" ScalpAtlas-Vision-M5-demo-pilot-G24.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.scalpatlas.livealerts'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "application-label:'SCALP ATLAS'"
+          cp "$APK" ScalpAtlas-SA-638-demo-pilot-G24.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-Vision-M5-demo-pilot-G24
-          path: ScalpAtlas-Vision-M5-demo-pilot-G24.apk
+          name: ScalpAtlas-SA-638-demo-pilot-G24
+          path: ScalpAtlas-SA-638-demo-pilot-G24.apk
           if-no-files-found: error
