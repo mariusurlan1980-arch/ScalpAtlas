@@ -23,7 +23,7 @@ class MainActivity:Activity(){
       if(!Settings.canDrawOverlays(this@MainActivity)){
         startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+packageName)))
       }else{
-        val mgr=getSystemService(MediaProjectionManager::class.java)
+        val mgr=getSystemService(MediaProjectionManager::class.java) ?: return@setOnClickListener
         startActivityForResult(mgr.createScreenCaptureIntent(),41)
       }
     }})

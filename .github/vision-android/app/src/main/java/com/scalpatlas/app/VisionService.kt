@@ -32,7 +32,7 @@ class VisionService:Service(){
   override fun onBind(intent:Intent?)=null
   override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
     if(projection!=null)return START_NOT_STICKY
-    val nm=getSystemService(NotificationManager::class.java)
+    val nm=getSystemService(NotificationManager::class.java) ?: run { stopSelf();return START_NOT_STICKY }
     nm.createNotificationChannel(NotificationChannel("vision","Scalp Atlas Vision",NotificationManager.IMPORTANCE_LOW))
     val notice=Notification.Builder(this,"vision").setSmallIcon(android.R.drawable.ic_menu_view)
       .setContentTitle("Scalp Atlas Vision • calibrare").setContentText("Observator fără comenzi").setOngoing(true).build()
@@ -43,7 +43,8 @@ class VisionService:Service(){
       val data=if(Build.VERSION.SDK_INT>=33)intent?.getParcelableExtra("data",Intent::class.java)
         else intent?.getParcelableExtra<Intent>("data")
       if(data==null){stopSelf();return START_NOT_STICKY}
-      val p=getSystemService(MediaProjectionManager::class.java).getMediaProjection(intent?.getIntExtra("code",0) ?: 0,data)
+      val manager=getSystemService(MediaProjectionManager::class.java) ?: run { stopSelf();return START_NOT_STICKY }
+      val p=manager.getMediaProjection(intent?.getIntExtra("code",0) ?: 0,data) ?: run { stopSelf();return START_NOT_STICKY }
       projection=p
       p.registerCallback(object:MediaProjection.Callback(){override fun onStop(){stopSelf()}},main)
       wm=getSystemService(WindowManager::class.java)
