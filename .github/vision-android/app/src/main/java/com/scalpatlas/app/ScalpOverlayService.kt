@@ -150,7 +150,7 @@ class ScalpOverlayService : Service() {
     }
     val now=SystemClock.elapsedRealtime()
     val pending=orderStore647.getBoolean("attempted",false)
-    if(now-f.at !in 0L..(if(pending)2_500L else 2_000L)){
+    if(!com.scalpatlas.app.FrameGate655.fresh(now,f.at,pending)){
       return if(pending)"RECUPERARE • CADRU ÎNTÂRZIAT" else if(f.signal!=null)"SEMNAL EXPIRAT • RECONFIRM" else null
     }
     if(!TouchTestService.demoFxAccountInForeground() || TouchTestService.realFxAccountVisible()){
