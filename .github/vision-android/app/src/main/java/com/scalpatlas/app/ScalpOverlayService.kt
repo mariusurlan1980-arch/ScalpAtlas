@@ -75,8 +75,9 @@ class ScalpOverlayService : Service() {
   private var recoveryLast649=0L
   private var recoveryKey649=""
   private var recoveryPair649=""
+  private var recoveryBalance649:Long?=null
   private fun resetRecovery649(){
-    recoveryFirst649=0L;recoveryLast649=0L;recoveryKey649="";recoveryPair649=""
+    recoveryFirst649=0L;recoveryLast649=0L;recoveryKey649="";recoveryPair649="";recoveryBalance649=null
   }
   private fun recoveryReady649(now:Long):Boolean =
     recoveryStart649>0L && now-recoveryStart649>=360_000L &&
@@ -92,18 +93,20 @@ class ScalpOverlayService : Service() {
     if(key!=recoveryKey649 || f.at-recoveryLast649 !in 1L..3_500L){
       recoveryFirst649=f.at;recoveryKey649=key
     }
-    recoveryLast649=f.at;recoveryPair649=f.pair
+    recoveryLast649=f.at;recoveryPair649=f.pair;recoveryBalance649=f.balance
   }
   private fun manualRecovery649():Boolean{
     val now=SystemClock.elapsedRealtime()
     val c=cycle647
+    val snap=TouchTestService.readLiveSnapshot637() ?: return false
     if(!auto647 || !orderStore647.getBoolean("attempted",false) ||
       (c!=null && c.state!=com.scalpatlas.app.VisionCycle640.State.UNKNOWN) ||
       !recoveryReady649(now) || !TouchTestService.demoFxAccountInForeground() ||
       TouchTestService.realFxAccountVisible() || TouchTestService.fxListVisible(false) ||
       TouchTestService.readVisibleFxPair(false)!=recoveryPair649 ||
       TouchTestService.positiveOpenBadge637()!=null ||
-      (TouchTestService.readLiveSnapshot637()?.openCount ?: 0)>0)return false
+      (snap.openCount ?: 0)>0 || (snap.balance!=null && snap.balance!=recoveryBalance649) ||
+      (snap.stake!=null && snap.stake!=109L) || snap.payout!=92)return false
     if(!orderStore647.edit().putBoolean("attempted",false).commit())return false
     cycle647=null;orderPair647="";orderPkg647="";lastQuietAt647=0L
     resetRecovery649();tradePause.settle()
@@ -115,7 +118,9 @@ class ScalpOverlayService : Service() {
     if(stopped || Looper.myLooper()!=handler.looper)return null
     if(!auto647)return "AUTO DEMO • DEZACTIVAT"
     val now=SystemClock.elapsedRealtime()
-    if(now-f.at !in 0L..2000L || !TouchTestService.demoFxAccountInForeground() || TouchTestService.realFxAccountVisible())return null
+    if(now-f.at !in 0L..2000L || !TouchTestService.demoFxAccountInForeground() || TouchTestService.realFxAccountVisible()){
+      resetRecovery649();return null
+    }
     if(orderStore647.getBoolean("attempted",false)){
       observeRecovery649(f)
       val c=cycle647 ?: return if(recoveryReady649(now))"VERIFICĂ POZIȚIILE • ȚINE APĂSAT OCHIUL" else "ORDIN VECHI • VERIFIC GRAFICUL"
@@ -370,13 +375,13 @@ class ScalpOverlayService : Service() {
 
   private fun rotate(): Long {
     if (!TouchTestService.ready()) {
-      cleanAccountReads=0; say("AȘTEPT ACCESIBILITATE"); return 2_000L
+      resetRecovery649();cleanAccountReads=0; say("AȘTEPT ACCESIBILITATE"); return 2_000L
     }
     // No permanent account stop: retry read-only until clean QT Demo returns.
     // Never navigate an ambiguous account or a REAL account.
     if (!TouchTestService.demoFxAccountInForeground() ||
         TouchTestService.realFxAccountInForeground() || TouchTestService.realFxAccountVisible()) {
-      cleanAccountReads=0; say("AȘTEPT QT DEMO"); return 2_000L
+      resetRecovery649();cleanAccountReads=0; say("AȘTEPT QT DEMO"); return 2_000L
     }
     if (cleanAccountReads < 2) {
       cleanAccountReads++; say("VERIFIC QT DEMO"); return 1_000L
@@ -387,8 +392,13 @@ class ScalpOverlayService : Service() {
     if(TouchTestService.positiveOpenBadge637()!=null || (openSnapshot?.openCount ?: 0)>0)
       observeTrade(now,true)
     if(orderStore647.getBoolean("attempted",false)){
+      cycle647?.tick(now)
       val recoverable=cycle647==null || cycle647?.state==com.scalpatlas.app.VisionCycle640.State.UNKNOWN
-      say(if(recoverable && recoveryReady649(now))"DOAR FĂRĂ TRADE ACTIV • ȚINE OCHIUL" else "AUTO DEMO • ORDIN ÎN VERIFICARE");return 500L
+      say(when {
+        recoverable && recoveryReady649(now) -> "DOAR FĂRĂ TRADE ACTIV • ȚINE OCHIUL"
+        recoverable -> "ORDIN INCERT • AȘTEPT GRAFIC LIBER"
+        else -> "AUTO DEMO • ORDIN ÎN VERIFICARE"
+      });return 500L
     }
     val protection=tradePause.remaining(now)
     if(protection!=null){
