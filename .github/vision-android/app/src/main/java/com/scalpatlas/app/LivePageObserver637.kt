@@ -28,7 +28,7 @@ internal class LivePageObserver637(
   private val shock:(ShockFrame647)->String?
 ) {
   private val bridge=com.scalpatlas.app.VisionLiveBridgeM5(visibleWick=true)
-  data class ShockFrame647(val pair:String,val pkg:String,val at:Long,val count:Int?,val balance:Long?,val stake:Long?,val clear:Boolean,val signal:com.scalpatlas.app.VisionDemoExecutionM5.Signal?)
+  data class ShockFrame647(val pair:String,val pkg:String,val at:Long,val count:Int?,val balance:Long?,val stake:Long?,val clear:Boolean,val signal:com.scalpatlas.app.VisionDemoExecutionM5.Signal?,val recoveryClear:Boolean=false)
   private val worker=HandlerThread("ScalpLiveRead637")
   private var reader:ImageReader?=null
   private var display:VirtualDisplay?=null
@@ -234,7 +234,13 @@ internal class LivePageObserver637(
       }
     }
     val count=if((snap.openCount ?: 0)>0)snap.openCount else if(badge!=null)badge else if(clearChart && !covered)0 else null
-    val action=shock(ShockFrame647(pair,snap.pkg,captured,count,bal,displayedStake,clearChart && !covered,signal))
+    // Recovery requires an independently readable visual account, balance,
+    // amount and position area; absence of one accessibility label is insufficient.
+    val recoveryClear=demoFrame && chartText && clearChart && !covered &&
+      snap.payout==92 && visualBalance!=null && bal==visualBalance &&
+      visualStake==109L && displayedStake==109L &&
+      (snap.openCount==0 || visualQuiet) && hint.tabSeen
+    val action=shock(ShockFrame647(pair,snap.pkg,captured,count,bal,displayedStake,clearChart && !covered,signal,recoveryClear))
     render(action ?: if(positive)"LIVE • TRADE ACTIV" else diagnostic)
   }
 
