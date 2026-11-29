@@ -1,8 +1,8 @@
-name: Build Scalp Atlas 637 - QT Demo exact delete buffer candidate
+name: Build Scalp Atlas 637 - QT Demo broker timer candidate
 
 on:
   push:
-    branches: [test/demo-exact-delete-buffer]
+    branches: [test/demo-broker-timer-sync]
     paths:
       - '.github/workflows/build-native-robot-safe-preflight-379.yml'
       - '.github/native-overlay/TouchTestActivity.kt'
