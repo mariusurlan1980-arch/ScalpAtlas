@@ -9,8 +9,8 @@ android {
         applicationId = "com.scalpatlas.livealerts"
         minSdk = 26
         targetSdk = 34
-        versionCode = 646
-        versionName = "646-SA-original-rotation"
+        versionCode = 647
+        versionName = "647-SA-shock-demo"
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }

@@ -1,7 +1,7 @@
-name: SA 646 original signature compatibility
+name: SA 647 original signature compatibility
 on:
   push:
-    branches: [test/sa-646-original-rotation]
+    branches: [test/sa-647-shock-original-rotation]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -50,6 +50,7 @@ jobs:
           mkdir -p .github/vision-android/app/src/main/java/com/scalpatlas/app .github/vision-android/app/src/main/res/drawable-nodpi
           rsvg-convert -w 512 -h 512 scalp-atlas-new/assets/app-icon.svg -o .github/vision-android/app/src/main/res/drawable-nodpi/sa_icon.png
           rm -f .github/vision-android/app/src/main/java/com/scalpatlas/app/{VisionService,VisionDemoTouch}.kt
+          cp .github/vision-observer/{VisionObserverM5,VisionCalibrationM5,VisionChartProofM5,VisionLiveBridgeM5,VisionEvaluationM5,VisionDemoExecutionM5,VisionCycle640}.kt .github/vision-android/app/src/main/java/com/scalpatlas/app/
           python3 - <<'PY'
           from pathlib import Path
           d=Path('.github/vision-android/app/src/main/java/com/scalpatlas/app')
@@ -65,7 +66,8 @@ jobs:
               for forbidden in ('applyVerifiedMg637(', 'stepCalculator637(', 'editVerifiedStake637(', 'calculatorStep637(', 'pressVerifiedDemoStakeOnce429(', 'pressAutoOneDollarDemoOrderOnce('):
                   assert forbidden not in src, forbidden
           assert not (d/'VisionDemoTouch.kt').exists()
-          print('Original rotation, no order or amount editor paths')
+          assert 'sendShock647' in t and 'putBoolean("attempted",true)' in s
+          print('Original rotation, guarded DEMO order, no amount editor paths')
           PY
       - name: Assemble signed debug calibration APK
         working-directory: .github/vision-android
@@ -74,17 +76,17 @@ jobs:
         run: |
           APK=.github/vision-android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          SIGNED=ScalpAtlas-SA-646-rotation-only-G24.apk
+          SIGNED=ScalpAtlas-SA-647-auto-demo-G24.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks scalp-atlas-new/android/app/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$SIGNED" "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$SIGNED" | tee /tmp/sa-certificate.txt
           grep -Fq "certificate SHA-256 digest: fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c" /tmp/sa-certificate.txt
           APK="$SIGNED"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.scalpatlas.livealerts'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "application-label:'SCALP ATLAS'"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "versionCode='646'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "versionCode='647'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "application-icon-"
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-SA-646-rotation-only-G24
-          path: ScalpAtlas-SA-646-rotation-only-G24.apk
+          name: ScalpAtlas-SA-647-auto-demo-G24
+          path: ScalpAtlas-SA-647-auto-demo-G24.apk
           if-no-files-found: error

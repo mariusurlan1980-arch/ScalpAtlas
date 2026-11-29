@@ -24,8 +24,11 @@ internal class LivePageObserver637(
   private val settlement:()->Unit,
   private val brokerTiming:(Long,Long?)->Unit,
   private val stakeReadback:(String,String,Long?,Long?,Long,Boolean,Long?,Long?,Boolean)->Unit,
-  private val applyStake:(String,String,Long,Long,Long)->String
+  private val applyStake:(String,String,Long,Long,Long)->String,
+  private val shock:(ShockFrame647)->String?
 ) {
+  private val bridge=com.scalpatlas.app.VisionLiveBridgeM5()
+  data class ShockFrame647(val pair:String,val pkg:String,val at:Long,val count:Int?,val balance:Long?,val stake:Long?,val clear:Boolean,val signal:com.scalpatlas.app.VisionDemoExecutionM5.Signal?)
   private val worker=HandlerThread("ScalpLiveRead637")
   private var reader:ImageReader?=null
   private var display:VirtualDisplay?=null
@@ -124,7 +127,7 @@ internal class LivePageObserver637(
               val lines=result.textBlocks.flatMap{it.lines}
               val labels=lines.flatMap{line->line.elements.mapNotNull{label(it.text,it.boundingBox)}}
               val lineLabels=lines.mapNotNull{label(it.text,it.boundingBox)}
-              inspect(result.textBlocks.map{it.text},labels,lineLabels,captured,visualBadge)
+              inspect(result.textBlocks.map{it.text},labels,lineLabels,captured,visualBadge,bitmap)
             }
           }
           .addOnCompleteListener{
@@ -134,7 +137,7 @@ internal class LivePageObserver637(
     },handler)
   }
 
-  private fun inspect(blocks:List<String>, labels:List<LiveMartingalePreview637.VisualLabel>, lineLabels:List<LiveMartingalePreview637.VisualLabel>, captured:Long,visualBadge:Boolean) {
+  private fun inspect(blocks:List<String>, labels:List<LiveMartingalePreview637.VisualLabel>, lineLabels:List<LiveMartingalePreview637.VisualLabel>, captured:Long,visualBadge:Boolean,bitmap:Bitmap) {
     if(closed || SystemClock.elapsedRealtime()-captured !in 0L..2_500L)return
     val screenText=blocks.joinToString(" ").uppercase(java.util.Locale.ROOT)
     val compact=screenText.replace(Regex("""[\s()]"""),"")
@@ -155,6 +158,7 @@ internal class LivePageObserver637(
     val snap=TouchTestService.readLiveSnapshot637(readOnlyAnyPayout=true)
     val pair=TouchTestService.readVisibleFxPair(false)
     if(snap==null || pair==null){
+      bridge.invalidate()
       keypadFrame=null;panelEvidence=null
       if(badge==null && !visualBadge)position(captured,false,false)
       zeroAt=0L;zeroLastAt=0L;zeroResult=null
@@ -205,7 +209,24 @@ internal class LivePageObserver637(
       }
     }
     health(if(freshChart)2 else 1,captured,"Pereche: "+pair+" • payout: "+snap.payout+"% • poziții: "+(snap.openCount?.toString() ?: if(visualQuiet)"liber vizual" else "necunoscute"))
-    render(if(positive)"LIVE • TRADE ACTIV" else if(clearChart)"LIVE • GRAFIC LIBER" else "LIVE • VERIFIC GRAFICUL")
+    var signal:com.scalpatlas.app.VisionDemoExecutionM5.Signal?=null
+    var diagnostic="ȘOC • AȘTEPT GRAFIC"
+    val covered=LiveMartingalePreview637.calculatorCaptionVisible(labels+lineLabels)
+    if(clearChart && demoFrame && !covered && snap.payout==92 && displayedStake==109L){
+      val w=bitmap.width;val h=bitmap.height
+      val c=com.scalpatlas.app.VisionCalibrationM5.scan(w,h,bitmap::getPixel)
+      val proof=c?.let{candidate->
+        val ls=lineLabels.map{l->com.scalpatlas.app.VisionChartProofM5.Label(l.text,((l.left+l.right)*w/2).toInt(),((l.top+l.bottom)*h/2).toInt())}
+        com.scalpatlas.app.VisionChartProofM5.read(ls,w,h,candidate,System.currentTimeMillis()/86400000L*86400L)
+      }
+      if(c!=null && proof!=null && proof.pair==pair){
+        val status=bridge.onFrame(com.scalpatlas.app.VisionLiveBridgeM5.Chart(pair,proof.brokerSecond,captured,true,false,true,92,true,proof.scaleKey,c.previousX,c.currentX,c.halfWidth,(h*.20).toInt(),(h*.70).toInt(),true,proof.ticks,proof.decimals),w,h,bitmap::getPixel,trackVirtual=false)
+        signal=status.confirmed;diagnostic=status.message
+      }else {bridge.invalidate();diagnostic="ȘOC • LUMÂNĂRI / M5 NECONFIRMATE"}
+    }else bridge.invalidate()
+    val count=if((snap.openCount ?: 0)>0)snap.openCount else if(badge!=null)badge else if(clearChart && !covered)0 else null
+    val action=shock(ShockFrame647(pair,snap.pkg,captured,count,bal,displayedStake,clearChart && !covered,signal))
+    render(action ?: if(positive)"LIVE • TRADE ACTIV" else diagnostic)
   }
 
   fun close(){

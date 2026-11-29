@@ -21,6 +21,20 @@ class TouchTestService : AccessibilityService() {
   companion object {
     @Volatile private var connected: TouchTestService? = null
     fun ready(): Boolean = connected != null
+    internal fun sendShock647(signal:com.scalpatlas.app.VisionDemoExecutionM5.Signal,expectedBalance:Long,overlay:Rect,lock:()->Boolean):String{
+      val svc=connected ?: return "ACCESIBILITATE OPRITĂ"
+      if(android.os.SystemClock.elapsedRealtime()-signal.captured !in 0L..2000L ||
+        !demoFxAccountInForeground() || realFxAccountVisible() || fxListVisible(false) || readVisibleFxPair(false)!=signal.pair)return "ȘOC • PRECHECK NECONFIRMAT"
+      val a=RotationPayoutReader.target647(svc,signal.side,expectedBalance,overlay) ?: return "ȘOC • BUTON/MIZĂ/TIMP NECONFIRMAT"
+      val b=RotationPayoutReader.target647(svc,signal.side,expectedBalance,overlay) ?: return "ȘOC • GRAFIC SCHIMBAT"
+      if(a!=b || !demoFxAccountInForeground() || realFxAccountVisible() || readVisibleFxPair(false)!=signal.pair ||
+        android.os.SystemClock.elapsedRealtime()-signal.captured !in 0L..2000L)return "ȘOC • SEMNAL EXPIRAT"
+      if(!lock())return "ȘOC • MEMORIE BLOCATĂ"
+      val path=Path().apply{moveTo(b.rect.exactCenterX(),b.rect.exactCenterY())}
+      return try{if(svc.dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path,0,85)).build(),null,null))
+        "GEST QT DEMO "+signal.side.name+" TRANSMIS" else "GEST RESPINS • PAUZĂ"}
+      catch(_:Throwable){"GEST NECONFIRMAT • PAUZĂ"}
+    }
 
     // 446 diagnostic: Android 14 may focus SystemUI while Pocket Option
     // remains visibly underneath. Report only package/window visibility,
