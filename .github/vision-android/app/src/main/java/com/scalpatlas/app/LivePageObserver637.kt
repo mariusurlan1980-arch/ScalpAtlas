@@ -28,7 +28,7 @@ internal class LivePageObserver637(
   private val shock:(ShockFrame647)->String?
 ) {
   private val bridge=com.scalpatlas.app.VisionLiveBridgeM5(visibleWick=true)
-  data class ShockFrame647(val pair:String,val pkg:String,val at:Long,val count:Int?,val balance:Long?,val stake:Long?,val clear:Boolean,val signal:com.scalpatlas.app.VisionDemoExecutionM5.Signal?,val recoveryClear:Boolean=false,val recoveryExplicitZero:Boolean=false)
+  data class ShockFrame647(val pair:String,val pkg:String,val at:Long,val count:Int?,val balance:Long?,val stake:Long?,val clear:Boolean,val signal:com.scalpatlas.app.VisionDemoExecutionM5.Signal?,val recoveryClear:Boolean=false,val recoveryExplicitZero:Boolean=false,val recoveryOpticalFooter:Boolean=false)
   private val worker=HandlerThread("ScalpLiveRead637")
   private var reader:ImageReader?=null
   private var display:VirtualDisplay?=null
@@ -246,7 +246,7 @@ internal class LivePageObserver637(
       hint.positive==null && zoneCount==null
     val explicitZero=recoveryClear && snap.openCount==0 &&
       visualBalance!=null && visualStake==109L && hint.tabSeen
-    val action=shock(ShockFrame647(pair,snap.pkg,captured,count,bal,displayedStake,clearChart && !covered,signal,recoveryClear,explicitZero))
+    val action=shock(ShockFrame647(pair,snap.pkg,captured,count,bal,displayedStake,clearChart && !covered,signal,recoveryClear,explicitZero,recoveryClear && hint.tabSeen))
     val recoveryDetail=when {
       positive || marker!=null || hint.positive!=null || zoneCount!=null -> "POZIȚIE / MARCAJ DETECTAT"
       !chartText || !demoFrame -> "QT DEMO / PERECHE NECITITĂ"
