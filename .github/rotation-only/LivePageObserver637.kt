@@ -22,6 +22,7 @@ internal class LivePageObserver637(
   private val health:(Int,Long,String)->Unit,
   private val position:(Long,Boolean,Boolean)->Unit,
   private val settlement:()->Unit,
+  private val brokerTiming:(Long,Long?)->Unit,
   private val stakeReadback:(String,String,Long?,Long?,Long,Boolean,Long?,Long?,Boolean)->Unit,
   private val applyStake:(String,String,Long,Long,Long)->String
 ) {
@@ -42,6 +43,7 @@ internal class LivePageObserver637(
   private var entryLatch:LiveMartingalePreview637.EntryLatch?=null
   private var entryFailure=""
   private var attempt:Attempt?=null
+  private val orderClock=LiveMartingalePreview637.OrderClock()
   private var candidate:LiveMartingalePreview637.Result?=null
   private var candidateAt=0L
   private var confirmedResult=false
@@ -64,6 +66,7 @@ internal class LivePageObserver637(
   private fun freezeEntry(at:Long) {
     if(mgSuspended!=null || attempt!=null || unmatchedActive)return
     unmatchedActive=true
+    orderClock.reset()
     val saved=baseline
     if(saved!=null && at-baselineAt in 0L..45_000L){
       entryLatch=LiveMartingalePreview637.EntryLatch(saved.pkg,saved.stake,saved.balance,at)
@@ -188,6 +191,19 @@ internal class LivePageObserver637(
     val clearChart=chartText && !positive && !visualBadge && marker==null &&
       (snap.openCount==0 || visualQuiet) && bal!=null && displayedStake!=null
     position(captured,positive,clearChart)
+    // Clock synchronization is read-only and is tied to a single observed
+    // position, pair and exact stake. It cannot create an entry reference.
+    val clockKey=marker?.let{"${snap.pkg}|$pair|$it"}
+    val singleClock=(snap.openCount==1 || badge==1) &&
+      (snap.openCount ?: 1)<=1 && (badge ?: 1)<=1
+    if(positive && demoFrame && chartText && snap.payout==92 && singleClock && marker!=null &&
+      displayedStake==marker && clockKey!=null){
+      val remaining=LiveMartingalePreview637.readOrderRemaining(labels,lineLabels,marker)
+      if(remaining!=null){
+        orderClock.observe(clockKey,captured,remaining)
+        brokerTiming(captured,orderClock.expiry(clockKey))
+      }
+    }
     // A non-eligible chart can still show the live balance and prove a quiet
     // navigation frame, but must never arm MG, verify an edit or settle a trade.
     if(snap.payout!=92){
@@ -275,7 +291,7 @@ internal class LivePageObserver637(
       }else if(debit){
         idleCandidate=null;idleCandidateAt=0L
         // Wait for an independently confirmed order; do not replace the baseline.
-      }else if(!unmatchedActive && chartText && (snap.openCount==0 || visualQuiet) &&
+      }else if(!unmatchedActive && clearChart &&
           displayedStake!=null && bal!=null && displayedStake in LiveMartingalePreview637.ladder){
         val current=Sample(pair,snap.pkg,displayedStake,bal)
         val idle=idleCandidate
@@ -315,7 +331,10 @@ internal class LivePageObserver637(
       reported="MG • REZULTAT NECONFIRMAT"
       render(reported!!);return
     }
-    if(now-pending.opened !in 285_000L..420_000L){
+    val verifiedClock=orderClock.expiry("${pending.baseline.pkg}|${pending.baseline.pair}|${pending.baseline.stake}")
+    // Only an already verified entry can use this clock for settlement.
+    val effectiveOpened=verifiedClock?.minus(300_000L) ?: pending.opened
+    if(now-effectiveOpened !in 285_000L..420_000L){
       render("LIVE • AȘTEPT REZULTAT");return
     }
     val result=LiveMartingalePreview637.parse(blocks,pending.baseline.pair,pending.baseline.stake)
@@ -332,7 +351,7 @@ internal class LivePageObserver637(
     val before=pending.baseline.balance
     val quiet=chartText && !positive && (snap.openCount==0 || visualQuiet)
     val inferred=bal?.let{LiveMartingalePreview637.settledBalance(pair,pending.baseline.stake,before,it,
-      now-pending.opened,quiet)}
+      now-effectiveOpened,quiet)}
     val verified=if(inferred!=null && (candidate==null || candidate==inferred)) inferred else null
     if(verified!=null && displayedStake==pending.baseline.stake && bal!=null && bal-before==verified.net){
       if(zeroResult!=verified || zeroAt==0L || captured-zeroLastAt>4_000L){
@@ -353,6 +372,7 @@ internal class LivePageObserver637(
           else try { applyStake(snap.pkg,pair,old,next,bal) }
             catch(_:Throwable) { "MG • EDITARE NEVERIFICATĂ" }
         settlement()
+        orderClock.reset()
         reported=(if(verified.draw)"DRAW" else if(verified.win)"WIN" else "LOSS")+" • "+editStatus
         render(reported!!);return
       }
@@ -380,6 +400,7 @@ internal class LivePageObserver637(
   fun reportEdit(value:String){reported=value;render(value)}
   fun suspendMg(reason:String){
     mgSuspended=reason
+    orderClock.reset()
     attempt=null;baseline=null;entryLatch=null;unmatchedActive=false
     idleCandidate=null;idleCandidateAt=0L;candidate=null;zeroResult=null
     zeroAt=0L;zeroLastAt=0L;reported=reason

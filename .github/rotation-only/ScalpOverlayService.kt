@@ -165,6 +165,10 @@ class ScalpOverlayService : Service() {
             }else handler.post{if(!stopped && projection===p)observeTrade(at,positive,quiet)}
           },
           settlement={handler.post{if(!stopped && projection===p)tradePause.settle()}},
+          brokerTiming={at,expiry ->
+            if(!stopped && projection===p && Looper.myLooper()==handler.looper)
+              tradePause.synchronizeExpiry(at,expiry)
+          },
           stakeReadback={pkg,pair,value,balance,at,quiet,accessibleStake,opticalStake,calculatorVisible ->
             if(!stopped && projection===p && !startupChecked && !tradePause.isLocked() &&
               Looper.myLooper()==handler.looper){
@@ -356,7 +360,8 @@ class ScalpOverlayService : Service() {
     if(protection!=null){
       wasTradePaused=true
       val sec=(protection+999L)/1000L
-      say(if(sec>0L) "TRADE ACTIV • "+String.format(java.util.Locale.ROOT,"%02d:%02d",sec/60L,sec%60L)
+      say(if(!tradePause.brokerClockKnown()) "TRADE ACTIV • TIMP NECONFIRMAT"
+        else if(sec>0L) "TRADE ACTIV • "+String.format(java.util.Locale.ROOT,"%02d:%02d",sec/60L,sec%60L)
         else "AȘTEPT ÎNCHIDEREA CONFIRMATĂ")
       return 500L
     }

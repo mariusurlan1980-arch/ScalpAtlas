@@ -1,0 +1,13 @@
+name: Demo broker timer regression
+on:
+  push:
+    branches: [test/demo-broker-timer-sync]
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run offline Kotlin regression (no broker access)
+        run: |
+          kotlinc .github/rotation-only/LiveMartingalePreview637.kt .github/rotation-only/TradePause637.kt .github/rotation-only/LiveMartingalePreview637Test.kt -include-runtime -d /tmp/demo-clock.jar
+          java -jar /tmp/demo-clock.jar
