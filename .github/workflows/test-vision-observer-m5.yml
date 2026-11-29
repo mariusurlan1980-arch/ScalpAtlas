@@ -1,0 +1,13 @@
+name: M5 vision observer offline
+on:
+  push:
+    branches: [test/vision-observer-m5]
+jobs:
+  vision:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test isolated pixel reader and synthetic candle sequences
+        run: |
+          kotlinc .github/vision-observer/VisionObserverM5.kt .github/vision-observer/VisionObserverM5Test.kt -include-runtime -d /tmp/vision-m5.jar
+          java -jar /tmp/vision-m5.jar

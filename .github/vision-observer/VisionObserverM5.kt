@@ -1,0 +1,82 @@
+package com.scalpatlas.app
+
+/** Offline pixel reader. No Android actions, order handling or stake editing.
+ * Chart bounds and the two adjacent candle centers must be calibrated first.
+ * Screen-relative measurements are valid only while the chart scale is fixed.
+ */
+internal object VisionObserverM5 {
+  enum class Color { GREEN, RED }
+  data class Candle(val color:Color,val top:Int,val bottom:Int,val high:Int,val low:Int) {
+    val body:Int get()=bottom-top+1
+    val open:Int get()=if(color==Color.GREEN)bottom else top
+    val close:Int get()=if(color==Color.GREEN)top else bottom
+  }
+  fun color(rgb:Int):Color? {
+    val r=(rgb ushr 16) and 255; val g=(rgb ushr 8) and 255; val b=rgb and 255
+    return when {
+      g>=78 && g>r*1.38 && g>b*1.15 && g-r>34 -> Color.GREEN
+      r>=95 && r>g*1.42 && r>b*1.25 && r-g>34 -> Color.RED
+      else -> null
+    }
+  }
+  fun read(width:Int,height:Int,x:Int,half:Int,y0:Int,y1:Int,pixel:(Int,Int)->Int):Candle? {
+    if(half<2 || x-half<0 || x+half>=width || y0<0 || y1>=height || y1-y0<12)return null
+    val span=2*half+1
+    val rows=(y0..y1).map { y ->
+      val colors=(x-half..x+half).map{xx->color(pixel(xx,y))}
+      Color.values().singleOrNull{c->colors.count{it==c}*5>=span*4}
+    }
+    val filled=rows.mapIndexedNotNull{i,c->c?.let{(i+y0) to it}}
+    if(filled.size<5)return null
+    val dir=filled.first().second
+    if(filled.any{it.second!=dir} || filled.last().first-filled.first().first+1!=filled.size)return null
+    val top=filled.first().first;val bottom=filled.last().first
+    if(filled.size>(y1-y0)*.35 || top==y0 || bottom==y1)return null
+    fun center(y:Int)=(-1..1).any{color(pixel(x+it,y))==dir}
+    var high=top;var low=bottom
+    while(high>y0 && center(high-1))high--
+    while(low<y1 && center(low+1))low++
+    if(high==y0 || low==y1)return null
+    return Candle(dir,top,bottom,high,low)
+  }
+  data class Frame(val pair:String,val candleId:String,val at:Long,val demo:Boolean,
+    val m5:Boolean,val payout:Int,val scaleKey:String,val previous:Candle,val live:Candle)
+  data class Observation(val color:Color,val retracement:Double,val recovery:Double)
+  /** Only for retrospective demo research. Same candle and fixed geometry required. */
+  class Session {
+    private var first:Frame?=null
+    private var extreme=0
+    private var candidateAt:Long?=null
+    private var emitted=false
+    fun reset(){first=null;extreme=0;candidateAt=null;emitted=false}
+    fun observe(f:Frame):Observation? {
+      if(!f.demo || !f.m5 || f.payout!=92 || f.pair.isBlank() || f.candleId.isBlank() ||
+        f.scaleKey.isBlank() || f.previous.body<5){reset();return null}
+      val a=first
+      if(a==null || a.pair!=f.pair || a.candleId!=f.candleId ||
+        a.scaleKey!=f.scaleKey || a.previous!=f.previous){
+        reset();first=f;return null
+      }
+      if(f.at<=a.at || f.at-a.at>=300_000L || emitted)return null
+      val direction=a.previous.color
+      val sign=if(direction==Color.GREEN)1 else -1
+      val opening=a.live.open
+      if(kotlin.math.abs(f.live.open-opening)>2){reset();return null}
+      val depth=sign*(f.live.close-opening)
+      if(f.live.color!=direction && depth>0){
+        extreme=maxOf(extreme,depth);candidateAt=null;return null
+      }
+      val wick=if(direction==Color.GREEN) f.live.low-f.live.bottom else f.live.top-f.live.high
+      val retrace=minOf(wick,extreme).toDouble()/a.previous.body
+      val recovery=if(extreme>0)(extreme-depth).toDouble()/extreme else 0.0
+      if(f.live.color!=direction || retrace<.40 || recovery<.30){
+        candidateAt=null;return null
+      }
+      val c=candidateAt
+      if(c==null || f.at-c>5_000L){candidateAt=f.at;return null}
+      if(f.at-c<1_500L)return null
+      emitted=true
+      return Observation(direction,retrace,recovery)
+    }
+  }
+}
