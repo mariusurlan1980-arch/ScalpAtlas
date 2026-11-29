@@ -1,0 +1,32 @@
+package com.scalpatlas.app
+internal fun testVisionBridge(){
+  val green=0xff20cc70.toInt();val red=0xffe64040.toInt();val bg=0xff212435.toInt()
+  val bridge=VisionLiveBridgeM5()
+  fun frame(s:Long,ms:Long)=VisionLiveBridgeM5.Chart("CAD/CHF OTC",s,ms,true,false,true,92,
+    true,"fixed",20,34,3,5,110,true,100000L,5)
+  fun px(kind:Int):(Int,Int)->Int = {x,y->
+    when {
+      x in 17..23 && y in 40..59 -> green
+      x==20 && y in 35..65 -> green
+      kind==0 && x in 31..37 && y in 55..60 -> green
+      kind==0 && x==34 && y in 52..62 -> green
+      kind==1 && x in 31..37 && y in 60..70 -> red
+      kind==1 && x==34 && y in 59..73 -> red
+      kind==2 && x in 31..37 && y in 51..60 -> green
+      kind==2 && x==34 && y in 49..73 -> green
+      else -> bg
+    }
+  }
+  check(bridge.onFrame(frame(301,1000),100,120,px(0)).pending==null)
+  check(bridge.onFrame(frame(303,3000),100,120,px(1)).pending==null)
+  check(bridge.onFrame(frame(304,4000),100,120,px(2)).pending==null)
+  val entry=bridge.onFrame(frame(306,6000),100,120,px(2))
+  check(entry.message=="SEMNAL VIRTUAL BUY" && entry.pending?.expiry==606000L)
+  // Replays with a missing period cannot pretend to verify an expiry quote.
+  check(bridge.onFrame(frame(606,306000).copy(realVisible=true),100,120,px(2)).stats.wins==0)
+  val done=bridge.onFrame(frame(606,306100).copy(quoteTicks=100010L),100,120,px(2))
+  check(done.stats.wins==1 && done.stats.pending==0)
+  val blocked=VisionLiveBridgeM5()
+  check(blocked.onFrame(frame(301,1000).copy(liveAnchorVerified=false),100,120,px(0)).message=="GRAFIC DEMO M5 NECONFIRMAT")
+  check(blocked.onFrame(frame(301,1000),100,120,px(0)).message=="CADRU DUPLICAT / VECHI")
+}

@@ -1,0 +1,13 @@
+name: M5 live bridge offline
+on:
+  push:
+    branches: [test/vision-m5-live-bridge]
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and test isolated vision bridge
+        run: |
+          kotlinc .github/vision-observer/VisionObserverM5.kt .github/vision-observer/VisionEvaluationM5.kt .github/vision-observer/VisionLiveBridgeM5.kt .github/vision-observer/VisionLiveBridgeM5Test.kt .github/vision-observer/VisionObserverM5Test.kt -include-runtime -d /tmp/vision-bridge.jar
+          java -jar /tmp/vision-bridge.jar

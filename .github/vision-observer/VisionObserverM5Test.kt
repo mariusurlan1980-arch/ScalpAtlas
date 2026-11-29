@@ -69,5 +69,6 @@ fun main(){
   check(ledger.enter(frame(930000,returned).copy(candleId="unknown"),buy,quote(930000,100000)))
   check(ledger.expire(1232001)?.outcome==VisionEvaluationM5.Outcome.UNKNOWN)
   check(ledger.stats()==VisionEvaluationM5.Stats(4,1,1,1,1,0))
+  testVisionBridge()
   println("PASS pixel recognition, wick geometry, observed excursion, two confirmations, demo and scale guards")
 }
