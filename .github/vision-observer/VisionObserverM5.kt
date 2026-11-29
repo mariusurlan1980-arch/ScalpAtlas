@@ -26,7 +26,29 @@ internal object VisionObserverM5 {
       val colors=(x-half..x+half).map{xx->color(pixel(xx,y))}
       Color.values().singleOrNull{c->colors.count{it==c}*5>=span*4}
     }
-    val filled=rows.mapIndexedNotNull{i,c->c?.let{(i+y0) to it}}
+    // The horizontal broker quote line can tint one or two rows inside
+    // a candle. Recover only same-color enclosed gaps with a blue line
+    // crossing the empty area to the right, not arbitrary disconnected blobs.
+    val repaired=rows.toMutableList()
+    var i=1
+    while(i<rows.lastIndex){
+      if(rows[i]!=null){i++;continue}
+      val start=i
+      while(i<rows.size && rows[i]==null)i++
+      val end=i
+      val before=rows[start-1]
+      if(end<rows.size && end-start in 1..2 && before!=null && rows[end]==before){
+        val rightStart=x+half+18
+        val rightEnd=minOf(width-1,x+half+100)
+        if(rightEnd-rightStart>=35 && (start until end).all{row->
+          (rightStart..rightEnd).count{xx->
+            val rgb=pixel(xx,row+y0);val rr=(rgb ushr 16) and 255;val gg=(rgb ushr 8) and 255;val bb=rgb and 255
+            bb>=rr+12 && bb>=gg+12 && bb>=65
+          }*4>=(rightEnd-rightStart+1)*3
+        })for(j in start until end)repaired[j]=before
+      }
+    }
+    val filled=repaired.mapIndexedNotNull{i,c->c?.let{(i+y0) to it}}
     if(filled.size<5)return null
     val dir=filled.first().second
     if(filled.any{it.second!=dir} || filled.last().first-filled.first().first+1!=filled.size)return null

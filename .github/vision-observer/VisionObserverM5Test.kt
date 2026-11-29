@@ -1,5 +1,17 @@
 package com.scalpatlas.app
+private fun testQuoteLineGap643(){
+  val red=0xffef4030.toInt();val blue=0xff50688a.toInt();val dark=0xff202030.toInt()
+  fun px(x:Int,y:Int):Int=when{
+    y in 50..51 && x in 60..150 -> blue
+    y in 50..51 && x in 36..44 -> blue
+    y in 35..70 && x in 36..44 -> red
+    else -> dark
+  }
+  check(VisionObserverM5.read(200,120,40,4,10,110,::px)?.body==36)
+  check(VisionObserverM5.read(200,120,40,4,10,110){x,y->if(x>=60 && y in 50..51)dark else px(x,y)}==null)
+}
 fun main(){
+  testQuoteLineGap643()
   val v=VisionObserverM5
   val green=0xff20cc70.toInt();val red=0xffe64040.toInt();val bg=0xff212435.toInt()
   fun image(x:Int,y:Int):Int=when{

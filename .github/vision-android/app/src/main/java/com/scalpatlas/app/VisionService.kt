@@ -92,7 +92,7 @@ class VisionService:Service(){
                 val lines=result.textBlocks.flatMap{it.lines}
                 val compact=result.text.uppercase(java.util.Locale.ROOT).replace(Regex("\\s+"),"")
                 val h=bitmap.height
-                val header=lines.filter{(it.boundingBox?.centerY() ?: h)<h*.15}.joinToString(" "){it.text}
+                val header=lines.filter{(it.boundingBox?.centerY() ?: h)<h*.12}.sortedBy{it.boundingBox?.left ?: 0}.joinToString(" "){it.text}
                   .uppercase(java.util.Locale.ROOT).replace(Regex("\\s+"),"")
                 val demo=header.contains("QTDEMO") && !compact.contains("QTREAL")
                 val m5=lines.any{it.text.trim().equals("M5",true) && (it.boundingBox?.centerY() ?: 0) in (h*.19).toInt()..(h*.74).toInt()}
@@ -106,7 +106,9 @@ class VisionService:Service(){
                 if(!demo || !m5 || !payout || covered)bridge.invalidate()
                 val menu=lines.any{it.text.trim().equals("Valute",true)||it.text.trim().equals("Currencies",true)}
                 val canRotate=auto && !pilotDone
-                if(!selecting && (!demo || !m5 || covered || pair==null || displayedPayout==null))rotation.invalidate()
+                if(!selecting && (!demo || !m5 || covered || pair==null || displayedPayout==null)){
+                  if(compact.contains("QTREAL") || covered)rotation.invalidate() else rotation.missed(now)
+                }
                 val remaining=if(demo && m5 && !covered && !menu && pair!=null && displayedPayout!=null)
                   rotation.confirmed(pair,now,displayedPayout) else null
                 fun rotationLine():String{
@@ -123,8 +125,8 @@ class VisionService:Service(){
                 val text=when{
                   auto && pilotDone -> monitor.ifBlank{"PAUZĂ • ACCESIBILITATE SA"}
                   demo && menu && selecting && canRotate -> VisionDemoTouch.active?.rotate(null,rotation,overlayRect(),now) ?: "ACCESIBILITATE SA OPRITĂ"
-                  !demo -> "AȘTEPT QT DEMO"
-                  !m5 || covered -> "VERIFIC M5 / GRAFIC"
+                  !demo -> "QT DEMO NECITIT • OCR"
+                  !m5 || covered -> "M5 / GRAFIC NECITIT"
                   !payout -> "PAYOUT "+(displayedPayout?.toString() ?: "?")+"%\n"+rotationLine()
                   else -> {
                     val c=VisionCalibrationM5.scan(bitmap.width,bitmap.height,bitmap::getPixel)
