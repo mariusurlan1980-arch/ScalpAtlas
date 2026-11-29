@@ -1,8 +1,8 @@
-name: Build Scalp Atlas 637 - QT Demo shifted calculator layout candidate
+name: Build Scalp Atlas 637 - QT Demo exact delete buffer candidate
 
 on:
   push:
-    branches: [test/demo-shifted-calculator-layout]
+    branches: [test/demo-exact-delete-buffer]
     paths:
       - '.github/workflows/build-native-robot-safe-preflight-379.yml'
       - '.github/native-overlay/TouchTestActivity.kt'
