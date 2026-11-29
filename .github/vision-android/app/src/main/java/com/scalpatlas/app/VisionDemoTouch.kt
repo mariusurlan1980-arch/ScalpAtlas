@@ -1,0 +1,104 @@
+package com.scalpatlas.app
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+
+/** One DEMO pilot gesture, persisted before dispatch. No stake editing,
+ * history navigation, real account path or automatic retry. */
+class VisionDemoTouch:AccessibilityService(){
+  companion object {
+    @Volatile internal var active:VisionDemoTouch?=null
+      private set
+  }
+  override fun onServiceConnected(){super.onServiceConnected();active=this}
+  override fun onAccessibilityEvent(event:AccessibilityEvent?){}
+  override fun onInterrupt(){active=null}
+  override fun onDestroy(){active=null;super.onDestroy()}
+  private data class Label(val text:String,val rect:Rect)
+  private data class Verified(val pkg:String,val target:Rect,val windowId:Int)
+  private fun verify(pair:String,side:VisionDemoExecutionM5.Side):Verified?{
+    val root=rootInActiveWindow ?: return null
+    val pkg=root.packageName?.toString() ?: return null
+    if(pkg !in setOf("com.pocketoption.broker","com.potradeweb"))return null
+    val wm=getSystemService(WindowManager::class.java) ?: return null
+    val m=android.util.DisplayMetrics()
+    @Suppress("DEPRECATION")
+    wm.defaultDisplay.getRealMetrics(m)
+    val w=m.widthPixels;val h=m.heightPixels
+    if(w<300 || h<650)return null
+    val queue=java.util.ArrayDeque<AccessibilityNodeInfo>();queue.add(root)
+    val labels=mutableListOf<Label>();var seen=0
+    while(queue.isNotEmpty() && seen++<450){
+      val n=queue.removeFirst()
+      if(n.isVisibleToUser && n.packageName?.toString()==pkg){
+        val box=Rect();n.getBoundsInScreen(box)
+        if(!box.isEmpty && box.left>=0 && box.top>=0 && box.right<=w && box.bottom<=h){
+          listOfNotNull(n.text?.toString(),n.contentDescription?.toString()).map{it.trim().replace(Regex("""\s+""")," ")}
+            .filter{it.isNotBlank() && it.length<=120}.distinct().forEach{labels.add(Label(it,Rect(box)))}
+        }
+      }
+      if(n.childCount>60)return null
+      for(i in 0 until n.childCount)n.getChild(i)?.let(queue::addLast)
+    }
+    if(queue.isNotEmpty())return null
+    val ls=labels.distinctBy{it.text+"@"+it.rect.toShortString()}
+    if(ls.any{Regex("""(?i)\bQT\s*Real\b""").containsMatchIn(it.text)})return null
+    if(ls.none{it.rect.centerY()<h*.23 && Regex("""(?i)\bQT\s*Demo\b""").containsMatchIn(it.text)})return null
+    val pairs=ls.filter{it.rect.centerY()<h*.23 && Regex("""[A-Z]{3}/[A-Z]{3}(?: OTC)?""").matches(it.text)}.map{it.text}.distinct()
+    if(pairs.singleOrNull()!=pair)return null
+    val count=Regex("""(?i)^(?:open (?:positions|trades)|poziții deschise|pozitii deschise|tranzacții deschise|tranzactii deschise)\s*:\s*(\d{1,4})$""")
+    val count2=Regex("""(?i)^(\d{1,4})\s+(?:open (?:positions|trades)|poziții deschise|pozitii deschise|tranzacții deschise|tranzactii deschise)$""")
+    if(ls.mapNotNull{(count.matchEntire(it.text) ?: count2.matchEntire(it.text))?.groupValues?.get(1)?.toIntOrNull()}.distinct().singleOrNull()!=0)return null
+    if(ls.any{it.rect.centerY() in (h*.20).toInt()..(h*.70).toInt() &&
+      Regex("""(?:[$]\s*\d|\d\s*USD)""",RegexOption.IGNORE_CASE).containsMatchIn(it.text)})return null
+    fun field(caption:Regex,left:Boolean,value:Regex):String?{
+      val caps=ls.filter{caption.matches(it.text) && it.rect.centerY() in (h*.63).toInt()..(h*.83).toInt() && (it.rect.centerX()<w*.5)==left}
+      if(caps.isEmpty())return null
+      return ls.filter{l->value.matches(l.text) && (l.rect.centerX()<w*.5)==left &&
+        caps.any{c->l.rect.centerY()>=c.rect.centerY() && l.rect.centerY()-c.rect.centerY()<h*.085 &&
+          kotlin.math.abs(l.rect.centerX()-c.rect.centerX())<w*.30}}
+        .map{it.text}.distinct().singleOrNull()
+    }
+    if(field(Regex("""(?i)^(Timp|Time)\s*:?$"""),true,Regex("""\d{2}:\d{2}:\d{2}"""))!="00:05:00")return null
+    val stake=field(Regex("""(?i)^(Sumă|Suma|Amount|Investment|Miză|Miza)\s*:?$"""),false,Regex("""(?:[$]\s*)?\d+(?:[.,]\d{1,2})?(?:\s*USD)?""")) ?: return null
+    if(stake.replace("$","").replace("USD","").trim().replace(',','.')!="1.09")return null
+    fun button(left:Boolean):Rect?{
+      val name=if(left)Regex("""(?i)^(Cumpărați|Cumparati|Buy)(?:\s+92\s*%)?$""")else Regex("""(?i)^(Vindeți|Vindeti|Sell)(?:\s+92\s*%)?$""")
+      val hit=ls.filter{l->name.matches(l.text) && (l.rect.centerX()<w*.5)==left &&
+        l.rect.top>=h*.76 && l.rect.bottom<=h*.97 && l.rect.width()>=65 && l.rect.height()>=35}
+        .distinctBy{it.rect.toShortString()}.singleOrNull() ?: return null
+      val payout=hit.text.contains("92%") || ls.any{l->l.text=="92%" &&
+        (l.rect.centerX()<w*.5)==left && kotlin.math.abs(l.rect.centerY()-hit.rect.centerY())<h*.045}
+      if(!payout)return null
+      if(ls.any{l->Regex("""\d{1,3}\s*%""").matches(l.text) && l.text!="92%" &&
+        (l.rect.centerX()<w*.5)==left && kotlin.math.abs(l.rect.centerY()-hit.rect.centerY())<h*.045})return null
+      return hit.rect
+    }
+    val buy=button(true) ?: return null;val sell=button(false) ?: return null
+    return Verified(pkg,if(side==VisionDemoExecutionM5.Side.BUY)buy else sell,root.windowId)
+  }
+  internal fun submit(signal:VisionDemoExecutionM5.Signal,overlay:Rect):String{
+    val store=getSharedPreferences("vision_demo_pilot",MODE_PRIVATE)
+    if(store.getBoolean("attempted",false))return "BLOCAT: PROBĂ DEJA TRANSMISĂ"
+    if(SystemClock.elapsedRealtime()-signal.captured !in 0L..2000L)return "BLOCAT: SEMNAL VECHI"
+    val a=verify(signal.pair,signal.side) ?: return "BLOCAT: DEMO / MIZĂ / TIMP / ZERO ORDINE NECONFIRMAT"
+    val b=verify(signal.pair,signal.side) ?: return "BLOCAT: GRAFIC SCHIMBAT"
+    if(a!=b || overlay.contains(b.target.centerX(),b.target.centerY()))return "BLOCAT: ȚINTĂ NECONFIRMATĂ"
+    if(SystemClock.elapsedRealtime()-signal.captured !in 0L..2000L)return "BLOCAT: SEMNAL EXPIRAT"
+    if(!store.edit().putBoolean("attempted",true).putString("pair",signal.pair).putString("side",signal.side.name).commit())return "BLOCAT: MEMORIE"
+    val root=rootInActiveWindow ?: return "GEST NECONFIRMAT • OPRIT"
+    if(root.packageName?.toString()!=b.pkg || root.windowId!=b.windowId || verify(signal.pair,signal.side)!=b)return "GEST NECONFIRMAT • OPRIT"
+    val path=Path().apply{moveTo(b.target.exactCenterX(),b.target.exactCenterY())}
+    return try{
+      if(dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path,0,85)).build(),null,null))
+        "GEST QT DEMO "+signal.side.name+" TRANSMIS • VERIFICĂ ORDINUL"
+      else "GEST RESPINS • OPRIT"
+    }catch(_:Throwable){"GEST NECONFIRMAT • OPRIT"}
+  }
+}

@@ -10,6 +10,7 @@ import android.widget.*
 import android.graphics.Color
 
 class MainActivity:Activity(){
+  private var autoRequested=false
   override fun onCreate(state:Bundle?){
     super.onCreate(state)
     val root=LinearLayout(this).apply{
@@ -18,7 +19,11 @@ class MainActivity:Activity(){
     fun line(s:String,size:Float){root.addView(TextView(this).apply{text=s;textSize=size;setTextColor(Color.WHITE);setPadding(0,12,0,12)})}
     line("SCALP ATLAS VISION M5",25f)
     line("Calibrare vizuală • numai QT Demo",17f)
-    line("Nu plasează ordine, nu schimbă miza și nu rotește perechile. Verifică două corpuri și fitilurile. Nu validează încă semnale.",15f)
+    line("Pilot experimental: o singură apăsare automată în QT Demo, numai la semnal confirmat. Nu schimbă miza și nu rotește perechile.",15f)
+    val auto=CheckBox(this).apply{text="ACTIVEAZĂ O PROBĂ AUTO DEMO";setTextColor(Color.WHITE)}
+    root.addView(auto)
+    root.addView(Button(this).apply{text="ACCESIBILITATE VISION";setOnClickListener{startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}})
+    auto.setOnCheckedChangeListener{_,checked->autoRequested=checked}
     root.addView(Button(this).apply{text="PORNEȘTE OBSERVAREA";setOnClickListener{
       if(!Settings.canDrawOverlays(this@MainActivity)){
         startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+packageName)))
@@ -34,6 +39,6 @@ class MainActivity:Activity(){
   override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
     super.onActivityResult(requestCode,resultCode,data)
     if(requestCode!=41 || resultCode!=RESULT_OK || data==null)return
-    startForegroundService(Intent(this,VisionService::class.java).putExtra("code",resultCode).putExtra("data",data))
+    startForegroundService(Intent(this,VisionService::class.java).putExtra("code",resultCode).putExtra("data",data).putExtra("auto",autoRequested))
   }
 }

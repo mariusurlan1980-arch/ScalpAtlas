@@ -30,9 +30,12 @@ class VisionService:Service(){
   private var busy=false
   private var last=0L
   private val bridge=VisionLiveBridgeM5()
+  private var auto=false
+  private var pilotDone=false
   override fun onBind(intent:Intent?)=null
   override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
     if(projection!=null)return START_NOT_STICKY
+    auto=intent?.getBooleanExtra("auto",false)==true
     val nm=getSystemService(NotificationManager::class.java) ?: run { stopSelf();return START_NOT_STICKY }
     nm.createNotificationChannel(NotificationChannel("vision","Scalp Atlas Vision",NotificationManager.IMPORTANCE_LOW))
     val notice=Notification.Builder(this,"vision").setSmallIcon(android.R.drawable.ic_menu_view)
@@ -108,7 +111,15 @@ class VisionService:Service(){
                           true,false,true,92,true,proof.scaleKey,c.previousX,c.currentX,c.halfWidth,
                           (h*.20).toInt(),(h*.70).toInt(),true,proof.ticks,proof.decimals),bitmap.width,h,bitmap::getPixel)
                         val stats=status.stats
-                        status.message+"\n"+color(p1)+" / "+color(p2)+"\nW "+stats.wins+" L "+stats.losses+" D "+stats.draws+" ? "+stats.unknown+"\nVIRTUAL · FĂRĂ APĂSARE"
+                        val signal=status.confirmed
+                        val command=if(auto && !pilotDone && signal!=null){
+                          val v=panel;val pos=IntArray(2);v?.getLocationOnScreen(pos)
+                          val overlay=Rect(pos[0],pos[1],pos[0]+(v?.width ?: 0),pos[1]+(v?.height ?: 0))
+                          val result=VisionDemoTouch.active?.submit(signal,overlay) ?: "ACCESIBILITATE VISION OPRITĂ"
+                          if(!result.startsWith("BLOCAT:") && !result.startsWith("ACCESIBILITATE"))pilotDone=true
+                          result
+                        }else if(auto && pilotDone)"PROBĂ TERMINATĂ • FĂRĂ REPETARE" else if(auto)"AUTO DEMO • AȘTEPT SEMNAL" else "VIRTUAL · FĂRĂ APĂSARE"
+                        status.message+"\n"+color(p1)+" / "+color(p2)+"\nW "+stats.wins+" L "+stats.losses+" D "+stats.draws+" ? "+stats.unknown+"\n"+command
                       }
                     }
                   }
@@ -126,7 +137,7 @@ class VisionService:Service(){
     val root=LinearLayout(this).apply{
       orientation=LinearLayout.VERTICAL;setPadding(12,8,12,8);setBackgroundColor(Color.rgb(28,39,53))
     }
-    root.addView(TextView(this).apply{text="VISION M5 · CALIBRARE";setTextColor(Color.WHITE);textSize=12f})
+    root.addView(TextView(this).apply{text="VISION M5 · DEMO PILOT";setTextColor(Color.WHITE);textSize=12f})
     label=TextView(this).apply{text="AȘTEPT GRAFICUL";setTextColor(Color.WHITE);textSize=12f}
     root.addView(label)
     root.addView(Button(this).apply{text="STOP";textSize=11f;setOnClickListener{stopSelf()}})

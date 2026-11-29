@@ -9,8 +9,8 @@ android {
         applicationId = "com.scalpatlas.visionm5"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1-virtual-observer"
+        versionCode = 3
+        versionName = "1.2-demo-pilot"
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
