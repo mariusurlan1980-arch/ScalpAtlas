@@ -322,10 +322,10 @@ class ScalpOverlayService : Service() {
   private fun createPanel() {
     val root = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
-      setPadding(dp(8),dp(4),dp(8),dp(6))
+      setPadding(dp(5),dp(2),dp(5),dp(3))
       background = GradientDrawable().apply {
         setColor(Color.rgb(248,249,252))
-        cornerRadius = dp(14).toFloat()
+        cornerRadius = dp(11).toFloat()
         setStroke(dp(2),Color.rgb(117,83,189))
       }
     }
@@ -333,28 +333,33 @@ class ScalpOverlayService : Service() {
     val title = TextView(this).apply {
       text = "ROTAȚIE • QT DEMO"
       setTextColor(Color.rgb(35,46,69))
-      textSize = 11f
+      textSize = 10f
+      maxLines=1
     }
     val close = TextView(this).apply {
-      text = "×"; textSize = 22f; gravity = Gravity.CENTER
+      text = "×"; textSize = 19f; gravity = Gravity.CENTER
       setTextColor(Color.rgb(35,46,69))
       contentDescription = "Oprește rotația"
       setOnClickListener { stopSelf() }
     }
-    header.addView(title,LinearLayout.LayoutParams(0,dp(26),1f))
-    header.addView(close,LinearLayout.LayoutParams(dp(28),dp(26)))
+    header.addView(title,LinearLayout.LayoutParams(0,dp(21),1f))
+    header.addView(close,LinearLayout.LayoutParams(dp(23),dp(21)))
     root.addView(header)
     val label = TextView(this).apply {
       text = "AȘTEPT GRAFICUL"
-      textSize = 11f
+      textSize = 10f
+      maxLines=2
+      ellipsize=android.text.TextUtils.TruncateAt.END
       gravity = Gravity.CENTER
       setTextColor(Color.WHITE)
-      setPadding(dp(4),dp(5),dp(4),dp(5))
+      setPadding(dp(2),dp(2),dp(2),dp(2))
       background = GradientDrawable().apply { setColor(Color.rgb(67,85,115)); cornerRadius=dp(9).toFloat() }
     }
     root.addView(label,LinearLayout.LayoutParams(-1,-2))
     val liveLabel=TextView(this).apply {
-      text="LIVE • VERIFIC";textSize=10f
+      text="LIVE • VERIFIC";textSize=9.5f
+      maxLines=2
+      ellipsize=android.text.TextUtils.TruncateAt.END
       setTextColor(Color.rgb(35,46,69));gravity=Gravity.CENTER
     }
     val liveRow=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL }
@@ -369,28 +374,30 @@ class ScalpOverlayService : Service() {
         refreshEye()
       }
     }
-    liveRow.addView(eye,LinearLayout.LayoutParams(dp(44),dp(32)))
+    liveRow.addView(eye,LinearLayout.LayoutParams(dp(34),dp(24)))
     liveRow.addView(liveLabel,LinearLayout.LayoutParams(0,-2,1f))
     root.addView(liveRow,LinearLayout.LayoutParams(-1,-2))
     root.addView(detail,LinearLayout.LayoutParams(-1,-2))
     liveStatus=liveLabel;liveEye=eye;eyeDetail=detail
-    val params = WindowManager.LayoutParams(dp(180),-2,
+    val params = WindowManager.LayoutParams(dp(154),-2,
       WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
       PixelFormat.TRANSLUCENT)
-    params.gravity = Gravity.TOP or Gravity.START
+    params.gravity = Gravity.BOTTOM or Gravity.END
     val display = android.util.DisplayMetrics()
     @Suppress("DEPRECATION")
     wm.defaultDisplay.getRealMetrics(display)
-    params.x = (display.widthPixels - dp(190)).coerceAtLeast(0)
-    params.y = (display.heightPixels - dp(150)).coerceAtLeast(0)
+    // Bottom-right anchor follows the measured panel height, rather than a
+    // fixed top coordinate that can cover the broker's action buttons.
+    params.x = dp(6)
+    params.y = dp(6)
     var startX=0; var startY=0; var touchX=0f; var touchY=0f
     val drag = View.OnTouchListener { _, event ->
       when(event.actionMasked) {
         MotionEvent.ACTION_DOWN -> { startX=params.x; startY=params.y; touchX=event.rawX; touchY=event.rawY; true }
         MotionEvent.ACTION_MOVE -> {
-          params.x=(startX+(event.rawX-touchX).toInt()).coerceIn(0,(display.widthPixels-root.width).coerceAtLeast(0))
-          params.y=(startY+(event.rawY-touchY).toInt()).coerceIn(0,(display.heightPixels-root.height-dp(40)).coerceAtLeast(0))
+          params.x=(startX-(event.rawX-touchX).toInt()).coerceIn(0,(display.widthPixels-root.width).coerceAtLeast(0))
+          params.y=(startY-(event.rawY-touchY).toInt()).coerceIn(0,(display.heightPixels-root.height-dp(48)).coerceAtLeast(0))
           try { wm.updateViewLayout(root,params) } catch (_: Throwable) {}
           true
         }
