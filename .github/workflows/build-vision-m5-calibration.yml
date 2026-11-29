@@ -1,7 +1,7 @@
-name: SA 643 original signature compatibility
+name: SA 644 original signature compatibility
 on:
   push:
-    branches: [test/sa-643-chart-repair]
+    branches: [test/sa-644-native-header]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,7 +24,7 @@ jobs:
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
       - name: Test observer and virtual ledger
         run: |
-          kotlinc .github/vision-observer/VisionObserverM5.kt .github/vision-observer/VisionEvaluationM5.kt .github/vision-observer/VisionLiveBridgeM5.kt .github/vision-observer/VisionLiveBridgeM5Test.kt .github/vision-observer/VisionObserverM5Test.kt .github/vision-observer/VisionDemoExecutionM5.kt .github/vision-observer/VisionCalibrationM5.kt .github/vision-observer/VisionChartProofM5.kt .github/vision-observer/VisionChartProofM5Test.kt .github/vision-observer/VisionRotation639.kt .github/vision-observer/VisionRotation639Test.kt .github/vision-observer/VisionCycle640.kt .github/vision-observer/VisionCycle640Test.kt -include-runtime -d /tmp/vision-tests.jar
+          kotlinc .github/vision-observer/VisionObserverM5.kt .github/vision-observer/VisionEvaluationM5.kt .github/vision-observer/VisionLiveBridgeM5.kt .github/vision-observer/VisionLiveBridgeM5Test.kt .github/vision-observer/VisionObserverM5Test.kt .github/vision-observer/VisionDemoExecutionM5.kt .github/vision-observer/VisionCalibrationM5.kt .github/vision-observer/VisionChartProofM5.kt .github/vision-observer/VisionChartProofM5Test.kt .github/vision-observer/VisionRotation639.kt .github/vision-observer/VisionRotation639Test.kt .github/vision-observer/VisionCycle640.kt .github/vision-observer/VisionCycle640Test.kt .github/vision-observer/VisionHeader644.kt -include-runtime -d /tmp/vision-tests.jar
           java -jar /tmp/vision-tests.jar
       - name: Rebuild original SA icon from source before Expo prebuild
         run: |
@@ -49,7 +49,7 @@ jobs:
         run: |
           mkdir -p .github/vision-android/app/src/main/java/com/scalpatlas/app .github/vision-android/app/src/main/res/drawable-nodpi
           rsvg-convert -w 512 -h 512 scalp-atlas-new/assets/app-icon.svg -o .github/vision-android/app/src/main/res/drawable-nodpi/sa_icon.png
-          cp .github/vision-observer/VisionCycle640.kt .github/vision-observer/VisionRotation639.kt .github/vision-observer/VisionObserverM5.kt .github/vision-observer/VisionCalibrationM5.kt .github/vision-observer/VisionChartProofM5.kt .github/vision-observer/VisionLiveBridgeM5.kt .github/vision-observer/VisionEvaluationM5.kt .github/vision-observer/VisionDemoExecutionM5.kt .github/vision-android/app/src/main/java/com/scalpatlas/app/
+          cp .github/vision-observer/VisionHeader644.kt .github/vision-observer/VisionCycle640.kt .github/vision-observer/VisionRotation639.kt .github/vision-observer/VisionObserverM5.kt .github/vision-observer/VisionCalibrationM5.kt .github/vision-observer/VisionChartProofM5.kt .github/vision-observer/VisionLiveBridgeM5.kt .github/vision-observer/VisionEvaluationM5.kt .github/vision-observer/VisionDemoExecutionM5.kt .github/vision-android/app/src/main/java/com/scalpatlas/app/
           if grep -R -E 'performAction|ACTION_SET_TEXT|performGlobalAction' .github/vision-android/app/src; then exit 1; fi
           test "$(grep -R -c 'dispatchGesture(' .github/vision-android/app/src/main/java | awk -F: '{n+=$NF} END{print n}')" = 2
           grep -Fq 'putBoolean("attempted",true)' .github/vision-android/app/src/main/java/com/scalpatlas/app/VisionDemoTouch.kt
@@ -60,17 +60,17 @@ jobs:
         run: |
           APK=.github/vision-android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          SIGNED=ScalpAtlas-SA-643-auto-demo-G24.apk
+          SIGNED=ScalpAtlas-SA-644-auto-demo-G24.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks scalp-atlas-new/android/app/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$SIGNED" "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$SIGNED" | tee /tmp/sa-certificate.txt
           grep -Fq "certificate SHA-256 digest: fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c" /tmp/sa-certificate.txt
           APK="$SIGNED"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.scalpatlas.livealerts'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "application-label:'SCALP ATLAS'"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "versionCode='643'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "versionCode='644'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "application-icon-"
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-SA-643-auto-demo-G24
-          path: ScalpAtlas-SA-643-auto-demo-G24.apk
+          name: ScalpAtlas-SA-644-auto-demo-G24
+          path: ScalpAtlas-SA-644-auto-demo-G24.apk
           if-no-files-found: error

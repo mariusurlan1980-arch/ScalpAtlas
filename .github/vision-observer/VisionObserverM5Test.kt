@@ -85,5 +85,13 @@ fun main(){
   testChartProof()
   testRotation639()
   testCycle640()
+  check(VisionHeader644.account(false,false,true))
+  check(!VisionHeader644.account(true,true,true))
+  check(!VisionHeader644.account(false,false,false))
+  check(VisionHeader644.payout(null,92)==92)
+  check(VisionHeader644.payout(79,92)==null)
+  check(VisionHeader644.pair("A", "B")==null)
+  check(VisionHeader644.pair(null,"AUD/CAD OTC")=="AUD/CAD OTC")
+  println("PASS native header fallback and conflict guards")
   println("PASS pixel recognition, wick geometry, observed excursion, two confirmations, demo and scale guards")
 }

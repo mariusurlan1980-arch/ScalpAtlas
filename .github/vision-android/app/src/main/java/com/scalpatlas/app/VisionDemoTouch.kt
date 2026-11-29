@@ -119,6 +119,26 @@ class VisionDemoTouch:AccessibilityService(){
     if(!allowLocked && ls.mapNotNull{(count.matchEntire(it.text) ?: count2.matchEntire(it.text))?.groupValues?.get(1)?.toIntOrNull()}.distinct().singleOrNull()!=0)return null
     return Nav(pkg,root.windowId,w,h,ls)
   }
+  internal data class ChartRead(val pair:String?,val payout:Int?,val menu:Boolean,val count:Int?,val chart:Boolean)
+  internal fun readChart():ChartRead?{
+    val n=navSnapshot(true) ?: return null
+    val menu=n.labels.any{it.text.equals("Valute",true)||it.text.equals("Currencies",true)}
+    val pairs=n.labels.filter{it.rect.centerY() in (n.h*.12).toInt()..(n.h*.27).toInt() && it.rect.centerX()<n.w*.55}
+      .mapNotNull{currency.find(it.text)?.value}.distinct()
+    val pair=pairs.singleOrNull()
+    val buttons=n.labels.filter{it.rect.centerY() in (n.h*.76).toInt()..(n.h*.86).toInt()}
+    fun side(left:Boolean):Int?{
+      val name=if(left)Regex("""(?i)^(Cumpărați|Cumparati|Buy)(?:\s+\d{1,3}\s*%)?$""")else Regex("""(?i)^(Vindeți|Vindeti|Sell)(?:\s+\d{1,3}\s*%)?$""")
+      val hits=buttons.filter{(it.rect.centerX()<n.w*.5)==left && name.matches(it.text)}
+      if(hits.isEmpty())return null
+      return buttons.filter{(it.rect.centerX()<n.w*.5)==left && hits.any{hit->kotlin.math.abs(hit.rect.centerY()-it.rect.centerY())<n.h*.04}}
+        .flatMap{Regex("""(?<!\d)(\d{1,3})\s*%""").findAll(it.text).mapNotNull{m->m.groupValues[1].toIntOrNull()}.toList()}.distinct().singleOrNull()
+    }
+    val buy=side(true);val sell=side(false)
+    val payout=buy?.takeIf{it==sell && it in 0..100}
+    val time=n.labels.any{it.rect.centerY() in (n.h*.68).toInt()..(n.h*.79).toInt() && it.rect.centerX()<n.w*.5 && it.text=="00:05:00"}
+    return ChartRead(pair,payout,menu,position(n),!menu && pair!=null && payout!=null && time)
+  }
   private val currency=Regex("""[A-Z]{3}/[A-Z]{3}(?: OTC)?""")
   private fun selector(n:Nav,pair:String):Rect?{
     if(n.labels.any{it.text.equals("Valute",true)||it.text.equals("Currencies",true)})return null

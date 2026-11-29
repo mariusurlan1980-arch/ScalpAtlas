@@ -94,26 +94,32 @@ class VisionService:Service(){
                 val h=bitmap.height
                 val header=lines.filter{(it.boundingBox?.centerY() ?: h)<h*.12}.sortedBy{it.boundingBox?.left ?: 0}.joinToString(" "){it.text}
                   .uppercase(java.util.Locale.ROOT).replace(Regex("\\s+"),"")
-                val demo=header.contains("QTDEMO") && !compact.contains("QTREAL")
+                val native=touch?.readChart()
+                val ocrReal=compact.contains("QTREAL")
+                val demo=VisionHeader644.account(header.contains("QTDEMO"),ocrReal,native!=null)
                 val m5=lines.any{it.text.trim().equals("M5",true) && (it.boundingBox?.centerY() ?: 0) in (h*.19).toInt()..(h*.74).toInt()}
                 val percentages=lines.filter{val y=it.boundingBox?.centerY() ?: 0;y in (h*.77).toInt()..(h*.845).toInt()}
                   .flatMap{Regex("""(?<!\d)(\d{1,3})\s*%""").findAll(it.text).mapNotNull{m->m.groupValues[1].toIntOrNull()}.toList()}.distinct()
-                val displayedPayout=percentages.singleOrNull()
+                val displayedPayout=VisionHeader644.payout(percentages.singleOrNull(),native?.payout)
                 val payout=displayedPayout==92
-                val pair=lines.filter{val box=it.boundingBox;box!=null && box.centerY() in (h*.12).toInt()..(h*.20).toInt() && box.centerX()<bitmap.width*.65}
+                val ocrPair=lines.filter{val box=it.boundingBox;box!=null && box.centerY() in (h*.12).toInt()..(h*.20).toInt() && box.centerX()<bitmap.width*.65}
                   .mapNotNull{Regex("""[A-Z]{3}/[A-Z]{3}(?: OTC)?""").find(it.text)?.value}.distinct().singleOrNull()
+                val pair=VisionHeader644.pair(ocrPair,native?.pair)
                 val covered=compact.contains("CALCULATOR") || compact.contains("TRANZACȚIIFINALIZATE") || compact.contains("TRADEACTIV")
                 if(!demo || !m5 || !payout || covered)bridge.invalidate()
-                val menu=lines.any{it.text.trim().equals("Valute",true)||it.text.trim().equals("Currencies",true)}
+                val menu=native?.menu==true || lines.any{it.text.trim().equals("Valute",true)||it.text.trim().equals("Currencies",true)}
+                val rotationChart=m5 || native?.chart==true
                 val canRotate=auto && !pilotDone
-                if(!selecting && (!demo || !m5 || covered || pair==null || displayedPayout==null)){
+                if(!selecting && (!demo || !rotationChart || covered || pair==null || displayedPayout==null)){
                   if(compact.contains("QTREAL") || covered)rotation.invalidate() else rotation.missed(now)
                 }
-                val remaining=if(demo && m5 && !covered && !menu && pair!=null && displayedPayout!=null)
+                val remaining=if(demo && rotationChart && !covered && !menu && pair!=null && displayedPayout!=null)
                   rotation.confirmed(pair,now,displayedPayout) else null
                 fun rotationLine():String{
                   if(!canRotate)return "ROT PAUZĂ"
                   if(pair==null || displayedPayout==null)return "ROT: PERECHE/PAYOUT NECITIT"
+                  if(native==null)return "ROT: ANTET ACCESIBILITATE NECITIT"
+                  if(native.count!=0)return "ROT: ZERO ORDINE NECITIT"
                   if(remaining==0L && SystemClock.elapsedRealtime()-now in 0L..2500L){
                     bridge.invalidate()
                     val msg=touch?.rotate(pair,rotation,overlayRect(),now) ?: "ACCESIBILITATE OPRITĂ"
@@ -125,8 +131,9 @@ class VisionService:Service(){
                 val text=when{
                   auto && pilotDone -> monitor.ifBlank{"PAUZĂ • ACCESIBILITATE SA"}
                   demo && menu && selecting && canRotate -> VisionDemoTouch.active?.rotate(null,rotation,overlayRect(),now) ?: "ACCESIBILITATE SA OPRITĂ"
-                  !demo -> "QT DEMO NECITIT • OCR"
-                  !m5 || covered -> "M5 / GRAFIC NECITIT"
+                  !demo -> if(ocrReal)"QT REAL • STOP" else "QT DEMO NECITIT • OCR/ACC"
+                  covered -> "GRAFIC ACOPERIT"
+                  !m5 -> if(native?.chart==true)"M5 NECITIT • "+rotationLine() else "M5 / GRAFIC NECITIT"
                   !payout -> "PAYOUT "+(displayedPayout?.toString() ?: "?")+"%\n"+rotationLine()
                   else -> {
                     val c=VisionCalibrationM5.scan(bitmap.width,bitmap.height,bitmap::getPixel)
@@ -150,7 +157,9 @@ class VisionService:Service(){
                         val command=if(auto && !pilotDone && signal!=null){
                           val v=panel;val pos=IntArray(2);v?.getLocationOnScreen(pos)
                           val overlay=Rect(pos[0],pos[1],pos[0]+(v?.width ?: 0),pos[1]+(v?.height ?: 0))
-                          val result=VisionDemoTouch.active?.submit(signal,overlay) ?: "ACCESIBILITATE SA OPRITĂ"
+                          val result=if(native==null || native.pair!=signal.pair || native.payout!=92 || native.count!=0)
+                            "ORDIN BLOCAT: DATE NATIVE NECONFIRMATE"
+                          else VisionDemoTouch.active?.submit(signal,overlay) ?: "ACCESIBILITATE SA OPRITĂ"
                           pilotDone=VisionDemoTouch.active?.locked() ?: true
                           result
                         }else if(auto && pilotDone)"TRADE ACTIV • AȘTEPT ÎNCHIDEREA" else if(auto)"AUTO DEMO • AȘTEPT SEMNAL" else "VIRTUAL · FĂRĂ APĂSARE"
