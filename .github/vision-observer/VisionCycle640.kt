@@ -111,3 +111,10 @@ internal object RotationGate653 {
     tradeLocked:Boolean, quietStable:Boolean, fresh:Boolean):Boolean =
     restored && cycleMissing && !observedPositive && !tradeLocked && quietStable && fresh
 }
+
+/** Recovery can consume slower read-only frames; a new order cannot. */
+internal object FrameGate655 {
+  fun fresh(now:Long,captured:Long,pending:Boolean):Boolean =
+    now-captured in 0L..(if(pending)2_500L else 2_000L)
+  fun mayAnalyze(pending:Boolean):Boolean = !pending
+}
