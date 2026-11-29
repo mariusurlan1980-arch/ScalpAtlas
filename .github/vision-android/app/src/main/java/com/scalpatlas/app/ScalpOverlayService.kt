@@ -143,17 +143,23 @@ class ScalpOverlayService : Service() {
     return true
   }
   private fun shock647(f:LivePageObserver637.ShockFrame647):String?{
-    if(stopped || Looper.myLooper()!=handler.looper)return null
+    if(stopped || Looper.myLooper()!=handler.looper)return "ORDINE • CONTROL INDISPONIBIL"
     if(!auto647)return "AUTO DEMO • DEZACTIVAT"
     if(TouchTestService.realFxAccountVisible() || TouchTestService.realFxAccountInForeground()){
       auto647=false;stopped=true;stopSelf();return "REAL • OPRIT"
     }
     val now=SystemClock.elapsedRealtime()
-    if(now-f.at !in 0L..2000L || !TouchTestService.demoFxAccountInForeground() || TouchTestService.realFxAccountVisible()){
-      resetRecovery650();return null
+    val pending=orderStore647.getBoolean("attempted",false)
+    if(now-f.at !in 0L..(if(pending)2_500L else 2_000L)){
+      return if(pending)"RECUPERARE • CADRU ÎNTÂRZIAT" else if(f.signal!=null)"SEMNAL EXPIRAT • RECONFIRM" else null
+    }
+    if(!TouchTestService.demoFxAccountInForeground() || TouchTestService.realFxAccountVisible()){
+      resetRecovery650();lastQuietAt647=0L;return "AȘTEPT QT DEMO"
     }
     if(orderStore647.getBoolean("attempted",false)){
       observeRecovery650(f)
+      cycle647?.tick(now)
+      if((cycle647==null || cycle647?.state==com.scalpatlas.app.VisionCycle640.State.UNKNOWN) && automaticRecovery650(now))return "DEMO • REARMAT • AȘTEPT ȘOC NOU"
       val c=cycle647 ?: return if(scanOnly653)"ANALIZĂ LIVE • ORDINE ÎN PAUZĂ" else "ORDIN VECHI • RECUPERARE AUTOMATĂ"
       if(f.pkg!=orderPkg647 || f.pair!=orderPair647)return "ORDIN • PERECHE NECONFIRMATĂ"
       val count=f.count ?: return "ORDIN • POZIȚIE NECITITĂ"
@@ -172,6 +178,7 @@ class ScalpOverlayService : Service() {
     val stable=f.clear && f.count==0 && key==lastQuietKey647 && f.at-lastQuietAt647 in 1000L..3500L
     if(f.clear && f.count==0){lastQuietKey647=key;lastQuietAt647=f.at}else lastQuietAt647=0L
     val signal=f.signal ?: return null
+    if(now-signal.captured !in 0L..2_000L)return "SEMNAL EXPIRAT • RECONFIRM"
     val balance=f.balance ?: return "ȘOC • SOLD NECITIT"
     if(!stable)return "SEMNAL • GRAFIC NESTABIL"
     if(f.stake!=109L)return "SEMNAL • MIZĂ NECONFIRMATĂ"
@@ -302,7 +309,8 @@ class ScalpOverlayService : Service() {
               tradePause.synchronizeExpiry(at,expiry)
           },
           stakeReadback={_,_,_,_,_,_,_,_,_->},
-          applyStake={_,_,_,_,_-> "DEZACTIVAT" },shock={f->shock647(f)}).also{it.start(p)}
+          applyStake={_,_,_,_,_-> "DEZACTIVAT" },shock={f->shock647(f)},
+          orderPending={orderStore647.getBoolean("attempted",false)}).also{it.start(p)}
       }catch(_:Throwable){liveReader?.close();liveReader=null;liveStatus?.text="LIVE INDISPONIBIL";eyeFailed=true;refreshEye()}
       handler.post(loop)
     } catch (_: Throwable) { stopSelf() }
