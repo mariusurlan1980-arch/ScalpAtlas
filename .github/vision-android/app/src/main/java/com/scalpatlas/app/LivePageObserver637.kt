@@ -236,12 +236,31 @@ internal class LivePageObserver637(
     val count=if((snap.openCount ?: 0)>0)snap.openCount else if(badge!=null)badge else if(clearChart && !covered)0 else null
     // Recovery requires an independently readable visual account, balance,
     // amount and position area; absence of one accessibility label is insufficient.
+    // On the broker's ordinary chart, the zero-count label may be absent.
+    // Require readable visual chart identity and footer plus non-conflicting
+    // monetary evidence; retain stricter evidence for timestamp-less fast recovery.
     val recoveryClear=demoFrame && chartText && clearChart && !covered &&
-      snap.payout==92 && visualBalance!=null && bal==visualBalance &&
-      visualStake==109L && displayedStake==109L &&
-      (snap.openCount==0 || visualQuiet) && hint.tabSeen
-    val action=shock(ShockFrame647(pair,snap.pkg,captured,count,bal,displayedStake,clearChart && !covered,signal,recoveryClear,recoveryClear && snap.openCount==0))
-    render(action ?: if(positive)"LIVE • TRADE ACTIV" else diagnostic)
+      snap.payout==92 && bal!=null && displayedStake==109L &&
+      (visualBalance!=null || visualStake==109L) &&
+      (snap.openCount==0 || visualQuiet) && (hint.tabSeen || snap.tradesFooterSeen) &&
+      hint.positive==null && zoneCount==null
+    val explicitZero=recoveryClear && snap.openCount==0 &&
+      visualBalance!=null && visualStake==109L && hint.tabSeen
+    val action=shock(ShockFrame647(pair,snap.pkg,captured,count,bal,displayedStake,clearChart && !covered,signal,recoveryClear,explicitZero))
+    val recoveryDetail=when {
+      positive || marker!=null || hint.positive!=null || zoneCount!=null -> "POZIȚIE / MARCAJ DETECTAT"
+      !chartText || !demoFrame -> "QT DEMO / PERECHE NECITITĂ"
+      covered -> "CALCULATOR DESCHIS"
+      snap.payout!=92 -> "PAYOUT DIFERIT"
+      bal==null -> "SOLD NECONFIRMAT"
+      displayedStake!=109L -> "MIZĂ NECONFIRMATĂ"
+      visualBalance==null && visualStake!=109L -> "CITIRE OPTICĂ NECONFIRMATĂ"
+      !hint.tabSeen && !snap.tradesFooterSeen -> "ZONĂ POZIȚII NECITITĂ"
+      recoveryClear -> "GRAFIC LIBER • DOVEZI STABILE?"
+      else -> "GRAFIC NECONFIRMAT"
+    }
+    render(if(action=="ORDIN VECHI • RECUPERARE AUTOMATĂ" || action=="ORDIN INCERT • VERIFIC GRAFICUL") recoveryDetail
+      else action ?: if(positive)"LIVE • TRADE ACTIV" else diagnostic)
   }
 
   fun close(){
