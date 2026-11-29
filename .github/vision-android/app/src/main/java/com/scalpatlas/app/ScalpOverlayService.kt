@@ -80,19 +80,28 @@ class ScalpOverlayService : Service() {
     val boot=boot651()
     val saved=orderStore647.getLong("attemptAt651",-1L)
     val sameBoot=boot>=0 && orderStore647.getInt("boot651",-2)==boot
-    restoredLegacy653=orderStore647.getBoolean("attempted",false) && saved<0L
+    val attempted=orderStore647.getBoolean("attempted",false)
+    restoredLegacy653=attempted && (saved<0L || orderStore647.getBoolean("legacy654",false))
     observedPositive653=false;scanOnly653=false
     val modified=try{java.io.File(applicationInfo.dataDir,"shared_prefs/sa647_demo_order.xml").lastModified()}catch(_:Throwable){0L}
     val legacyAge=if(saved<0L && orderStore647.getBoolean("attempted",false))
       com.scalpatlas.app.legacyAttempt652(now,System.currentTimeMillis(),modified) else null
     val known=if(sameBoot && saved in 1L..now)saved else legacyAge
-    recovery650.begin(now,known,legacy=saved<0L)
+    val baseline=known ?: now
+    // Save the first conservative observation even for migrated old records.
+    // Restarting the overlay must not start this same safety window again.
+    if(attempted && boot>=0){
+      orderStore647.edit().putLong("attemptAt651",baseline).putInt("boot651",boot)
+        .putBoolean("legacy654",restoredLegacy653).commit()
+    }
+    recovery650.begin(now,baseline,legacy=restoredLegacy653)
   }
   private var recoveryPair650=""
   private var recoveryPkg650=""
   private var recoveryBalance650:Long?=null
+  private var recoveryOpticalFooter654=false
   private fun resetRecovery650(){
-    recovery650.invalidate();recoveryPair650="";recoveryPkg650="";recoveryBalance650=null
+    recovery650.invalidate();recoveryPair650="";recoveryPkg650="";recoveryBalance650=null;recoveryOpticalFooter654=false
   }
   private fun observeRecovery650(f:LivePageObserver637.ShockFrame647){
     if(!f.recoveryClear || f.count!=0 || f.balance==null || f.stake!=109L ||
@@ -103,6 +112,7 @@ class ScalpOverlayService : Service() {
     val key=f.pkg+"|"+f.pair+"|"+f.balance
     recovery650.observe(f.at,key,true,f.recoveryExplicitZero)
     recoveryPair650=f.pair;recoveryPkg650=f.pkg;recoveryBalance650=f.balance
+    recoveryOpticalFooter654=f.recoveryOpticalFooter
   }
   private fun automaticRecovery650(now:Long):Boolean{
     val c=cycle647
@@ -114,14 +124,16 @@ class ScalpOverlayService : Service() {
       TouchTestService.readVisibleFxPair(false)!=recoveryPair650 ||
       TouchTestService.positiveOpenBadge637()!=null)return false
     val snap=TouchTestService.readLiveSnapshot637() ?: return false
-    if(!recovery650.ready(now,snap.openCount==0) || snap.pkg!=recoveryPkg650 || (snap.openCount ?: 0)>0 ||
-      (snap.openCount==null && !snap.tradesFooterSeen) ||
+    val checkedAt=SystemClock.elapsedRealtime()
+    if(!recovery650.ready(checkedAt,snap.openCount==0) || snap.pkg!=recoveryPkg650 || (snap.openCount ?: 0)>0 ||
+      (snap.openCount==null && !snap.tradesFooterSeen && !recoveryOpticalFooter654) ||
       (snap.balance!=null && snap.balance!=recoveryBalance650) ||
       (snap.stake!=null && snap.stake!=109L) || snap.payout!=92)return false
     if(!TouchTestService.demoFxAccountInForeground() || TouchTestService.realFxAccountVisible() ||
       TouchTestService.realFxAccountInForeground() ||
       TouchTestService.readVisibleFxPair(false)!=recoveryPair650)return false
-    if(!orderStore647.edit().putBoolean("attempted",false).remove("attemptAt651").remove("boot651").commit())return false
+    if(!recovery650.ready(SystemClock.elapsedRealtime(),snap.openCount==0))return false
+    if(!orderStore647.edit().putBoolean("attempted",false).remove("attemptAt651").remove("boot651").remove("legacy654").commit())return false
     cycle647=null;orderPair647="";orderPkg647="";lastQuietAt647=0L;lastQuietKey647=""
     resetRecovery650();tradePause.settle()
     scanOnly653=false;restoredLegacy653=false
@@ -133,6 +145,9 @@ class ScalpOverlayService : Service() {
   private fun shock647(f:LivePageObserver637.ShockFrame647):String?{
     if(stopped || Looper.myLooper()!=handler.looper)return null
     if(!auto647)return "AUTO DEMO • DEZACTIVAT"
+    if(TouchTestService.realFxAccountVisible() || TouchTestService.realFxAccountInForeground()){
+      auto647=false;stopped=true;stopSelf();return "REAL • OPRIT"
+    }
     val now=SystemClock.elapsedRealtime()
     if(now-f.at !in 0L..2000L || !TouchTestService.demoFxAccountInForeground() || TouchTestService.realFxAccountVisible()){
       resetRecovery650();return null
@@ -144,7 +159,7 @@ class ScalpOverlayService : Service() {
       val count=f.count ?: return "ORDIN • POZIȚIE NECITITĂ"
       val balance=f.balance ?: return "ORDIN • SOLD NECITIT"
       return when(c.sample(com.scalpatlas.app.VisionCycle640.Sample(f.pair,f.at,count,balance))){
-        com.scalpatlas.app.VisionCycle640.State.CLOSED -> if(orderStore647.edit().putBoolean("attempted",false).remove("attemptAt651").remove("boot651").commit()){
+        com.scalpatlas.app.VisionCycle640.State.CLOSED -> if(orderStore647.edit().putBoolean("attempted",false).remove("attemptAt651").remove("boot651").remove("legacy654").commit()){
           tradePause.settle();cycle647=null;lastQuietAt647=0L;"ÎNCHIS CONFIRMAT • REARMARE"
         }else "ORDIN • MEMORIE BLOCATĂ"
         com.scalpatlas.app.VisionCycle640.State.UNKNOWN -> "ORDIN INCERT • VERIFIC GRAFICUL"
@@ -165,7 +180,7 @@ class ScalpOverlayService : Service() {
     val id=signal.pair+"|"+signal.candleId
     if(id in consumed647)return "ȘOC • SEMNAL FOLOSIT"
     val outcome=TouchTestService.sendShock647(signal,balance,bounds()){
-      if(!orderStore647.edit().putBoolean("attempted",true).putLong("attemptAt651",SystemClock.elapsedRealtime()).putInt("boot651",boot651()).commit())false
+      if(!orderStore647.edit().putBoolean("attempted",true).putLong("attemptAt651",SystemClock.elapsedRealtime()).putInt("boot651",boot651()).putBoolean("legacy654",false).commit())false
       else {
         consumed647.add(id);orderPair647=f.pair;orderPkg647=f.pkg
         scanOnly653=false;restoredLegacy653=false
@@ -175,7 +190,7 @@ class ScalpOverlayService : Service() {
     }
     // Only an explicit dispatch rejection may clear the attempt automatically.
     if(outcome=="GEST RESPINS • PAUZĂ"){
-      if(orderStore647.edit().putBoolean("attempted",false).remove("attemptAt651").remove("boot651").commit()){
+      if(orderStore647.edit().putBoolean("attempted",false).remove("attemptAt651").remove("boot651").remove("legacy654").commit()){
         cycle647=null;orderPair647="";orderPkg647="";lastQuietAt647=0L
         resetRecovery650()
         return "GEST RESPINS • REIAU ROTAȚIA"
@@ -419,6 +434,14 @@ class ScalpOverlayService : Service() {
       cycle647?.tick(now)
       val recoverable=cycle647==null || cycle647?.state==com.scalpatlas.app.VisionCycle640.State.UNKNOWN
       if(recoverable && automaticRecovery650(now))return 500L
+      // Give recovery a stationary chart once the safety window has elapsed.
+      // Do not keep invalidating the evidence by rotating to another pair.
+      if(recoverable && recovery650.remainingProtection(now)==0L &&
+        !TouchTestService.fxListVisible(false) && !tradePause.isLocked()){
+        val quiet=(recovery650.remainingQuiet(now)+999L)/1000L
+        say(if(quiet>0L) "REARMARE • VERIFIC "+quiet+" S" else "REARMARE • VERIFIC FINAL")
+        return 500L
+      }
       val freshQuiet=latestQuietFrame>0L && now-latestQuietFrame in 0L..2_000L
       val stableQuiet=recovery650.remainingQuiet(now)==0L
       if(com.scalpatlas.app.RotationGate653.orphanScan(restoredLegacy653,cycle647==null,
