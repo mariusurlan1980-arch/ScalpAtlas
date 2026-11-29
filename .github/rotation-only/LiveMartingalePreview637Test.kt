@@ -174,6 +174,20 @@ fun main(){
   check(echo.calculatorLayout(shifted+klabel("$1.09",342,1050,50))?.basePreset==null)
   check(echo.calculatorLayout(shifted.filter{it.text!="$1.09"})?.basePreset==null)
 
+  // 29 November 08:49: DELETE expected 43 but the actual buffer was 4.
+  val removeDot=LiveMartingalePreview637.CalculatorKey("DELETE","43.","43")
+  check(!echo.verifiedCalculatorStep("43",removeDot,"43."))
+  check(!echo.verifiedCalculatorStep("43",removeDot,null))
+  check(echo.verifiedCalculatorStep("43",removeDot,"43"))
+  check(!echo.verifiedCalculatorStep("4",removeDot,"4"))
+  val overshoot=checkNotNull(echo.deletionPrefixReplan("4","4",removeDot,9016L))
+  check(overshoot.first().before=="4" && overshoot.last().after=="90.16")
+  check(echo.deletionPrefixReplan("4",null,removeDot,9016L)==null)
+  check(echo.deletionPrefixReplan("5","5",removeDot,9016L)==null)
+  check(echo.deletionPrefixReplan("4","43",removeDot,9016L)==null)
+  check(echo.deletionPrefixReplan("43","43",removeDot,9016L)==null)
+  check(!echo.verifiedCalculatorStep("43.2",LiveMartingalePreview637.CalculatorKey("0","43.2","43.20"),"43.2"))
+
   // Padded preview versus exact editable buffer from the G24 recording.
   val shortBuffer=checkNotNull(echo.calculatorKeysFromInput("43.2","43.20",4320L,109L))
   val longBuffer=checkNotNull(echo.calculatorKeysFromInput("43.20","43.20",4320L,109L))

@@ -261,6 +261,8 @@ object RotationPayoutReader {
     var index=0
     var sentAt=0L
     var retriedIndex=-1
+    var deleteReplanSample:Pair<String,Long>?=null
+    var deleteReplanned=false
     var closing=false
     var closeRejected=false
   }
@@ -335,10 +337,28 @@ object RotationPayoutReader {
         session.steps=cleared
         session.index=0
         session.retriedIndex=-1
-      }else if(!LiveMartingalePreview637.calculatorStepEcho(raw,last,layout.inputRaw)){
+      }else if(!LiveMartingalePreview637.verifiedCalculatorStep(raw,last,
+          if(LiveMartingalePreview637.calculatorEcho(last.before,last.after))optical?.inputRaw else layout.inputRaw)){
+        // A visible shorter prefix (43 -> 4) is not a fresh trade result.
+        // Confirm the exact buffer twice, then rebuild the remaining edit.
+        val plan=if(!session.deleteReplanned && optical!=null)
+          LiveMartingalePreview637.deletionPrefixReplan(optical.raw,optical.inputRaw,last,session.target) else null
+        if(plan!=null && visual!=null && optical?.inputRaw!=null){
+          val current=optical.inputRaw
+          val sample=session.deleteReplanSample
+          if(sample==null || sample.first!=current || visual.at-sample.second>4_000L){
+            session.deleteReplanSample=current to visual.at
+            return "MG • CONFIRM BUFFERUL DUPĂ ȘTERGERE"
+          }
+          if(visual.at-sample.second<1_000L)return "MG • CONFIRM BUFFERUL DUPĂ ȘTERGERE"
+          session.steps=plan;session.index=0;session.sentAt=0L
+          session.retriedIndex=-1;session.deleteReplanned=true;session.deleteReplanSample=null
+          return "MG • REPLANIFIC EDITAREA CONFIRMATĂ"
+        }
+        session.deleteReplanSample=null
         if(LiveMartingalePreview637.calculatorBeforeEcho(raw,last) && now-session.sentAt<4_000L)
           return "MG • AȘTEPT CIFRA"
-        if(LiveMartingalePreview637.canRetryUnchangedKey(raw,last,now-session.sentAt,
+        if(last.key!="DELETE" && LiveMartingalePreview637.canRetryUnchangedKey(raw,last,now-session.sentAt,
             session.retriedIndex==session.index-1,optical!=null)){
           val point=layout.keys[last.key] ?: return "MG • TASTĂ NECITITĂ"
           val x=(point.x*w).toInt();val y=(point.y*h).toInt()

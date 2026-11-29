@@ -118,6 +118,25 @@ internal object LiveMartingalePreview637 {
     return calculatorEcho(raw,step.after) ||
       (step.key=="DELETE" && step.after.isEmpty() && calculatorEcho(raw,"1"))
   }
+  // Numeric equality is insufficient when a DELETE, dot or trailing zero
+  // leaves the displayed value unchanged. Require the exact fresh buffer.
+  fun verifiedCalculatorStep(raw:String,step:CalculatorKey,inputRaw:String?):Boolean {
+    if(!calculatorStepEcho(raw,step,inputRaw))return false
+    if(calculatorEcho(step.before,step.after))
+      return inputRaw?.trim()?.replace(',','.')==step.after
+    return true
+  }
+  // Replan only a deletion that demonstrably removed a prefix suffix.
+  // The caller must independently confirm two fresh optical observations
+  // before consuming this plan, and may not repeat the old DELETE.
+  fun deletionPrefixReplan(raw:String,inputRaw:String?,step:CalculatorKey,target:Long):List<CalculatorKey>? {
+    if(step.key!="DELETE" || target !in ladder)return null
+    val actual=inputRaw?.trim()?.replace(',','.') ?: return null
+    if(!actual.matches(Regex("""\d{1,5}(?:\.\d{0,2})?""")) ||
+      actual.length>=step.after.length || !step.after.startsWith(actual) ||
+      !calculatorEcho(raw,actual))return null
+    return calculatorKeysForBuffer(actual,target)
+  }
   fun calculatorBeforeEcho(raw:String,step:CalculatorKey):Boolean =
     calculatorEcho(raw,step.before) ||
       (step.before.isEmpty() && step.key!="DELETE" && calculatorEcho(raw,"1"))
