@@ -34,6 +34,10 @@ class VisionService:Service(){
   private var pilotDone=false
   private val rotation=VisionRotation639()
   private var selecting=false
+  private var quietAt=0L
+  private var quietFirst=0L
+  private var quietKey=""
+  private var externalPauseUntil=0L
   private fun overlayRect():Rect{val v=panel;val p=IntArray(2);v?.getLocationOnScreen(p);return Rect(p[0],p[1],p[0]+(v?.width ?: 0),p[1]+(v?.height ?: 0))}
   override fun onBind(intent:Intent?)=null
   override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
@@ -109,7 +113,23 @@ class VisionService:Service(){
                 if(!demo || !m5 || !payout || covered)bridge.invalidate()
                 val menu=native?.menu==true || lines.any{it.text.trim().equals("Valute",true)||it.text.trim().equals("Currencies",true)}
                 val rotationChart=m5 || native?.chart==true
-                val canRotate=auto && !pilotDone
+                val visualLabels=lines.mapNotNull{l->l.boundingBox?.let{b->RotationEvidence645.VisualLabel(l.text,b.left.toFloat()/bitmap.width,b.top.toFloat()/h,b.right.toFloat()/bitmap.width,b.bottom.toFloat()/h)}}
+                val hint=RotationEvidence645.readPositionHint(visualLabels)
+                val badge=RotationEvidence645.bluePositionBadge(bitmap.width,h,bitmap::getPixel)
+                val marker=visualLabels.any{it.top>=.19 && it.bottom<=.69 && Regex("""(?:[$]\s*\d|\d\s*USD)""",RegexOption.IGNORE_CASE).containsMatchIn(it.text)}
+                val positive=badge || marker || hint.positive!=null || native?.positive==true || (native?.count ?: 0)>0
+                if(positive){externalPauseUntil=now+315000L;quietAt=0;quietFirst=0}
+                if(!menu){
+                  val safe=demo && !covered && native?.chart==true && RotationEvidence645.quiet(hint.tabSeen || native.footer,positive,marker,native.balance,native.stake,native.count)
+                  if(safe && now>=externalPauseUntil && !pilotDone){
+                    val key=pair.toString()+"|"+native?.balance+"|"+native?.stake
+                    if(key!=quietKey || quietAt>0 && now-quietAt>5000L){quietKey=key;quietFirst=now;quietAt=0}
+                    if(quietFirst==0L)quietFirst=now
+                    if(now-quietFirst>=1500L)quietAt=now
+                  }else {quietAt=0;quietFirst=0;quietKey=""}
+                }else if(!demo || positive || pilotDone){quietAt=0;quietFirst=0}
+                if(!demo || ocrReal){quietAt=0;quietFirst=0;quietKey=""}
+                val canRotate=auto && !pilotDone && now>=externalPauseUntil
                 if(!selecting && (!demo || !rotationChart || covered || pair==null || displayedPayout==null)){
                   if(compact.contains("QTREAL") || covered)rotation.invalidate() else rotation.missed(now)
                 }
@@ -119,10 +139,10 @@ class VisionService:Service(){
                   if(!canRotate)return "ROT PAUZĂ"
                   if(pair==null || displayedPayout==null)return "ROT: PERECHE/PAYOUT NECITIT"
                   if(native==null)return "ROT: ANTET ACCESIBILITATE NECITIT"
-                  if(native.count!=0)return "ROT: ZERO ORDINE NECITIT"
+                  if(!RotationEvidence645.canNavigate(pilotDone,native.count,positive,quietAt,now,false))return "ROT: VERIFIC GRAFIC LIBER"
                   if(remaining==0L && SystemClock.elapsedRealtime()-now in 0L..2500L){
                     bridge.invalidate()
-                    val msg=touch?.rotate(pair,rotation,overlayRect(),now) ?: "ACCESIBILITATE OPRITĂ"
+                    val msg=touch?.rotate(pair,rotation,overlayRect(),now,quietAt) ?: "ACCESIBILITATE OPRITĂ"
                     selecting=msg=="LISTĂ VALUTE"
                     return msg
                   }
@@ -130,7 +150,7 @@ class VisionService:Service(){
                 }
                 val text=when{
                   auto && pilotDone -> monitor.ifBlank{"PAUZĂ • ACCESIBILITATE SA"}
-                  demo && menu && selecting && canRotate -> VisionDemoTouch.active?.rotate(null,rotation,overlayRect(),now) ?: "ACCESIBILITATE SA OPRITĂ"
+                  demo && menu && selecting && canRotate -> VisionDemoTouch.active?.rotate(null,rotation,overlayRect(),now,quietAt) ?: "ACCESIBILITATE SA OPRITĂ"
                   !demo -> if(ocrReal)"QT REAL • STOP" else "QT DEMO NECITIT • OCR/ACC"
                   covered -> "GRAFIC ACOPERIT"
                   !m5 -> if(native?.chart==true)"M5 NECITIT • "+rotationLine() else "M5 / GRAFIC NECITIT"
@@ -154,7 +174,7 @@ class VisionService:Service(){
                         selecting=false
                         val stats=status.stats
                         val signal=status.confirmed
-                        val command=if(auto && !pilotDone && signal!=null){
+                        val command=if(auto && !pilotDone && !positive && now>=externalPauseUntil && signal!=null){
                           val v=panel;val pos=IntArray(2);v?.getLocationOnScreen(pos)
                           val overlay=Rect(pos[0],pos[1],pos[0]+(v?.width ?: 0),pos[1]+(v?.height ?: 0))
                           val result=if(native==null || native.pair!=signal.pair || native.payout!=92 || native.count!=0)

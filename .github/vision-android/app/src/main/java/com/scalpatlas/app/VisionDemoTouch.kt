@@ -119,14 +119,12 @@ class VisionDemoTouch:AccessibilityService(){
     if(!allowLocked && ls.mapNotNull{(count.matchEntire(it.text) ?: count2.matchEntire(it.text))?.groupValues?.get(1)?.toIntOrNull()}.distinct().singleOrNull()!=0)return null
     return Nav(pkg,root.windowId,w,h,ls)
   }
-  internal data class ChartRead(val pair:String?,val payout:Int?,val menu:Boolean,val count:Int?,val chart:Boolean)
+  internal data class ChartRead(val pair:String?,val payout:Int?,val menu:Boolean,val count:Int?,val chart:Boolean,val footer:Boolean,val positive:Boolean,val balance:Long?,val stake:Long?)
   internal fun readChart():ChartRead?{
     val n=navSnapshot(true) ?: return null
     val menu=n.labels.any{it.text.equals("Valute",true)||it.text.equals("Currencies",true)}
-    val pairs=n.labels.filter{it.rect.centerY() in (n.h*.12).toInt()..(n.h*.27).toInt() && it.rect.centerX()<n.w*.55}
-      .mapNotNull{currency.find(it.text)?.value}.distinct()
-    val pair=pairs.singleOrNull()
-    val buttons=n.labels.filter{it.rect.centerY() in (n.h*.76).toInt()..(n.h*.86).toInt()}
+    val pair=headerPair(n)
+    val buttons=n.labels.filter{it.rect.centerY() in (n.h*.75).toInt()..(n.h*.97).toInt()}
     fun side(left:Boolean):Int?{
       val name=if(left)Regex("""(?i)^(Cumpărați|Cumparati|Buy)(?:\s+\d{1,3}\s*%)?$""")else Regex("""(?i)^(Vindeți|Vindeti|Sell)(?:\s+\d{1,3}\s*%)?$""")
       val hits=buttons.filter{(it.rect.centerX()<n.w*.5)==left && name.matches(it.text)}
@@ -137,27 +135,56 @@ class VisionDemoTouch:AccessibilityService(){
     val buy=side(true);val sell=side(false)
     val payout=buy?.takeIf{it==sell && it in 0..100}
     val time=n.labels.any{it.rect.centerY() in (n.h*.68).toInt()..(n.h*.79).toInt() && it.rect.centerX()<n.w*.5 && it.text=="00:05:00"}
-    return ChartRead(pair,payout,menu,position(n),!menu && pair!=null && payout!=null && time)
+    val hint=footerHint(n)
+    val balance=headerBalance(n.labels,n.w,n.h)
+    val caps=n.labels.filter{it.rect.centerX()>n.w*.5 && it.rect.centerY() in (n.h*.60).toInt()..(n.h*.83).toInt() &&
+      Regex("""(?i)^(Sumă|Suma|Amount|Investment|Miză|Miza)\s*:?$""").matches(it.text)}
+    val stake=n.labels.filter{l->caps.any{c->l.rect.centerY()>=c.rect.centerY() && l.rect.centerY()-c.rect.centerY()<n.h*.085 && kotlin.math.abs(l.rect.centerX()-c.rect.centerX())<n.w*.30}}
+      .mapNotNull{Regex("""^(?:[$]\s*)?(\d{1,7})[.,](\d{2})(?:\s*USD)?$""").matchEntire(it.text)?.let{m->(m.groupValues[1]+m.groupValues[2]).toLongOrNull()}}.distinct().singleOrNull()
+    return ChartRead(pair,payout,menu,position(n),!menu && pair!=null && payout!=null && time,hint.tabSeen,hint.positive!=null,balance,stake)
   }
   private val currency=Regex("""[A-Z]{3}/[A-Z]{3}(?: OTC)?""")
+  private val flexiblePair=Regex("""(?i)\b([A-Z]{3})\s*/\s*([A-Z]{3})\b(?:\s*\(?\s*(OTC)\s*\)?)?""")
+  private fun normalizePair(raw:String):String?{
+    val m=flexiblePair.find(raw) ?: return null
+    return m.groupValues[1].uppercase()+"/"+m.groupValues[2].uppercase()+(if(m.groupValues[3].isNotBlank())" OTC" else "")
+  }
+  private fun headerPair(n:Nav):String?{
+    val labels=n.labels.filter{it.rect.centerY() in (n.h*.105).toInt()..(n.h*.33).toInt() && it.rect.centerX()<n.w*.70 && it.text.length<=46}
+    val tokens=labels.filter{Regex("""(?i)^\(?\s*O\s*T\s*C\s*\)?$""").matches(it.text)}
+    val pairs=labels.mapNotNull{l->
+      val pair=normalizePair(l.text) ?: return@mapNotNull null
+      val adjacent=tokens.any{b->kotlin.math.abs(b.rect.centerY()-l.rect.centerY())<=maxOf(b.rect.height(),l.rect.height(),(n.h*.024).toInt()) &&
+        b.rect.left>=l.rect.left-n.w*.015 && b.rect.left<=l.rect.right+n.w*.075}
+      if(adjacent && !pair.endsWith(" OTC"))pair+" OTC" else pair
+    }.distinct()
+    val otc=pairs.filter{it.endsWith(" OTC")}.singleOrNull()
+    return pairs.singleOrNull() ?: otc?.takeIf{p->pairs.all{it==p || it==p.removeSuffix(" OTC")}}
+  }
+  private fun footerHint(n:Nav)=RotationEvidence645.readPositionHint(n.labels.map{
+    RotationEvidence645.VisualLabel(it.text,it.rect.left.toFloat()/n.w,it.rect.top.toFloat()/n.h,it.rect.right.toFloat()/n.w,it.rect.bottom.toFloat()/n.h)
+  })
   private fun selector(n:Nav,pair:String):Rect?{
     if(n.labels.any{it.text.equals("Valute",true)||it.text.equals("Currencies",true)})return null
     val accountBottom=n.labels.filter{Regex("""(?i)\bQT\s*Demo\b""").containsMatchIn(it.text)}.maxOfOrNull{it.rect.bottom} ?: return null
-    return n.labels.filter{it.text==pair && it.rect.centerX()<n.w*.50 && it.rect.top>accountBottom+n.h*.014 &&
+    if(headerPair(n)!=pair)return null
+    return n.labels.filter{normalizePair(it.text)?.removeSuffix(" OTC")==pair.removeSuffix(" OTC") && it.rect.centerX()<n.w*.50 && it.rect.top>accountBottom+n.h*.014 &&
       it.rect.centerY() in (n.h*.12).toInt()..(n.h*.27).toInt() && it.rect.width() in 20..(n.w*.49).toInt() &&
       it.rect.height() in 14..(n.h*.07).toInt()}.map{it.rect}.distinct().singleOrNull()
   }
   private fun rows(n:Nav):Map<String,Rect>{
     val header=n.labels.filter{it.text.equals("Valute",true)||it.text.equals("Currencies",true)}.map{it.rect}.distinct().singleOrNull() ?: return emptyMap()
     val payout=n.labels.filter{Regex("""(?i)^(Venit|Payout)\s*[⌄▾▼▲△▽]?$""").matches(it.text) &&
-      it.rect.centerX()>header.centerX() && kotlin.math.abs(it.rect.centerY()-header.centerY())<n.h*.04}.map{it.rect}.distinct().singleOrNull() ?: return emptyMap()
+      it.rect.centerX()>header.centerX() && kotlin.math.abs(it.rect.centerY()-header.centerY())<n.h*.04}.map{it.rect}.distinct().singleOrNull()
+    val column=payout?.centerX() ?: (n.w*.68).toInt()
+    val columnLeft=payout?.left ?: column
     val bottom=n.labels.filter{it.rect.top>header.bottom && it.text.lowercase() in setOf("timp","time","sumă","suma","amount")}.minOfOrNull{it.rect.top} ?: (n.h*.74).toInt()
-    return n.labels.filter{currency.matches(it.text) && it.rect.centerY() in header.bottom until bottom &&
-      it.rect.centerX()<payout.centerX() && it.rect.width()>=20}.groupBy{it.text}.mapNotNull{(pair,labels)->
+    return n.labels.filter{normalizePair(it.text)!=null && it.rect.centerY() in header.bottom until bottom &&
+      it.rect.centerX()<column && it.rect.width()>=20 && it.text.length<=75}.groupBy{normalizePair(it.text)!!}.mapNotNull{(pair,labels)->
       val rect=labels.map{it.rect}.distinct().singleOrNull() ?: return@mapNotNull null
       val percentages=n.labels.filter{it.rect.centerY() in header.bottom until bottom &&
         kotlin.math.abs(it.rect.centerY()-rect.centerY())<=maxOf(it.rect.height(),rect.height())/2 &&
-        it.rect.centerX()>rect.centerX() && it.rect.centerX()>=payout.left &&
+        it.rect.centerX()>rect.centerX() && it.rect.centerX()>=columnLeft &&
         Regex("""\d{1,3}\s*%""").matches(it.text)}.map{it.text.replace(" ","")}.distinct()
       if(percentages.singleOrNull()=="92%")pair to rect else null
     }.toMap()
@@ -167,17 +194,18 @@ class VisionDemoTouch:AccessibilityService(){
     val path=Path().apply{moveTo(target.exactCenterX(),target.exactCenterY())}
     return try{dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path,0,85)).build(),null,null)}catch(_:Throwable){false}
   }
-  internal fun rotate(pair:String?,rotation:VisionRotation639,overlay:Rect,now:Long):String{
+  internal fun rotate(pair:String?,rotation:VisionRotation639,overlay:Rect,now:Long,quietAt:Long):String{
     if(!rotation.canAct(now))return "ROTAȚIE • AȘTEPT"
     val a=navSnapshot(true) ?: return "ROT BLOCATĂ: CONT QT DEMO"
     if(locked())return "ROT PAUZĂ: ORDIN ANTERIOR"
-    if(position(a)!=0)return "ROT BLOCATĂ: ZERO ORDINE NECITIT"
     val menu=a.labels.any{it.text.equals("Valute",true)||it.text.equals("Currencies",true)}
+    if(!RotationEvidence645.canNavigate(locked(),position(a),footerHint(a).positive!=null,quietAt,now,menu))return "ROT PAUZĂ: GRAFIC LIBER NECONFIRMAT"
     val options=if(menu)rows(a)else emptyMap()
     val next=if(menu)rotation.choose(options.keys.toList())else null
     val target=if(menu)options[next]else pair?.let{selector(a,it)}
     if(target==null)return if(menu)"LISTĂ 92% • FĂRĂ PERECHE NOUĂ" else "SELECTOR NECONFIRMAT"
-    val b=navSnapshot() ?: return "ROTAȚIE BLOCATĂ"
+    val b=navSnapshot(true) ?: return "ROTAȚIE BLOCATĂ"
+    if(!RotationEvidence645.canNavigate(locked(),position(b),footerHint(b).positive!=null,quietAt,SystemClock.elapsedRealtime(),menu))return "ROT PAUZĂ"
     val second=if(menu)rows(b)[next]else pair?.let{selector(b,it)}
     if(a.pkg!=b.pkg || a.windowId!=b.windowId || second!=target)return "SELECTOR SCHIMBAT"
     rotation.action(now)

@@ -30,5 +30,12 @@ internal fun testRotation639(){
   check(gap.confirmed("A",5500)==27000L)
   gap.missed(14000)
   check(gap.confirmed("A",14500)==null)
+  check(RotationEvidence645.quiet(true,false,false,1000L,109L,null))
+  check(!RotationEvidence645.quiet(true,true,false,1000L,109L,null))
+  check(!RotationEvidence645.quiet(false,false,false,1000L,109L,null))
+  check(RotationEvidence645.canNavigate(false,null,false,2000,4000,false))
+  check(!RotationEvidence645.canNavigate(false,1,false,2000,4000,false))
+  check(!RotationEvidence645.canNavigate(true,0,false,2000,4000,false))
+  check(!RotationEvidence645.canNavigate(false,null,false,2000,6000,false))
   println("PASS rotation: two chart reads, full 30 seconds, verified selection and no premature recycling")
 }
