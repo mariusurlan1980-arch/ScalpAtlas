@@ -160,6 +160,20 @@ fun main(){
   check(echo.calculatorLayout(videoKeypad.dropLast(1)+videoLabel("3.",396,1218,28))==null)
   check(echo.calculatorLayout(videoKeypad.dropLast(1))?.inputRaw==null)
 
+  // 29 November 08:21 G24 capture: calculator panel shifted upward.
+  val shifted=listOf(klabel("Calculator",135,570,100),klabel("Istoric tranzacții",160,908,160),
+    klabel("$43.20",260,486,128,35),klabel("7",168,626),klabel("8",342,626),klabel("9",518,626),
+    klabel("4",168,692),klabel("5",342,692),klabel("6",518,692),
+    klabel("1",168,758),klabel("2",342,758),klabel("3",518,758),klabel("0",342,826),
+    klabel("43.2",387,1158,48),klabel("$1.09",168,1050,50))
+  val shiftedLayout=checkNotNull(echo.calculatorLayout(shifted))
+  check(shiftedLayout.raw=="43.20" && shiftedLayout.inputRaw=="43.2")
+  check(shiftedLayout.basePreset!=null)
+  check(echo.calculatorLayout(shifted.filter{it.text=="Calculator" || it.text=="$1.09"})==null)
+  check(echo.calculatorLayout(shifted.filter{it.text!="9"})==null)
+  check(echo.calculatorLayout(shifted+klabel("$1.09",342,1050,50))?.basePreset==null)
+  check(echo.calculatorLayout(shifted.filter{it.text!="$1.09"})?.basePreset==null)
+
   // Padded preview versus exact editable buffer from the G24 recording.
   val shortBuffer=checkNotNull(echo.calculatorKeysFromInput("43.2","43.20",4320L,109L))
   val longBuffer=checkNotNull(echo.calculatorKeysFromInput("43.20","43.20",4320L,109L))

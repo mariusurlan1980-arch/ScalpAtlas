@@ -216,13 +216,13 @@ internal object LiveMartingalePreview637 {
   // Read-only OCR evidence. Deliberately separate from stake-edit authorization.
   data class VisualLabel(val text:String,val left:Float,val top:Float,val right:Float,val bottom:Float)
   data class KeyPoint(val x:Float,val y:Float)
-  data class CalculatorLayout(val raw:String,val keys:Map<String,KeyPoint>,val top:Float,val bottom:Float,val inputRaw:String?=null)
+  data class CalculatorLayout(val raw:String,val keys:Map<String,KeyPoint>,val top:Float,val bottom:Float,val inputRaw:String?=null,val basePreset:KeyPoint?=null)
   data class CalculatorFrame(val at:Long,val pair:String,val balance:Long,val layout:CalculatorLayout)
   // The caption alone is diagnostic evidence of an open panel, not
   // authorization to tap a key. Full keypad geometry is still mandatory.
   fun calculatorCaptionVisible(labels:List<VisualLabel>):Boolean = labels.any {
     it.text.trim().equals("Calculator",true) && it.left in .08f.. .40f &&
-      (it.top+it.bottom)/2 in .37f.. .50f
+      (it.top+it.bottom)/2 in .35f.. .50f
   }
   // The verified clickable parent may be wider than its text. Use its
   // center only when it contains the original amount label and is confined
@@ -253,11 +253,11 @@ internal object LiveMartingalePreview637 {
       return first
     }
     val title=unique(all.filter{it.text.trim().equals("Calculator",true) &&
-      it.left in .08f.. .40f && center(it).y in .37f.. .50f}) ?: return null
+      it.left in .08f.. .40f && center(it).y in .35f.. .50f}) ?: return null
     fun historyText(raw:String)=java.text.Normalizer.normalize(raw.trim().lowercase(java.util.Locale.ROOT),
       java.text.Normalizer.Form.NFD).replace(Regex("""\p{M}"""),"").replace(Regex("""\s+""")," ")
     val history=unique(all.filter{historyText(it.text) in listOf("istoric tranzactii","trade history") &&
-      it.left in .08f.. .40f && center(it).y in .60f.. .72f}) ?: return null
+      it.left in .08f.. .40f && center(it).y in .57f.. .72f}) ?: return null
     val keys=mutableMapOf<String,KeyPoint>()
     val rows=listOf(listOf("7","8","9"),listOf("4","5","6"),listOf("1","2","3"))
     for(key in rows.flatten()+listOf("0")){
@@ -276,7 +276,7 @@ internal object LiveMartingalePreview637 {
     }
     if(kotlin.math.abs(keys.getValue("0").x-xs[1])>.04f)return null
     keys["."]=KeyPoint(xs[0],ys[3]);keys["DELETE"]=KeyPoint(xs[2],ys[3])
-    val values=all.filter{center(it).y>=.34f && center(it).y<title.top && it.left<.68f && it.right<=.68f &&
+    val values=all.filter{center(it).y>=.29f && center(it).y>=center(title).y-.09f && center(it).y<title.top && it.left<.68f && it.right<=.68f &&
       it.text.trim().startsWith("$")}
       .map{it.text.trim().removePrefix("$").trim().replace(',','.')}
       .filter{it.matches(Regex("""\d{0,5}(?:\.\d{0,2})?"""))}.distinct()
@@ -291,7 +291,12 @@ internal object LiveMartingalePreview637 {
     if(inputs.size>1 && inputs.any{!calculatorEcho(it,raw)})return null
     if(inputs.any{!calculatorEcho(it,raw)})return null
     val input=inputs.singleOrNull()
-    return CalculatorLayout(raw,keys,title.bottom,history.top,input)
+    // Exact $1.09 preset, inside the calculator's own history grid, not
+    // a closed trade or a chart label. Require a unique matching label.
+    val preset=unique(all.filter{it.text.trim().matches(Regex("""^\$\s*1[.,]09$""")) &&
+      it.top>history.bottom && it.bottom<.72f && it.left>=.12f && it.right<=.88f &&
+      it.bottom-it.top<=.045f})?.let(::center)
+    return CalculatorLayout(raw,keys,title.bottom,history.top,input,preset)
   }
   fun readDisplayedStake(labels:List<VisualLabel>, lineLabels:List<VisualLabel> = emptyList()):Long? {
     val anchors=labels.filter {

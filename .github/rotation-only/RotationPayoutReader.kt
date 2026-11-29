@@ -257,6 +257,7 @@ object RotationPayoutReader {
     var steps=LiveMartingalePreview637.calculatorKeys(
       String.format(Locale.ROOT,"%d.%02d",previous/100L,previous%100L),target).orEmpty()
     var startupPrepared=false
+    var presetSentAt:Long?=null
     var index=0
     var sentAt=0L
     var retriedIndex=-1
@@ -286,7 +287,7 @@ object RotationPayoutReader {
     if(layout==null){
       val panelVisible=labels.any{it.value.equals("Calculator",true)} || LiveMartingalePreview637.calculatorCaptionVisible(header)
       if(LiveMartingalePreview637.calculatorReadyForReadback(
-          session.closing,session.steps.isNotEmpty() && session.index==session.steps.size,
+          session.closing,session.presetSentAt!=null || (session.steps.isNotEmpty() && session.index==session.steps.size),
           panelVisible,visual!=null || opticalCaption,readLiveSnapshot637(svc)?.stake,session.target))
         return "MG • SET_TEXT TRIMIS"
       return if(!panelVisible && visual==null && !opticalCaption && session.index==0 && !session.closing)
@@ -294,6 +295,26 @@ object RotationPayoutReader {
       else "MG • TASTE CALCULATOR NECONFIRMATE"
     }
     val raw=layout.raw
+    val presetAt=session.presetSentAt
+    if(presetAt!=null && !session.closing){
+      // A preset is attempted once; do not issue keypad digits or a close
+      // tap until a fresh optical frame proves the target amount.
+      if(visual==null || visual.at<=presetAt || now-presetAt<900L)
+        return "MG • AȘTEPT CONFIRMAREA PRESETULUI"
+      if(!LiveMartingalePreview637.calculatorEcho(visual.layout.raw,"1.09"))
+        return "MG • AȘTEPT CONFIRMAREA PRESETULUI"
+      session.steps=emptyList();session.index=0;session.startupPrepared=true
+    }
+    if(!session.startupPrepared && session.target==109L && session.previous!=109L &&
+      optical?.basePreset!=null && LiveMartingalePreview637.calculatorEcho(raw,
+        String.format(Locale.ROOT,"%d.%02d",session.previous/100L,session.previous%100L))){
+      val point=optical.basePreset
+      if(point.y<=layout.bottom || point.y>=.72f)return "MG • PRESET NECONFIRMAT"
+      session.presetSentAt=now
+      if(!tapAmountPoint637(svc,chart,(point.x*w).toInt(),(point.y*h).toInt(),overlay,allowed))
+        return "MG • PRESET REFUZAT"
+      return "MG • VERIFIC PRESET 1,09"
+    }
     if(!session.startupPrepared){
       session.steps=if(session.previous==100L && session.target==109L)
         LiveMartingalePreview637.startupCalculatorKeys(layout.inputRaw ?: raw)
