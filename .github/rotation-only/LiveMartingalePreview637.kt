@@ -441,8 +441,7 @@ internal object LiveMartingalePreview637 {
     fun expired(now:Long)=now-started>12_000L
   }
 
-  // Read the timer immediately under the confirmed order amount. Do not
-  // use the separate M5 candle timer or the configured five-minute duration.
+  // Timer immediately below the order marker, never the M5 candle timer.
   fun readOrderRemaining(labels:List<VisualLabel>,lines:List<VisualLabel>,stake:Long):Long? {
     if(stake !in ladder)return null
     val all=labels+lines
@@ -452,7 +451,47 @@ internal object LiveMartingalePreview637 {
       l.left>=.15f && l.right<=.83f && l.top>=.19f && l.bottom<=.69f &&
       l.bottom-l.top<=.055f &&
       Regex("""^[▲▼△▽↗↘]?\s*\$\s*\d{1,5}[.,]\d{1,2}$""").matches(l.text.trim()) &&
-      calculatorEcho(l.text.trim().substringAfter('
+      calculatorEcho(l.text.trim().substringAfter(36.toChar()).trim(),format(stake))
+    }
+    val anchor=markers.firstOrNull() ?: return null
+    if(markers.any{kotlin.math.abs(cx(it)-cx(anchor))>.025f || kotlin.math.abs(cy(it)-cy(anchor))>.015f})return null
+    val timers=all.filter{l->l.top>=anchor.bottom-.005f && cy(l)-cy(anchor) in .006f.. .042f &&
+      kotlin.math.abs(cx(l)-cx(anchor))<=.045f && l.bottom-l.top<=.035f
+    }.mapNotNull{l->
+      val m=Regex("""^0?([0-5]):([0-5]\d)$""").matchEntire(l.text.trim()) ?: return@mapNotNull null
+      val seconds=m.groupValues[1].toLong()*60+m.groupValues[2].toLong()
+      seconds.takeIf{it in 1L..300L}
+    }.distinct()
+    return timers.singleOrNull()?.times(1000L)
+  }
+  class OrderClock {
+    private data class Reading(val key:String,val at:Long,val remaining:Long)
+    private var sample:Reading?=null
+    private var confirmed:Pair<String,Long>?=null
+    fun reset(){sample=null;confirmed=null}
+    fun observe(key:String,at:Long,remaining:Long):Long? {
+      if(remaining !in 1_000L..300_000L)return null
+      val old=sample
+      val end=at+remaining+1_000L
+      if(old==null || old.key!=key || at-old.at>5_000L ||
+        kotlin.math.abs((old.at+old.remaining)-(at+remaining))>2_000L ||
+        remaining>old.remaining){
+        confirmed=null;sample=Reading(key,at,remaining);return null
+      }
+      if(at-old.at<1_000L || remaining==old.remaining)return null
+      val latest=maxOf(old.at+old.remaining+1_000L,end)
+      val existing=confirmed
+      if(existing!=null && existing.first==key && kotlin.math.abs(existing.second-latest)>3_000L){
+        reset();sample=Reading(key,at,remaining);return null
+      }
+      confirmed=key to (if(existing?.first==key)maxOf(existing.second,latest) else latest)
+      sample=Reading(key,at,remaining)
+      return confirmed?.second
+    }
+    fun expiry(key:String):Long?=confirmed?.takeIf{it.first==key}?.second
+  }
+
+  // Active order amount printed beside the chart marker, not the input field.
   fun readActiveStake(labels:List<VisualLabel>, lineLabels:List<VisualLabel> = emptyList()):Long? {
     fun candidates(source:List<VisualLabel>)=source.filter{
       it.left>=.15f && it.right<=.83f && it.top>=.19f && it.bottom<=.69f &&
