@@ -40,24 +40,28 @@ internal object VisionObserverM5 {
     return Candle(dir,top,bottom,high,low)
   }
   data class Frame(val pair:String,val candleId:String,val at:Long,val demo:Boolean,
-    val m5:Boolean,val payout:Int,val scaleKey:String,val previous:Candle,val live:Candle)
+    val m5:Boolean,val payout:Int,val scaleKey:String,val previous:Candle,val live:Candle,
+    val previousClosed:Boolean,val liveForming:Boolean)
   data class Observation(val color:Color,val retracement:Double,val recovery:Double)
   /** Only for retrospective demo research. Same candle and fixed geometry required. */
   class Session {
     private var first:Frame?=null
+    private var lastAt=0L
     private var extreme=0
     private var candidateAt:Long?=null
     private var emitted=false
-    fun reset(){first=null;extreme=0;candidateAt=null;emitted=false}
+    fun reset(){first=null;lastAt=0L;extreme=0;candidateAt=null;emitted=false}
     fun observe(f:Frame):Observation? {
-      if(!f.demo || !f.m5 || f.payout!=92 || f.pair.isBlank() || f.candleId.isBlank() ||
+      if(!f.demo || !f.m5 || !f.previousClosed || !f.liveForming || f.payout!=92 || f.pair.isBlank() || f.candleId.isBlank() ||
         f.scaleKey.isBlank() || f.previous.body<5){reset();return null}
       val a=first
       if(a==null || a.pair!=f.pair || a.candleId!=f.candleId ||
         a.scaleKey!=f.scaleKey || a.previous!=f.previous){
-        reset();first=f;return null
+        reset();first=f;lastAt=f.at;return null
       }
-      if(f.at<=a.at || f.at-a.at>=300_000L || emitted)return null
+      if(f.at<=lastAt || f.at-a.at>=300_000L || emitted)return null
+      if(f.at-lastAt>5_000L){reset();first=f;lastAt=f.at;return null}
+      lastAt=f.at
       val direction=a.previous.color
       val sign=if(direction==Color.GREEN)1 else -1
       val opening=a.live.open
