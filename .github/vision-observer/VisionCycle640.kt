@@ -102,3 +102,12 @@ internal class VisionRecovery650 {
     return fresh && (now>=notBefore || legacyProof)
   }
 }
+
+/** Navigation permission is not order authorization. A restored orphan
+ * may permit Demo-only navigation after sustained quiet evidence, but
+ * never a second order until the independent recovery gate clears it. */
+internal object RotationGate653 {
+  fun orphanScan(restored:Boolean, cycleMissing:Boolean, observedPositive:Boolean,
+    tradeLocked:Boolean, quietStable:Boolean, fresh:Boolean):Boolean =
+    restored && cycleMissing && !observedPositive && !tradeLocked && quietStable && fresh
+}
