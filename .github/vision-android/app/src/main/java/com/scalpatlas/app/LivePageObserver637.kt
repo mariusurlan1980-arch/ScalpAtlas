@@ -242,7 +242,7 @@ internal class LivePageObserver637(
 
     // Reconcile existing orders before expensive candle scanning. Never
     // consume a new SHOC signal while the previous order is unresolved.
-    if(orderPending()){
+    if(!com.scalpatlas.app.FrameGate655.mayAnalyze(orderPending())){
       bridge.invalidate()
       val action=shock(ShockFrame647(pair,snap.pkg,captured,count,bal,displayedStake,clearChart && !covered,null,recoveryClear,explicitZero,recoveryClear && hint.tabSeen))
       render(if(action=="ORDIN VECHI • RECUPERARE AUTOMATĂ" || action=="ORDIN INCERT • VERIFIC GRAFICUL") recoveryDetail
