@@ -4,7 +4,7 @@ package com.scalpatlas.app
  * Coordinates must be established by a calibrated chart adapter, not guessed.
  * Price is an independently verified visible quote, never a pixel Y coordinate.
  */
-internal class VisionLiveBridgeM5 {
+internal class VisionLiveBridgeM5(private val visibleWick:Boolean=false) {
   data class Chart(
     val pair:String,val brokerSecond:Long,val captured:Long,
     val demo:Boolean,val realVisible:Boolean,val m5:Boolean,val payout:Int,
@@ -14,14 +14,14 @@ internal class VisionLiveBridgeM5 {
   )
   data class Status(val message:String,val stats:VisionEvaluationM5.Stats,
     val pending:VisionEvaluationM5.Entry?,val confirmed:VisionDemoExecutionM5.Signal?=null)
-  private val detector=VisionObserverM5.Session()
+  private val detector=VisionObserverM5.Session(visibleWick)
   private val evaluation=VisionEvaluationM5()
   private var lastCapture=-1L
   private var lastBrokerSecond=-1L
   private var lastPair=""
   private var lastAcceptedCapture=-1L
   fun records()=evaluation.records()
-  fun invalidate(){detector.reset()}
+  fun invalidate(){detector.reset();lastBrokerSecond=-1L;lastAcceptedCapture=-1L;lastPair=""}
   private fun status(message:String,confirmed:VisionDemoExecutionM5.Signal?=null)=Status(message,evaluation.stats(),evaluation.active(),confirmed)
   fun onFrame(c:Chart,width:Int,height:Int,pixel:(Int,Int)->Int,trackVirtual:Boolean=true):Status {
     if(c.captured<=lastCapture)return status("CADRU DUPLICAT / VECHI")
@@ -36,7 +36,7 @@ internal class VisionLiveBridgeM5 {
       val elapsed=c.captured-lastAcceptedCapture
       val clockElapsed=(c.brokerSecond-lastBrokerSecond)*1000
       if(clockElapsed<0 || kotlin.math.abs(clockElapsed-elapsed)>2500){
-        detector.reset()
+        invalidate()
         return status("TIMP BROKER NECONFIRMAT")
       }
     }else detector.reset()
@@ -75,6 +75,6 @@ internal class VisionLiveBridgeM5 {
           return status((if(trackVirtual)"SEMNAL VIRTUAL " else "SEMNAL CONFIRMAT ")+side.name,signal)
         }
     }
-    return status("OBSERV M5")
+    return status(if(visibleWick)detector.detail else "OBSERV M5")
   }
 }

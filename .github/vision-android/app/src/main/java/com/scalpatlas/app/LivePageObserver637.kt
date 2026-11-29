@@ -27,7 +27,7 @@ internal class LivePageObserver637(
   private val applyStake:(String,String,Long,Long,Long)->String,
   private val shock:(ShockFrame647)->String?
 ) {
-  private val bridge=com.scalpatlas.app.VisionLiveBridgeM5()
+  private val bridge=com.scalpatlas.app.VisionLiveBridgeM5(visibleWick=true)
   data class ShockFrame647(val pair:String,val pkg:String,val at:Long,val count:Int?,val balance:Long?,val stake:Long?,val clear:Boolean,val signal:com.scalpatlas.app.VisionDemoExecutionM5.Signal?)
   private val worker=HandlerThread("ScalpLiveRead637")
   private var reader:ImageReader?=null
@@ -222,8 +222,17 @@ internal class LivePageObserver637(
       if(c!=null && proof!=null && proof.pair==pair){
         val status=bridge.onFrame(com.scalpatlas.app.VisionLiveBridgeM5.Chart(pair,proof.brokerSecond,captured,true,false,true,92,true,proof.scaleKey,c.previousX,c.currentX,c.halfWidth,(h*.20).toInt(),(h*.70).toInt(),true,proof.ticks,proof.decimals),w,h,bitmap::getPixel,trackVirtual=false)
         signal=status.confirmed;diagnostic=status.message
-      }else {bridge.invalidate();diagnostic="ȘOC • LUMÂNĂRI / M5 NECONFIRMATE"}
-    }else bridge.invalidate()
+      }else {bridge.invalidate();diagnostic=if(c==null)"ȘOC • CORP/FITIL NECITIT" else "ȘOC • CEAS/PREȚ NECITIT"}
+    }else {
+      bridge.invalidate()
+      diagnostic=when {
+        !demoFrame -> "ȘOC • QT DEMO NECITIT"
+        covered -> "ȘOC • CALCULATOR DESCHIS"
+        snap.payout!=92 -> "ȘOC • PAYOUT DIFERIT"
+        displayedStake!=109L -> "ȘOC • MIZĂ NECITITĂ"
+        else -> "ȘOC • GRAFIC OCUPAT"
+      }
+    }
     val count=if((snap.openCount ?: 0)>0)snap.openCount else if(badge!=null)badge else if(clearChart && !covered)0 else null
     val action=shock(ShockFrame647(pair,snap.pkg,captured,count,bal,displayedStake,clearChart && !covered,signal))
     render(action ?: if(positive)"LIVE • TRADE ACTIV" else diagnostic)

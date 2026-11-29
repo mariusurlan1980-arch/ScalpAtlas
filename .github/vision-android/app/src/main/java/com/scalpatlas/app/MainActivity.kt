@@ -16,7 +16,7 @@ class MainActivity:Activity(){
     val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(32,48,32,32);setBackgroundColor(Color.rgb(17,24,39))}
     fun line(s:String,size:Float){root.addView(TextView(this).apply{text=s;textSize=size;setTextColor(Color.WHITE);setPadding(0,12,0,12)})}
     root.addView(ImageView(this).apply{setImageResource(R.drawable.sa_icon);layoutParams=LinearLayout.LayoutParams(140,140)})
-    line("SCALP ATLAS · 647",25f)
+    line("SCALP ATLAS · 648",25f)
     line("ROTAȚIE 30 s • QT Demo • 92%",19f)
     line("Motorul original de rotație + ȘOC M5. Miză fixă 1,09 USD.",15f)
     line(TouchTestService.accessDiagnostic(this),14f)

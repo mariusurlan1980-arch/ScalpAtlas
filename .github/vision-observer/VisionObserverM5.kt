@@ -66,13 +66,14 @@ internal object VisionObserverM5 {
     val previousClosed:Boolean,val liveForming:Boolean)
   data class Observation(val color:Color,val retracement:Double,val recovery:Double)
   /** Only for retrospective demo research. Same candle and fixed geometry required. */
-  class Session {
+  class Session(private val visibleWick:Boolean=false) {
     private var first:Frame?=null
     private var lastAt=0L
     private var extreme=0
     private var candidateAt:Long?=null
     private var emitted=false
-    fun reset(){first=null;lastAt=0L;extreme=0;candidateAt=null;emitted=false}
+    var detail="AȘTEPT DOUĂ LUMÂNĂRI";private set
+    fun reset(){first=null;lastAt=0L;extreme=0;candidateAt=null;emitted=false;detail="AȘTEPT DOUĂ LUMÂNĂRI"}
     fun observe(f:Frame):Observation? {
       if(!f.demo || !f.m5 || !f.previousClosed || !f.liveForming || f.payout!=92 || f.pair.isBlank() || f.candleId.isBlank() ||
         f.scaleKey.isBlank() || f.previous.body<5){reset();return null}
@@ -90,18 +91,28 @@ internal object VisionObserverM5 {
       if(kotlin.math.abs(f.live.open-opening)>2){reset();return null}
       val depth=sign*(f.live.close-opening)
       if(f.live.color!=direction && depth>0){
-        extreme=maxOf(extreme,depth);candidateAt=null;return null
+        extreme=maxOf(extreme,depth);candidateAt=null;detail="ȘOC • AȘTEPT REVENIRE";return null
       }
       val wick=if(direction==Color.GREEN) f.live.low-f.live.bottom else f.live.top-f.live.high
-      val retrace=minOf(wick,extreme).toDouble()/a.previous.body
-      val recovery=if(extreme>0)(extreme-depth).toDouble()/extreme else 0.0
+      // A forming candle's verified adverse wick records the excursion
+      // even if this pair was selected after the excursion occurred.
+      // Same-color return beyond the opening price is full recovery.
+      val recorded=if(visibleWick && f.live.color==direction)maxOf(extreme,wick) else extreme
+      val retrace=minOf(wick,recorded).toDouble()/a.previous.body
+      val recovery=if(recorded>0)(recorded-depth).toDouble()/recorded else 0.0
+      detail=when {
+        f.live.color!=direction -> "ȘOC • AȘTEPT REVENIRE"
+        retrace<.40 -> "ȘOC • FITIL "+(retrace*100).toInt()+"%"
+        recovery<.30 -> "ȘOC • REVENIRE SUB 30%"
+        else -> "ȘOC • CONFIRM 1/2"
+      }
       if(f.live.color!=direction || retrace<.40 || recovery<.30){
         candidateAt=null;return null
       }
       val c=candidateAt
       if(c==null || f.at-c>5_000L){candidateAt=f.at;return null}
       if(f.at-c<1_500L)return null
-      emitted=true
+      emitted=true;detail="ȘOC • CONFIRM 2/2"
       return Observation(direction,retrace,recovery)
     }
   }

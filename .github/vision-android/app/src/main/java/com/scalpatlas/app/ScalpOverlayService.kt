@@ -71,7 +71,8 @@ class ScalpOverlayService : Service() {
   private var lastQuietKey647=""
   private var lastQuietAt647=0L
   private fun shock647(f:LivePageObserver637.ShockFrame647):String?{
-    if(stopped || !auto647 || Looper.myLooper()!=handler.looper)return null
+    if(stopped || Looper.myLooper()!=handler.looper)return null
+    if(!auto647)return "AUTO DEMO • DEZACTIVAT"
     val now=SystemClock.elapsedRealtime()
     if(now-f.at !in 0L..2000L || !TouchTestService.demoFxAccountInForeground() || TouchTestService.realFxAccountVisible())return null
     if(orderStore647.getBoolean("attempted",false)){
@@ -94,8 +95,10 @@ class ScalpOverlayService : Service() {
     if(f.clear && f.count==0){lastQuietKey647=key;lastQuietAt647=f.at}else lastQuietAt647=0L
     val signal=f.signal ?: return null
     val balance=f.balance ?: return "ȘOC • SOLD NECITIT"
-    if(!stable || f.stake!=109L || tradePause.isLocked() || pendingPair!=null || pair!=f.pair ||
-      deadline-now<2500L || TouchTestService.fxListVisible(false))return "ȘOC • AȘTEPT GRAFIC LIBER"
+    if(!stable)return "SEMNAL • GRAFIC NESTABIL"
+    if(f.stake!=109L)return "SEMNAL • MIZĂ NECONFIRMATĂ"
+    if(tradePause.isLocked())return "SEMNAL • TRADE ACTIV"
+    if(pendingPair!=null || pair!=f.pair || deadline-now<2500L || TouchTestService.fxListVisible(false))return "SEMNAL • ROTAȚIE ÎN CURS"
     val id=signal.pair+"|"+signal.candleId
     if(id in consumed647)return "ȘOC • SEMNAL FOLOSIT"
     return TouchTestService.sendShock647(signal,balance,bounds()){
