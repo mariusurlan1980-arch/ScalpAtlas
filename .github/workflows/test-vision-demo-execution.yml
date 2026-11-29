@@ -1,0 +1,13 @@
+name: Vision M5 demo execution gate
+on:
+  push:
+    branches: [test/vision-m5-demo-execution]
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test one-shot execution with fake gesture callback only
+        run: |
+          kotlinc .github/vision-observer/VisionDemoExecutionM5.kt .github/vision-observer/VisionDemoExecutionM5Test.kt -include-runtime -d /tmp/vision-execution.jar
+          java -jar /tmp/vision-execution.jar
