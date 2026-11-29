@@ -4,10 +4,10 @@ private fun testQuoteLineGap643(){
   fun px(x:Int,y:Int):Int=when{
     y in 50..51 && x in 60..150 -> blue
     y in 50..51 && x in 36..44 -> blue
-    y in 35..70 && x in 36..44 -> red
+    y in 35..68 && x in 36..44 -> red
     else -> dark
   }
-  check(VisionObserverM5.read(200,120,40,4,10,110,::px)?.body==36)
+  check(VisionObserverM5.read(200,120,40,4,10,110,::px)?.body==34)
   check(VisionObserverM5.read(200,120,40,4,10,110){x,y->if(x>=60 && y in 50..51)dark else px(x,y)}==null)
 }
 fun main(){
