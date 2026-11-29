@@ -1,5 +1,4 @@
 package com.scalpatlas.app
-
 import android.app.Activity
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
@@ -8,38 +7,30 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.*
 import android.graphics.Color
-
+import com.scalpatlas.livealerts.ScalpOverlayService
+import com.scalpatlas.livealerts.TouchTestService
 class MainActivity:Activity(){
-  private var autoRequested=false
   override fun onCreate(state:Bundle?){
     super.onCreate(state)
-    val root=LinearLayout(this).apply{
-      orientation=LinearLayout.VERTICAL;setPadding(32,48,32,32);setBackgroundColor(Color.rgb(17,24,39))
-    }
+    val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(32,48,32,32);setBackgroundColor(Color.rgb(17,24,39))}
     fun line(s:String,size:Float){root.addView(TextView(this).apply{text=s;textSize=size;setTextColor(Color.WHITE);setPadding(0,12,0,12)})}
-    root.addView(ImageView(this).apply{setImageResource(R.drawable.sa_icon);layoutParams=LinearLayout.LayoutParams(140,140);contentDescription="Sigla SA"})
-    line("SCALP ATLAS · 645",25f)
-    line("Calibrare vizuală • numai QT Demo",17f)
-    line("AUTO DEMO continuu: o singură poziție activă, rotație 30 s la 92%. Rearmare după închidere verificată.",15f)
-    val auto=CheckBox(this).apply{text="ACTIVEAZĂ AUTO DEMO";setTextColor(Color.WHITE)}
-    root.addView(auto)
+    root.addView(ImageView(this).apply{setImageResource(R.drawable.sa_icon);layoutParams=LinearLayout.LayoutParams(140,140)})
+    line("SCALP ATLAS · 646",25f)
+    line("ROTAȚIE 30 s • QT Demo • 92%",19f)
+    line("Motorul original 637. Etapa de validare: fără ordine automate și fără editarea mizei.",15f)
+    line(TouchTestService.accessDiagnostic(this),14f)
     root.addView(Button(this).apply{text="ACCESIBILITATE SA";setOnClickListener{startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}})
-    auto.setOnCheckedChangeListener{_,checked->autoRequested=checked}
-    root.addView(Button(this).apply{text="PORNEȘTE OBSERVAREA";setOnClickListener{
-      if(!Settings.canDrawOverlays(this@MainActivity)){
-        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+packageName)))
-      }else{
-        val mgr=getSystemService(MediaProjectionManager::class.java) ?: return@setOnClickListener
-        startActivityForResult(mgr.createScreenCaptureIntent(),41)
-      }
+    root.addView(Button(this).apply{text="PORNEȘTE ROTAȚIA";setOnClickListener{
+      if(!Settings.canDrawOverlays(this@MainActivity))startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+packageName)))
+      else {val mgr=getSystemService(MediaProjectionManager::class.java) ?: return@setOnClickListener;startActivityForResult(mgr.createScreenCaptureIntent(),41)}
     }})
-    root.addView(Button(this).apply{text="OPREȘTE";setOnClickListener{stopService(Intent(this@MainActivity,VisionService::class.java))}})
-    line("Acordă capturarea ecranului complet, apoi deschide graficul M5 în QT Demo. Lasă graficul fără indicatori și fără meniuri.",14f)
+    root.addView(Button(this).apply{text="OPREȘTE";setOnClickListener{stopService(Intent(this@MainActivity,ScalpOverlayService::class.java))}})
+    line("Selectează capturarea ecranului complet, apoi deschide QT Demo. Nu deschide contul Real.",14f)
     setContentView(root)
   }
   override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
     super.onActivityResult(requestCode,resultCode,data)
     if(requestCode!=41 || resultCode!=RESULT_OK || data==null)return
-    startForegroundService(Intent(this,VisionService::class.java).putExtra("code",resultCode).putExtra("data",data).putExtra("auto",autoRequested))
+    startForegroundService(Intent(this,ScalpOverlayService::class.java).setAction(ScalpOverlayService.ACTION_START).putExtra(ScalpOverlayService.EXTRA_RESULT_CODE,resultCode).putExtra(ScalpOverlayService.EXTRA_RESULT_DATA,data))
   }
 }

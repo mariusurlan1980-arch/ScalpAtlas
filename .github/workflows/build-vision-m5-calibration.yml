@@ -1,7 +1,7 @@
-name: SA 645 original signature compatibility
+name: SA 646 original signature compatibility
 on:
   push:
-    branches: [test/sa-645-restore-rotation]
+    branches: [test/sa-646-original-rotation]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -49,10 +49,24 @@ jobs:
         run: |
           mkdir -p .github/vision-android/app/src/main/java/com/scalpatlas/app .github/vision-android/app/src/main/res/drawable-nodpi
           rsvg-convert -w 512 -h 512 scalp-atlas-new/assets/app-icon.svg -o .github/vision-android/app/src/main/res/drawable-nodpi/sa_icon.png
-          cp .github/vision-observer/RotationEvidence645.kt .github/vision-observer/VisionHeader644.kt .github/vision-observer/VisionCycle640.kt .github/vision-observer/VisionRotation639.kt .github/vision-observer/VisionObserverM5.kt .github/vision-observer/VisionCalibrationM5.kt .github/vision-observer/VisionChartProofM5.kt .github/vision-observer/VisionLiveBridgeM5.kt .github/vision-observer/VisionEvaluationM5.kt .github/vision-observer/VisionDemoExecutionM5.kt .github/vision-android/app/src/main/java/com/scalpatlas/app/
-          if grep -R -E 'performAction|ACTION_SET_TEXT|performGlobalAction' .github/vision-android/app/src; then exit 1; fi
-          test "$(grep -R -c 'dispatchGesture(' .github/vision-android/app/src/main/java | awk -F: '{n+=$NF} END{print n}')" = 2
-          grep -Fq 'putBoolean("attempted",true)' .github/vision-android/app/src/main/java/com/scalpatlas/app/VisionDemoTouch.kt
+          rm -f .github/vision-android/app/src/main/java/com/scalpatlas/app/{VisionService,VisionDemoTouch}.kt
+          python3 - <<'PY'
+          from pathlib import Path
+          d=Path('.github/vision-android/app/src/main/java/com/scalpatlas/app')
+          s=(d/'ScalpOverlayService.kt').read_text()
+          t=(d/'TouchTestService.kt').read_text()
+          r=(d/'RotationPayoutReader.kt').read_text()
+          o=(d/'LivePageObserver637.kt').read_text()
+          assert 'DWELL_MS = 30_000L' in s and 'payout==92' in s
+          assert 'navigateOpenFxList' in s and 'tapVerifiedDemoFxSelector515' in s
+          assert 'tradePause.remaining(now)' in s and 'realFxAccountVisible()' in s
+          assert 'position(captured,positive,clearChart)' in o
+          for src in (s,t,r,o):
+              for forbidden in ('applyVerifiedMg637(', 'stepCalculator637(', 'editVerifiedStake637(', 'calculatorStep637(', 'pressVerifiedDemoStakeOnce429(', 'pressAutoOneDollarDemoOrderOnce('):
+                  assert forbidden not in src, forbidden
+          assert not (d/'VisionDemoTouch.kt').exists()
+          print('Original rotation, no order or amount editor paths')
+          PY
       - name: Assemble signed debug calibration APK
         working-directory: .github/vision-android
         run: gradle :app:assembleDebug --no-daemon
@@ -60,17 +74,17 @@ jobs:
         run: |
           APK=.github/vision-android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          SIGNED=ScalpAtlas-SA-645-auto-demo-G24.apk
+          SIGNED=ScalpAtlas-SA-646-rotation-only-G24.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks scalp-atlas-new/android/app/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$SIGNED" "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$SIGNED" | tee /tmp/sa-certificate.txt
           grep -Fq "certificate SHA-256 digest: fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c" /tmp/sa-certificate.txt
           APK="$SIGNED"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.scalpatlas.livealerts'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "application-label:'SCALP ATLAS'"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "versionCode='645'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "versionCode='646'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "application-icon-"
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-SA-645-auto-demo-G24
-          path: ScalpAtlas-SA-645-auto-demo-G24.apk
+          name: ScalpAtlas-SA-646-rotation-only-G24
+          path: ScalpAtlas-SA-646-rotation-only-G24.apk
           if-no-files-found: error

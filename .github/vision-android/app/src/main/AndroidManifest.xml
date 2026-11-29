@@ -6,10 +6,10 @@
       <activity android:name="com.scalpatlas.app.MainActivity" android:exported="true">
         <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
       </activity>
-      <service android:name="com.scalpatlas.app.VisionDemoTouch" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:label="Scalp Atlas • Demo">
+      <service android:name="com.scalpatlas.livealerts.TouchTestService" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:label="Scalp Atlas Rotație">
         <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
         <meta-data android:name="android.accessibilityservice" android:resource="@xml/vision_accessibility"/>
       </service>
-      <service android:name="com.scalpatlas.app.VisionService" android:exported="false" android:foregroundServiceType="mediaProjection"/>
+      <service android:name="com.scalpatlas.livealerts.ScalpOverlayService" android:exported="false" android:foregroundServiceType="mediaProjection"/>
     </application>
 </manifest>
