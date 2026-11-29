@@ -32,6 +32,9 @@ class VisionService:Service(){
   private val bridge=VisionLiveBridgeM5()
   private var auto=false
   private var pilotDone=false
+  private val rotation=VisionRotation639()
+  private var selecting=false
+  private fun overlayRect():Rect{val v=panel;val p=IntArray(2);v?.getLocationOnScreen(p);return Rect(p[0],p[1],p[0]+(v?.width ?: 0),p[1]+(v?.height ?: 0))}
   override fun onBind(intent:Intent?)=null
   override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
     if(projection!=null)return START_NOT_STICKY
@@ -90,8 +93,11 @@ class VisionService:Service(){
                 val m5=lines.any{it.text.trim().equals("M5",true) && (it.boundingBox?.centerY() ?: 0) in (h*.19).toInt()..(h*.74).toInt()}
                 val payout=lines.count{it.text.contains("92%") && (it.boundingBox?.centerY() ?: 0)>h*.76}>=2
                 val covered=compact.contains("CALCULATOR") || compact.contains("TRANZACȚIIFINALIZATE") || compact.contains("TRADEACTIV")
-                if(!demo || !m5 || !payout || covered)bridge.invalidate()
+                if(!demo || !m5 || !payout || covered){bridge.invalidate();if(!selecting)rotation.invalidate()}
+                val menu=lines.any{it.text.trim().equals("Valute",true)||it.text.trim().equals("Currencies",true)}
+                val canRotate=auto && !pilotDone
                 val text=when{
+                  demo && menu && selecting && canRotate -> VisionDemoTouch.active?.rotate(null,rotation,overlayRect(),now) ?: "ACCESIBILITATE SA OPRITĂ"
                   !demo -> "AȘTEPT QT DEMO"
                   !m5 || !payout || covered -> "VERIFIC M5 / 92% / GRAFIC"
                   else -> {
@@ -104,12 +110,14 @@ class VisionService:Service(){
                       val dayStart=System.currentTimeMillis()/86400000L*86400L
                       val proof=VisionChartProofM5.read(labels,bitmap.width,h,c,dayStart)
                       if(proof==null){
+                        rotation.invalidate()
                         bridge.invalidate()
                         "CANDIDATE: "+color(p1)+" / "+color(p2)+"\nCorp: "+p1.body+" / "+p2.body+" px\nANCORĂ / PREȚ NECONFIRMAT"
                       }else{
                         val status=bridge.onFrame(VisionLiveBridgeM5.Chart(proof.pair,proof.brokerSecond,now,
                           true,false,true,92,true,proof.scaleKey,c.previousX,c.currentX,c.halfWidth,
                           (h*.20).toInt(),(h*.70).toInt(),true,proof.ticks,proof.decimals),bitmap.width,h,bitmap::getPixel)
+                        selecting=false
                         val stats=status.stats
                         val signal=status.confirmed
                         val command=if(auto && !pilotDone && signal!=null){
@@ -119,7 +127,12 @@ class VisionService:Service(){
                           if(!result.startsWith("BLOCAT:") && !result.startsWith("ACCESIBILITATE"))pilotDone=true
                           result
                         }else if(auto && pilotDone)"PROBĂ TERMINATĂ • FĂRĂ REPETARE" else if(auto)"AUTO DEMO • AȘTEPT SEMNAL" else "VIRTUAL · FĂRĂ APĂSARE"
-                        status.message+"\n"+color(p1)+" / "+color(p2)+"\nW "+stats.wins+" L "+stats.losses+" D "+stats.draws+" ? "+stats.unknown+"\n"+command
+                        val remaining=rotation.confirmed(proof.pair,now)
+                        val rot=if(canRotate && !pilotDone && signal==null && status.pending==null && remaining==0L){
+                          bridge.invalidate();selecting=true
+                          VisionDemoTouch.active?.rotate(proof.pair,rotation,overlayRect(),now) ?: "ACCESIBILITATE SA OPRITĂ"
+                        }else if(status.pending!=null || pilotDone)"ROTAȚIE PAUZĂ" else "ROT "+((remaining ?: 30000L)+999L)/1000L+" s · "+rotation.count()+"/10"
+                        status.message+"\n"+rot+"\n"+color(p1)+" / "+color(p2)+"\nW "+stats.wins+" L "+stats.losses+" D "+stats.draws+" ? "+stats.unknown+"\n"+command
                       }
                     }
                   }

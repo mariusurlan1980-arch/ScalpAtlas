@@ -71,5 +71,6 @@ fun main(){
   check(ledger.stats()==VisionEvaluationM5.Stats(4,1,1,1,1,0))
   testVisionBridge()
   testChartProof()
+  testRotation639()
   println("PASS pixel recognition, wick geometry, observed excursion, two confirmations, demo and scale guards")
 }

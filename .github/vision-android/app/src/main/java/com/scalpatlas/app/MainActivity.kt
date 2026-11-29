@@ -18,9 +18,9 @@ class MainActivity:Activity(){
     }
     fun line(s:String,size:Float){root.addView(TextView(this).apply{text=s;textSize=size;setTextColor(Color.WHITE);setPadding(0,12,0,12)})}
     root.addView(ImageView(this).apply{setImageResource(R.drawable.sa_icon);layoutParams=LinearLayout.LayoutParams(140,140);contentDescription="Sigla SA"})
-    line("SCALP ATLAS · 638",25f)
+    line("SCALP ATLAS · 639",25f)
     line("Calibrare vizuală • numai QT Demo",17f)
-    line("Pilot experimental: o singură apăsare automată în QT Demo, numai la semnal confirmat. Nu schimbă miza și nu rotește perechile.",15f)
+    line("Pilot experimental: o singură apăsare automată în QT Demo, numai la semnal confirmat. Rotație 30 s pe pereche 92%. După o probă transmisă, se oprește până la verificare.",15f)
     val auto=CheckBox(this).apply{text="ACTIVEAZĂ O PROBĂ AUTO DEMO";setTextColor(Color.WHITE)}
     root.addView(auto)
     root.addView(Button(this).apply{text="ACCESIBILITATE SA";setOnClickListener{startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}})

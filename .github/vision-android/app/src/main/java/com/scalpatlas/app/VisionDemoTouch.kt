@@ -83,6 +83,84 @@ class VisionDemoTouch:AccessibilityService(){
     val buy=button(true) ?: return null;val sell=button(false) ?: return null
     return Verified(pkg,if(side==VisionDemoExecutionM5.Side.BUY)buy else sell,root.windowId)
   }
+  private data class Nav(val pkg:String,val windowId:Int,val w:Int,val h:Int,val labels:List<Label>)
+  private fun navSnapshot():Nav?{
+    if(getSharedPreferences("vision_demo_pilot",MODE_PRIVATE).getBoolean("attempted",false))return null
+    val root=rootInActiveWindow ?: return null
+    val pkg=root.packageName?.toString() ?: return null
+    if(pkg !in setOf("com.pocketoption.broker","com.potradeweb"))return null
+    val wm=getSystemService(WindowManager::class.java) ?: return null
+    val m=android.util.DisplayMetrics()
+    @Suppress("DEPRECATION")
+    wm.defaultDisplay.getRealMetrics(m)
+    val w=m.widthPixels;val h=m.heightPixels
+    if(w<300 || h<650)return null
+    val queue=java.util.ArrayDeque<AccessibilityNodeInfo>();queue.add(root)
+    val labels=mutableListOf<Label>();var seen=0
+    while(queue.isNotEmpty() && seen++<450){
+      val n=queue.removeFirst()
+      if(n.isVisibleToUser && n.packageName?.toString()==pkg){
+        val box=Rect();n.getBoundsInScreen(box)
+        if(!box.isEmpty && box.left>=0 && box.top>=0 && box.right<=w && box.bottom<=h)
+          listOfNotNull(n.text?.toString(),n.contentDescription?.toString()).map{it.trim().replace(Regex("""\s+""")," ")}
+            .filter{it.isNotBlank() && it.length<=120}.distinct().forEach{labels.add(Label(it,Rect(box)))}
+      }
+      if(n.childCount>60)return null
+      for(i in 0 until n.childCount)n.getChild(i)?.let(queue::addLast)
+    }
+    if(queue.isNotEmpty())return null
+    val ls=labels.distinctBy{it.text+"@"+it.rect.toShortString()}
+    if(ls.any{Regex("""(?i)\bQT\s*Real\b""").containsMatchIn(it.text)})return null
+    if(ls.none{it.rect.centerY()<h*.16 && Regex("""(?i)\bQT\s*Demo\b""").containsMatchIn(it.text)})return null
+    val count=Regex("""(?i)^(?:open (?:positions|trades)|poziții deschise|pozitii deschise|tranzacții deschise|tranzactii deschise)\s*:\s*(\d{1,4})$""")
+    val count2=Regex("""(?i)^(\d{1,4})\s+(?:open (?:positions|trades)|poziții deschise|pozitii deschise|tranzacții deschise|tranzactii deschise)$""")
+    if(ls.mapNotNull{(count.matchEntire(it.text) ?: count2.matchEntire(it.text))?.groupValues?.get(1)?.toIntOrNull()}.distinct().singleOrNull()!=0)return null
+    return Nav(pkg,root.windowId,w,h,ls)
+  }
+  private val currency=Regex("""[A-Z]{3}/[A-Z]{3}(?: OTC)?""")
+  private fun selector(n:Nav,pair:String):Rect?{
+    if(n.labels.any{it.text.equals("Valute",true)||it.text.equals("Currencies",true)})return null
+    val accountBottom=n.labels.filter{Regex("""(?i)\bQT\s*Demo\b""").containsMatchIn(it.text)}.maxOfOrNull{it.rect.bottom} ?: return null
+    return n.labels.filter{it.text==pair && it.rect.centerX()<n.w*.50 && it.rect.top>accountBottom+n.h*.014 &&
+      it.rect.centerY() in (n.h*.12).toInt()..(n.h*.27).toInt() && it.rect.width() in 20..(n.w*.49).toInt() &&
+      it.rect.height() in 14..(n.h*.07).toInt()}.map{it.rect}.distinct().singleOrNull()
+  }
+  private fun rows(n:Nav):Map<String,Rect>{
+    val header=n.labels.filter{it.text.equals("Valute",true)||it.text.equals("Currencies",true)}.map{it.rect}.distinct().singleOrNull() ?: return emptyMap()
+    val payout=n.labels.filter{Regex("""(?i)^(Venit|Payout)\s*[⌄▾▼▲△▽]?$""").matches(it.text) &&
+      it.rect.centerX()>header.centerX() && kotlin.math.abs(it.rect.centerY()-header.centerY())<n.h*.04}.map{it.rect}.distinct().singleOrNull() ?: return emptyMap()
+    val bottom=n.labels.filter{it.rect.top>header.bottom && it.text.lowercase() in setOf("timp","time","sumă","suma","amount")}.minOfOrNull{it.rect.top} ?: (n.h*.74).toInt()
+    return n.labels.filter{currency.matches(it.text) && it.rect.centerY() in header.bottom until bottom &&
+      it.rect.centerX()<payout.centerX() && it.rect.width()>=20}.groupBy{it.text}.mapNotNull{(pair,labels)->
+      val rect=labels.map{it.rect}.distinct().singleOrNull() ?: return@mapNotNull null
+      val percentages=n.labels.filter{it.rect.centerY() in header.bottom until bottom &&
+        kotlin.math.abs(it.rect.centerY()-rect.centerY())<=maxOf(it.rect.height(),rect.height())/2 &&
+        it.rect.centerX()>rect.centerX() && it.rect.centerX()>=payout.left &&
+        Regex("""\d{1,3}\s*%""").matches(it.text)}.map{it.text.replace(" ","")}.distinct()
+      if(percentages.singleOrNull()=="92%")pair to rect else null
+    }.toMap()
+  }
+  private fun navTap(target:Rect,overlay:Rect):Boolean{
+    if(overlay.contains(target.centerX(),target.centerY()))return false
+    val path=Path().apply{moveTo(target.exactCenterX(),target.exactCenterY())}
+    return try{dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path,0,85)).build(),null,null)}catch(_:Throwable){false}
+  }
+  internal fun rotate(pair:String?,rotation:VisionRotation639,overlay:Rect,now:Long):String{
+    if(!rotation.canAct(now))return "ROTAȚIE • AȘTEPT"
+    val a=navSnapshot() ?: return "ROTAȚIE BLOCATĂ • QT DEMO / ZERO ORDINE"
+    val menu=a.labels.any{it.text.equals("Valute",true)||it.text.equals("Currencies",true)}
+    val options=if(menu)rows(a)else emptyMap()
+    val next=if(menu)rotation.choose(options.keys.toList())else null
+    val target=if(menu)options[next]else pair?.let{selector(a,it)}
+    if(target==null)return if(menu)"LISTĂ 92% • FĂRĂ PERECHE NOUĂ" else "SELECTOR NECONFIRMAT"
+    val b=navSnapshot() ?: return "ROTAȚIE BLOCATĂ"
+    val second=if(menu)rows(b)[next]else pair?.let{selector(b,it)}
+    if(a.pkg!=b.pkg || a.windowId!=b.windowId || second!=target)return "SELECTOR SCHIMBAT"
+    rotation.action(now)
+    if(!navTap(target,overlay))return "ROTAȚIE NECONFIRMATĂ"
+    if(next!=null)rotation.selected(next,now)
+    return if(next!=null)"CONFIRM "+next else "LISTĂ VALUTE"
+  }
   internal fun submit(signal:VisionDemoExecutionM5.Signal,overlay:Rect):String{
     val store=getSharedPreferences("vision_demo_pilot",MODE_PRIVATE)
     if(store.getBoolean("attempted",false))return "BLOCAT: PROBĂ DEJA TRANSMISĂ"
