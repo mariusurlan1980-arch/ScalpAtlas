@@ -51,6 +51,16 @@ internal class VisionCycle640(private val pair:String,private val before:Long,pr
   }
 }
 
+/** Legacy records contain only a Boolean. The private preferences file's
+ * last-write time can corroborate age, but must be plausible within this boot.
+ * A missing or ambiguous timestamp must not shorten protection. */
+internal fun legacyAttempt652(now:Long,wallNow:Long,modified:Long):Long?{
+  if(modified<=0L || wallNow<modified)return null
+  val age=wallNow-modified
+  if(age<360_000L || age>=now)return null
+  return now-age
+}
+
 /** Recovery of an uncertain DEMO attempt, not an order outcome.
  * Never unlock on elapsed time or missing position labels alone. */
 internal class VisionRecovery650 {
@@ -82,6 +92,10 @@ internal class VisionRecovery650 {
     else if(strongFirst<0L)strongFirst=at
     last=at
   }
+  fun remainingQuiet(now:Long):Long =
+    if(first<0L || now-last !in 0L..2_000L)15_000L else (15_000L-(last-first)).coerceAtLeast(0L)
+  fun remainingProtection(now:Long):Long =
+    (notBefore-now).coerceAtLeast(0L)
   fun ready(now:Long, explicitZeroNow:Boolean=false):Boolean {
     val fresh=first>=0L && last-first>=15_000L && now-last in 0L..2_000L
     val legacyProof=legacyFast && explicitZeroNow && strongFirst>=0L && last-strongFirst>=15_000L
