@@ -96,19 +96,39 @@ class VisionService:Service(){
                   .uppercase(java.util.Locale.ROOT).replace(Regex("\\s+"),"")
                 val demo=header.contains("QTDEMO") && !compact.contains("QTREAL")
                 val m5=lines.any{it.text.trim().equals("M5",true) && (it.boundingBox?.centerY() ?: 0) in (h*.19).toInt()..(h*.74).toInt()}
-                val payout=lines.count{it.text.contains("92%") && (it.boundingBox?.centerY() ?: 0)>h*.76}>=2
+                val percentages=lines.filter{val y=it.boundingBox?.centerY() ?: 0;y in (h*.77).toInt()..(h*.845).toInt()}
+                  .flatMap{Regex("""(?<!\d)(\d{1,3})\s*%""").findAll(it.text).mapNotNull{m->m.groupValues[1].toIntOrNull()}.toList()}.distinct()
+                val displayedPayout=percentages.singleOrNull()
+                val payout=displayedPayout==92
+                val pair=lines.filter{val box=it.boundingBox;box!=null && box.centerY() in (h*.12).toInt()..(h*.20).toInt() && box.centerX()<bitmap.width*.65}
+                  .mapNotNull{Regex("""[A-Z]{3}/[A-Z]{3}(?: OTC)?""").find(it.text)?.value}.distinct().singleOrNull()
                 val covered=compact.contains("CALCULATOR") || compact.contains("TRANZACȚIIFINALIZATE") || compact.contains("TRADEACTIV")
-                if(!demo || !m5 || !payout || covered){bridge.invalidate();if(!selecting)rotation.invalidate()}
+                if(!demo || !m5 || !payout || covered)bridge.invalidate()
                 val menu=lines.any{it.text.trim().equals("Valute",true)||it.text.trim().equals("Currencies",true)}
                 val canRotate=auto && !pilotDone
+                if(!selecting && (!demo || !m5 || covered || pair==null || displayedPayout==null))rotation.invalidate()
+                val remaining=if(demo && m5 && !covered && !menu && pair!=null && displayedPayout!=null)
+                  rotation.confirmed(pair,now,displayedPayout) else null
+                fun rotationLine():String{
+                  if(!canRotate)return "ROT PAUZĂ"
+                  if(pair==null || displayedPayout==null)return "ROT: PERECHE/PAYOUT NECITIT"
+                  if(remaining==0L && SystemClock.elapsedRealtime()-now in 0L..2500L){
+                    bridge.invalidate()
+                    val msg=touch?.rotate(pair,rotation,overlayRect(),now) ?: "ACCESIBILITATE OPRITĂ"
+                    selecting=msg=="LISTĂ VALUTE"
+                    return msg
+                  }
+                  return "ROT "+((remaining ?: 30000L)+999L)/1000L+"s · "+rotation.count()+"/10"
+                }
                 val text=when{
                   auto && pilotDone -> monitor.ifBlank{"PAUZĂ • ACCESIBILITATE SA"}
                   demo && menu && selecting && canRotate -> VisionDemoTouch.active?.rotate(null,rotation,overlayRect(),now) ?: "ACCESIBILITATE SA OPRITĂ"
                   !demo -> "AȘTEPT QT DEMO"
-                  !m5 || !payout || covered -> "VERIFIC M5 / 92% / GRAFIC"
+                  !m5 || covered -> "VERIFIC M5 / GRAFIC"
+                  !payout -> "PAYOUT "+(displayedPayout?.toString() ?: "?")+"%\n"+rotationLine()
                   else -> {
                     val c=VisionCalibrationM5.scan(bitmap.width,bitmap.height,bitmap::getPixel)
-                    if(c==null){bridge.invalidate();"LUMÂNĂRI NECONFIRMATE"}
+                    if(c==null){bridge.invalidate();"LUMÂNĂRI NECONFIRMATE\n"+rotationLine()}
                     else {
                       fun color(k:VisionObserverM5.Candle)=if(k.color==VisionObserverM5.Color.GREEN)"VERDE" else "ROȘU"
                       val p1=c.previous;val p2=c.current
@@ -116,13 +136,12 @@ class VisionService:Service(){
                       val dayStart=System.currentTimeMillis()/86400000L*86400L
                       val proof=VisionChartProofM5.read(labels,bitmap.width,h,c,dayStart)
                       if(proof==null){
-                        rotation.invalidate()
                         bridge.invalidate()
-                        "CANDIDATE: "+color(p1)+" / "+color(p2)+"\nCorp: "+p1.body+" / "+p2.body+" px\nANCORĂ / PREȚ NECONFIRMAT"
+                        "CANDIDATE: "+color(p1)+" / "+color(p2)+"\nCorp: "+p1.body+" / "+p2.body+" px\nANCORĂ / PREȚ NECONFIRMAT\n"+rotationLine()
                       }else{
                         val status=bridge.onFrame(VisionLiveBridgeM5.Chart(proof.pair,proof.brokerSecond,now,
                           true,false,true,92,true,proof.scaleKey,c.previousX,c.currentX,c.halfWidth,
-                          (h*.20).toInt(),(h*.70).toInt(),true,proof.ticks,proof.decimals),bitmap.width,h,bitmap::getPixel)
+                          (h*.20).toInt(),(h*.70).toInt(),true,proof.ticks,proof.decimals),bitmap.width,h,bitmap::getPixel,trackVirtual=!auto)
                         selecting=false
                         val stats=status.stats
                         val signal=status.confirmed
@@ -133,11 +152,7 @@ class VisionService:Service(){
                           pilotDone=VisionDemoTouch.active?.locked() ?: true
                           result
                         }else if(auto && pilotDone)"TRADE ACTIV • AȘTEPT ÎNCHIDEREA" else if(auto)"AUTO DEMO • AȘTEPT SEMNAL" else "VIRTUAL · FĂRĂ APĂSARE"
-                        val remaining=rotation.confirmed(proof.pair,now)
-                        val rot=if(canRotate && !pilotDone && signal==null && status.pending==null && remaining==0L){
-                          bridge.invalidate();selecting=true
-                          VisionDemoTouch.active?.rotate(proof.pair,rotation,overlayRect(),now) ?: "ACCESIBILITATE SA OPRITĂ"
-                        }else if(status.pending!=null || pilotDone)"ROTAȚIE PAUZĂ" else "ROT "+((remaining ?: 30000L)+999L)/1000L+" s · "+rotation.count()+"/10"
+                        val rot=if(signal!=null || pilotDone)"ROTAȚIE PAUZĂ" else rotationLine()
                         status.message+"\n"+rot+"\n"+color(p1)+" / "+color(p2)+"\nW "+stats.wins+" L "+stats.losses+" D "+stats.draws+" ? "+stats.unknown+"\n"+command
                       }
                     }
@@ -156,14 +171,14 @@ class VisionService:Service(){
     val root=LinearLayout(this).apply{
       orientation=LinearLayout.VERTICAL;setPadding(12,8,12,8);setBackgroundColor(Color.rgb(28,39,53))
     }
-    root.addView(TextView(this).apply{text="SA · AUTO DEMO";setTextColor(Color.WHITE);textSize=12f})
-    label=TextView(this).apply{text="AȘTEPT GRAFICUL";setTextColor(Color.WHITE);textSize=12f}
-    root.addView(label)
-    root.addView(Button(this).apply{text="STOP";textSize=11f;setOnClickListener{stopSelf()}})
-    val params=WindowManager.LayoutParams((resources.displayMetrics.density*180).toInt(),-2,
+    root.orientation=LinearLayout.HORIZONTAL
+    label=TextView(this).apply{text="AȘTEPT GRAFICUL";setTextColor(Color.WHITE);textSize=10f;maxLines=3;ellipsize=android.text.TextUtils.TruncateAt.END}
+    root.addView(label,LinearLayout.LayoutParams(0,-1,1f))
+    root.addView(Button(this).apply{text="STOP";textSize=10f;setOnClickListener{stopSelf()}},LinearLayout.LayoutParams((resources.displayMetrics.density*60).toInt(),-1))
+    val params=WindowManager.LayoutParams((resources.displayMetrics.density*220).toInt(),(resources.displayMetrics.density*46).toInt(),
       WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT)
     params.gravity=Gravity.BOTTOM or Gravity.END
-    params.y=(resources.displayMetrics.density*44).toInt()
+    params.y=0
     wm!!.addView(root,params);panel=root
   }
   override fun onDestroy(){

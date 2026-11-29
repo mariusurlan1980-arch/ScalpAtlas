@@ -18,7 +18,7 @@ class MainActivity:Activity(){
     }
     fun line(s:String,size:Float){root.addView(TextView(this).apply{text=s;textSize=size;setTextColor(Color.WHITE);setPadding(0,12,0,12)})}
     root.addView(ImageView(this).apply{setImageResource(R.drawable.sa_icon);layoutParams=LinearLayout.LayoutParams(140,140);contentDescription="Sigla SA"})
-    line("SCALP ATLAS · 641",25f)
+    line("SCALP ATLAS · 642",25f)
     line("Calibrare vizuală • numai QT Demo",17f)
     line("AUTO DEMO continuu: o singură poziție activă, rotație 30 s la 92%. Rearmare după închidere verificată.",15f)
     val auto=CheckBox(this).apply{text="ACTIVEAZĂ AUTO DEMO";setTextColor(Color.WHITE)}

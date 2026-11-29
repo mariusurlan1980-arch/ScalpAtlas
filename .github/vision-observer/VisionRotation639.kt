@@ -5,18 +5,20 @@ internal class VisionRotation639 {
   private var current:String?=null
   private var since=0L
   private var reads=0
+  private var lastPayout:Int?=null
   private val visited=linkedSetOf<String>()
   private var requested:String?=null
   private var selectionAt=0L
   private var lastAction=-3000L
-  fun invalidate(){current=null;reads=0;since=0}
-  fun confirmed(pair:String,now:Long):Long? {
+  fun invalidate(){current=null;reads=0;since=0;lastPayout=null}
+  fun confirmed(pair:String,now:Long,payout:Int=92):Long? {
     if(requested!=null && requested!=pair){
       if(now-selectionAt>8000L){requested=null;invalidate()}
       return null
     }
-    if(current!=pair){current=pair;reads=1;since=0;return null}
-    if(reads<2){reads=2;since=now;visited.add(pair);requested=null}
+    if(current!=pair || lastPayout!=payout){current=pair;lastPayout=payout;reads=1;since=0;return null}
+    if(reads<2){reads=2;since=now;if(payout==92)visited.add(pair);requested=null}
+    if(payout!=92)return 0L
     return (30000L-(now-since)).coerceAtLeast(0)
   }
   fun choose(rows:List<String>):String? {

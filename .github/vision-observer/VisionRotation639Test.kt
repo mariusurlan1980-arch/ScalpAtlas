@@ -15,5 +15,12 @@ internal fun testRotation639(){
   check(r.confirmed("B",50000)==null)
   check(r.confirmed("B",51500)==30000L)
   check(r.choose(listOf("A","B"))==null)
+  val p=VisionRotation639()
+  check(p.confirmed("AED/CNY OTC",1000,79)==null)
+  check(p.confirmed("AED/CNY OTC",2500,79)==0L)
+  check(p.count()==0)
+  check(p.choose(listOf("AED/CNY OTC","EUR/USD OTC"))=="EUR/USD OTC")
+  check(p.confirmed("EUR/USD OTC",4000,92)==null)
+  check(p.confirmed("EUR/USD OTC",5500,92)==30000L)
   println("PASS rotation: two chart reads, full 30 seconds, verified selection and no premature recycling")
 }

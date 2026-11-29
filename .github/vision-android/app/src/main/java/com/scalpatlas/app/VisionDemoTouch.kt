@@ -149,7 +149,9 @@ class VisionDemoTouch:AccessibilityService(){
   }
   internal fun rotate(pair:String?,rotation:VisionRotation639,overlay:Rect,now:Long):String{
     if(!rotation.canAct(now))return "ROTAȚIE • AȘTEPT"
-    val a=navSnapshot() ?: return "ROTAȚIE BLOCATĂ • QT DEMO / ZERO ORDINE"
+    val a=navSnapshot(true) ?: return "ROT BLOCATĂ: CONT QT DEMO"
+    if(locked())return "ROT PAUZĂ: ORDIN ANTERIOR"
+    if(position(a)!=0)return "ROT BLOCATĂ: ZERO ORDINE NECITIT"
     val menu=a.labels.any{it.text.equals("Valute",true)||it.text.equals("Currencies",true)}
     val options=if(menu)rows(a)else emptyMap()
     val next=if(menu)rotation.choose(options.keys.toList())else null
