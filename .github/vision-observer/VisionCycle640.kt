@@ -133,3 +133,17 @@ internal class RotationClock670(private val dwell:Long){
   fun expire(next:String,now:Long){pair=next;deadline=now}
   fun seconds(now:Long)=((deadline-now).coerceAtLeast(0L)+999L)/1000L
 }
+
+
+/** Coalesce repeated event-triggered tree scans; never used to authorize an action. */
+internal class EventScanGate676(private val interval:Long){
+  private var queued=false
+  private var nextAt=0L
+  fun request(now:Long):Long?{
+    if(queued)return null
+    queued=true
+    return (nextAt-now).coerceAtLeast(0L)
+  }
+  fun completed(now:Long){queued=false;nextAt=now+interval}
+  fun reset(){queued=false;nextAt=0L}
+}
