@@ -121,3 +121,15 @@ internal object FrameGate655 {
     now-captured in 0L..(if(pending)2_500L else 2_000L)
   fun mayAnalyze(pending:Boolean):Boolean = !pending
 }
+
+
+/** Monotonic timer: an expired timer never rearms on the same pair. */
+internal class RotationClock670(private val dwell:Long){
+  init{require(dwell>0L)}
+  var deadline=0L;private set
+  private var pair:String?=null
+  fun clear(){pair=null;deadline=0L}
+  fun start(next:String,now:Long){if(pair!=next || deadline==0L){pair=next;deadline=now+dwell}}
+  fun expire(next:String,now:Long){pair=next;deadline=now}
+  fun seconds(now:Long)=((deadline-now).coerceAtLeast(0L)+999L)/1000L
+}
