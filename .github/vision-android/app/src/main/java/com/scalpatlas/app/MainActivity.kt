@@ -10,15 +10,17 @@ import android.graphics.Color
 import com.scalpatlas.livealerts.ScalpOverlayService
 import com.scalpatlas.livealerts.TouchTestService
 class MainActivity:Activity(){
+  private var auto647=false
   override fun onCreate(state:Bundle?){
     super.onCreate(state)
     val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(32,48,32,32);setBackgroundColor(Color.rgb(17,24,39))}
     fun line(s:String,size:Float){root.addView(TextView(this).apply{text=s;textSize=size;setTextColor(Color.WHITE);setPadding(0,12,0,12)})}
     root.addView(ImageView(this).apply{setImageResource(R.drawable.sa_icon);layoutParams=LinearLayout.LayoutParams(140,140)})
-    line("SCALP ATLAS · 665",25f)
+    line("SCALP ATLAS · 666",25f)
     line("ROTAȚIE 60 s • QT Demo • 92%",19f)
-    line("Doar rotație automată. Fără semnale, ordine sau modificări ale mizei. QT Demo strict.",15f)
+    line("Rotație automată și BUY/SELL opțional la semnal ȘOC M5. Miză fixă 1,09 USD. QT Demo strict.",15f)
     line(TouchTestService.accessDiagnostic(this),14f)
+    root.addView(CheckBox(this).apply{text="ACTIVEAZĂ AUTO DEMO";setTextColor(Color.WHITE);setOnCheckedChangeListener{_,checked->auto647=checked}})
     root.addView(Button(this).apply{text="ACCESIBILITATE SA";setOnClickListener{startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}})
     root.addView(Button(this).apply{text="PORNEȘTE ROTAȚIA";setOnClickListener{
       if(!Settings.canDrawOverlays(this@MainActivity))startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+packageName)))
@@ -31,6 +33,6 @@ class MainActivity:Activity(){
   override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
     super.onActivityResult(requestCode,resultCode,data)
     if(requestCode!=41 || resultCode!=RESULT_OK || data==null)return
-    startForegroundService(Intent(this,ScalpOverlayService::class.java).setAction(ScalpOverlayService.ACTION_START).putExtra(ScalpOverlayService.EXTRA_RESULT_CODE,resultCode).putExtra(ScalpOverlayService.EXTRA_RESULT_DATA,data))
+    startForegroundService(Intent(this,ScalpOverlayService::class.java).setAction(ScalpOverlayService.ACTION_START).putExtra(ScalpOverlayService.EXTRA_RESULT_CODE,resultCode).putExtra(ScalpOverlayService.EXTRA_RESULT_DATA,data).putExtra("auto647",auto647))
   }
 }
