@@ -1,7 +1,7 @@
-name: SA 661 entry diagnostics
+name: SA 662 native fresh wick
 on:
   push:
-    branches: [test/sa-661-entry-diagnostics]
+    branches: [test/sa-662-native-fresh-wick]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -78,17 +78,17 @@ jobs:
         run: |
           APK=.github/vision-android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          SIGNED=ScalpAtlas-SA-661-auto-demo-G24.apk
+          SIGNED=ScalpAtlas-SA-662-auto-demo-G24.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks scalp-atlas-new/android/app/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$SIGNED" "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$SIGNED" | tee /tmp/sa-certificate.txt
           grep -Fq "certificate SHA-256 digest: fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c" /tmp/sa-certificate.txt
           APK="$SIGNED"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.scalpatlas.livealerts'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "application-label:'SCALP ATLAS'"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "versionCode='661'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "versionCode='662'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "application-icon-"
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-SA-661-auto-demo-G24
-          path: ScalpAtlas-SA-661-auto-demo-G24.apk
+          name: ScalpAtlas-SA-662-auto-demo-G24
+          path: ScalpAtlas-SA-662-auto-demo-G24.apk
           if-no-files-found: error

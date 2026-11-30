@@ -70,23 +70,26 @@ internal object VisionObserverM5 {
     private var first:Frame?=null
     private var lastAt=0L
     private var extreme=0
+    private var baselineWick=0
+    private fun adverseWick(c:Candle,direction:Color)=
+      if(direction==Color.GREEN)c.low-c.open else c.open-c.high
     private var candidateAt:Long?=null
     private var shockAt:Long?=null
     private var armed=false
     private val maxShockAge=10_000L
     private var emitted=false
     var detail="AȘTEPT DOUĂ LUMÂNĂRI";private set
-    fun reset(){first=null;lastAt=0L;extreme=0;candidateAt=null;shockAt=null;armed=false;emitted=false;detail="AȘTEPT DOUĂ LUMÂNĂRI"}
+    fun reset(){first=null;lastAt=0L;extreme=0;baselineWick=0;candidateAt=null;shockAt=null;armed=false;emitted=false;detail="AȘTEPT DOUĂ LUMÂNĂRI"}
     fun observe(f:Frame):Observation? {
       if(!f.demo || !f.m5 || !f.previousClosed || !f.liveForming || f.payout!=92 || f.pair.isBlank() || f.candleId.isBlank() ||
         f.scaleKey.isBlank() || f.previous.body<5){reset();return null}
       val a=first
       if(a==null || a.pair!=f.pair || a.candleId!=f.candleId ||
         a.scaleKey!=f.scaleKey || a.previous!=f.previous){
-        reset();first=f;lastAt=f.at;armed=f.live.color==f.previous.color;return null
+        reset();first=f;lastAt=f.at;armed=f.live.color==f.previous.color;baselineWick=adverseWick(f.live,f.previous.color).coerceAtLeast(0);return null
       }
       if(f.at<=lastAt || f.at-a.at>=300_000L || emitted)return null
-      if(f.at-lastAt>5_000L){reset();first=f;lastAt=f.at;armed=f.live.color==f.previous.color;return null}
+      if(f.at-lastAt>5_000L){reset();first=f;lastAt=f.at;armed=f.live.color==f.previous.color;baselineWick=adverseWick(f.live,f.previous.color).coerceAtLeast(0);return null}
       lastAt=f.at
       val direction=a.previous.color
       val sign=if(direction==Color.GREEN)1 else -1
@@ -107,6 +110,11 @@ internal object VisionObserverM5 {
       }
       if(f.live.color==direction && !armed){armed=true;detail="ȘOC • AȘTEPT ȘOC NOU";return null}
       val wick=if(direction==Color.GREEN) f.live.low-f.live.bottom else f.live.top-f.live.high
+      // Accept only newly observed wick growth, never a pre-existing wick.
+      if(visibleWick && armed && f.live.color==direction && shockAt==null &&
+        (wick-baselineWick).toDouble()/a.previous.body>=.40){
+        extreme=maxOf(extreme,wick);shockAt=f.at
+      }
       val recorded=extreme
       val retrace=minOf(wick,recorded).toDouble()/a.previous.body
       val recovery=if(recorded>0)(recorded-depth).toDouble()/recorded else 0.0

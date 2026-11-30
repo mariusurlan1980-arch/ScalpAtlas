@@ -21,6 +21,18 @@ class TouchTestService : AccessibilityService() {
     fun ready(): Boolean = connected != null && connected?.realLatch660 == false
     // All broker actions must use a freshly identified accessibility control.
     // A detected Real label latches the session off until manual re-enable.
+    private fun accountFree662(node:AccessibilityNodeInfo):Boolean {
+      val q=ArrayDeque<AccessibilityNodeInfo>();q.add(node);var count=0
+      while(q.isNotEmpty()){
+        if(++count>80)return false
+        val n=q.removeFirst()
+        if(listOfNotNull(n.text,n.contentDescription).any{
+          Regex("""(?i)\b(?:QT\s*(?:Demo|Real)|(?:Demo|Real)\s*(?:account|cont))\b""").containsMatchIn(it.toString())
+        })return false
+        for(i in 0 until n.childCount)n.getChild(i)?.let(q::addLast)
+      }
+      return true
+    }
     private fun safeAction660(svc:TouchTestService,root:AccessibilityNodeInfo,node:AccessibilityNodeInfo,
       action:Int, expected:Rect):Boolean {
       if(svc.realLatch660 || svc.rootInActiveWindow != root ||
@@ -29,7 +41,7 @@ class TouchTestService : AccessibilityService() {
         node.packageName != root.packageName || node.windowId != root.windowId ||
         node.actionList.none{it.id==action})return false
       val freshBounds=Rect();node.getBoundsInScreen(freshBounds)
-      if(freshBounds!=expected)return false
+      if(freshBounds!=expected || !accountFree662(node))return false
       if(listOfNotNull(node.text,node.contentDescription).any{
         Regex("""(?i)\bQT\s*(?:Demo|Real)\b""").containsMatchIn(it.toString())
       })return false
@@ -606,7 +618,7 @@ class TouchTestService : AccessibilityService() {
         }) return false
       val action = AccessibilityNodeInfo.ACTION_CLICK
       val candidates = matches.flatMap { (pairNode, _) ->
-        listOf(pairNode) // no clickable ancestor fallback
+        generateSequence(pairNode){it.parent}.take(4).toList()
       }.distinct().filter { candidate ->
           val rect = Rect()
           candidate.getBoundsInScreen(rect)
@@ -663,7 +675,7 @@ class TouchTestService : AccessibilityService() {
               candidateBounds.right + horizontalGap <= accountBounds.left
           } &&
           candidateBounds.right <= width * .53f &&
-          !Rect.intersects(candidateBounds, overlayBounds)
+          !Rect.intersects(candidateBounds, overlayBounds) && accountFree662(candidate)
       }
       val target = safeTargets.getOrNull(if (alternateClickable519) 1 else 0)
         ?: return false
@@ -741,12 +753,27 @@ class TouchTestService : AccessibilityService() {
           ?: return DemoFxNavigation(message="RÂND VALUTAR NECONFIRMAT")
         val header=fresh.third.firstOrNull{(n,_)->hasFxCurrencyHeader(n)}?.second
           ?: return DemoFxNavigation(message="LISTĂ NECONFIRMATĂ")
-        val target=row.node
-        val rect=Rect();target.getBoundsInScreen(rect)
-        val h=svc.resources.displayMetrics.heightPixels
-        if(!target.isClickable || rect!=row.bounds || rect.top<=header.bottom ||
-          rect.top<h*.25f || rect.bottom>h*.72f || Rect.intersects(rect,overlayBounds))
+        val metrics=svc.resources.displayMetrics
+        val h=metrics.heightPixels;val width=metrics.widthPixels
+        val target=generateSequence(row.node){it.parent}.take(4).firstOrNull{ n->
+          val b=Rect();n.getBoundsInScreen(b)
+          n.isClickable && n.isEnabled && n.isVisibleToUser && accountFree662(n) &&
+            b.contains(row.bounds) && b.top>=row.bounds.top-row.bounds.height() &&
+            b.bottom<=row.bounds.bottom+row.bounds.height() && b.height()<=h*.085f &&
+            b.left>=0 && b.right<=width && b.top>header.bottom &&
+            b.top>=h*.25f && b.bottom<=h*.72f && !Rect.intersects(b,overlayBounds) &&
+            fresh.third.none{(other,ob)->other!=row.node && b.contains(ob.centerX(),ob.centerY()) &&
+              listOfNotNull(other.text,other.contentDescription).any{v->
+                fxPairLabel.find(v.toString())?.let{match->
+                  val p=match.groupValues[1]+"/"+match.groupValues[2]+
+                    (if(match.groupValues[3].isNotEmpty())" OTC" else "")
+                  !p.equals(row.quote.pair,true)
+                }==true
+              }}
+        }
+        if(target==null)
           return DemoFxNavigation(rejectedPair=next.quote.pair,message="RÂND NATIV NESIGUR • PAUZĂ")
+        val rect=Rect();target.getBoundsInScreen(rect)
         return if(safeAction660(svc,root,target,action,rect))
           DemoFxNavigation(pair=next.quote.pair,message="VERIFIC PERECHEA")
         else DemoFxNavigation(message="SELECTOR NATIV NECONFIRMAT")

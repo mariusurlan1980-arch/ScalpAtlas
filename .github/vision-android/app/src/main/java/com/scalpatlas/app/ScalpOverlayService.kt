@@ -372,6 +372,9 @@ class ScalpOverlayService : Service() {
       setOnClickListener {
         detail.visibility=if(detail.visibility==View.VISIBLE) View.GONE else View.VISIBLE
         refreshEye()
+        if(detail.visibility==View.VISIBLE)handler.postDelayed({
+          detail.visibility=View.GONE
+        },8_000L)
       }
     }
     liveRow.addView(eye,LinearLayout.LayoutParams(dp(34),dp(24)))
@@ -543,7 +546,7 @@ class ScalpOverlayService : Service() {
         if (TouchTestService.fxListVisible(false)) TouchTestService.closeVisibleFxList506(false)
         deadline=0L; say("REIAU LISTA 92%"); return 2_000L
       }
-      say("VERIFIC LISTA VALUTE"); return 2_000L
+      say(result.message); return 2_000L
     }
     val current=TouchTestService.readVisibleFxPair(false)
     if (current == null) { say("AȘTEPT GRAFICUL QT DEMO"); return 2_000L }
@@ -603,6 +606,7 @@ class ScalpOverlayService : Service() {
       1 -> TouchTestService.reopenFxList(current,bounds(),false,false,alternateClickable519=true)
       else -> TouchTestService.tapVerifiedDemoFxSelector515(current,bounds())
     }
+    if(!opened)say("SELECTOR NATIV NECONFIRMAT")
     return if (opened) 1_000L else 3_000L
   }
 
