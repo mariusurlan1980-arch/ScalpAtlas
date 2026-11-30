@@ -158,16 +158,15 @@ internal class LivePageObserver637(
     val marker=if(demoFrame)LiveMartingalePreview637.readActiveStake(labels,lineLabels) else null
     val visualCount=LiveMartingalePreview637.confirmedVisualBadge(visualBadge,
       zoneCount ?: hint.positive,marker)
-    val accessibleBadge=if(demoFrame)TouchTestService.positiveOpenBadge637() else null
+    val snap=TouchTestService.readLiveSnapshot637(readOnlyAnyPayout=true)
+    val accessibleBadge=if(demoFrame)snap?.openCount?.takeIf{it>0} else null
     val badge=if(demoFrame) LiveMartingalePreview637.corroboratedOrderCount(accessibleBadge,visualCount,hint,zoneCount,marker) else null
     // Positive badge must be processed BEFORE requiring a chart snapshot.
-    if(demoFrame && badge!=null && TouchTestService.demoFxAccountInForeground() &&
-       !TouchTestService.realFxAccountVisible()){
+    if(demoFrame && badge!=null && snap!=null){
       freezeEntry(captured)
       position(captured,true,false)
     }
-    val snap=TouchTestService.readLiveSnapshot637(readOnlyAnyPayout=true)
-    val pair=TouchTestService.readVisibleFxPair(false)
+    val pair=snap?.pair
     if(snap==null || pair==null){
       entryDiag661.stage("GRAFIC / PERECHE NECONFIRMATĂ")
       bridge.invalidate()
@@ -215,8 +214,7 @@ internal class LivePageObserver637(
     val navClear=chartText && !positive && !visualBadge && marker==null &&
       hint.positive==null && zoneCount==null && (hint.tabSeen || snap.tradesFooterSeen) &&
       (snap.openCount==null || snap.openCount==0) &&
-      !LiveMartingalePreview637.calculatorCaptionVisible(labels+lineLabels) &&
-      !TouchTestService.fxListVisible(false)
+      !LiveMartingalePreview637.calculatorCaptionVisible(labels+lineLabels)
     navigationQuiet(captured,navClear)
     position(captured,positive,clearChart)
     // Clock synchronization is read-only and is tied to a single observed
