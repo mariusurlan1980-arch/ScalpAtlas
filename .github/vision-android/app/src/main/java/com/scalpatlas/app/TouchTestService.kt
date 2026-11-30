@@ -544,6 +544,29 @@ class TouchTestService : AccessibilityService() {
       }.sortedBy { it.bounds.top }
     }
 
+    // Inspect the entire small accessibility control before allowing a click.
+    // A parent may be the actual clickable currency selector while its text
+    // child is not clickable. Never allow a subtree containing account actions.
+    private fun isolatedFxControl(node:AccessibilityNodeInfo,pair:String):Boolean {
+      val queue=ArrayDeque<AccessibilityNodeInfo>();queue.add(node)
+      val found=mutableSetOf<String>()
+      var count=0
+      while(queue.isNotEmpty()){
+        if(++count>35)return false
+        val n=queue.removeFirst()
+        for(value in listOfNotNull(n.text,n.contentDescription)){
+          val label=value.toString().trim()
+          if(Regex("""(?i)\b(?:QT\s*(?:Demo|Real)|(?:Demo|Real)\s*(?:account|cont)|cont\s*(?:demo|real)|BUY|SELL|CUMPĂRAȚI|VINDEȚI)\b""").containsMatchIn(label))return false
+          fxPairLabel.findAll(label).forEach{m->
+            found.add(m.groupValues[1].uppercase(java.util.Locale.ROOT)+"/"+m.groupValues[2].uppercase(java.util.Locale.ROOT)+if(m.groupValues[3].isNotEmpty())" OTC" else "")
+          }
+        }
+        if(n.childCount>15)return false
+        for(i in 0 until n.childCount)n.getChild(i)?.let(queue::addLast)
+      }
+      return found==setOf(pair)
+    }
+
     /** Reopen the selector from the verified chart's instrument control. */
     fun reopenFxList(pair: String, overlayBounds: Rect, physicalOnly: Boolean, realAccount: Boolean,
       alternateClickable519: Boolean = false): Boolean {
@@ -606,7 +629,7 @@ class TouchTestService : AccessibilityService() {
         }) return false
       val action = AccessibilityNodeInfo.ACTION_CLICK
       val candidates = matches.flatMap { (pairNode, _) ->
-        listOf(pairNode) // no clickable ancestor fallback
+        generateSequence(pairNode){it.parent}.take(4).toList()
       }.distinct().filter { candidate ->
           val rect = Rect()
           candidate.getBoundsInScreen(rect)
@@ -614,7 +637,7 @@ class TouchTestService : AccessibilityService() {
             candidate.text?.toString(), candidate.contentDescription?.toString()
           )
           candidate.isVisibleToUser && candidate.isEnabled &&
-            candidate.isClickable && candidate.packageName == root.packageName &&
+            isolatedFxControl(candidate,pair) && candidate.isClickable && candidate.packageName == root.packageName &&
             candidate.actionList.any { it.id == action } &&
             !rect.isEmpty && rect.contains(bounds.centerX(), bounds.centerY()) &&
             rect.centerX() in 1 until (width * .50f).toInt() &&
@@ -667,6 +690,7 @@ class TouchTestService : AccessibilityService() {
       }
       val target = safeTargets.getOrNull(if (alternateClickable519) 1 else 0)
         ?: return false
+      if(!isolatedFxControl(target,pair))return false
       val exact=Rect();target.getBoundsInScreen(exact)
       return safeAction660(svc,root,target,action,exact)
     }
@@ -741,15 +765,21 @@ class TouchTestService : AccessibilityService() {
           ?: return DemoFxNavigation(message="RÂND VALUTAR NECONFIRMAT")
         val header=fresh.third.firstOrNull{(n,_)->hasFxCurrencyHeader(n)}?.second
           ?: return DemoFxNavigation(message="LISTĂ NECONFIRMATĂ")
-        val target=row.node
-        val rect=Rect();target.getBoundsInScreen(rect)
         val h=svc.resources.displayMetrics.heightPixels
-        if(!target.isClickable || rect!=row.bounds || rect.top<=header.bottom ||
-          rect.top<h*.25f || rect.bottom>h*.72f || Rect.intersects(rect,overlayBounds))
-          return DemoFxNavigation(rejectedPair=next.quote.pair,message="RÂND NATIV NESIGUR • PAUZĂ")
+        val w=svc.resources.displayMetrics.widthPixels
+        val target=generateSequence(row.node){it.parent}.take(4).firstOrNull{node->
+          val b=Rect();node.getBoundsInScreen(b)
+          node.isVisibleToUser && node.isEnabled && node.isClickable &&
+            node.actionList.any{it.id==action} && node.packageName==root.packageName &&
+            b.contains(row.bounds.centerX(),row.bounds.centerY()) &&
+            b.top>header.bottom && b.top>=h*.25f && b.bottom<=h*.72f &&
+            b.height()<=h*.08f && b.left>=0 && b.right<=w &&
+            !Rect.intersects(b,overlayBounds) && isolatedFxControl(node,next.quote.pair)
+        } ?: return DemoFxNavigation(rejectedPair=next.quote.pair,message="RÂND VALUTAR NEAPĂSABIL")
+        val rect=Rect();target.getBoundsInScreen(rect)
         return if(safeAction660(svc,root,target,action,rect))
           DemoFxNavigation(pair=next.quote.pair,message="VERIFIC PERECHEA")
-        else DemoFxNavigation(message="SELECTOR NATIV NECONFIRMAT")
+        else DemoFxNavigation(rejectedPair=next.quote.pair,message="SELECTOR NATIV NECONFIRMAT")
       }
       if (!allowScroll) return DemoFxNavigation(message = "PERECHE ELIGIBILĂ NEVIZIBILĂ")
       val end = DemoFxNavigation(endOfList = true, message = "CAPĂT LISTĂ VALUTE")
