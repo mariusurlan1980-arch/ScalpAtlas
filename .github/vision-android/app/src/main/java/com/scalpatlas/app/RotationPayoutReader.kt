@@ -162,12 +162,12 @@ object RotationPayoutReader {
   }
 
 
-  internal data class OrderTarget647(val pkg:String,val window:Int,val rect:Rect,val balance:Long)
-  internal fun target647(svc:AccessibilityService,side:com.scalpatlas.app.VisionDemoExecutionM5.Side,expectedBalance:Long,overlay:Rect):OrderTarget647?{
+  internal data class OrderTarget647(val pkg:String,val window:Int,val rect:Rect,val balance:Long,val stake:Long)
+  internal fun target647(svc:AccessibilityService,side:com.scalpatlas.app.VisionDemoExecutionM5.Side,expectedBalance:Long,expectedStake:Long,overlay:Rect):OrderTarget647?{
     val chart=readChart(svc,false).first ?: return null
     if(readChartPayout(chart).first!=92)return null
     val snap=readLiveSnapshot637(svc) ?: return null
-    if(snap.stake!=109L || snap.balance!=expectedBalance || expectedBalance<109L || (snap.openCount ?: 0)>0 || positiveOpenBadge637(svc)!=null)return null
+    if(expectedStake<=0L || snap.stake!=expectedStake || snap.balance!=expectedBalance || expectedBalance<expectedStake || (snap.openCount ?: 0)>0 || positiveOpenBadge637(svc)!=null)return null
     val (_,pkg,w,h,labels)=chart
     if(labels.any{it.value.equals("Calculator",true)||it.value.equals("Valute",true)||it.value.equals("Currencies",true)})return null
     val time=labels.filter{it.rect.centerX()<w*.49 && it.rect.centerY() in (h*.65).toInt()..(h*.83).toInt() && it.value.trim()=="00:05:00"}
@@ -177,7 +177,7 @@ object RotationPayoutReader {
     val hits=labels.filter{it.node.isEnabled && name.matches(it.value.trim().replace(Regex("""\s+""")," ")) && (it.rect.centerX()<w*.5)==left && it.rect.centerY() in (h*.76).toInt()..(h*.88).toInt() && it.rect.width()>=20 && it.rect.height()>=12}
     val target=hits.minByOrNull{it.rect.height()}?.rect ?: return null
     if(hits.any{!it.rect.contains(target.centerX(),target.centerY())} || overlay.contains(target.centerX(),target.centerY()) || svc.rootInActiveWindow!=chart.root)return null
-    return OrderTarget647(pkg,chart.root.windowId,Rect(target),expectedBalance)
+    return OrderTarget647(pkg,chart.root.windowId,Rect(target),expectedBalance,expectedStake)
   }
 
   // Read-only positive order badge.
