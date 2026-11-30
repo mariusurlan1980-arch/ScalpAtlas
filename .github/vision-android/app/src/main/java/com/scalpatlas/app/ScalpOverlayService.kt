@@ -113,21 +113,22 @@ class ScalpOverlayService : Service() {
       return "TRADE • VERIFIC ÎNCHIDEREA"
     }
     if(!autoEnabled)return "AUTO • OPRIT"
-    val key=f.pkg+"|"+f.pair+"|"+f.balance
+    val key=f.pkg+"|"+f.pair+"|"+f.balance+"|"+f.stake
     val stable=f.clear && f.count==0 && quietKey==key && f.at-quietAt in 1000L..3500L
     if(f.clear && f.count==0){quietKey=key;quietAt=f.at}else quietAt=0L
     val signal=f.signal ?: return null
     val balance=f.balance ?: return "SOLD NECITIT"
-    if(!stable || f.stake!=109L || tradePause.isLocked() || cleanAccountReads<2)return "AȘTEPT GRAFIC LIBER • 1,09 USD"
+    val stake=f.stake?.takeIf{it>0L && it<=balance} ?: return "MIZĂ NECITITĂ / SOLD INSUFICIENT"
+    if(!stable || tradePause.isLocked() || cleanAccountReads<2)return "AȘTEPT GRAFIC LIBER"
     if(pendingPair!=null || pair!=f.pair || deadline-now<2500L || TouchTestService.fxListVisible(false))return "ROTAȚIE ÎN CURS"
     val id=signal.pair+"|"+signal.candleId
     if(id in consumed)return "SEMNAL FOLOSIT"
-    val result=TouchTestService.sendShock647(signal,balance,bounds()){
+    val result=TouchTestService.sendShock647(signal,balance,stake,bounds()){
       val at=SystemClock.elapsedRealtime()
       if(!attemptStore.edit().putBoolean("attempted",true).putLong("attemptAt651",at).remove("boot651").commit())false
       else {
         consumed.add(id);attemptAt=at;orderPair=f.pair;orderPkg=f.pkg
-        cycle=com.scalpatlas.app.VisionCycle640(f.pair,balance,at)
+        cycle=com.scalpatlas.app.VisionCycle640(f.pair,balance,at,stake)
         true
       }
     }
