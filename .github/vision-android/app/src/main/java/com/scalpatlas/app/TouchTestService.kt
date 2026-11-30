@@ -454,7 +454,7 @@ class TouchTestService : AccessibilityService() {
 
     internal fun readLiveSnapshot637(readOnlyAnyPayout:Boolean=false): RotationPayoutReader.LiveSnapshot? {
       val svc=connected ?: return null
-      if (fxListVisible(false)) return null
+      if(svc.realLatch660)return null
       return RotationPayoutReader.readLiveSnapshot637(svc,readOnlyAnyPayout)
     }
 
