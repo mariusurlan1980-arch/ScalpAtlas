@@ -29,6 +29,8 @@ internal class LivePageObserver637(
   private val orderPending:()->Boolean
 ) {
   private val bridge=com.scalpatlas.app.VisionLiveBridgeM5(visibleWick=true)
+  private val entryDiag661=com.scalpatlas.app.EntryDiagnostics661()
+  fun diagnostics661()=entryDiag661.summary()
   private val mainExecutor=java.util.concurrent.Executor{ task -> main.post(task) }
   data class ShockFrame647(val pair:String,val pkg:String,val at:Long,val count:Int?,val balance:Long?,val stake:Long?,val clear:Boolean,val signal:com.scalpatlas.app.VisionDemoExecutionM5.Signal?,val recoveryClear:Boolean=false,val recoveryExplicitZero:Boolean=false,val recoveryOpticalFooter:Boolean=false)
   private val worker=HandlerThread("ScalpLiveRead637")
@@ -140,7 +142,9 @@ internal class LivePageObserver637(
   }
 
   private fun inspect(blocks:List<String>, labels:List<LiveMartingalePreview637.VisualLabel>, lineLabels:List<LiveMartingalePreview637.VisualLabel>, captured:Long,visualBadge:Boolean,bitmap:Bitmap) {
-    if(closed || SystemClock.elapsedRealtime()-captured !in 0L..2_500L)return
+    if(closed)return
+    entryDiag661.frame()
+    if(SystemClock.elapsedRealtime()-captured !in 0L..2_500L){entryDiag661.stale();return}
     val screenText=blocks.joinToString(" ").uppercase(java.util.Locale.ROOT)
     val compact=screenText.replace(Regex("""[\s()]"""),"")
     val hint=LiveMartingalePreview637.readPositionHint(labels)
@@ -160,6 +164,7 @@ internal class LivePageObserver637(
     val snap=TouchTestService.readLiveSnapshot637(readOnlyAnyPayout=true)
     val pair=TouchTestService.readVisibleFxPair(false)
     if(snap==null || pair==null){
+      entryDiag661.stage("GRAFIC / PERECHE NECONFIRMATĂ")
       bridge.invalidate()
       keypadFrame=null;panelEvidence=null
       if(badge==null && !visualBadge)position(captured,false,false)
@@ -243,15 +248,19 @@ internal class LivePageObserver637(
     // Reconcile existing orders before expensive candle scanning. Never
     // consume a new SHOC signal while the previous order is unresolved.
     if(!com.scalpatlas.app.FrameGate655.mayAnalyze(orderPending())){
+      entryDiag661.pending()
       bridge.invalidate()
       val action=shock(ShockFrame647(pair,snap.pkg,captured,count,bal,displayedStake,clearChart && !covered,null,recoveryClear,explicitZero,recoveryClear && hint.tabSeen))
+      entryDiag661.stage(action ?: "ORDIN • VERIFICARE")
       render(if(action=="ORDIN VECHI • RECUPERARE AUTOMATĂ" || action=="ORDIN INCERT • VERIFIC GRAFICUL") recoveryDetail
         else action ?: "ORDIN • VERIFICARE ÎN CURS")
       return
     }
     if(clearChart && demoFrame && !covered && snap.payout==92 && displayedStake==109L){
+      entryDiag661.eligible()
       val w=bitmap.width;val h=bitmap.height
       val c=com.scalpatlas.app.VisionCalibrationM5.scan(w,h,bitmap::getPixel)
+      if(c!=null)entryDiag661.candles()
       var proofFailure="PERECHE DIFERITĂ"
       val proof=c?.let{candidate->
         fun convert(items:List<LiveMartingalePreview637.VisualLabel>)=items.map{l->com.scalpatlas.app.VisionChartProofM5.Label(l.text,((l.left+l.right)*w/2).toInt(),((l.top+l.bottom)*h/2).toInt())}
@@ -260,6 +269,7 @@ internal class LivePageObserver637(
         com.scalpatlas.app.VisionChartProofM5.read(ls,w,h,candidate,wallNow/86400L*86400L,wallNow){proofFailure=it}
       }
       if(c!=null && proof!=null && proof.pair==pair){
+        entryDiag661.proof()
         val status=bridge.onFrame(com.scalpatlas.app.VisionLiveBridgeM5.Chart(pair,proof.brokerSecond,captured,true,false,true,92,true,proof.scaleKey,c.previousX,c.currentX,c.halfWidth,(h*.20).toInt(),(h*.70).toInt(),true,proof.ticks,proof.decimals),w,h,bitmap::getPixel,trackVirtual=false)
         signal=status.confirmed;diagnostic=status.message
       }else {bridge.invalidate();diagnostic=if(c==null)"ȘOC • CORP/FITIL NECITIT" else "ȘOC • "+proofFailure}
@@ -276,7 +286,8 @@ internal class LivePageObserver637(
     val action=shock(ShockFrame647(pair,snap.pkg,captured,count,bal,displayedStake,clearChart && !covered,signal,recoveryClear,explicitZero,recoveryClear && hint.tabSeen))
     // Once a signal is emitted, the next candidate must reconfirm twice.
     // The service also remembers every dispatched candle to prevent repeats.
-    if(signal!=null)bridge.invalidate()
+    entryDiag661.stage(action ?: diagnostic)
+    if(signal!=null){entryDiag661.signal(action);bridge.invalidate()}
     render(action ?: if(positive)"LIVE • TRADE ACTIV" else diagnostic)
   }
 

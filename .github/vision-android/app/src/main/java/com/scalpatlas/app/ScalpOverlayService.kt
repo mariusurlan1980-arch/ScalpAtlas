@@ -58,7 +58,7 @@ class ScalpOverlayService : Service() {
     if(eyeDetail?.visibility==View.VISIBLE){
       val name=when(state){2->"LIVE ACTIV";1->"VERIFICARE";else->"LIVE INDISPONIBIL"}
       val detail=if(eyeFailed)"Cititorul nu a pornit" else if(stale)"Nu există citiri recente" else eyeMessage
-      eyeDetail?.text=name+" • "+(if(age>=0L) "ultima citire "+age/1000+" s" else "fără cadru")+"\n"+detail
+      eyeDetail?.text=name+" • "+(if(age>=0L) "ultima citire "+age/1000+" s" else "fără cadru")+"\n"+detail+"\n"+(liveReader?.diagnostics661() ?: "Fără date")
     }
   }
   private val tradePause=TradePause637()

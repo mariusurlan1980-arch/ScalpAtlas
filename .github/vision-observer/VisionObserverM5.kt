@@ -128,3 +128,38 @@ internal object VisionObserverM5 {
     }
   }
 }
+
+/** Observational counters only. They never grant permission to send orders. */
+internal class EntryDiagnostics661 {
+  var frames=0L; private set
+  var eligible=0L; private set
+  var candles=0L; private set
+  var proof=0L; private set
+  var signals=0L; private set
+  var submitted=0L; private set
+  var blocked=0L; private set
+  var pending=0L; private set
+  var stale=0L; private set
+  var lastBlock="—"; private set
+  var lastStage="AȘTEPT CADRE"; private set
+  private val rejects=linkedMapOf<String,Long>()
+  fun frame(){frames++}
+  fun stale(){stale++;lastStage="CADRU ÎNTÂRZIAT"}
+  fun eligible(){eligible++}
+  fun candles(){candles++}
+  fun proof(){proof++}
+  fun pending(){pending++}
+  fun stage(message:String){lastStage=message}
+  fun signal(action:String?){
+    signals++
+    if(action?.startsWith("GEST QT DEMO ")==true && action.endsWith(" TRANSMIS"))submitted++
+    else {blocked++;lastBlock=action ?: "FĂRĂ AUTORIZARE";rejects[lastBlock]=(rejects[lastBlock] ?: 0L)+1L}
+  }
+  fun summary():String {
+    val top=rejects.maxByOrNull{it.value}
+    return "Cadre: "+frames+" / vechi: "+stale+"\nGrafic eligibil: "+eligible+"\nLumânări: "+candles+" / dovadă: "+proof+
+      "\nȘOC: "+signals+" / gest: "+submitted+"\nRespinse: "+blocked+" / ordin: "+pending+
+      "\nEtapă: "+lastStage+"\nUltim blocaj: "+lastBlock+
+      (top?.let{"\nFrecvent: "+it.key+" ("+it.value+")"} ?: "")
+  }
+}
