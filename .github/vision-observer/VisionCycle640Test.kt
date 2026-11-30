@@ -1,5 +1,15 @@
 package com.scalpatlas.app
 internal fun testCycle640(){
+  val gate=EventScanGate676(750L)
+  check(gate.request(1000L)==0L)
+  repeat(1000){check(gate.request(1001L+it)==null)}
+  gate.completed(2000L)
+  check(gate.request(2010L)==740L)
+  repeat(500){check(gate.request(2011L+it)==null)}
+  gate.completed(2750L)
+  check(gate.request(3500L)==0L)
+  gate.reset();check(gate.request(3501L)==0L)
+  println("PASS event burst coalescing and reset")
   val timer=RotationClock670(60000L)
   timer.start("A",1000L)
   check(timer.seconds(1000L)==60L)
