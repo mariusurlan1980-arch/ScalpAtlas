@@ -330,7 +330,7 @@ internal object LiveMartingalePreview637 {
         it.bottom<=anchor.bottom+.09f && it.right<=.93f &&
         it.bottom-it.top<=.05f
     }.mapNotNull {
-      val m=Regex("""^\$?\s*(\d{1,5})[.,](\d{1,2})\s*(?:USD)?$""",RegexOption.IGNORE_CASE)
+      val m=Regex("""^\$?\s*(\d{1,5})(?:[.,](\d{1,2}))?\s*(?:USD)?$""",RegexOption.IGNORE_CASE)
         .matchEntire(it.text.trim()) ?: return@mapNotNull null
       val cents=(m.groupValues[1].toLongOrNull() ?: return@mapNotNull null)*100+
         (m.groupValues[2].padEnd(2,'0').toLongOrNull() ?: return@mapNotNull null)
@@ -501,7 +501,7 @@ internal object LiveMartingalePreview637 {
         .matchEntire(it.text.trim()) ?: return@mapNotNull null
       val whole=m.groupValues[1].toLongOrNull() ?: return@mapNotNull null
       val fraction=m.groupValues[2].padEnd(2,'0').toLongOrNull() ?: return@mapNotNull null
-      (whole*100L+fraction).takeIf{it in ladder}
+      (whole*100L+fraction).takeIf{it>0L}
     }
     val values=candidates(labels)
     val lines=candidates(lineLabels)
