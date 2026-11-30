@@ -21,6 +21,7 @@ internal class LivePageObserver637(
   private val render:(String)->Unit,
   private val health:(Int,Long,String)->Unit,
   private val position:(Long,Boolean,Boolean)->Unit,
+  private val navigationQuiet:(Long,Boolean)->Unit,
   private val settlement:()->Unit,
   private val brokerTiming:(Long,Long?)->Unit,
   private val stakeReadback:(String,String,Long?,Long?,Long,Boolean,Long?,Long?,Boolean)->Unit,
@@ -149,7 +150,11 @@ internal class LivePageObserver637(
     val compact=screenText.replace(Regex("""[\s()]"""),"")
     val hint=LiveMartingalePreview637.readPositionHint(labels)
     val zoneCount=LiveMartingalePreview637.readBadgeCount(labels)
-    val demoFrame=compact.contains("QTDEMO") && !compact.contains("QTREAL")
+    // Only the upper-right broker account tile can prove visual Demo.
+    val accountText=(labels+lineLabels).filter{it.left>=.46f && it.right<=.92f &&
+      it.top>=.025f && it.bottom<=.145f}.joinToString(" "){it.text.uppercase(java.util.Locale.ROOT)}
+      .replace(Regex("""[\s()]"""),"")
+    val demoFrame=accountText.contains("QTDEMO") && !accountText.contains("QTREAL") && !compact.contains("QTREAL")
     val marker=if(demoFrame)LiveMartingalePreview637.readActiveStake(labels,lineLabels) else null
     val visualCount=LiveMartingalePreview637.confirmedVisualBadge(visualBadge,
       zoneCount ?: hint.positive,marker)
@@ -167,6 +172,7 @@ internal class LivePageObserver637(
       entryDiag661.stage("GRAFIC / PERECHE NECONFIRMATĂ")
       bridge.invalidate()
       keypadFrame=null;panelEvidence=null
+      navigationQuiet(captured,false)
       if(badge==null && !visualBadge)position(captured,false,false)
       zeroAt=0L;zeroLastAt=0L;zeroResult=null
       if(captured-idleCandidateAt>15_000L){idleCandidate=null;idleCandidateAt=0L}
@@ -182,7 +188,10 @@ internal class LivePageObserver637(
       null else visualBalance ?: snap.balance
     // Eye state is diagnostic only: it cannot grant stake or rotation permission.
     val pairText=pair.uppercase(java.util.Locale.ROOT).replace(Regex("""[\s()]"""),"")
-    val chartText=compact.contains("QTDEMO") && compact.contains(pairText)
+    val headerPair=(labels+lineLabels).filter{it.left<.50f && it.right<=.62f &&
+      it.top>=.105f && it.bottom<=.205f}.joinToString(" "){it.text.uppercase(java.util.Locale.ROOT)}
+      .replace(Regex("""[\s()]"""),"")
+    val chartText=demoFrame && headerPair.contains(pairText)
     val visualStake=if(chartText) LiveMartingalePreview637.readDisplayedStake(labels,lineLabels) else null
     // Reject conflicting sources. OCR alone is a display reading, not an editable field.
     keypadFrame=if(snap.payout==92 && demoFrame && chartText && !visualBadge && badge==null &&
@@ -201,6 +210,14 @@ internal class LivePageObserver637(
     // navigation-only release when the outcome has not been verified.
     val clearChart=chartText && !positive && !visualBadge && marker==null &&
       (snap.openCount==0 || visualQuiet) && bal!=null && displayedStake!=null
+    // Navigation needs account, pair, footer and no position evidence, not money OCR.
+    // The stricter clearChart remains mandatory for entry and trade-lock release.
+    val navClear=chartText && !positive && !visualBadge && marker==null &&
+      hint.positive==null && zoneCount==null && (hint.tabSeen || snap.tradesFooterSeen) &&
+      (snap.openCount==null || snap.openCount==0) &&
+      !LiveMartingalePreview637.calculatorCaptionVisible(labels+lineLabels) &&
+      !TouchTestService.fxListVisible(false)
+    navigationQuiet(captured,navClear)
     position(captured,positive,clearChart)
     // Clock synchronization is read-only and is tied to a single observed
     // position, pair and exact stake. It cannot create an entry reference.
