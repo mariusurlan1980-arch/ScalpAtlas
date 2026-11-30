@@ -416,7 +416,7 @@ class ScalpOverlayService : Service() {
         say("VERIFIC "+result.pair); return 1_250L
       }
       if (result.rejectedPair != null) {
-        rejected.add(result.rejectedPair); return 500L
+        rejected.add(result.rejectedPair); say(result.message); return 1_000L
       }
       if (result.scrolled) return 750L
       if (result.endOfList) {
@@ -429,7 +429,7 @@ class ScalpOverlayService : Service() {
         if (TouchTestService.fxListVisible(false)) TouchTestService.closeVisibleFxList506(false)
         deadline=0L; say("REIAU LISTA 92%"); return 2_000L
       }
-      say("VERIFIC LISTA VALUTE"); return 2_000L
+      say(result.message); return 2_000L
     }
     val current=TouchTestService.readVisibleFxPair(false)
     if (current == null) { say("AȘTEPT GRAFICUL QT DEMO"); return 2_000L }
@@ -479,11 +479,8 @@ class ScalpOverlayService : Service() {
     }
     // No trading controls or history actions are reachable from this controller.
     say("ROTAȚIE • VALUTE 92%")
-    val opened=when(selectorAttempts++ % 3) {
-      0 -> TouchTestService.reopenFxList(current,bounds(),false,false)
-      1 -> TouchTestService.reopenFxList(current,bounds(),false,false,alternateClickable519=true)
-      else -> TouchTestService.tapVerifiedDemoFxSelector515(current,bounds())
-    }
+    val opened=TouchTestService.reopenFxList(current,bounds(),false,false,alternateClickable519=(selectorAttempts++%2==1))
+    if(!opened)say("SELECTOR VALUTE • BUTON NECONFIRMAT")
     return if (opened) 1_000L else 3_000L
   }
 
