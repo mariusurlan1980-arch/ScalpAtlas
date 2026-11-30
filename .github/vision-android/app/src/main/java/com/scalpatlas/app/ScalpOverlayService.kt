@@ -146,7 +146,8 @@ class ScalpOverlayService : Service() {
   }
   private var stopped = false
   private var pair: String? = null
-  private var deadline = 0L
+  private val rotationClock=com.scalpatlas.app.RotationClock670(DWELL_MS)
+  private val deadline get()=rotationClock.deadline
   private var pendingPair: String? = null
   private var pendingUntil = 0L
   private var pendingPhysicalRetry = false
@@ -330,7 +331,7 @@ class ScalpOverlayService : Service() {
     panel=root; status=label; wm.addView(root,params)
   }
 
-  private fun say(value: String) { status?.text=value }
+  private fun say(value: String) { status?.let{if(it.text.toString()!=value)it.text=value} }
   private fun bounds(): Rect {
     val v=panel ?: return Rect()
     val xy=IntArray(2); v.getLocationOnScreen(xy)
@@ -340,10 +341,19 @@ class ScalpOverlayService : Service() {
   private val loop=object: Runnable {
     override fun run() {
       if (stopped || projection == null || panel == null) return
-      val next = try { rotate() } catch (_: Throwable) {
-        say("REVERIFIC SELECTORUL"); 3_000L
+      val next = try {
+        val now=SystemClock.elapsedRealtime()
+        // No broker tree traversals or candle computations on countdown ticks.
+        // Native account/position checks remain mandatory at navigation time.
+        val seconds=rotationClock.seconds(now)
+        if(seconds>0L && pair!=null && pendingPair==null && !tradePause.isLocked() && !wasTradePaused){
+          say(pair+" • "+seconds+" S • "+visited.size+"/10")
+          minOf(500L,(deadline-now).coerceAtLeast(1L))
+        }else rotate()
+      } catch (e: Throwable) {
+        say("ROTAȚIE • "+e.javaClass.simpleName); 1_000L
       }
-      if (!stopped) handler.postDelayed(this,next)
+      if (!stopped) handler.postDelayed(this,next.coerceIn(1L,3000L))
     }
   }
 
@@ -376,7 +386,7 @@ class ScalpOverlayService : Service() {
       return 500L
     }
     if(wasTradePaused){
-      wasTradePaused=false;deadline=0L;pendingPair=null;pendingChartReads=0;pendingPhysicalRetry=false
+      wasTradePaused=false;rotationClock.clear();pendingPair=null;pendingChartReads=0;pendingPhysicalRetry=false
       say("ÎNCHIDERE CONFIRMATĂ • REIAU ROTAȚIA")
       return 500L
     }
@@ -427,7 +437,7 @@ class ScalpOverlayService : Service() {
         visited.clear(); rejected.clear(); scrollHistory.clear(); eligible.clear(); views.clear()
         last?.let { rejected.add(it) }; forward=true; reversed=false
         if (TouchTestService.fxListVisible(false)) TouchTestService.closeVisibleFxList506(false)
-        deadline=0L; say("REIAU LISTA 92%"); return 2_000L
+        say("REIAU LISTA 92%"); return 2_000L
       }
       say(result.message); return 2_000L
     }
@@ -463,22 +473,26 @@ class ScalpOverlayService : Service() {
       }
       pendingPair=null; pendingPhysicalRetry=false; pendingChartReads=0; selectorAttempts=0
     }
-    if (selectedConfirmed || current != pair || deadline==0L) {
+    if (current != pair || deadline==0L) {
       pair=current
       if (eligiblePair) {
         // The complete 60 seconds begin ONLY after the selected chart is confirmed.
-        visited.add(current); deadline=now+DWELL_MS
-      } else deadline=now
+        visited.add(current); rotationClock.start(current,SystemClock.elapsedRealtime())
+      } else rotationClock.expire(current,SystemClock.elapsedRealtime())
       selectorAttempts=0
       scrollHistory.clear(); forward=true; reversed=false
     }
-    val remaining=deadline-now
+    val remaining=deadline-SystemClock.elapsedRealtime()
     if (eligiblePair && remaining>0L) {
       say(current+" • "+((remaining+999)/1000)+" S • "+visited.size+"/10")
       return minOf(1_000L,remaining)
     }
+    // A fresh clear chart is required immediately before opening the selector.
+    if(latestQuietFrame==0L || SystemClock.elapsedRealtime()-latestQuietFrame !in 0L..3_500L){
+      say("0 S • AȘTEPT GRAFIC LIBER"); return 500L
+    }
     // No trading controls or history actions are reachable from this controller.
-    say("ROTAȚIE • VALUTE 92%")
+    say("0 S • SCHIMB PERECHEA")
     val opened=TouchTestService.reopenFxList(current,bounds(),false,false,alternateClickable519=(selectorAttempts++%2==1))
     if(!opened)say("SELECTOR VALUTE • BUTON NECONFIRMAT")
     return if (opened) 1_000L else 3_000L
