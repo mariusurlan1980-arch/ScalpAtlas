@@ -1,5 +1,11 @@
 package com.scalpatlas.app
 internal fun testCycle640(){
+  // A manually chosen 5 USD stake, not the former fixed 1.09 USD.
+  val manual=VisionCycle640("MANUAL",10000L,1000L,500L)
+  check(manual.sample(VisionCycle640.Sample("MANUAL",2000L,1,9500L))==VisionCycle640.State.WAIT_OPEN)
+  check(manual.sample(VisionCycle640.Sample("MANUAL",3500L,1,9500L))==VisionCycle640.State.ACTIVE)
+  check(manual.sample(VisionCycle640.Sample("MANUAL",302000L,0,10460L))==VisionCycle640.State.WAIT_CLOSE)
+  check(manual.sample(VisionCycle640.Sample("MANUAL",304000L,0,10460L))==VisionCycle640.State.CLOSED)
   val c=VisionCycle640("A",100000,1000)
   fun s(at:Long,count:Int,balance:Long,pair:String="A")=VisionCycle640.Sample(pair,at,count,balance)
   check(c.sample(s(2000,1,99891))==VisionCycle640.State.WAIT_OPEN)
