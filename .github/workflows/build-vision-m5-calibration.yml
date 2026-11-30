@@ -1,7 +1,7 @@
-name: SA 669 rotation selector
+name: SA 670 independent timer
 on:
   push:
-    branches: [test/sa-669-rotation-selector]
+    branches: [test/sa-670-independent-timer]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -80,6 +80,7 @@ jobs:
           assert 'expectedStake' in t and 'snap.stake!=expectedStake' in r
           assert 'isolatedFxControl(candidate,pair)' in t and 'isolatedFxControl(node,next.quote.pair)' in t
           assert 'SELECTOR VALUTE • BUTON NECONFIRMAT' in s
+          assert 'rotationClock.seconds(now)' in s and 'rotationClock.start(current,SystemClock.elapsedRealtime())' in s
           assert 'f.stake!=109L' not in s and 'displayedStake==109L' not in o
           assert 'ACTIVEAZĂ AUTO DEMO' in (d/'MainActivity.kt').read_text()
           assert 'tradePause.isLocked()' in s and 'autoEnabled=false' in s
@@ -92,17 +93,17 @@ jobs:
         run: |
           APK=.github/vision-android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          SIGNED=ScalpAtlas-SA-669-rotation-selector-G24.apk
+          SIGNED=ScalpAtlas-SA-670-independent-timer-G24.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks scalp-atlas-new/android/app/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$SIGNED" "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$SIGNED" | tee /tmp/sa-certificate.txt
           grep -Fq "certificate SHA-256 digest: fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c" /tmp/sa-certificate.txt
           APK="$SIGNED"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.scalpatlas.livealerts'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "application-label:'SCALP ATLAS'"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "versionCode='669'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "versionCode='670'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "application-icon-"
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-SA-669-rotation-selector-G24
-          path: ScalpAtlas-SA-669-rotation-selector-G24.apk
+          name: ScalpAtlas-SA-670-independent-timer-G24
+          path: ScalpAtlas-SA-670-independent-timer-G24.apk
           if-no-files-found: error
