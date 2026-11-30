@@ -87,12 +87,10 @@ class ScalpOverlayService : Service() {
   }
   private fun shock(f:LivePageObserver637.ShockFrame647):String?{
     if(stopped || Looper.myLooper()!=handler.looper)return null
-    if(TouchTestService.realFxAccountVisible() || TouchTestService.realFxAccountInForeground()){
-      stopped=true;stopSelf();return "REAL • OPRIT"
-    }
     val now=SystemClock.elapsedRealtime()
+    // No full native-tree scans for ordinary frames without an entry or pending order.
     if(now-f.at !in 0L..2_500L){quietAt=0L;recoveryFirst=0L;recoveryLast=0L;return "CADRU EXPIRAT"}
-    if(!TouchTestService.demoFxAccountInForeground()){
+    if((pending() || f.signal!=null) && !TouchTestService.demoFxAccountInForeground()){
       quietAt=0L;recoveryFirst=0L;recoveryLast=0L;return "AȘTEPT QT DEMO"
     }
     if(pending()){
@@ -400,6 +398,11 @@ class ScalpOverlayService : Service() {
     if (!TouchTestService.ready()) {
       cleanAccountReads=0; say("AȘTEPT ACCESIBILITATE"); return 2_000L
     }
+    // Let the reader receive its next frame before expensive selector work.
+    val tick=SystemClock.elapsedRealtime()
+    if(!tradePause.isLocked() && (latestPositionFrame==0L || tick-latestPositionFrame>4_500L)){
+      say("AȘTEPT CADRU LIVE");return 1_000L
+    }
     // A confirmed REAL account stops the service; ambiguous accounts remain read-only.
     if (TouchTestService.realFxAccountInForeground() || TouchTestService.realFxAccountVisible()) {
       stopped=true;stopSelf();return 2_000L
@@ -412,8 +415,8 @@ class ScalpOverlayService : Service() {
     }
     val now=SystemClock.elapsedRealtime()
     // Check on every rotation tick, before any selector action.
-    val openSnapshot=TouchTestService.readLiveSnapshot637()
-    if((openSnapshot?.openCount ?: 0)>0 || TouchTestService.positiveOpenBadge637()!=null)
+    val openSnapshot=TouchTestService.readLiveSnapshot637(readOnlyAnyPayout=true)
+    if((openSnapshot?.openCount ?: 0)>0 || (openSnapshot==null && TouchTestService.positiveOpenBadge637()!=null))
       observeTrade(now,true)
     val protection=tradePause.remaining(now)
     if(protection!=null){
@@ -430,7 +433,7 @@ class ScalpOverlayService : Service() {
       return 500L
     }
     // No new selector actions while LIVE has not supplied a recent position frame.
-    if(latestPositionFrame==0L || now-latestPositionFrame>3_500L){
+    if(latestPositionFrame==0L || now-latestPositionFrame>4_500L){
       say("AȘTEPT VERIFICAREA TRADE");return 500L
     }
     if (TouchTestService.fxListVisible(false)) {
@@ -480,14 +483,9 @@ class ScalpOverlayService : Service() {
       }
       say(result.message); return 2_000L
     }
-    val current=TouchTestService.readVisibleFxPair(false)
+    val current=openSnapshot?.pair
     if (current == null) { say("AȘTEPT GRAFICUL QT DEMO"); return 2_000L }
-    val payout=TouchTestService.readFxChartPayout(current,false)
-    if (payout == null) {
-      // A temporarily missing quote is not a signal to reopen the selector.
-      pendingChartReads=0
-      say("PAYOUT NECITIT"); return 2_000L
-    }
+    val payout=openSnapshot.payout
     val eligiblePair=TouchTestService.isPreferredFxPair517(current) && payout==92
     // Reject a non-eligible chart before startup MG can hold rotation.
     // A fresh, independently quiet chart is still mandatory for navigation.
