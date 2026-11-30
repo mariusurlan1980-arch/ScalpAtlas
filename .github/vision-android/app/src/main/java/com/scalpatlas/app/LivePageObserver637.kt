@@ -226,20 +226,20 @@ internal class LivePageObserver637(
     // Require readable visual chart identity and footer plus non-conflicting
     // monetary evidence; retain stricter evidence for timestamp-less fast recovery.
     val recoveryClear=demoFrame && chartText && clearChart && !covered &&
-      snap.payout==92 && bal!=null && displayedStake==109L &&
-      (visualBalance!=null || visualStake==109L) &&
+      snap.payout==92 && bal!=null && (displayedStake ?: 0L)>0L &&
+      (visualBalance!=null || (visualStake ?: 0L)>0L) &&
       (snap.openCount==0 || visualQuiet) && (hint.tabSeen || snap.tradesFooterSeen) &&
       hint.positive==null && zoneCount==null
     val explicitZero=recoveryClear && snap.openCount==0 &&
-      visualBalance!=null && visualStake==109L && hint.tabSeen
+      visualBalance!=null && (visualStake ?: 0L)>0L && hint.tabSeen
     val recoveryDetail=when {
       positive || marker!=null || hint.positive!=null || zoneCount!=null -> "POZIȚIE / MARCAJ DETECTAT"
       !chartText || !demoFrame -> "QT DEMO / PERECHE NECITITĂ"
       covered -> "CALCULATOR DESCHIS"
       snap.payout!=92 -> "PAYOUT DIFERIT"
       bal==null -> "SOLD NECONFIRMAT"
-      displayedStake!=109L -> "MIZĂ NECONFIRMATĂ"
-      visualBalance==null && visualStake!=109L -> "CITIRE OPTICĂ NECONFIRMATĂ"
+      (displayedStake ?: 0L)<=0L -> "MIZĂ NECONFIRMATĂ"
+      visualBalance==null && (visualStake ?: 0L)<=0L -> "CITIRE OPTICĂ NECONFIRMATĂ"
       !hint.tabSeen && !snap.tradesFooterSeen -> "ZONĂ POZIȚII NECITITĂ"
       recoveryClear -> "GRAFIC LIBER • DOVEZI STABILE?"
       else -> "GRAFIC NECONFIRMAT"
@@ -256,7 +256,7 @@ internal class LivePageObserver637(
         else action ?: "ORDIN • VERIFICARE ÎN CURS")
       return
     }
-    if(clearChart && demoFrame && !covered && snap.payout==92 && displayedStake==109L){
+    if(clearChart && demoFrame && !covered && snap.payout==92 && (displayedStake ?: 0L)>0L){
       entryDiag661.eligible()
       val w=bitmap.width;val h=bitmap.height
       val c=com.scalpatlas.app.VisionCalibrationM5.scan(w,h,bitmap::getPixel)
@@ -279,7 +279,7 @@ internal class LivePageObserver637(
         !demoFrame -> "CULORI • QT DEMO NECITIT"
         covered -> "CULORI • CALCULATOR DESCHIS"
         snap.payout!=92 -> "CULORI • PAYOUT DIFERIT"
-        displayedStake!=109L -> "CULORI • MIZĂ NECITITĂ"
+        (displayedStake ?: 0L)<=0L -> "CULORI • MIZĂ NECITITĂ"
         else -> "CULORI • GRAFIC OCUPAT"
       }
     }
