@@ -1,7 +1,7 @@
-name: SA 671 compact panel
+name: SA 672 demo recognition
 on:
   push:
-    branches: [test/sa-671-compact-panel]
+    branches: [test/sa-672-demo-recognition]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,7 +24,7 @@ jobs:
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
       - name: Verify exact restored 660 touch implementation
         run: |
-          test "$(git hash-object .github/vision-android/app/src/main/java/com/scalpatlas/app/TouchTestService.kt)" = "296f13979235e14e2081a07ba265f88056c5ab60"
+          test "$(git hash-object .github/vision-android/app/src/main/java/com/scalpatlas/app/TouchTestService.kt)" = "7ab8c8cbc13a5cef1b4dd1f2c1ad5ab9d29e0918"
           grep -q 'disableSelf()' .github/vision-android/app/src/main/java/com/scalpatlas/app/TouchTestService.kt
           ! grep -q '\.dispatchGesture(' .github/vision-android/app/src/main/java/com/scalpatlas/app/TouchTestService.kt
       - name: Test observer and virtual ledger
@@ -80,6 +80,7 @@ jobs:
           assert 'expectedStake' in t and 'snap.stake!=expectedStake' in r
           assert 'isolatedFxControl(candidate,pair)' in t and 'isolatedFxControl(node,next.quote.pair)' in t
           assert 'SELECTOR VALUTE • BUTON NECONFIRMAT' in s
+          assert 'navigationQuiet(captured,navClear)' in o and 'navConfirmed(SystemClock.elapsedRealtime())' in s
           assert 'clockLabel' in s and 'refreshPanel()' in s and 'selectorGuardUntil' in s
           assert 'deadline-now<2500L' not in s
           assert 'rotationClock.seconds(now)' in s and 'rotationClock.start(current,SystemClock.elapsedRealtime())' in s
@@ -95,17 +96,17 @@ jobs:
         run: |
           APK=.github/vision-android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          SIGNED=ScalpAtlas-SA-671-compact-panel-G24.apk
+          SIGNED=ScalpAtlas-SA-672-demo-recognition-G24.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks scalp-atlas-new/android/app/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$SIGNED" "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$SIGNED" | tee /tmp/sa-certificate.txt
           grep -Fq "certificate SHA-256 digest: fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c" /tmp/sa-certificate.txt
           APK="$SIGNED"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.scalpatlas.livealerts'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "application-label:'SCALP ATLAS'"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "versionCode='671'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "versionCode='672'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "application-icon-"
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-SA-671-compact-panel-G24
-          path: ScalpAtlas-SA-671-compact-panel-G24.apk
+          name: ScalpAtlas-SA-672-demo-recognition-G24
+          path: ScalpAtlas-SA-672-demo-recognition-G24.apk
           if-no-files-found: error
