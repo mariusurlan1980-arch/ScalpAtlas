@@ -55,7 +55,8 @@ object RotationPayoutReader {
       for (i in 0 until node.childCount.coerceAtMost(35))
         node.getChild(i)?.let(nodes::addLast)
     }
-    val demo = labels.any { it.rect.centerY() < h * 0.28 &&
+    val demo = labels.any { it.rect.centerY() < h * .19 && it.rect.centerX() in (w*.42).toInt()..(w*.90).toInt() &&
+      it.rect.width()<=w*.62 && it.rect.height()<=h*.15 &&
       Regex("""(?i)\bQT\s*Demo\b""").containsMatchIn(it.value) }
     val real = labels.any {
       Regex("""(?i)\bQT\s*Real\b""").containsMatchIn(it.value)
@@ -97,8 +98,27 @@ object RotationPayoutReader {
     return payout.takeIf { svc.rootInActiveWindow == chart.root }
   }
 
-  internal data class LiveSnapshot(val pkg:String,val stake:Long?,val balance:Long?,val openCount:Int?,val tradesFooterSeen:Boolean=false,val payout:Int=92)
+  internal data class LiveSnapshot(val pkg:String,val stake:Long?,val balance:Long?,val openCount:Int?,val tradesFooterSeen:Boolean=false,val payout:Int=92,val pair:String?=null)
 
+  // Use the very same broker tree for pair, payout and position state.
+  private fun chartPair674(chart:Chart):String? {
+    val (_,_,w,h,labels)=chart
+    val re=Regex("""(?i)(?<![A-Z])([A-Z]{3})\s*/\s*([A-Z]{3})\b(?:\s*\(?\s*(OTC)\s*\)?)?""")
+    val zone=labels.filter{it.rect.centerX()<w*.62 && it.rect.centerY() in (h*.105).toInt()..(h*.23).toInt() &&
+      it.rect.height()<=h*.075 && it.value.length<=60}
+    val otc=zone.filter{Regex("""(?i)^\(?\s*OTC\s*\)?$""").matches(it.value.trim())}
+    val hits=zone.mapNotNull{item->
+      val m=re.find(item.value) ?: return@mapNotNull null
+      val base=m.groupValues[1].uppercase(Locale.ROOT)+"/"+m.groupValues[2].uppercase(Locale.ROOT)
+      val suffix=m.groupValues[3].isNotEmpty() || otc.any{ token->
+        kotlin.math.abs(token.rect.centerY()-item.rect.centerY())<=maxOf(item.rect.height(),token.rect.height(),(h*.024).toInt()) &&
+        token.rect.left>=item.rect.left-w*.015 && token.rect.left<=item.rect.right+w*.075
+      }
+      base+if(suffix)" OTC" else ""
+    }.distinct()
+    val full=hits.filter{it.endsWith(" OTC")}.singleOrNull()
+    return if(hits.size==1)hits.single() else full?.takeIf{hits.all{hit->hit==full || hit==full.removeSuffix(" OTC")}}
+  }
   private fun exactCents637(raw:String):Long? {
     val clean=raw.trim().replace(Regex("""(?i)^USD\s*|\s*USD$"""),"").trim().removePrefix("$").trim()
     val normalized=when {
@@ -132,6 +152,10 @@ object RotationPayoutReader {
 
   internal fun readLiveSnapshot637(svc:AccessibilityService,readOnlyAnyPayout:Boolean=false):LiveSnapshot? {
     val chart=readChart(svc,false).first ?: return null
+    return snapshot674(svc,chart,readOnlyAnyPayout)
+  }
+  private fun snapshot674(svc:AccessibilityService,chart:Chart,readOnlyAnyPayout:Boolean):LiveSnapshot? {
+    if(chart.labels.any{it.value.equals("Valute",true)||it.value.equals("Currencies",true)||it.value.equals("Calculator",true)})return null
     val payout=readChartPayout(chart).first ?: return null
     // Non-92 snapshots are diagnostics/navigation evidence only.
     if(!readOnlyAnyPayout && payout!=92)return null
@@ -157,8 +181,10 @@ object RotationPayoutReader {
       it.rect.centerX()<w*.36f && it.rect.centerY()>h*.83f &&
         LiveMartingalePreview637.isTradesFooter(it.value)
     }.mapNotNull{Regex("[1-9][0-9]{0,2}$").find(it.value.trim())?.value?.toIntOrNull()}
-    val open=(counts+footerCounts).filter{it>0}.maxOrNull() ?: counts.singleOrNull()
-    return LiveSnapshot(pkg,stakes.singleOrNull(),balance,open,footer,payout)
+    val open=(counts+footerCounts+listOfNotNull(positiveBadge674(chart))).filter{it>0}.maxOrNull() ?: counts.singleOrNull()
+    val pair=chartPair674(chart) ?: return null
+    if(svc.rootInActiveWindow!=chart.root)return null
+    return LiveSnapshot(pkg,stakes.singleOrNull(),balance,open,footer,payout,pair)
   }
 
 
@@ -166,8 +192,8 @@ object RotationPayoutReader {
   internal fun target647(svc:AccessibilityService,side:com.scalpatlas.app.VisionDemoExecutionM5.Side,expectedBalance:Long,expectedStake:Long,overlay:Rect):OrderTarget647?{
     val chart=readChart(svc,false).first ?: return null
     if(readChartPayout(chart).first!=92)return null
-    val snap=readLiveSnapshot637(svc) ?: return null
-    if(expectedStake<=0L || snap.stake!=expectedStake || snap.balance!=expectedBalance || expectedBalance<expectedStake || (snap.openCount ?: 0)>0 || positiveOpenBadge637(svc)!=null)return null
+    val snap=snapshot674(svc,chart,false) ?: return null
+    if(expectedStake<=0L || snap.stake!=expectedStake || snap.balance!=expectedBalance || expectedBalance<expectedStake || (snap.openCount ?: 0)>0)return null
     val (_,pkg,w,h,labels)=chart
     if(labels.any{it.value.equals("Calculator",true)||it.value.equals("Valute",true)||it.value.equals("Currencies",true)})return null
     val time=labels.filter{it.rect.centerX()<w*.49 && it.rect.centerY() in (h*.65).toInt()..(h*.83).toInt() && it.value.trim()=="00:05:00"}
@@ -183,6 +209,9 @@ object RotationPayoutReader {
   // Read-only positive order badge.
   internal fun positiveOpenBadge637(svc:AccessibilityService):Int? {
     val chart=readChart(svc,false).first ?: return null
+    return positiveBadge674(chart).takeIf{svc.rootInActiveWindow==chart.root}
+  }
+  private fun positiveBadge674(chart:Chart):Int? {
     val (_,_,w,h,labels)=chart
     val tabs=labels.filter {
       it.rect.centerX()<w*.36f && it.rect.centerY()>h*.83f &&
@@ -197,7 +226,7 @@ object RotationPayoutReader {
         item.rect.centerY()<=tab.rect.centerY()+h*.015f
       }
     }.mapNotNull{it.value.toIntOrNull()}.distinct()
-    return positives.singleOrNull().takeIf{svc.rootInActiveWindow==chart.root}
+    return positives.maxOrNull()
   }
 
 }
