@@ -39,12 +39,12 @@ class TouchTestService : AccessibilityService() {
       svc.stopOnReal660()
       return accepted
     }
-    internal fun sendShock647(signal:com.scalpatlas.app.VisionDemoExecutionM5.Signal,expectedBalance:Long,overlay:Rect,lock:()->Boolean):String{
+    internal fun sendShock647(signal:com.scalpatlas.app.VisionDemoExecutionM5.Signal,expectedBalance:Long,expectedStake:Long,overlay:Rect,lock:()->Boolean):String{
       val svc=connected ?: return "ACCESIBILITATE OPRITĂ"
       if(android.os.SystemClock.elapsedRealtime()-signal.captured !in 0L..2000L ||
         !demoFxAccountInForeground() || realFxAccountVisible() || fxListVisible(false) || readVisibleFxPair(false)!=signal.pair)return "ȘOC • PRECHECK NECONFIRMAT"
-      val a=RotationPayoutReader.target647(svc,signal.side,expectedBalance,overlay) ?: return "ȘOC • BUTON/MIZĂ/TIMP NECONFIRMAT"
-      val b=RotationPayoutReader.target647(svc,signal.side,expectedBalance,overlay) ?: return "ȘOC • GRAFIC SCHIMBAT"
+      val a=RotationPayoutReader.target647(svc,signal.side,expectedBalance,expectedStake,overlay) ?: return "ȘOC • BUTON/MIZĂ/TIMP NECONFIRMAT"
+      val b=RotationPayoutReader.target647(svc,signal.side,expectedBalance,expectedStake,overlay) ?: return "ȘOC • GRAFIC SCHIMBAT"
       if(a!=b || !demoFxAccountInForeground() || realFxAccountVisible() || readVisibleFxPair(false)!=signal.pair ||
         android.os.SystemClock.elapsedRealtime()-signal.captured !in 0L..2000L)return "ȘOC • SEMNAL EXPIRAT"
       val (_,root,labels)=activeRotationNodes(false,foregroundOnly=true) ?: return "ȘOC • QT DEMO NECONFIRMAT"
