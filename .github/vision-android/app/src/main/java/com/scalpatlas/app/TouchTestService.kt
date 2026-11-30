@@ -550,6 +550,7 @@ class TouchTestService : AccessibilityService() {
     private fun isolatedFxControl(node:AccessibilityNodeInfo,pair:String):Boolean {
       val queue=ArrayDeque<AccessibilityNodeInfo>();queue.add(node)
       val found=mutableSetOf<String>()
+      var explicitOtc=false
       var count=0
       while(queue.isNotEmpty()){
         if(++count>35)return false
@@ -557,6 +558,7 @@ class TouchTestService : AccessibilityService() {
         for(value in listOfNotNull(n.text,n.contentDescription)){
           val label=value.toString().trim()
           if(Regex("""(?i)\b(?:QT\s*(?:Demo|Real)|(?:Demo|Real)\s*(?:account|cont)|cont\s*(?:demo|real)|BUY|SELL|CUMPĂRAȚI|VINDEȚI)\b""").containsMatchIn(label))return false
+          if(Regex("""(?i)^\(?\s*OTC\s*\)?$""").matches(label))explicitOtc=true
           fxPairLabel.findAll(label).forEach{m->
             found.add(m.groupValues[1].uppercase(java.util.Locale.ROOT)+"/"+m.groupValues[2].uppercase(java.util.Locale.ROOT)+if(m.groupValues[3].isNotEmpty())" OTC" else "")
           }
@@ -564,7 +566,9 @@ class TouchTestService : AccessibilityService() {
         if(n.childCount>15)return false
         for(i in 0 until n.childCount)n.getChild(i)?.let(queue::addLast)
       }
-      return found==setOf(pair)
+      val base=pair.removeSuffix(" OTC")
+      return found==setOf(pair) || (pair.endsWith(" OTC") && found.isNotEmpty() &&
+        found.all{it==base || it==pair} && (explicitOtc || pair in found))
     }
 
     /** Reopen the selector from the verified chart's instrument control. */
@@ -599,10 +603,9 @@ class TouchTestService : AccessibilityService() {
               label.substring(0, match.range.first).let { prefix ->
                 prefix.length <= 12 && prefix.none { it.isLetterOrDigit() }
               } &&
-              selectorSuffix.matches(label.substring(match.range.last + 1)) && pair.equals(
-              match.groupValues[1] + "/" + match.groupValues[2] +
-                if (match.groupValues[3].isNotEmpty()) " OTC" else "", true
-            )
+              selectorSuffix.matches(label.substring(match.range.last + 1)) &&
+              pair.removeSuffix(" OTC").equals(match.groupValues[1]+"/"+match.groupValues[2],true) &&
+              (match.groupValues[3].isEmpty() || pair.endsWith(" OTC"))
           }
       }
       // 508 DEMO account safety: the previous fallback tapped raw screen
@@ -629,7 +632,7 @@ class TouchTestService : AccessibilityService() {
         }) return false
       val action = AccessibilityNodeInfo.ACTION_CLICK
       val candidates = matches.flatMap { (pairNode, _) ->
-        generateSequence(pairNode){it.parent}.take(4).toList()
+        generateSequence(pairNode){it.parent}.take(6).toList()
       }.distinct().filter { candidate ->
           val rect = Rect()
           candidate.getBoundsInScreen(rect)
@@ -641,9 +644,9 @@ class TouchTestService : AccessibilityService() {
             candidate.actionList.any { it.id == action } &&
             !rect.isEmpty && rect.contains(bounds.centerX(), bounds.centerY()) &&
             rect.centerX() in 1 until (width * .50f).toInt() &&
-            rect.left >= width * .03f && rect.right <= width * .53f &&
+            rect.left >= width * .015f && rect.right <= width * .53f &&
             rect.centerY() in headerTop..headerBottom &&
-            rect.width() <= width * .48f &&
+            rect.width() <= width * .52f &&
             rect.height() <= height * .065f &&
             values.none { Regex("""(?i)\bQT\s*(?:Demo|Real)\b""").containsMatchIn(it) }
         }
@@ -688,7 +691,7 @@ class TouchTestService : AccessibilityService() {
           candidateBounds.right <= width * .53f &&
           !Rect.intersects(candidateBounds, overlayBounds)
       }
-      val target = safeTargets.getOrNull(if (alternateClickable519) 1 else 0)
+      val target = safeTargets.getOrNull(if (alternateClickable519 && safeTargets.size>1) 1 else 0)
         ?: return false
       if(!isolatedFxControl(target,pair))return false
       val exact=Rect();target.getBoundsInScreen(exact)
