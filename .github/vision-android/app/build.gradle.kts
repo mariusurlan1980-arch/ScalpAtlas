@@ -9,8 +9,8 @@ android {
         applicationId = "com.scalpatlas.livealerts"
         minSdk = 26
         targetSdk = 34
-        versionCode = 675
-        versionName = "675-SA-two-second-selection"
+        versionCode = 676
+        versionName = "676-SA-event-coalescing"
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
