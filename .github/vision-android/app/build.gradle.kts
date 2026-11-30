@@ -9,8 +9,8 @@ android {
         applicationId = "com.scalpatlas.livealerts"
         minSdk = 26
         targetSdk = 34
-        versionCode = 671
-        versionName = "671-SA-compact-panel"
+        versionCode = 672
+        versionName = "672-SA-demo-recognition"
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
