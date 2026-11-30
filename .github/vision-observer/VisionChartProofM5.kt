@@ -50,8 +50,28 @@ internal object VisionChartProofM5 {
         }
       }
     }
+    // OCR can separate every punctuation mark into independent words.
+    // Reassemble only a contiguous, explicit clock with its UTC offset.
+    // No inferred timezone or device-clock substitution.
+    val tokens=zone.filter{Regex("""[0-9:]+|UTC|UTC[+-]|[+-]|[+-]\d{1,2}|UTC[+-]\d{1,2}""").matches(it.text)}
+    val assembledClocks=mutableSetOf<List<Int>>()
+    for(seed in tokens){
+      val row=tokens.filter{kotlin.math.abs(it.y-seed.y)<h*.006}.sortedBy{it.x}
+      for(i in row.indices){
+        var joined=""
+        for(j in i..minOf(row.lastIndex,i+8)){
+          if(j>i && (row[j].x-row[j-1].x<w*.005 || row[j].x-row[j-1].x>w*.13))break
+          joined+=row[j].text
+          val hit=full.matchEntire(joined)
+          if(hit!=null){
+            val values=hit.groupValues.drop(1).map{it.toInt()}
+            candidates.add(values);assembledClocks.add(values.take(3))
+          }
+        }
+      }
+    }
     // Conflicting independently read time digits must never authorize an entry.
-    val clocks=zone.flatMap{time.findAll(it.text).map{m->m.groupValues.drop(1).map{v->v.toInt()}}.toList()}.distinct()
+    val clocks=zone.flatMap{time.findAll(it.text).map{m->m.groupValues.drop(1).map{v->v.toInt()}}.toList()}.plus(assembledClocks).distinct()
     if(clocks.size!=1 || candidates.any{it.take(3)!=clocks.single()})return emptySet()
     return candidates
   }
