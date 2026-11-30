@@ -216,7 +216,79 @@ internal class LivePageObserver637(
       }
     }
     health(if(freshChart)2 else 1,captured,"Pereche: "+pair+" • payout: "+snap.payout+"% • poziții: "+(snap.openCount?.toString() ?: if(visualQuiet)"liber vizual" else "necunoscute"))
-    render(if(positive) "LIVE • TRADE ACTIV" else if(clearChart) "LIVE • GRAFIC LIBER" else "LIVE • VERIFICARE")
+    var signal:com.scalpatlas.app.VisionDemoExecutionM5.Signal?=null
+    var diagnostic="ȘOC • AȘTEPT GRAFIC"
+    val covered=LiveMartingalePreview637.calculatorCaptionVisible(labels+lineLabels)
+    val count=if((snap.openCount ?: 0)>0)snap.openCount else if(badge!=null)badge else if(clearChart && !covered)0 else null
+    // Recovery requires an independently readable visual account, balance,
+    // amount and position area; absence of one accessibility label is insufficient.
+    // On the broker's ordinary chart, the zero-count label may be absent.
+    // Require readable visual chart identity and footer plus non-conflicting
+    // monetary evidence; retain stricter evidence for timestamp-less fast recovery.
+    val recoveryClear=demoFrame && chartText && clearChart && !covered &&
+      snap.payout==92 && bal!=null && displayedStake==109L &&
+      (visualBalance!=null || visualStake==109L) &&
+      (snap.openCount==0 || visualQuiet) && (hint.tabSeen || snap.tradesFooterSeen) &&
+      hint.positive==null && zoneCount==null
+    val explicitZero=recoveryClear && snap.openCount==0 &&
+      visualBalance!=null && visualStake==109L && hint.tabSeen
+    val recoveryDetail=when {
+      positive || marker!=null || hint.positive!=null || zoneCount!=null -> "POZIȚIE / MARCAJ DETECTAT"
+      !chartText || !demoFrame -> "QT DEMO / PERECHE NECITITĂ"
+      covered -> "CALCULATOR DESCHIS"
+      snap.payout!=92 -> "PAYOUT DIFERIT"
+      bal==null -> "SOLD NECONFIRMAT"
+      displayedStake!=109L -> "MIZĂ NECONFIRMATĂ"
+      visualBalance==null && visualStake!=109L -> "CITIRE OPTICĂ NECONFIRMATĂ"
+      !hint.tabSeen && !snap.tradesFooterSeen -> "ZONĂ POZIȚII NECITITĂ"
+      recoveryClear -> "GRAFIC LIBER • DOVEZI STABILE?"
+      else -> "GRAFIC NECONFIRMAT"
+    }
+
+    // Reconcile existing orders before expensive candle scanning. Never
+    // consume a new SHOC signal while the previous order is unresolved.
+    if(!com.scalpatlas.app.FrameGate655.mayAnalyze(orderPending())){
+      entryDiag661.pending()
+      bridge.invalidate()
+      val action=shock(ShockFrame647(pair,snap.pkg,captured,count,bal,displayedStake,clearChart && !covered,null,recoveryClear,explicitZero,recoveryClear && hint.tabSeen))
+      entryDiag661.stage(action ?: "ORDIN • VERIFICARE")
+      render(if(action=="ORDIN VECHI • RECUPERARE AUTOMATĂ" || action=="ORDIN INCERT • VERIFIC GRAFICUL") recoveryDetail
+        else action ?: "ORDIN • VERIFICARE ÎN CURS")
+      return
+    }
+    if(clearChart && demoFrame && !covered && snap.payout==92 && displayedStake==109L){
+      entryDiag661.eligible()
+      val w=bitmap.width;val h=bitmap.height
+      val c=com.scalpatlas.app.VisionCalibrationM5.scan(w,h,bitmap::getPixel)
+      if(c!=null)entryDiag661.candles()
+      var proofFailure="PERECHE DIFERITĂ"
+      val proof=c?.let{candidate->
+        fun convert(items:List<LiveMartingalePreview637.VisualLabel>)=items.map{l->com.scalpatlas.app.VisionChartProofM5.Label(l.text,((l.left+l.right)*w/2).toInt(),((l.top+l.bottom)*h/2).toInt())}
+        val ls=com.scalpatlas.app.VisionChartProofM5.merge(convert(lineLabels),convert(labels),w,h)
+        val wallNow=System.currentTimeMillis()/1000L
+        com.scalpatlas.app.VisionChartProofM5.read(ls,w,h,candidate,wallNow/86400L*86400L,wallNow){proofFailure=it}
+      }
+      if(c!=null && proof!=null && proof.pair==pair){
+        entryDiag661.proof()
+        val status=bridge.onFrame(com.scalpatlas.app.VisionLiveBridgeM5.Chart(pair,proof.brokerSecond,captured,true,false,true,92,true,proof.scaleKey,c.previousX,c.currentX,c.halfWidth,(h*.20).toInt(),(h*.70).toInt(),true,proof.ticks,proof.decimals),w,h,bitmap::getPixel,trackVirtual=false)
+        signal=status.confirmed;diagnostic=status.message
+      }else {bridge.invalidate();diagnostic=if(c==null)"ȘOC • CORP/FITIL NECITIT" else "ȘOC • "+proofFailure}
+    }else {
+      bridge.invalidate()
+      diagnostic=when {
+        !demoFrame -> "ȘOC • QT DEMO NECITIT"
+        covered -> "ȘOC • CALCULATOR DESCHIS"
+        snap.payout!=92 -> "ȘOC • PAYOUT DIFERIT"
+        displayedStake!=109L -> "ȘOC • MIZĂ NECITITĂ"
+        else -> "ȘOC • GRAFIC OCUPAT"
+      }
+    }
+    val action=shock(ShockFrame647(pair,snap.pkg,captured,count,bal,displayedStake,clearChart && !covered,signal,recoveryClear,explicitZero,recoveryClear && hint.tabSeen))
+    // Once a signal is emitted, the next candidate must reconfirm twice.
+    // The service also remembers every dispatched candle to prevent repeats.
+    entryDiag661.stage(action ?: diagnostic)
+    if(signal!=null){entryDiag661.signal(action);bridge.invalidate()}
+    render(action ?: if(positive)"LIVE • TRADE ACTIV" else diagnostic)
   }
 
   fun close(){
