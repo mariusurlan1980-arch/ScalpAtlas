@@ -413,7 +413,7 @@ class ScalpOverlayService : Service() {
     val now=SystemClock.elapsedRealtime()
     // Check on every rotation tick, before any selector action.
     val openSnapshot=TouchTestService.readLiveSnapshot637()
-    if(TouchTestService.positiveOpenBadge637()!=null || (openSnapshot?.openCount ?: 0)>0)
+    if((openSnapshot?.openCount ?: 0)>0 || TouchTestService.positiveOpenBadge637()!=null)
       observeTrade(now,true)
     val protection=tradePause.remaining(now)
     if(protection!=null){
@@ -534,8 +534,8 @@ class ScalpOverlayService : Service() {
     say("0 S • SCHIMB PERECHEA")
     val opened=TouchTestService.reopenFxList(current,bounds(),false,false,alternateClickable519=(selectorAttempts++%2==1))
     if(opened){selectorGuardUntil=SystemClock.elapsedRealtime()+2_000L;observeNavQuiet(now,false)}
-    if(!opened)say("SELECTOR VALUTE • BUTON NECONFIRMAT")
-    return if (opened) 1_000L else 3_000L
+    say(TouchTestService.selectorMessage673)
+    return if (opened) 1_500L else 2_000L
   }
 
   override fun onTaskRemoved(rootIntent: Intent?) {
