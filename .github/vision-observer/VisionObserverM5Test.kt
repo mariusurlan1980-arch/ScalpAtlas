@@ -116,6 +116,7 @@ fun main(){
   check(ledger.enter(frame(930000,returned).copy(candleId="unknown"),buy,quote(930000,100000)))
   check(ledger.expire(1232001)?.outcome==VisionEvaluationM5.Outcome.UNKNOWN)
   check(ledger.stats()==VisionEvaluationM5.Stats(4,1,1,1,1,0))
+  testRepeatedRegression659()
   testVisionBridge()
   testChartProof()
   testRotation639()
@@ -129,4 +130,73 @@ fun main(){
   check(VisionHeader644.pair(null,"AUD/CAD OTC")=="AUD/CAD OTC")
   println("PASS native header fallback and conflict guards")
   println("PASS pixel recognition, wick geometry, observed excursion, two confirmations, demo and scale guards")
+}
+
+/** Repeated offline replay; not a live Android/broker integration test. */
+private fun testRepeatedRegression659(){
+  val rotation=VisionRotation639()
+  val rows=(1..10).map{"PAIR-$it"}
+  var pair=rows.first()
+  var t=1000L
+  repeat(50){i->
+    check(rotation.confirmed(pair,t)==null)
+    check(rotation.confirmed(pair,t+1500)==30000L)
+    for(dt in 6500L..31500L step 5000L)
+      check(rotation.confirmed(pair,t+dt)==31500L-dt)
+    check(rotation.count()==i%9+1 || rotation.count() in 1..10)
+    val next=checkNotNull(rotation.choose(rows))
+    check(next!=pair)
+    rotation.selected(next,t+32000)
+    check(rotation.confirmed(pair,t+32500)==null)
+    pair=next;t+=34000
+  }
+  val engine=VisionObserverM5.Session(visibleWick=true)
+  val exec=VisionDemoExecutionM5()
+  check(exec.arm(true,true))
+  var sent=0
+  val prev=VisionObserverM5.Candle(VisionObserverM5.Color.GREEN,40,59,35,65)
+  val first=VisionObserverM5.Candle(VisionObserverM5.Color.GREEN,55,60,52,62)
+  val adverse=VisionObserverM5.Candle(VisionObserverM5.Color.RED,60,70,59,73)
+  val returned=VisionObserverM5.Candle(VisionObserverM5.Color.GREEN,51,60,49,73)
+  fun mirror(c:VisionObserverM5.Candle)=VisionObserverM5.Candle(
+    if(c.color==VisionObserverM5.Color.GREEN)VisionObserverM5.Color.RED else VisionObserverM5.Color.GREEN,
+    100-c.bottom,100-c.top,100-c.low,100-c.high)
+  var balance=157244L
+  repeat(50){i->
+    val start=10_000L+i*330_000L
+    val p=rows[i%10];val id="c$i";val sell=i%2==1
+    fun frame(at:Long,c:VisionObserverM5.Candle)=VisionObserverM5.Frame(p,id,at,true,true,92,"fixed",
+      if(sell)mirror(prev) else prev,if(sell)mirror(c) else c,true,true)
+    check(engine.observe(frame(start,first))==null)
+    check(engine.observe(frame(start+1500,adverse))==null)
+    check(engine.observe(frame(start+3000,returned))==null)
+    val obs=checkNotNull(engine.observe(frame(start+4500,returned)))
+    check(obs.color==if(sell)VisionObserverM5.Color.RED else VisionObserverM5.Color.GREEN)
+    val now=start+4500
+    val side=if(sell)VisionDemoExecutionM5.Side.SELL else VisionDemoExecutionM5.Side.BUY
+    val sig=VisionDemoExecutionM5.Signal(p,id,now,side)
+    val proof=VisionDemoExecutionM5.Preflight("broker",p,now,true,false,true,92,109,300,true,true)
+    val send:(VisionDemoExecutionM5.Side,String)->String={s,_->sent++;"GEST QT DEMO "+s.name+" TRANSMIS"}
+    check(exec.execute(sig,now,proof.copy(realVisible=true),send).startsWith("BLOCAT"))
+    check(exec.execute(sig,now,proof.copy(explicitlyZeroOpen=false),send).startsWith("BLOCAT"))
+    check(exec.execute(sig,now,proof,send).startsWith("GEST QT DEMO"))
+    check(exec.execute(sig,now+1,proof,send).startsWith("BLOCAT"))
+    val receipt=VisionDemoExecutionM5.Receipt("broker",p,"order$i",side,109L,now+1000,null,true,true)
+    check(exec.open(receipt))
+    check(!exec.close(receipt.copy(closedAt=now+299000)))
+    val c=VisionCycle640(p,balance,now)
+    check(c.sample(VisionCycle640.Sample(p,now+1000,1,balance-109L))==VisionCycle640.State.WAIT_OPEN)
+    check(c.sample(VisionCycle640.Sample(p,now+2500,1,balance-109L))==VisionCycle640.State.ACTIVE)
+    check(c.sample(VisionCycle640.Sample(p,now+100000,0,balance-109L))==VisionCycle640.State.ACTIVE)
+    check(!RotationEvidence645.canNavigate(true,0,false,now+100000,now+100000,false))
+    val after=when(i%3){0->balance+100L;1->balance-109L;else->balance}
+    check(c.sample(VisionCycle640.Sample(p,now+301000,0,after))==VisionCycle640.State.WAIT_CLOSE)
+    check(c.sample(VisionCycle640.Sample(p,now+303000,0,after))==VisionCycle640.State.CLOSED)
+    check(exec.close(receipt.copy(closedAt=now+303000)))
+    check(exec.state==VisionDemoExecutionM5.State.READY)
+    check(exec.execute(sig,now+303000,proof,send).startsWith("BLOCAT"))
+    balance=after
+  }
+  check(sent==50)
+  println("PASS repeated regression: 50 rotations and 50 simulated cycles, alternating BUY/SELL, WIN/LOSS/DRAW, no early close or Real")
 }

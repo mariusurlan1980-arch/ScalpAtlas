@@ -1,0 +1,20 @@
+name: SA 659 regression replay
+on:
+  push:
+    branches: [test/sa-659-regression]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Offline regression replay
+        run: |
+          kotlinc .github/vision-observer/VisionObserverM5.kt .github/vision-observer/VisionEvaluationM5.kt .github/vision-observer/VisionLiveBridgeM5.kt .github/vision-observer/VisionLiveBridgeM5Test.kt .github/vision-observer/VisionObserverM5Test.kt .github/vision-observer/VisionDemoExecutionM5.kt .github/vision-observer/VisionCalibrationM5.kt .github/vision-observer/VisionChartProofM5.kt .github/vision-observer/VisionChartProofM5Test.kt .github/vision-observer/VisionRotation639.kt .github/vision-observer/VisionRotation639Test.kt .github/vision-observer/VisionCycle640.kt .github/vision-observer/VisionCycle640Test.kt .github/vision-observer/VisionHeader644.kt .github/vision-observer/RotationEvidence645.kt -include-runtime -d /tmp/vision-tests.jar
+          java -jar /tmp/vision-tests.jar
