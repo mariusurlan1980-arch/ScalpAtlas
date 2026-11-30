@@ -71,33 +71,43 @@ internal object VisionObserverM5 {
     private var lastAt=0L
     private var extreme=0
     private var candidateAt:Long?=null
+    private var shockAt:Long?=null
+    private var armed=false
+    private val maxShockAge=10_000L
     private var emitted=false
     var detail="AȘTEPT DOUĂ LUMÂNĂRI";private set
-    fun reset(){first=null;lastAt=0L;extreme=0;candidateAt=null;emitted=false;detail="AȘTEPT DOUĂ LUMÂNĂRI"}
+    fun reset(){first=null;lastAt=0L;extreme=0;candidateAt=null;shockAt=null;armed=false;emitted=false;detail="AȘTEPT DOUĂ LUMÂNĂRI"}
     fun observe(f:Frame):Observation? {
       if(!f.demo || !f.m5 || !f.previousClosed || !f.liveForming || f.payout!=92 || f.pair.isBlank() || f.candleId.isBlank() ||
         f.scaleKey.isBlank() || f.previous.body<5){reset();return null}
       val a=first
       if(a==null || a.pair!=f.pair || a.candleId!=f.candleId ||
         a.scaleKey!=f.scaleKey || a.previous!=f.previous){
-        reset();first=f;lastAt=f.at;return null
+        reset();first=f;lastAt=f.at;armed=f.live.color==f.previous.color;return null
       }
       if(f.at<=lastAt || f.at-a.at>=300_000L || emitted)return null
-      if(f.at-lastAt>5_000L){reset();first=f;lastAt=f.at;return null}
+      if(f.at-lastAt>5_000L){reset();first=f;lastAt=f.at;armed=f.live.color==f.previous.color;return null}
       lastAt=f.at
       val direction=a.previous.color
       val sign=if(direction==Color.GREEN)1 else -1
       val opening=a.live.open
       if(kotlin.math.abs(f.live.open-opening)>2){reset();return null}
       val depth=sign*(f.live.close-opening)
-      if(f.live.color!=direction && depth>0){
-        extreme=maxOf(extreme,depth);candidateAt=null;detail="ȘOC • AȘTEPT REVENIRE";return null
+      // A historical wick is not proof of a live shock. Require a
+      // same-direction baseline, then a newly observed adverse excursion.
+      if(shockAt?.let{f.at-it>maxShockAge}==true){
+        emitted=true;detail="ȘOC • EXPIRAT";return null
       }
+      if(f.live.color!=direction && depth>0){
+        if(armed){
+          extreme=maxOf(extreme,depth)
+          if(shockAt==null && extreme.toDouble()/a.previous.body>=.40)shockAt=f.at
+        }
+        candidateAt=null;detail="ȘOC • AȘTEPT REVENIRE";return null
+      }
+      if(f.live.color==direction && !armed){armed=true;detail="ȘOC • AȘTEPT ȘOC NOU";return null}
       val wick=if(direction==Color.GREEN) f.live.low-f.live.bottom else f.live.top-f.live.high
-      // A forming candle's verified adverse wick records the excursion
-      // even if this pair was selected after the excursion occurred.
-      // Same-color return beyond the opening price is full recovery.
-      val recorded=if(visibleWick && f.live.color==direction)maxOf(extreme,wick) else extreme
+      val recorded=extreme
       val retrace=minOf(wick,recorded).toDouble()/a.previous.body
       val recovery=if(recorded>0)(recorded-depth).toDouble()/recorded else 0.0
       detail=when {
@@ -106,11 +116,12 @@ internal object VisionObserverM5 {
         recovery<.30 -> "ȘOC • REVENIRE SUB 30%"
         else -> "ȘOC • CONFIRM 1/2"
       }
-      if(f.live.color!=direction || retrace<.40 || recovery<.30){
+      if(shockAt==null || f.live.color!=direction || retrace<.40 || recovery<.30){
         candidateAt=null;return null
       }
       val c=candidateAt
-      if(c==null || f.at-c>5_000L){candidateAt=f.at;return null}
+      if(c==null){candidateAt=f.at;return null}
+      if(f.at-c>5_000L){emitted=true;detail="ȘOC • CONFIRMARE EXPIRATĂ";return null}
       if(f.at-c<1_500L)return null
       emitted=true;detail="ȘOC • CONFIRM 2/2"
       return Observation(direction,retrace,recovery)
