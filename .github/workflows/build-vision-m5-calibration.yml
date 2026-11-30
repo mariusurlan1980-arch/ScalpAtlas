@@ -1,7 +1,7 @@
-name: SA 662 native fresh wick
+name: SA 663 restore 660 rotation
 on:
   push:
-    branches: [test/sa-662-native-fresh-wick]
+    branches: [test/sa-663-restore-660-rotation]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,6 +22,11 @@ jobs:
         run: |
           test -f "$ANDROID_HOME/platforms/android-35/android.jar"
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+      - name: Verify exact restored 660 touch implementation
+        run: |
+          test "$(git hash-object .github/vision-android/app/src/main/java/com/scalpatlas/app/TouchTestService.kt)" = "d5aa1d7f91f6016ed73951a34fd763adc16be304"
+          grep -q 'disableSelf()' .github/vision-android/app/src/main/java/com/scalpatlas/app/TouchTestService.kt
+          ! grep -q '\.dispatchGesture(' .github/vision-android/app/src/main/java/com/scalpatlas/app/TouchTestService.kt
       - name: Test observer and virtual ledger
         run: |
           kotlinc .github/vision-observer/VisionObserverM5.kt .github/vision-observer/VisionEvaluationM5.kt .github/vision-observer/VisionLiveBridgeM5.kt .github/vision-observer/VisionLiveBridgeM5Test.kt .github/vision-observer/VisionObserverM5Test.kt .github/vision-observer/VisionDemoExecutionM5.kt .github/vision-observer/VisionCalibrationM5.kt .github/vision-observer/VisionChartProofM5.kt .github/vision-observer/VisionChartProofM5Test.kt .github/vision-observer/VisionRotation639.kt .github/vision-observer/VisionRotation639Test.kt .github/vision-observer/VisionCycle640.kt .github/vision-observer/VisionCycle640Test.kt .github/vision-observer/VisionHeader644.kt .github/vision-observer/RotationEvidence645.kt -include-runtime -d /tmp/vision-tests.jar
@@ -78,17 +83,17 @@ jobs:
         run: |
           APK=.github/vision-android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          SIGNED=ScalpAtlas-SA-662-auto-demo-G24.apk
+          SIGNED=ScalpAtlas-SA-663-auto-demo-G24.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks scalp-atlas-new/android/app/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$SIGNED" "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$SIGNED" | tee /tmp/sa-certificate.txt
           grep -Fq "certificate SHA-256 digest: fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c" /tmp/sa-certificate.txt
           APK="$SIGNED"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.scalpatlas.livealerts'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "application-label:'SCALP ATLAS'"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "versionCode='662'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "versionCode='663'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "application-icon-"
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-SA-662-auto-demo-G24
-          path: ScalpAtlas-SA-662-auto-demo-G24.apk
+          name: ScalpAtlas-SA-663-auto-demo-G24
+          path: ScalpAtlas-SA-663-auto-demo-G24.apk
           if-no-files-found: error

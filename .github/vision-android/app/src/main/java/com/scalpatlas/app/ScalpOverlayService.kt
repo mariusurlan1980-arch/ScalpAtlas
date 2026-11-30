@@ -546,7 +546,7 @@ class ScalpOverlayService : Service() {
         if (TouchTestService.fxListVisible(false)) TouchTestService.closeVisibleFxList506(false)
         deadline=0L; say("REIAU LISTA 92%"); return 2_000L
       }
-      say(result.message); return 2_000L
+      say("VERIFIC LISTA VALUTE"); return 2_000L
     }
     val current=TouchTestService.readVisibleFxPair(false)
     if (current == null) { say("AȘTEPT GRAFICUL QT DEMO"); return 2_000L }
@@ -606,7 +606,6 @@ class ScalpOverlayService : Service() {
       1 -> TouchTestService.reopenFxList(current,bounds(),false,false,alternateClickable519=true)
       else -> TouchTestService.tapVerifiedDemoFxSelector515(current,bounds())
     }
-    if(!opened)say("SELECTOR NATIV NECONFIRMAT")
     return if (opened) 1_000L else 3_000L
   }
 
