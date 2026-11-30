@@ -91,7 +91,8 @@ class ScalpOverlayService : Service() {
       stopped=true;stopSelf();return "REAL • OPRIT"
     }
     val now=SystemClock.elapsedRealtime()
-    if(!TouchTestService.demoFxAccountInForeground() || now-f.at !in 0L..2_500L){
+    if(now-f.at !in 0L..2_500L){quietAt=0L;recoveryFirst=0L;recoveryLast=0L;return "CADRU EXPIRAT"}
+    if(!TouchTestService.demoFxAccountInForeground()){
       quietAt=0L;recoveryFirst=0L;recoveryLast=0L;return "AȘTEPT QT DEMO"
     }
     if(pending()){
@@ -143,6 +144,14 @@ class ScalpOverlayService : Service() {
   private var wasTradePaused=false
   private var latestPositionFrame=0L
   private var latestQuietFrame=0L
+  private var navQuietFirst=0L
+  private var navQuietLast=0L
+  private fun observeNavQuiet(at:Long,clear:Boolean){
+    if(!clear){navQuietFirst=0L;navQuietLast=0L;return}
+    if(navQuietLast==0L || at-navQuietLast !in 1L..4500L)navQuietFirst=at
+    navQuietLast=at
+  }
+  private fun navConfirmed(now:Long)=navQuietFirst>0L && navQuietLast-navQuietFirst>=1000L && now-navQuietLast in 0L..4500L && !tradePause.isLocked()
   private fun observeTrade(at:Long,positive:Boolean,quiet:Boolean=false){
     if(at<latestPositionFrame && !positive)return
     latestPositionFrame=maxOf(at,latestPositionFrame)
@@ -227,6 +236,7 @@ class ScalpOverlayService : Service() {
               if(!stopped && projection===p)observeTrade(at,positive,quiet)
             }else handler.post{if(!stopped && projection===p)observeTrade(at,positive,quiet)}
           },
+          navigationQuiet={at,clear -> if(!stopped && projection===p)observeNavQuiet(at,clear)},
           settlement={handler.post{if(!stopped && projection===p)tradePause.settle()}},
           brokerTiming={at,expiry ->
             if(!stopped && projection===p && Looper.myLooper()==handler.looper)
@@ -266,23 +276,23 @@ class ScalpOverlayService : Service() {
       contentDescription = "Oprește rotația"
       setOnClickListener { stopSelf() }
     }
-    header.addView(title,LinearLayout.LayoutParams(0,dp(21),1f))
-    header.addView(close,LinearLayout.LayoutParams(dp(23),dp(21)))
+    header.addView(title,LinearLayout.LayoutParams(0,dp(16),1f))
+    header.addView(close,LinearLayout.LayoutParams(dp(23),dp(16)))
     root.addView(header)
     fun centered(value:String,size:Float)=TextView(this).apply{
       text=value;textSize=size;setTextColor(Color.WHITE);gravity=Gravity.CENTER;maxLines=1
     }
-    pairLabel=centered("AȘTEPT PERECHEA",10f).also{root.addView(it)}
-    clockLabel=centered("--:--",24f).apply{typeface=android.graphics.Typeface.MONOSPACE}.also{root.addView(it)}
+    pairLabel=title
+    clockLabel=centered("--:--",20f).apply{typeface=android.graphics.Typeface.MONOSPACE}.also{root.addView(it)}
     progress=android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{
       max=60;progress=0
       progressTintList=android.content.res.ColorStateList.valueOf(Color.WHITE)
       progressBackgroundTintList=android.content.res.ColorStateList.valueOf(Color.rgb(120,135,156))
-    }.also{root.addView(it,LinearLayout.LayoutParams(-1,dp(4)))}
+    }.also{root.addView(it,LinearLayout.LayoutParams(-1,dp(2)))}
     val label = TextView(this).apply {
       text = "AȘTEPT GRAFICUL"
       textSize = 10f
-      maxLines=2
+      maxLines=1
       ellipsize=android.text.TextUtils.TruncateAt.END
       gravity = Gravity.CENTER
       setTextColor(Color.WHITE)
@@ -311,13 +321,13 @@ class ScalpOverlayService : Service() {
         },8_000L)
       }
     }
-    liveRow.addView(eye,LinearLayout.LayoutParams(dp(34),dp(24)))
+    liveRow.addView(eye,LinearLayout.LayoutParams(dp(29),dp(20)))
     val liveColumn=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
     autoLabel=centered("AUTO OPRIT",10f).also{liveColumn.addView(it)}
     liveColumn.addView(liveLabel,LinearLayout.LayoutParams(-1,-2))
     liveRow.addView(liveColumn,LinearLayout.LayoutParams(0,-2,1f))
     root.addView(liveRow,LinearLayout.LayoutParams(-1,-2))
-    root.addView(centered("QT DEMO · 92%",9f))
+    // Compact footer: account and payout are part of the auto label.
     root.addView(detail,LinearLayout.LayoutParams(-1,-2))
     liveStatus=liveLabel;liveEye=eye;eyeDetail=detail
     val params = WindowManager.LayoutParams(dp(154),-2,
@@ -331,7 +341,7 @@ class ScalpOverlayService : Service() {
     // Bottom-right anchor follows the measured panel height, rather than a
     // fixed top coordinate that can cover the broker's action buttons.
     params.x = dp(6)
-    params.y = dp(6)
+    params.y = 0
     var startX=0; var startY=0; var touchX=0f; var touchY=0f
     val drag = View.OnTouchListener { _, event ->
       when(event.actionMasked) {
@@ -357,7 +367,7 @@ class ScalpOverlayService : Service() {
     fun update(v:TextView?,value:String){if(v!=null && v.text.toString()!=value)v.text=value}
     update(clockLabel,timer)
     update(pairLabel,pair?.let{it+" · "+visited.size+"/10"} ?: "AȘTEPT PERECHEA")
-    update(autoLabel,if(autoEnabled)"AUTO BUY/SELL" else "AUTO OPRIT")
+    update(autoLabel,if(autoEnabled)"AUTO · DEMO · 92%" else "AUTO OPRIT · DEMO")
     progress?.progress=if(tradePause.isLocked())0 else secs.toInt()
   }
   private fun say(value: String) { status?.let{if(it.text.toString()!=value)it.text=value} }
@@ -481,7 +491,7 @@ class ScalpOverlayService : Service() {
     val eligiblePair=TouchTestService.isPreferredFxPair517(current) && payout==92
     // Reject a non-eligible chart before startup MG can hold rotation.
     // A fresh, independently quiet chart is still mandatory for navigation.
-    if(!eligiblePair && (latestQuietFrame==0L || now-latestQuietFrame !in 0L..3_000L)){
+    if(!eligiblePair && !navConfirmed(SystemClock.elapsedRealtime())){
       say("AȘTEPT GRAFIC LIBER • PAYOUT "+payout+"%");return 500L
     }
     var selectedConfirmed=false
@@ -517,13 +527,13 @@ class ScalpOverlayService : Service() {
       return minOf(1_000L,remaining)
     }
     // A fresh clear chart is required immediately before opening the selector.
-    if(latestQuietFrame==0L || SystemClock.elapsedRealtime()-latestQuietFrame !in 0L..3_500L){
+    if(!navConfirmed(SystemClock.elapsedRealtime())){
       say("0 S • AȘTEPT GRAFIC LIBER"); return 500L
     }
     // No trading controls or history actions are reachable from this controller.
     say("0 S • SCHIMB PERECHEA")
     val opened=TouchTestService.reopenFxList(current,bounds(),false,false,alternateClickable519=(selectorAttempts++%2==1))
-    if(opened)selectorGuardUntil=SystemClock.elapsedRealtime()+2_000L
+    if(opened){selectorGuardUntil=SystemClock.elapsedRealtime()+2_000L;observeNavQuiet(now,false)}
     if(!opened)say("SELECTOR VALUTE • BUTON NECONFIRMAT")
     return if (opened) 1_000L else 3_000L
   }
