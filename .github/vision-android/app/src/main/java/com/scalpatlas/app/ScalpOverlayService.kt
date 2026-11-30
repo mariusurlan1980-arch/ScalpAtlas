@@ -26,6 +26,7 @@ class ScalpOverlayService : Service() {
     private const val CHANNEL = "scalp_atlas_overlay"
     private const val NOTIFICATION = 4816
     private const val DWELL_MS = 60_000L
+    private const val SELECT_CONFIRM_MS = 2_000L
   }
 
   private val handler = Handler(Looper.getMainLooper())
@@ -439,19 +440,9 @@ class ScalpOverlayService : Service() {
     if (TouchTestService.fxListVisible(false)) {
       val requested=pendingPair
       if (requested != null) {
-        if (now < pendingUntil) return 750L
-        // ACTION_CLICK may report success while the currency selector remains open.
-        // Retry the SAME verified 92% row once via the guarded row gesture.
-        if (!pendingPhysicalRetry) {
-          pendingPhysicalRetry=true
-          val retry=TouchTestService.navigateOpenFxList(emptySet(),false,forward,bounds(),
-            onlyPair=requested,realAccount=false)
-          if (retry.pair==requested) {
-            pendingUntil=now+8_000L
-            say("RECONFIRM "+requested)
-            return 1_250L
-          }
-        }
+        if (now < pendingUntil) return 250L
+        // The list is still open: the click did not confirm in two seconds.
+        // Never repeat the same click blindly; move to another verified row.
         rejected.add(requested)
         pendingPair=null; pendingPhysicalRetry=false; pendingChartReads=0
       }
@@ -463,9 +454,9 @@ class ScalpOverlayService : Service() {
       val result=TouchTestService.navigateOpenFxList(visited+rejected,true,forward,bounds(),
         scrollHistory=scrollHistory,observedEligible=eligible,observedViewports=views,realAccount=false)
       if (result.pair != null) {
-        pendingPair=result.pair; pendingUntil=now+8_000L
+        pendingPair=result.pair; pendingUntil=SystemClock.elapsedRealtime()+SELECT_CONFIRM_MS
         pendingPhysicalRetry=false; pendingChartReads=0
-        say("VERIFIC "+result.pair); return 1_250L
+        say("2 S • VERIFIC "+result.pair); return 250L
       }
       if (result.rejectedPair != null) {
         rejected.add(result.rejectedPair); say(result.message); return 1_000L
@@ -498,13 +489,13 @@ class ScalpOverlayService : Service() {
       if (current==requested && eligiblePair) {
         pendingChartReads++
         if (pendingChartReads<2) {
-          say("CONFIRM GRAFIC "+current); return 1_000L
+          say("CONFIRM GRAFIC "+current); return 250L
         }
         selectedConfirmed=true
       } else {
         pendingChartReads=0
         if (now < pendingUntil) {
-          say("AȘTEPT GRAFIC "+requested); return 750L
+          say("AȘTEPT GRAFIC "+requested); return 250L
         }
         rejected.add(requested)
       }
