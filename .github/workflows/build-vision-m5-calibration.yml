@@ -1,7 +1,7 @@
-name: SA 665 rotation only 60s
+name: SA 666 auto demo 60s
 on:
   push:
-    branches: [test/sa-665-rotation-only-60s]
+    branches: [test/sa-666-auto-demo-60s]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -73,11 +73,12 @@ jobs:
           assert not (d/'VisionDemoTouch.kt').exists()
           assert '.dispatchGesture(' not in t and '.performGlobalAction(' not in t
           assert t.count('.performAction(')==1 and 'safeAction660' in t and 'disableSelf()' in t
-          assert 'sendShock647' not in s and 'orderStore647' not in s
-          assert 'shock={_ -> null}' in s and 'orderPending={false}' in s
-          assert 'VisionCalibrationM5.scan' not in o and 'shock(ShockFrame647' not in o
-          assert 'ACTIVEAZĂ AUTO DEMO' not in (d/'MainActivity.kt').read_text()
-          print('Rotation only, no orders or stake edits; QT Demo protection preserved')
+          assert 'sendShock647' in s and 'putBoolean("attempted",true)' in s
+          assert 'shock={f -> shock(f)}' in s and 'orderPending={pending() || !autoEnabled}' in s
+          assert 'VisionCalibrationM5.scan' in o and 'shock(ShockFrame647' in o
+          assert 'ACTIVEAZĂ AUTO DEMO' in (d/'MainActivity.kt').read_text()
+          assert 'tradePause.isLocked()' in s and 'autoEnabled=false' in s
+          print('60-second rotation; guarded opt-in DEMO entry; no stake edits')
           PY
       - name: Assemble signed debug calibration APK
         working-directory: .github/vision-android
@@ -86,17 +87,17 @@ jobs:
         run: |
           APK=.github/vision-android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          SIGNED=ScalpAtlas-SA-665-rotation-only-G24.apk
+          SIGNED=ScalpAtlas-SA-666-auto-demo-G24.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks scalp-atlas-new/android/app/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$SIGNED" "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$SIGNED" | tee /tmp/sa-certificate.txt
           grep -Fq "certificate SHA-256 digest: fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c" /tmp/sa-certificate.txt
           APK="$SIGNED"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.scalpatlas.livealerts'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "application-label:'SCALP ATLAS'"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "versionCode='665'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "versionCode='666'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "application-icon-"
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-SA-665-rotation-only-G24
-          path: ScalpAtlas-SA-665-rotation-only-G24.apk
+          name: ScalpAtlas-SA-666-auto-demo-G24
+          path: ScalpAtlas-SA-666-auto-demo-G24.apk
           if-no-files-found: error
