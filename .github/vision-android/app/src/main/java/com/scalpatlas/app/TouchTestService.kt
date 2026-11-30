@@ -22,7 +22,7 @@ class TouchTestService : AccessibilityService() {
     // All broker actions must use a freshly identified accessibility control.
     // A detected Real label latches the session off until manual re-enable.
     private fun safeAction660(svc:TouchTestService,root:AccessibilityNodeInfo,node:AccessibilityNodeInfo,
-      action:Int, expected:Rect):Boolean {
+      action:Int, expected:Rect, expiresAt:Long=Long.MAX_VALUE):Boolean {
       if(svc.realLatch660 || svc.rootInActiveWindow != root)return false
       if(!node.refresh() || !node.isVisibleToUser || !node.isEnabled ||
         node.packageName != root.packageName || node.windowId != root.windowId ||
@@ -35,6 +35,7 @@ class TouchTestService : AccessibilityService() {
       // One fresh full broker-tree proof after target refresh: checks Demo and vetoes Real.
       val verified=activeRotationNodes(false,foregroundOnly=true) ?: return false
       if(verified.first!==svc || verified.second!=root || svc.rootInActiveWindow!=root || svc.realLatch660)return false
+      if(android.os.SystemClock.elapsedRealtime()>expiresAt)return false
       val accepted=try{node.performAction(action)}catch(_:Throwable){false}
       svc.stopOnReal660()
       return accepted
@@ -744,13 +745,15 @@ class TouchTestService : AccessibilityService() {
       realAccount: Boolean,
       allowSearchVariant: Boolean = false
     ): DemoFxNavigation {
-      val (svc, root, labels) = activeRotationNodes(false, realAccount)
+      val expiresAt=android.os.SystemClock.elapsedRealtime()+2_000L
+      val (svc, root, labels) = activeRotationNodes(false, realAccount,foregroundOnly=true)
         ?: return DemoFxNavigation(message = "CONT QT NECONFIRMAT")
       if (svc.rootInActiveWindow != root)
         return DemoFxNavigation(message = "BROKERUL NU ESTE ÎN FAȚĂ")
-      if (realAccount || realFxAccountVisible() || labels.none { (node, _) -> hasFxCurrencyHeader(node) })
+      if (realAccount || svc.realLatch660 || labels.none { (node, _) -> hasFxCurrencyHeader(node) })
         return DemoFxNavigation(message = "LISTĂ QT DEMO NECONFIRMATĂ")
       val rows = visibleDemoFxRows(labels)
+      if(android.os.SystemClock.elapsedRealtime()>expiresAt)return DemoFxNavigation(message="2 S • CITIRE EXPIRATĂ")
       if (rows.isEmpty()) return DemoFxNavigation(message = "RÂNDURI VALUTE NECITITE")
       // 505: distinguish several genuinely different selector viewports
       // from the SAME five currencies reopened over and over. No assumed
@@ -785,8 +788,9 @@ class TouchTestService : AccessibilityService() {
             !Rect.intersects(b,overlayBounds) && isolatedFxControl(node,next.quote.pair)
         } ?: return DemoFxNavigation(rejectedPair=next.quote.pair,message="RÂND VALUTAR NEAPĂSABIL")
         val rect=Rect();target.getBoundsInScreen(rect)
-        return if(safeAction660(svc,root,target,action,rect))
+        return if(safeAction660(svc,root,target,action,rect,expiresAt))
           DemoFxNavigation(pair=next.quote.pair,message="VERIFIC PERECHEA")
+        else if(android.os.SystemClock.elapsedRealtime()>expiresAt)DemoFxNavigation(message="2 S • REIAU CITIREA")
         else DemoFxNavigation(rejectedPair=next.quote.pair,message="SELECTOR NATIV NECONFIRMAT")
       }
       if (!allowScroll) return DemoFxNavigation(message = "PERECHE ELIGIBILĂ NEVIZIBILĂ")
