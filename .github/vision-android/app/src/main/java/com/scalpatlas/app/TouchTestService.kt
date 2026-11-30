@@ -818,17 +818,33 @@ class TouchTestService : AccessibilityService() {
     }
   }
   @Volatile private var realLatch660=false
-  private fun stopOnReal660(){
+  private val eventHandler676=Handler(Looper.getMainLooper())
+  private val eventGate676=com.scalpatlas.app.EventScanGate676(750L)
+  private val eventScan676=Runnable{
+    eventGate676.completed(android.os.SystemClock.elapsedRealtime())
+    if(connected===this)stopOnReal660()
+  }
+  private fun latchReal676(){
     if(realLatch660)return
-    if(realFxAccountInForeground() || realFxAccountVisible()){
-      realLatch660=true
-      // Disable the Android accessibility service, not just the overlay.
-      disableSelf()
-    }
+    realLatch660=true
+    eventHandler676.removeCallbacks(eventScan676)
+    disableSelf()
+  }
+  private fun stopOnReal660(){
+    if(!realLatch660 && realFxAccountVisible())latchReal676()
   }
   override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-    if(event?.packageName?.toString()?.let{BrokerAdapterRegistry.hasDemoExecutor(it)}==true)
-      stopOnReal660()
+    if(realLatch660 || event==null || event.packageName?.toString()?.let{BrokerAdapterRegistry.hasDemoExecutor(it)}!=true)return
+    // A direct Real event still stops immediately. All actual actions also
+    // independently prove current Demo in safeAction660; never use a cache.
+    val real=Regex("""(?i)\bQT\s*Real\b""")
+    if((event.text.orEmpty()+listOfNotNull(event.contentDescription)).any{real.containsMatchIn(it.toString())}){
+      latchReal676();return
+    }
+    // Dynamic candle updates can emit many events per second. Coalesce
+    // full-tree probes instead of synchronously scanning twice per event.
+    val delay=eventGate676.request(android.os.SystemClock.elapsedRealtime()) ?: return
+    eventHandler676.postDelayed(eventScan676,delay)
   }
   override fun onInterrupt() {}
   override fun onServiceConnected() {
@@ -837,10 +853,14 @@ class TouchTestService : AccessibilityService() {
     stopOnReal660()
   }
   override fun onUnbind(intent: android.content.Intent?): Boolean {
+    eventHandler676.removeCallbacks(eventScan676)
+    eventGate676.reset()
     if (connected === this) connected = null
     return super.onUnbind(intent)
   }
   override fun onDestroy() {
+    eventHandler676.removeCallbacks(eventScan676)
+    eventGate676.reset()
     if (connected === this) connected = null
     super.onDestroy()
   }
