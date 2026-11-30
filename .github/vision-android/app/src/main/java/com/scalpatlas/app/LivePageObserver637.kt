@@ -28,7 +28,7 @@ internal class LivePageObserver637(
   private val shock:(ShockFrame647)->String?,
   private val orderPending:()->Boolean
 ) {
-  private val bridge=com.scalpatlas.app.VisionLiveBridgeM5(visibleWick=true)
+  private val bridge=com.scalpatlas.app.VisionLiveBridgeM5(sameColorOnly=true)
   private val entryDiag661=com.scalpatlas.app.EntryDiagnostics661()
   fun diagnostics661()=entryDiag661.summary()
   private val mainExecutor=java.util.concurrent.Executor{ task -> main.post(task) }
@@ -217,7 +217,7 @@ internal class LivePageObserver637(
     }
     health(if(freshChart)2 else 1,captured,"Pereche: "+pair+" • payout: "+snap.payout+"% • poziții: "+(snap.openCount?.toString() ?: if(visualQuiet)"liber vizual" else "necunoscute"))
     var signal:com.scalpatlas.app.VisionDemoExecutionM5.Signal?=null
-    var diagnostic="ȘOC • AȘTEPT GRAFIC"
+    var diagnostic="CULORI • AȘTEPT GRAFIC"
     val covered=LiveMartingalePreview637.calculatorCaptionVisible(labels+lineLabels)
     val count=if((snap.openCount ?: 0)>0)snap.openCount else if(badge!=null)badge else if(clearChart && !covered)0 else null
     // Recovery requires an independently readable visual account, balance,
@@ -272,15 +272,15 @@ internal class LivePageObserver637(
         entryDiag661.proof()
         val status=bridge.onFrame(com.scalpatlas.app.VisionLiveBridgeM5.Chart(pair,proof.brokerSecond,captured,true,false,true,92,true,proof.scaleKey,c.previousX,c.currentX,c.halfWidth,(h*.20).toInt(),(h*.70).toInt(),true,proof.ticks,proof.decimals),w,h,bitmap::getPixel,trackVirtual=false)
         signal=status.confirmed;diagnostic=status.message
-      }else {bridge.invalidate();diagnostic=if(c==null)"ȘOC • CORP/FITIL NECITIT" else "ȘOC • "+proofFailure}
+      }else {bridge.invalidate();diagnostic=if(c==null)"CULORI • CORP/FITIL NECITIT" else "CULORI • "+proofFailure}
     }else {
       bridge.invalidate()
       diagnostic=when {
-        !demoFrame -> "ȘOC • QT DEMO NECITIT"
-        covered -> "ȘOC • CALCULATOR DESCHIS"
-        snap.payout!=92 -> "ȘOC • PAYOUT DIFERIT"
-        displayedStake!=109L -> "ȘOC • MIZĂ NECITITĂ"
-        else -> "ȘOC • GRAFIC OCUPAT"
+        !demoFrame -> "CULORI • QT DEMO NECITIT"
+        covered -> "CULORI • CALCULATOR DESCHIS"
+        snap.payout!=92 -> "CULORI • PAYOUT DIFERIT"
+        displayedStake!=109L -> "CULORI • MIZĂ NECITITĂ"
+        else -> "CULORI • GRAFIC OCUPAT"
       }
     }
     val action=shock(ShockFrame647(pair,snap.pkg,captured,count,bal,displayedStake,clearChart && !covered,signal,recoveryClear,explicitZero,recoveryClear && hint.tabSeen))
