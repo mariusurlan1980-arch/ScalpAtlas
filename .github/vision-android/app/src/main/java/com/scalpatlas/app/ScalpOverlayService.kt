@@ -33,6 +33,11 @@ class ScalpOverlayService : Service() {
   private var projection: MediaProjection? = null
   private var panel: LinearLayout? = null
   private var status: TextView? = null
+  private var pairLabel:TextView?=null
+  private var clockLabel:TextView?=null
+  private var autoLabel:TextView?=null
+  private var progress:android.widget.ProgressBar?=null
+  private var selectorGuardUntil=0L
   private var liveStatus: TextView? = null
   private var liveReader: LivePageObserver637? = null
   private var liveEye: LiveWatchEye637? = null
@@ -45,8 +50,8 @@ class ScalpOverlayService : Service() {
   private val eyeWatchdog = object: Runnable {
     override fun run() {
       if(stopped || panel==null)return
-      refreshEye()
-      handler.postDelayed(this,500L)
+      refreshEye(); refreshPanel()
+      handler.postDelayed(this,250L)
     }
   }
   private fun refreshEye() {
@@ -120,7 +125,7 @@ class ScalpOverlayService : Service() {
     val balance=f.balance ?: return "SOLD NECITIT"
     val stake=f.stake?.takeIf{it>0L && it<=balance} ?: return "MIZĂ NECITITĂ / SOLD INSUFICIENT"
     if(!stable || tradePause.isLocked() || cleanAccountReads<2)return "AȘTEPT GRAFIC LIBER"
-    if(pendingPair!=null || pair!=f.pair || deadline-now<2500L || TouchTestService.fxListVisible(false))return "ROTAȚIE ÎN CURS"
+    if(pendingPair!=null || pair!=f.pair || now<selectorGuardUntil || TouchTestService.fxListVisible(false))return "ROTAȚIE ÎN CURS"
     val id=signal.pair+"|"+signal.candleId
     if(id in consumed)return "SEMNAL FOLOSIT"
     val result=TouchTestService.sendShock647(signal,balance,stake,bounds()){
@@ -243,27 +248,37 @@ class ScalpOverlayService : Service() {
       orientation = LinearLayout.VERTICAL
       setPadding(dp(5),dp(2),dp(5),dp(3))
       background = GradientDrawable().apply {
-        setColor(Color.rgb(248,249,252))
+        setColor(Color.rgb(67,85,115))
         cornerRadius = dp(11).toFloat()
-        setStroke(dp(2),Color.rgb(117,83,189))
+        setStroke(dp(1),Color.rgb(120,135,156))
       }
     }
     val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
     val title = TextView(this).apply {
-      text = "ROTAȚIE • QT DEMO"
-      setTextColor(Color.rgb(35,46,69))
+      text = "SCALP ATLAS"
+      setTextColor(Color.WHITE)
       textSize = 10f
       maxLines=1
     }
     val close = TextView(this).apply {
       text = "×"; textSize = 19f; gravity = Gravity.CENTER
-      setTextColor(Color.rgb(35,46,69))
+      setTextColor(Color.WHITE)
       contentDescription = "Oprește rotația"
       setOnClickListener { stopSelf() }
     }
     header.addView(title,LinearLayout.LayoutParams(0,dp(21),1f))
     header.addView(close,LinearLayout.LayoutParams(dp(23),dp(21)))
     root.addView(header)
+    fun centered(value:String,size:Float)=TextView(this).apply{
+      text=value;textSize=size;setTextColor(Color.WHITE);gravity=Gravity.CENTER;maxLines=1
+    }
+    pairLabel=centered("AȘTEPT PERECHEA",10f).also{root.addView(it)}
+    clockLabel=centered("--:--",24f).apply{typeface=android.graphics.Typeface.MONOSPACE}.also{root.addView(it)}
+    progress=android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{
+      max=60;progress=0
+      progressTintList=android.content.res.ColorStateList.valueOf(Color.WHITE)
+      progressBackgroundTintList=android.content.res.ColorStateList.valueOf(Color.rgb(120,135,156))
+    }.also{root.addView(it,LinearLayout.LayoutParams(-1,dp(4)))}
     val label = TextView(this).apply {
       text = "AȘTEPT GRAFICUL"
       textSize = 10f
@@ -272,18 +287,18 @@ class ScalpOverlayService : Service() {
       gravity = Gravity.CENTER
       setTextColor(Color.WHITE)
       setPadding(dp(2),dp(2),dp(2),dp(2))
-      background = GradientDrawable().apply { setColor(Color.rgb(67,85,115)); cornerRadius=dp(9).toFloat() }
+      background = GradientDrawable().apply { setColor(Color.rgb(50,64,88)); cornerRadius=dp(5).toFloat() }
     }
     root.addView(label,LinearLayout.LayoutParams(-1,-2))
     val liveLabel=TextView(this).apply {
       text="LIVE • VERIFIC";textSize=9.5f
       maxLines=2
       ellipsize=android.text.TextUtils.TruncateAt.END
-      setTextColor(Color.rgb(35,46,69));gravity=Gravity.CENTER
+      setTextColor(Color.WHITE);gravity=Gravity.CENTER
     }
     val liveRow=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL }
     val detail=TextView(this).apply {
-      textSize=10f;setTextColor(Color.rgb(35,46,69));visibility=View.GONE
+      textSize=10f;setTextColor(Color.WHITE);visibility=View.GONE
     }
     val eye=LiveWatchEye637(this).apply {
       isClickable=true
@@ -297,8 +312,12 @@ class ScalpOverlayService : Service() {
       }
     }
     liveRow.addView(eye,LinearLayout.LayoutParams(dp(34),dp(24)))
-    liveRow.addView(liveLabel,LinearLayout.LayoutParams(0,-2,1f))
+    val liveColumn=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+    autoLabel=centered("AUTO OPRIT",10f).also{liveColumn.addView(it)}
+    liveColumn.addView(liveLabel,LinearLayout.LayoutParams(-1,-2))
+    liveRow.addView(liveColumn,LinearLayout.LayoutParams(0,-2,1f))
     root.addView(liveRow,LinearLayout.LayoutParams(-1,-2))
+    root.addView(centered("QT DEMO · 92%",9f))
     root.addView(detail,LinearLayout.LayoutParams(-1,-2))
     liveStatus=liveLabel;liveEye=eye;eyeDetail=detail
     val params = WindowManager.LayoutParams(dp(154),-2,
@@ -327,10 +346,20 @@ class ScalpOverlayService : Service() {
         else -> false
       }
     }
-    title.setOnTouchListener(drag); label.setOnTouchListener(drag)
+    title.setOnTouchListener(drag); label.setOnTouchListener(drag);clockLabel?.setOnTouchListener(drag)
     panel=root; status=label; wm.addView(root,params)
   }
 
+  private fun refreshPanel(){
+    val now=SystemClock.elapsedRealtime()
+    val secs=rotationClock.seconds(now).coerceIn(0L,60L)
+    val timer=if(tradePause.isLocked())"PAUZĂ" else if(pair==null)"--:--" else String.format(java.util.Locale.ROOT,"%02d:%02d",secs/60L,secs%60L)
+    fun update(v:TextView?,value:String){if(v!=null && v.text.toString()!=value)v.text=value}
+    update(clockLabel,timer)
+    update(pairLabel,pair?.let{it+" · "+visited.size+"/10"} ?: "AȘTEPT PERECHEA")
+    update(autoLabel,if(autoEnabled)"AUTO BUY/SELL" else "AUTO OPRIT")
+    progress?.progress=if(tradePause.isLocked())0 else secs.toInt()
+  }
   private fun say(value: String) { status?.let{if(it.text.toString()!=value)it.text=value} }
   private fun bounds(): Rect {
     val v=panel ?: return Rect()
@@ -347,7 +376,7 @@ class ScalpOverlayService : Service() {
         // Native account/position checks remain mandatory at navigation time.
         val seconds=rotationClock.seconds(now)
         if(seconds>0L && pair!=null && pendingPair==null && !tradePause.isLocked() && !wasTradePaused){
-          say(pair+" • "+seconds+" S • "+visited.size+"/10")
+          say("ROTAȚIE ACTIVĂ")
           minOf(500L,(deadline-now).coerceAtLeast(1L))
         }else rotate()
       } catch (e: Throwable) {
@@ -484,7 +513,7 @@ class ScalpOverlayService : Service() {
     }
     val remaining=deadline-SystemClock.elapsedRealtime()
     if (eligiblePair && remaining>0L) {
-      say(current+" • "+((remaining+999)/1000)+" S • "+visited.size+"/10")
+      say("ROTAȚIE ACTIVĂ")
       return minOf(1_000L,remaining)
     }
     // A fresh clear chart is required immediately before opening the selector.
@@ -494,6 +523,7 @@ class ScalpOverlayService : Service() {
     // No trading controls or history actions are reachable from this controller.
     say("0 S • SCHIMB PERECHEA")
     val opened=TouchTestService.reopenFxList(current,bounds(),false,false,alternateClickable519=(selectorAttempts++%2==1))
+    if(opened)selectorGuardUntil=SystemClock.elapsedRealtime()+2_000L
     if(!opened)say("SELECTOR VALUTE • BUTON NECONFIRMAT")
     return if (opened) 1_000L else 3_000L
   }
@@ -506,7 +536,7 @@ class ScalpOverlayService : Service() {
     try { panel?.let { wm.removeView(it) } } catch (_: Throwable) {}
     liveReader?.close();liveReader=null;liveStatus=null
     liveEye=null;eyeDetail=null
-    panel=null; status=null
+    panel=null; status=null;pairLabel=null;clockLabel=null;autoLabel=null;progress=null
     try { projection?.stop() } catch (_: Throwable) {}
     projection=null
     super.onDestroy()
