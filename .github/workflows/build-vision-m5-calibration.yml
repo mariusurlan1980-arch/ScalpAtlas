@@ -1,7 +1,7 @@
-name: SA 668 manual stake 60s
+name: SA 669 rotation selector
 on:
   push:
-    branches: [test/sa-668-manual-stake-60s]
+    branches: [test/sa-669-rotation-selector]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,7 +24,7 @@ jobs:
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
       - name: Verify exact restored 660 touch implementation
         run: |
-          test "$(git hash-object .github/vision-android/app/src/main/java/com/scalpatlas/app/TouchTestService.kt)" = "905c17eac5802fb292fdd3abfb169694c405a865"
+          test "$(git hash-object .github/vision-android/app/src/main/java/com/scalpatlas/app/TouchTestService.kt)" = "296f13979235e14e2081a07ba265f88056c5ab60"
           grep -q 'disableSelf()' .github/vision-android/app/src/main/java/com/scalpatlas/app/TouchTestService.kt
           ! grep -q '\.dispatchGesture(' .github/vision-android/app/src/main/java/com/scalpatlas/app/TouchTestService.kt
       - name: Test observer and virtual ledger
@@ -64,7 +64,7 @@ jobs:
           r=(d/'RotationPayoutReader.kt').read_text()
           o=(d/'LivePageObserver637.kt').read_text()
           assert 'DWELL_MS = 60_000L' in s and 'payout==92' in s
-          assert 'navigateOpenFxList' in s and 'tapVerifiedDemoFxSelector515' in s
+          assert 'navigateOpenFxList' in s and 'reopenFxList' in s
           assert 'tradePause.remaining(now)' in s and 'realFxAccountVisible()' in s
           assert 'position(captured,positive,clearChart)' in o
           for src in (s,t,r,o):
@@ -78,6 +78,8 @@ jobs:
           assert 'VisionCalibrationM5.scan' in o and 'shock(ShockFrame647' in o
           assert 'VisionLiveBridgeM5(sameColorOnly=true)' in o
           assert 'expectedStake' in t and 'snap.stake!=expectedStake' in r
+          assert 'isolatedFxControl(candidate,pair)' in t and 'isolatedFxControl(node,next.quote.pair)' in t
+          assert 'SELECTOR VALUTE • BUTON NECONFIRMAT' in s
           assert 'f.stake!=109L' not in s and 'displayedStake==109L' not in o
           assert 'ACTIVEAZĂ AUTO DEMO' in (d/'MainActivity.kt').read_text()
           assert 'tradePause.isLocked()' in s and 'autoEnabled=false' in s
@@ -90,17 +92,17 @@ jobs:
         run: |
           APK=.github/vision-android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          SIGNED=ScalpAtlas-SA-668-manual-stake-G24.apk
+          SIGNED=ScalpAtlas-SA-669-rotation-selector-G24.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks scalp-atlas-new/android/app/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$SIGNED" "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$SIGNED" | tee /tmp/sa-certificate.txt
           grep -Fq "certificate SHA-256 digest: fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c" /tmp/sa-certificate.txt
           APK="$SIGNED"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.scalpatlas.livealerts'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "application-label:'SCALP ATLAS'"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "versionCode='668'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "versionCode='669'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "application-icon-"
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-SA-668-manual-stake-G24
-          path: ScalpAtlas-SA-668-manual-stake-G24.apk
+          name: ScalpAtlas-SA-669-rotation-selector-G24
+          path: ScalpAtlas-SA-669-rotation-selector-G24.apk
           if-no-files-found: error
