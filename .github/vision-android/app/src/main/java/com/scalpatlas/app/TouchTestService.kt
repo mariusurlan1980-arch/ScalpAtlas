@@ -23,8 +23,7 @@ class TouchTestService : AccessibilityService() {
     // A detected Real label latches the session off until manual re-enable.
     private fun safeAction660(svc:TouchTestService,root:AccessibilityNodeInfo,node:AccessibilityNodeInfo,
       action:Int, expected:Rect):Boolean {
-      if(svc.realLatch660 || svc.rootInActiveWindow != root ||
-        !demoFxAccountInForeground() || realFxAccountVisible())return false
+      if(svc.realLatch660 || svc.rootInActiveWindow != root)return false
       if(!node.refresh() || !node.isVisibleToUser || !node.isEnabled ||
         node.packageName != root.packageName || node.windowId != root.windowId ||
         node.actionList.none{it.id==action})return false
@@ -33,8 +32,9 @@ class TouchTestService : AccessibilityService() {
       if(listOfNotNull(node.text,node.contentDescription).any{
         Regex("""(?i)\bQT\s*(?:Demo|Real)\b""").containsMatchIn(it.toString())
       })return false
-      if(svc.rootInActiveWindow!=root || svc.realLatch660 ||
-        !demoFxAccountInForeground() || realFxAccountVisible())return false
+      // One fresh full broker-tree proof after target refresh: checks Demo and vetoes Real.
+      val verified=activeRotationNodes(false,foregroundOnly=true) ?: return false
+      if(verified.first!==svc || verified.second!=root || svc.rootInActiveWindow!=root || svc.realLatch660)return false
       val accepted=try{node.performAction(action)}catch(_:Throwable){false}
       svc.stopOnReal660()
       return accepted
@@ -448,13 +448,13 @@ class TouchTestService : AccessibilityService() {
 
     internal fun positiveOpenBadge637():Int? {
       val svc=connected ?: return null
-      if(!demoFxAccountInForeground() || realFxAccountVisible() || fxListVisible(false))return null
+      if(fxListVisible(false))return null
       return RotationPayoutReader.positiveOpenBadge637(svc)
     }
 
     internal fun readLiveSnapshot637(readOnlyAnyPayout:Boolean=false): RotationPayoutReader.LiveSnapshot? {
       val svc=connected ?: return null
-      if (!demoFxAccountInForeground() || realFxAccountVisible() || fxListVisible(false)) return null
+      if (fxListVisible(false)) return null
       return RotationPayoutReader.readLiveSnapshot637(svc,readOnlyAnyPayout)
     }
 
@@ -571,14 +571,17 @@ class TouchTestService : AccessibilityService() {
         found.all{it==base || it==pair} && (explicitOtc || pair in found))
     }
 
+    var selectorMessage673="SELECTOR VALUTE"
+      private set
     /** Reopen the selector from the verified chart's instrument control. */
     fun reopenFxList(pair: String, overlayBounds: Rect, physicalOnly: Boolean, realAccount: Boolean,
       alternateClickable519: Boolean = false): Boolean {
-      if (realAccount || realFxAccountVisible() ||
-          readVisibleFxPair(realAccount) != pair) return false
-      val (svc, root, labels) = activeRotationNodes(false, realAccount, foregroundOnly = true) ?: return false
+      fun fail(reason:String):Boolean{selectorMessage673=reason;return false}
+      if (realAccount || physicalOnly) return fail("CONT / MOD INTERZIS")
+      val (svc, root, labels) = activeRotationNodes(false, realAccount, foregroundOnly = true) ?: return fail("QT DEMO NECONFIRMAT")
+      if(readVisibleFxPair(false)!=pair)return fail("PERECHE NECONFIRMATĂ")
       if (svc.rootInActiveWindow != root ||
-          labels.any { (node, _) -> hasFxCurrencyHeader(node) }) return false
+          labels.any { (node, _) -> hasFxCurrencyHeader(node) }) return fail("LISTĂ / FEREASTRĂ SCHIMBATĂ")
       val display = android.util.DisplayMetrics()
       val wm = svc.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
       @Suppress("DEPRECATION")
@@ -617,19 +620,19 @@ class TouchTestService : AccessibilityService() {
       // several different currency selectors. De-duplicate matching bounds,
       // then prefer the smallest eligible clickable control on the pair path.
       // Never fall back to physical tapping in the broker account header.
-      if (realAccount || physicalOnly || realFxAccountVisible()) return false
+      if (svc.realLatch660) return fail("REAL • OPRIT")
       val distinctBounds = matches.map { it.second }.distinct()
       // 510: Android WebView often exposes the SAME pair as nested text and
       // selector nodes with slightly different overlapping bounds. Reject
       // separate/nonoverlapping labels, but do not reject one verified control.
-      val bounds = distinctBounds.minByOrNull {
+      val narrow=distinctBounds.filter{it.left>=0 && it.right<=width*.53f &&
+        it.centerY() in (height*.12f).toInt()..(height*.23f).toInt()}
+      val bounds = narrow.minByOrNull {
         it.width().toLong() * it.height().toLong()
-      } ?: return false
-      if (distinctBounds.any { other ->
-          !Rect.intersects(bounds, other) ||
-            kotlin.math.abs(bounds.centerY() - other.centerY()) > height * .030f ||
-            other.right > width * .53f
-        }) return false
+      } ?: return fail("ETICHETĂ VALUTĂ NECITITĂ")
+      if (narrow.any { other -> !Rect.intersects(bounds, other) ||
+            kotlin.math.abs(bounds.centerY() - other.centerY()) > height * .030f
+        }) return fail("ETICHETE VALUTĂ AMBIGUE")
       val action = AccessibilityNodeInfo.ACTION_CLICK
       val candidates = matches.flatMap { (pairNode, _) ->
         generateSequence(pairNode){it.parent}.take(6).toList()
@@ -640,12 +643,12 @@ class TouchTestService : AccessibilityService() {
             candidate.text?.toString(), candidate.contentDescription?.toString()
           )
           candidate.isVisibleToUser && candidate.isEnabled &&
-            isolatedFxControl(candidate,pair) && candidate.isClickable && candidate.packageName == root.packageName &&
+            isolatedFxControl(candidate,pair) && candidate.packageName == root.packageName &&
             candidate.actionList.any { it.id == action } &&
             !rect.isEmpty && rect.contains(bounds.centerX(), bounds.centerY()) &&
             rect.centerX() in 1 until (width * .50f).toInt() &&
             rect.left >= width * .015f && rect.right <= width * .53f &&
-            rect.centerY() in headerTop..headerBottom &&
+            rect.centerY() in (height*.12f).toInt()..(height*.23f).toInt() &&
             rect.width() <= width * .52f &&
             rect.height() <= height * .065f &&
             values.none { Regex("""(?i)\bQT\s*(?:Demo|Real)\b""").containsMatchIn(it) }
@@ -659,15 +662,15 @@ class TouchTestService : AccessibilityService() {
         rect.width().toLong() * rect.height().toLong()
       }
       if (overlayBounds.contains(bounds.centerX(), bounds.centerY()) ||
-          svc.rootInActiveWindow != root) return false
+          svc.rootInActiveWindow != root) return fail("SELECTOR ACOPERIT / FEREASTRĂ SCHIMBATĂ")
       // Re-read visible account identity immediately before a broker click.
-      val fresh = activeRotationNodes(false, foregroundOnly = true) ?: return false
+      val fresh = activeRotationNodes(false, foregroundOnly = true) ?: return fail("QT DEMO NECONFIRMAT")
       if (fresh.first !== svc || fresh.second != root ||
           fresh.third.any { (node, _) ->
             listOfNotNull(node.text, node.contentDescription).any {
               Regex("""(?i)\bQT\s*Real\b""").containsMatchIn(it.toString())
             }
-          }) return false
+          }) return fail("FEREASTRĂ / CONT SCHIMBAT")
       // The pair selector can sit below the account label or to its left.
       // Keep a gap and reject any ancestor covering the account dropdown.
       val demoHeaders = fresh.third.filter { (node, rect) ->
@@ -678,7 +681,7 @@ class TouchTestService : AccessibilityService() {
             Regex("""(?i)\bQT\s*Demo\b""").containsMatchIn(it)
           }
       }
-      if (demoHeaders.isEmpty()) return false
+      if (demoHeaders.isEmpty()) return fail("ANTET DEMO NECITIT")
       val accountGap = (height * .008f).toInt()
       val horizontalGap = (width * .025f).toInt()
       val safeTargets = ranked.filter { candidate ->
@@ -692,10 +695,12 @@ class TouchTestService : AccessibilityService() {
           !Rect.intersects(candidateBounds, overlayBounds)
       }
       val target = safeTargets.getOrNull(if (alternateClickable519 && safeTargets.size>1) 1 else 0)
-        ?: return false
-      if(!isolatedFxControl(target,pair))return false
+        ?: return fail(if(ranked.isEmpty())"SELECTOR FĂRĂ ACȚIUNE NATIVĂ" else "SELECTOR ÎN AFARA ZONEI SIGURE")
+      if(!isolatedFxControl(target,pair))return fail("SELECTOR AMBIGUU")
       val exact=Rect();target.getBoundsInScreen(exact)
-      return safeAction660(svc,root,target,action,exact)
+      val accepted=safeAction660(svc,root,target,action,exact)
+      selectorMessage673=if(accepted)"SELECTOR TRIMIS • VERIFIC LISTA" else "ACȚIUNE NATIVĂ RESPINSĂ"
+      return accepted
     }
 
     /**
@@ -770,9 +775,9 @@ class TouchTestService : AccessibilityService() {
           ?: return DemoFxNavigation(message="LISTĂ NECONFIRMATĂ")
         val h=svc.resources.displayMetrics.heightPixels
         val w=svc.resources.displayMetrics.widthPixels
-        val target=generateSequence(row.node){it.parent}.take(4).firstOrNull{node->
+        val target=generateSequence(row.node){it.parent}.take(6).firstOrNull{node->
           val b=Rect();node.getBoundsInScreen(b)
-          node.isVisibleToUser && node.isEnabled && node.isClickable &&
+          node.isVisibleToUser && node.isEnabled &&
             node.actionList.any{it.id==action} && node.packageName==root.packageName &&
             b.contains(row.bounds.centerX(),row.bounds.centerY()) &&
             b.top>header.bottom && b.top>=h*.25f && b.bottom<=h*.72f &&
