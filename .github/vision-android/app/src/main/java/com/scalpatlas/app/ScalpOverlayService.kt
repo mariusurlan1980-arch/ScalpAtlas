@@ -405,7 +405,7 @@ class ScalpOverlayService : Service() {
       say("AȘTEPT CADRU LIVE");return 1_000L
     }
     // A confirmed REAL account stops the service; ambiguous accounts remain read-only.
-    if (TouchTestService.realFxAccountInForeground() || TouchTestService.realFxAccountVisible()) {
+    if (TouchTestService.realFxAccountVisible()) {
       stopped=true;stopSelf();return 2_000L
     }
     if (!TouchTestService.demoFxAccountInForeground()) {
