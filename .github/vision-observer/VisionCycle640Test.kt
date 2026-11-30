@@ -1,5 +1,18 @@
 package com.scalpatlas.app
 internal fun testCycle640(){
+  val timer=RotationClock670(60000L)
+  timer.start("A",1000L)
+  check(timer.seconds(1000L)==60L)
+  check(timer.seconds(2000L)==59L)
+  check(timer.seconds(31000L)==30L)
+  check(timer.seconds(61000L)==0L)
+  timer.start("A",90000L)
+  check(timer.seconds(90000L)==0L)
+  timer.start("B",91000L)
+  check(timer.seconds(91000L)==60L)
+  timer.clear();timer.start("B",200000L)
+  check(timer.seconds(200000L)==60L)
+  println("PASS monotonic 60-second rotation timer, no same-pair reset")
   // A manually chosen 5 USD stake, not the former fixed 1.09 USD.
   val manual=VisionCycle640("MANUAL",10000L,1000L,500L)
   check(manual.sample(VisionCycle640.Sample("MANUAL",2000L,1,9500L))==VisionCycle640.State.WAIT_OPEN)
