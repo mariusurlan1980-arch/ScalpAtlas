@@ -1,0 +1,16 @@
+package scalpatlas.clean.android
+import android.app.Activity
+import android.os.Bundle
+import android.content.Intent
+import android.provider.Settings
+import android.widget.*
+class MainActivity:Activity(){
+    override fun onCreate(state:Bundle?){
+        super.onCreate(state)
+        val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(24,32,24,24)}
+        box.addView(TextView(this).apply{text="SCALP ATLAS CLEAN V1\nExclusiv QT Demo · 92%";textSize=24f})
+        box.addView(TextView(this).apply{text="Etapă internă: citire și rotație. Ordinele BUY/SELL nu sunt conectate. Activează accesibilitatea numai pentru test.";textSize=16f})
+        box.addView(Button(this).apply{text="Accesibilitate";setOnClickListener{startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))}})
+        setContentView(box)
+    }
+}
