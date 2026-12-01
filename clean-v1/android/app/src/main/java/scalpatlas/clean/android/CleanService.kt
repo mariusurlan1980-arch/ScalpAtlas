@@ -19,7 +19,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import scalpatlas.clean.*
 
-/** Independent Android transport. Internal rotation phase; no order dispatch. */
+/** Independent Android transport; explicitly armed QT Demo only. */
 class CleanService:AccessibilityService(){
     private val ui=Handler(Looper.getMainLooper())
     private val thread=HandlerThread("CleanBrokerReader")
@@ -30,11 +30,13 @@ class CleanService:AccessibilityService(){
     private var status:TextView?=null
     private var motor=Engine()
     @Volatile private var enabled=false
+    @Volatile private var autoOrders=false
+    private val journal by lazy { getSharedPreferences("clean_order_guard",MODE_PRIVATE) }
     @Volatile private var closed=false
     @Volatile private var realStop=false
     private data class Display(val output:Output,val detail:String,val at:Long)
     @Volatile private var latest=Display(Output(null,"CITIRE"),"",0L)
-    private data class Optical(val pair:String,val at:Long,val colours:CandleReader.Reading?)
+    private data class Optical(val pair:String,val at:Long,val candleId:String?,val stake:Long?,val colours:CandleReader.Reading?)
     @Volatile private var optical:Optical?=null
     private var screenshotPending=false
     private var lastScreenshot=0L
@@ -46,6 +48,8 @@ class CleanService:AccessibilityService(){
     override fun onServiceConnected(){
         super.onServiceConnected()
         wm=getSystemService(WINDOW_SERVICE) as WindowManager
+        realStop=journal.getBoolean("real_stop",false)
+        if(journal.getBoolean("locked",false))motor.restoreOrderLock(SystemClock.elapsedRealtime(),journal.getBoolean("seen",false))
         thread.start();worker=Handler(thread.looper)
         createPanel()
         worker.post(scan)
@@ -63,12 +67,23 @@ class CleanService:AccessibilityService(){
             text="START ROTAȚIE DEMO"
             setOnClickListener{
                 if(realStop)return@setOnClickListener
-                enabled=!enabled
-                text=if(enabled)"STOP" else "START ROTAȚIE DEMO"
-                worker.post{motor=Engine()}
+                if(enabled){enabled=false;autoOrders=false;text="START DEMO"}
+                else{
+                    worker.post{
+                        if(!motor.orderLocked()&&!journal.getBoolean("locked",false))motor=Engine()
+                        if(!realStop&&!closed){enabled=true;ui.post{text="STOP"}}
+                    }
+                }
             }
         })
-        root.addView(Button(this).apply{text="ÎNCHIDE";setOnClickListener{disableSelf()}})
+        root.addView(Button(this).apply{
+            text="AUTO BUY/SELL: OFF"
+            setOnClickListener{
+                if(!enabled||realStop||closed){autoOrders=false;text="AUTO BUY/SELL: OFF"}
+                else{autoOrders=!autoOrders;text=if(autoOrders)"AUTO BUY/SELL: ON" else "AUTO BUY/SELL: OFF"}
+            }
+        })
+        root.addView(Button(this).apply{text="ÎNCHIDE";setOnClickListener{enabled=false;autoOrders=false;disableSelf()}})
         val width=(resources.displayMetrics.density*180).toInt()
         val params=WindowManager.LayoutParams(width,-2,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT)
@@ -85,7 +100,7 @@ class CleanService:AccessibilityService(){
             ui.postDelayed(this,250L)
         }
     }
-    // Optical data is read-only in this build. Nothing captured is saved or sent.
+    // Screenshots are processed locally; no captured image is saved or sent.
     private fun sampleCandles(frame:Frame){
         val now=SystemClock.elapsedRealtime()
         val pair=frame.pair?:return
@@ -103,13 +118,15 @@ class CleanService:AccessibilityService(){
                         try{copy=wrapped.copy(Bitmap.Config.ARGB_8888,false)}finally{wrapped.recycle()}
                         val bmp=copy?:return
                         val fresh=read()?.view?.frame?:return
-                        val captured=result.timestamp
+                        val age=SystemClock.uptimeMillis()-result.timestamp
+                        if(age !in 0L..2000L)return
+                        val captured=SystemClock.elapsedRealtime()-age
                         if(fresh.account!=Account.DEMO||fresh.screen!=Screen.CHART||fresh.pair!=pair||
-                            fresh.payout!=92||SystemClock.elapsedRealtime()-captured !in 0L..2000L)return
+                            fresh.payout!=92||fresh.candleId!=frame.candleId||fresh.stakeCents!=frame.stakeCents)return
                         val pixels=IntArray(bmp.width*bmp.height)
                         bmp.getPixels(pixels,0,bmp.width,0,0,bmp.width,bmp.height)
                         val colours=CandleReader.read(bmp.width,bmp.height){x,y->pixels[y*bmp.width+x]}
-                        optical=Optical(pair,captured,colours)
+                        optical=Optical(pair,captured,fresh.candleId,fresh.stakeCents,colours)
                     }catch(_:Exception){optical=null}
                     finally{copy?.recycle();buffer.close();screenshotPending=false}
                 }
@@ -165,14 +182,31 @@ class CleanService:AccessibilityService(){
                 rows.all{row->generateSequence(row){it.parent}.take(7).any{it==candidate}}
         }
     }
+    private fun withOptical(f:Frame,now:Long):Frame{
+        val o=optical?.takeIf{it.pair==f.pair&&it.candleId!=null&&it.candleId==f.candleId&&
+            it.stake==f.stakeCents&&now-it.at in 0L..2000L}?:return f
+        val c=o.colours?:return f
+        return f.copy(previous=c.previous,current=c.current,opticalAt=o.at)
+    }
+    private fun stopReal(){
+        realStop=true;enabled=false;autoOrders=false;optical=null
+        journal.edit().putBoolean("real_stop",true).commit()
+    }
+    private fun persistLock():Boolean{
+        val locked=motor.orderLocked()
+        val seen=locked&&motor.orderWasSeen()
+        if(journal.getBoolean("locked",false)==locked&&journal.getBoolean("seen",false)==seen)return true
+        return journal.edit().putBoolean("locked",locked).putBoolean("seen",seen).commit()
+    }
     // Only dispatch a native control on a newly read, verified Demo screen.
     // Never infer a click target from fixed screen coordinates.
     private fun dispatch(action:Action,original:Frame):Boolean{
-        if(closed||realStop||!enabled||action is Action.Order)return false
+        if(closed||realStop||!enabled)return false
         val r=read() ?: return false
         val f=r.view.frame
-        if(f.account==Account.REAL){realStop=true;return false}
+        if(f.account==Account.REAL){stopReal();return false}
         if(f.account!=Account.DEMO||f.position!=Position.FREE||SystemClock.elapsedRealtime()-f.at !in 0L..2000L)return false
+        if(action is Action.Order)return dispatchOrder(action,original,r)
         if(action is Action.ScrollCurrencies){
             if(f.screen!=Screen.CURRENCIES||f.quotes!=original.quotes)return false
             val target=scrollNode(r.root,r.view,r.nodes,r.w,r.h)?:return false
@@ -230,6 +264,53 @@ class CleanService:AccessibilityService(){
         if(before!=after||rootInActiveWindow!=r.root||realStop||!enabled||SystemClock.elapsedRealtime()-f.at !in 0L..2000L)return false
         return target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
+    private fun dispatchOrder(action:Action.Order,original:Frame,r:Read):Boolean{
+        if(!autoOrders||!journal.getBoolean("locked",false))return false
+        val f=withOptical(r.view.frame,SystemClock.elapsedRealtime())
+        val wantedColour=if(action.side==Side.BUY)Colour.GREEN else Colour.RED
+        if(f.account!=Account.DEMO||f.position!=Position.FREE||f.screen!=Screen.CHART||
+            f.pair!=action.pair||f.candleId!=action.candleId||f.payout!=92||!f.fiveMinute||
+            f.stakeCents==null||f.stakeCents!=original.stakeCents||
+            f.previous!=wantedColour||f.current!=wantedColour||f.opticalAt!=original.opticalAt)return false
+        val ids=if(action.side==Side.BUY)r.view.buyIds else r.view.sellIds
+        fun isolated(n:AccessibilityNodeInfo):Boolean{
+            val q=ArrayDeque<AccessibilityNodeInfo>();q.add(n);var count=0
+            val sides=mutableSetOf<Side>()
+            while(q.isNotEmpty()){
+                val v=q.removeFirst();if(++count>32||v.childCount>32)return false
+                for(value in listOfNotNull(v.text,v.contentDescription)){
+                    val text=value.toString().trim()
+                    if(account.containsMatchIn(text)||BrokerReader.pairNames(text).isNotEmpty())return false
+                    val side=BrokerReader.side(text)
+                    if(side!=null)sides.add(side)
+                    else if(text!="92%"&&text.isNotEmpty())return false
+                }
+                for(i in 0 until v.childCount)v.getChild(i)?.let(q::addLast)
+            }
+            return sides==setOf(action.side)
+        }
+        val candidates=ids.flatMap{id->generateSequence(r.nodes[id]){it.parent}.take(5).filter{n->
+            val b=Rect();n.getBoundsInScreen(b)
+            val horizontal=if(action.side==Side.BUY)b.left>=r.w*.02f&&b.right<=r.w*.50f
+                else b.left>=r.w*.50f&&b.right<=r.w*.98f
+            horizontal&&b.top>=r.h*.755f&&b.bottom<=r.h*.85f&&b.height()<=r.h*.08f&&
+                n.isVisibleToUser&&n.isEnabled&&n.isClickable&&n.packageName==r.root.packageName&&
+                n.windowId==r.root.windowId&&n.actionList.any{it.id==AccessibilityNodeInfo.ACTION_CLICK}&&isolated(n)
+        }.toList()}.distinct()
+        val target=candidates.maxByOrNull{n->val b=Rect();n.getBoundsInScreen(b);b.width().toLong()*b.height()}?:return false
+        val before=Rect();target.getBoundsInScreen(before)
+        if(!target.refresh()||!target.isVisibleToUser||!target.isEnabled||!isolated(target))return false
+        val after=Rect();target.getBoundsInScreen(after)
+        val latestFrame=read()?.view?.frame?:return false
+        val now=SystemClock.elapsedRealtime()
+        if(latestFrame.account==Account.REAL){stopReal();return false}
+        if(before!=after||rootInActiveWindow!=r.root||closed||realStop||!enabled||!autoOrders||
+            latestFrame.account!=Account.DEMO||latestFrame.position!=Position.FREE||latestFrame.screen!=Screen.CHART||
+            latestFrame.pair!=f.pair||latestFrame.payout!=92||latestFrame.stakeCents!=f.stakeCents||
+            !latestFrame.fiveMinute||latestFrame.candleId!=f.candleId||
+            now-latestFrame.at !in 0L..2000L||now-(f.opticalAt?:return false) !in 0L..2000L)return false
+        return target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
     private val scan=object:Runnable{
         override fun run(){
             if(closed)return
@@ -237,11 +318,14 @@ class CleanService:AccessibilityService(){
                 val r=read()
                 if(r!=null){
                     val f=r.view.frame
-                    if(f.account==Account.REAL){realStop=true;enabled=false;motor=Engine()}
+                    if(f.account==Account.REAL)stopReal()
                     val now=SystemClock.elapsedRealtime()
-                    val out=if(enabled&&!realStop)motor.observe(f,now,false)else Output(null,"CITIRE · ROTAȚIE OPRITĂ")
+                    val enriched=withOptical(f,now)
+                    val out=if((enabled||motor.orderLocked())&&!realStop)motor.observe(enriched,now,enabled&&autoOrders)
+                        else Output(null,"CITIRE · ROTAȚIE OPRITĂ")
                     val a=out.action
-                    val accepted=a==null||dispatch(a,f)
+                    val stored=persistLock()
+                    val accepted=a==null||(stored&&dispatch(a,enriched))
                     if(!accepted&&a!=null)motor.rejected(a)
                     if(f.account!=Account.DEMO||f.screen!=Screen.CHART)optical=null
                     if(a==null&&f.account==Account.DEMO&&f.screen==Screen.CHART)sampleCandles(f)
@@ -259,10 +343,10 @@ class CleanService:AccessibilityService(){
     override fun onAccessibilityEvent(event:AccessibilityEvent?){
         if(event?.packageName?.toString() in allowed &&
             (event?.text.orEmpty()+listOfNotNull(event?.contentDescription)).any{real.containsMatchIn(it.toString())}){
-            realStop=true;enabled=false
+            stopReal()
         }
     }
-    override fun onInterrupt(){enabled=false}
+    override fun onInterrupt(){enabled=false;autoOrders=false}
     override fun onDestroy(){
         closed=true;enabled=false;ui.removeCallbacksAndMessages(null)
         if(::worker.isInitialized){worker.removeCallbacksAndMessages(null);thread.quitSafely()}
