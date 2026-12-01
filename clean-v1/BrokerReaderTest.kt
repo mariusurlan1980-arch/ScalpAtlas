@@ -11,7 +11,14 @@ fun testBrokerReader(){
     check(a.frame.account==Account.DEMO && a.frame.position==Position.FREE && a.frame.payout==92)
     check(a.frame.pair=="EUR/CHF OTC" && a.selectorIds==setOf(3))
     check(BrokerReader.read(pkg,1000,chart.filter{it.id!=2}).frame.position==Position.UNKNOWN)
-    check(BrokerReader.read(pkg,1000,chart+ l(8,"QT Real",.65f,.11f)).frame.account==Account.REAL)
+    check(BrokerReader.read(pkg,1000,chart+ l(8,"QT Real",.65f,.11f)).frame.account==Account.UNKNOWN)
+    check(BrokerReader.read(pkg,1000,chart.map{if(it.id==1)it.copy(text="QT Real")else it}).frame.account==Account.REAL)
+    val option=chart+l(8,"QT Real",.65f,.30f)
+    check(BrokerReader.read(pkg,1000,option).frame.account==Account.UNKNOWN)
+    val conflict=BrokerReader.read(pkg,1000,option).frame
+    check(Engine().observe(conflict,1000,true).action==null)
+    check(BrokerReader.read(pkg,1000,chart).frame.account==Account.DEMO)
+    println("PASS selected account, conflicting option veto, real header latch")
     check(BrokerReader.read("other",1000,chart).frame.account==Account.UNKNOWN)
     val list=BrokerReader.read(pkg,2000,listOf(header,zero,l(9,"Valute",.1f,.26f),
         l(10,"AUD/CAD OTC",.15f,.34f),l(11,"92%",.78f,.34f),
