@@ -147,3 +147,9 @@ internal class EventScanGate676(private val interval:Long){
   fun completed(now:Long){queued=false;nextAt=now+interval}
   fun reset(){queued=false;nextAt=0L}
 }
+
+
+/** A stale optical position frame never authorizes navigation, but cannot block clock initialization. */
+internal object RotationFrameGate677{
+  fun fresh(now:Long,frame:Long):Boolean=frame>0L && now-frame in 0L..4500L
+}
