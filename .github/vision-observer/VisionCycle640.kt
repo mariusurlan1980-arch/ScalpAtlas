@@ -153,3 +153,26 @@ internal class EventScanGate676(private val interval:Long){
 internal object RotationFrameGate677{
   fun fresh(now:Long,frame:Long):Boolean=frame>0L && now-frame in 0L..4500L
 }
+
+
+/** Native ACTION_CLICK acknowledgement is NOT confirmation of an open list. */
+internal class SelectorOpenGate678(private val timeout:Long){
+  private var attempts=0
+  private var awaiting=false
+  private var until=0L
+  fun reset(){attempts=0;awaiting=false;until=0L}
+  fun begin(now:Long):Int?{
+    if(awaiting || attempts>=2)return null
+    awaiting=true;until=now+timeout
+    return attempts++
+  }
+  fun dispatched(accepted:Boolean,now:Long){
+    awaiting=accepted;until=if(accepted)now+timeout else 0L
+  }
+  fun waitForList(now:Long,visible:Boolean):Boolean{
+    if(visible){reset();return false}
+    if(!awaiting)return false
+    if(now<until)return true
+    awaiting=false;return false
+  }
+}
