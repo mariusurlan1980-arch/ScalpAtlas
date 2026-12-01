@@ -69,6 +69,9 @@ class Engine {
         else->"ROTAȚIE"
     })
     // A driver rejection must not be confused with successful execution.
+    fun rejectedBeforeOrderDispatch(action:Action.Order){
+        if(pending==action&&!seenActive){orderAt=null;pending=null;clearSince=null;signal=null;blocked=true}
+    }
     fun rejected(action:Action){
         if(pending==action){pending=null;blocked=true;signal=null}
     }
