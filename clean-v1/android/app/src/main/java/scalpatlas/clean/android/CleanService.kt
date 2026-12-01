@@ -36,6 +36,10 @@ class CleanService:AccessibilityService(){
     private val journal by lazy { getSharedPreferences("clean_order_guard",MODE_PRIVATE) }
     @Volatile private var closed=false
     @Volatile private var realStop=false
+    @Volatile private var realEventPending=false
+    @Volatile private var demoReads=0
+    private var lastDemoRead=0L
+    private var startButton:Button?=null
     private data class Display(val output:Output,val detail:String,val at:Long)
     @Volatile private var latest=Display(Output(null,"CITIRE"),"",0L)
     private data class Optical(val pair:String,val at:Long,val candleId:String?,val stake:Long?,val colours:CandleReader.Reading?)
@@ -59,38 +63,51 @@ class CleanService:AccessibilityService(){
     }
     private fun createPanel(){
         val root=LinearLayout(this).apply{
-            orientation=LinearLayout.VERTICAL;setPadding(8,6,8,6);setBackgroundColor(Color.rgb(42,57,79))
+            orientation=LinearLayout.VERTICAL;setPadding(4,2,4,2);setBackgroundColor(Color.rgb(42,57,79))
         }
         fun label(s:String,size:Float)=TextView(this).apply{text=s;textSize=size;setTextColor(Color.WHITE);gravity=Gravity.CENTER}
-        root.addView(label("SCALP ATLAS CLEAN",12f))
-        clock=label("--:--",24f).also{root.addView(it)}
-        status=label("CITIRE",11f).also{root.addView(it)}
-        root.addView(Button(this).apply{
-            text="START ROTAȚIE DEMO"
+        root.addView(label("◉  SCALP ATLAS CLEAN",9f).apply{setTextColor(Color.rgb(108,192,255))})
+        clock=label("--:--",16f).also{root.addView(it)}
+        status=label("CITIRE",9f).also{it.maxLines=2;it.ellipsize=android.text.TextUtils.TruncateAt.END;root.addView(it)}
+        val controls=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+        fun compactButton()=Button(this).apply{textSize=10f;minHeight=0;minimumHeight=0;minWidth=0;minimumWidth=0;setPadding(0,0,0,0);layoutParams=LinearLayout.LayoutParams(0,(resources.displayMetrics.density*30).toInt(),1f)}
+        controls.addView(compactButton().apply{
+            text="START"
+            startButton=this
             setOnClickListener{
-                if(realStop)return@setOnClickListener
-                if(enabled){enabled=false;autoOrders=false;autoButton?.text="AUTO BUY/SELL: OFF";text="START DEMO"}
+                if(enabled){enabled=false;autoOrders=false;autoButton?.text="AUTO OFF";text="START"}
                 else{
                     worker.post{
+                        val fresh=read()?.view?.frame
+                        if(fresh?.account!=Account.DEMO||fresh.screen!=Screen.CHART||demoReads<2||
+                            SystemClock.elapsedRealtime()-lastDemoRead>2000L||realEventPending||closed)return@post
+                        if(realStop){
+                            if(!journal.edit().putBoolean("real_stop",false).commit())return@post
+                            realStop=false
+                        }
                         if(!motor.orderLocked()&&!journal.getBoolean("locked",false))motor=Engine()
-                        if(!realStop&&!closed){enabled=true;ui.post{text="STOP"}}
+                        // Do not discard restored or uncertain orders.
+                        enabled=true;autoOrders=false;ui.post{autoButton?.text="AUTO OFF";text="STOP"}
                     }
                 }
             }
         })
-        root.addView(Button(this).apply{
-            text="AUTO BUY/SELL: OFF"
+        controls.addView(compactButton().apply{
+            text="AUTO OFF"
             autoButton=this
             setOnClickListener{
-                if(!enabled||realStop||closed){autoOrders=false;text="AUTO BUY/SELL: OFF"}
-                else{autoOrders=!autoOrders;text=if(autoOrders)"AUTO BUY/SELL: ON" else "AUTO BUY/SELL: OFF"}
+                if(!enabled||realStop||closed){autoOrders=false;text="AUTO OFF"}
+                else{autoOrders=!autoOrders;text=if(autoOrders)"AUTO ON" else "AUTO OFF"}
             }
         })
-        root.addView(Button(this).apply{text="ÎNCHIDE";setOnClickListener{enabled=false;autoOrders=false;disableSelf()}})
-        val width=(resources.displayMetrics.density*180).toInt()
+        controls.addView(compactButton().apply{text="×";setOnClickListener{enabled=false;autoOrders=false;disableSelf()}})
+        root.addView(controls)
+        val width=(resources.displayMetrics.density*160).toInt()
         val params=WindowManager.LayoutParams(width,-2,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT)
         params.gravity=Gravity.BOTTOM or Gravity.END
+        val nav=resources.getIdentifier("navigation_bar_height","dimen","android")
+        params.y=if(nav>0)resources.getDimensionPixelSize(nav)else (resources.displayMetrics.density*40).toInt()
         wm.addView(root,params);panel=root
     }
     private val paint=object:Runnable{
@@ -99,7 +116,8 @@ class CleanService:AccessibilityService(){
             val d=latest
             val seconds=d.output.seconds?.let{(it-((SystemClock.elapsedRealtime()-d.at).coerceAtLeast(0)/1000).toInt()).coerceAtLeast(0)}
             clock?.text=if(realStop)"OPRIT" else seconds?.let{String.format(java.util.Locale.ROOT,"%02d:%02d",it/60,it%60)}?:"--:--"
-            status?.text=(if(realStop)"REAL · OPRIT" else d.output.status)+"\n"+d.detail
+            status?.text=(if(realStop)if(demoReads>=2)"DEMO CONFIRMAT · START" else "REAL · OPRIT" else d.output.status)+"\n"+d.detail
+            if(!enabled){startButton?.text="START";autoButton?.text="AUTO OFF"}
             ui.postDelayed(this,250L)
         }
     }
@@ -204,7 +222,7 @@ class CleanService:AccessibilityService(){
     // Only dispatch a native control on a newly read, verified Demo screen.
     // Never infer a click target from fixed screen coordinates.
     private fun dispatch(action:Action,original:Frame):Boolean{
-        if(closed||realStop||!enabled)return false
+        if(closed||realStop||realEventPending||!enabled)return false
         val r=read() ?: return false
         val f=r.view.frame
         if(f.account==Account.REAL){stopReal();return false}
@@ -217,7 +235,7 @@ class CleanService:AccessibilityService(){
             val before=Rect();target.getBoundsInScreen(before)
             if(!target.refresh()||!target.isEnabled||!target.isVisibleToUser||!target.isScrollable||target.actionList.none{it.id==id})return false
             val after=Rect();target.getBoundsInScreen(after)
-            if(before!=after||rootInActiveWindow!=r.root||realStop||!enabled||closed||SystemClock.elapsedRealtime()-f.at !in 0L..2000L)return false
+            if(before!=after||rootInActiveWindow!=r.root||realStop||realEventPending||!enabled||closed||SystemClock.elapsedRealtime()-f.at !in 0L..2000L)return false
             return target.performAction(id)
         }
         val ids=when(action){
@@ -264,7 +282,7 @@ class CleanService:AccessibilityService(){
         val before=Rect();target.getBoundsInScreen(before)
         if(!target.refresh()||!target.isEnabled||!target.isVisibleToUser||!isolated(target))return false
         val after=Rect();target.getBoundsInScreen(after)
-        if(before!=after||rootInActiveWindow!=r.root||realStop||!enabled||SystemClock.elapsedRealtime()-f.at !in 0L..2000L)return false
+        if(before!=after||rootInActiveWindow!=r.root||realStop||realEventPending||!enabled||SystemClock.elapsedRealtime()-f.at !in 0L..2000L)return false
         return target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
     private fun dispatchOrder(action:Action.Order,original:Frame,r:Read):Boolean{
@@ -308,7 +326,7 @@ class CleanService:AccessibilityService(){
         val latestFrame=read()?.view?.frame?:return false
         val now=SystemClock.elapsedRealtime()
         if(latestFrame.account==Account.REAL){stopReal();return false}
-        if(before!=after||rootInActiveWindow!=r.root||closed||realStop||!enabled||!autoOrders||
+        if(before!=after||rootInActiveWindow!=r.root||closed||realStop||realEventPending||!enabled||!autoOrders||
             latestFrame.account!=Account.DEMO||latestFrame.position!=Position.FREE||latestFrame.screen!=Screen.CHART||
             latestFrame.pair!=f.pair||latestFrame.payout!=92||latestFrame.stakeCents!=f.stakeCents||
             !latestFrame.fiveMinute||latestFrame.candleId!=f.candleId||
@@ -323,10 +341,15 @@ class CleanService:AccessibilityService(){
                 val r=read()
                 if(r!=null){
                     val f=r.view.frame
-                    if(f.account==Account.REAL)stopReal()
                     val now=SystemClock.elapsedRealtime()
+                    if(f.account==Account.REAL){demoReads=0;stopReal()}
+                    else if(f.account==Account.DEMO&&f.screen==Screen.CHART&&now-f.at in 0L..2000L){
+                        if(now-lastDemoRead>2000L)demoReads=0
+                        if(demoReads==0||now-lastDemoRead>=250L){demoReads=(demoReads+1).coerceAtMost(2);lastDemoRead=now}
+                        if(demoReads>=2)realEventPending=false
+                    }else{demoReads=0;lastDemoRead=0L}
                     val enriched=withOptical(f,now)
-                    val out=if((enabled||motor.orderLocked())&&!realStop)motor.observe(enriched,now,enabled&&autoOrders)
+                    val out=if((enabled||motor.orderLocked())&&!realStop&&!realEventPending)motor.observe(enriched,now,enabled&&autoOrders)
                         else Output(null,"CITIRE · ROTAȚIE OPRITĂ")
                     val a=out.action
                     val stored=persistLock()
@@ -346,7 +369,7 @@ class CleanService:AccessibilityService(){
                         name(reading.previous)+" + "+name(reading.current)
                     }?:"NECONFIRMATE"
                     latest=Display(if(accepted)out else Output(out.seconds,if(a is Action.Order&&orderDispatchAttempted)"ORDIN INCERT · BLOCAT" else "ACȚIUNE RESPINSĂ"),r.view.detail+" · CULORI: "+colours,now)
-                }else latest=Display(Output(null,"BROKER NECONFIRMAT"),"",SystemClock.elapsedRealtime())
+                }else {demoReads=0;lastDemoRead=0L;latest=Display(Output(null,"BROKER NECONFIRMAT"),"",SystemClock.elapsedRealtime())}
             }catch(e:Exception){latest=Display(Output(null,"CITIRE EȘUATĂ"),e.javaClass.simpleName,SystemClock.elapsedRealtime())}
             if(!closed)worker.postDelayed(this,350L)
         }
@@ -354,7 +377,10 @@ class CleanService:AccessibilityService(){
     override fun onAccessibilityEvent(event:AccessibilityEvent?){
         if(event?.packageName?.toString() in allowed &&
             (event?.text.orEmpty()+listOfNotNull(event?.contentDescription)).any{real.containsMatchIn(it.toString())}){
-            stopReal()
+            // Event text can refer to an unselected account option.
+            // Stop all actions immediately; only a verified header is persistent.
+            realEventPending=true;enabled=false;autoOrders=false
+            if(::worker.isInitialized)worker.post{demoReads=0;lastDemoRead=0L;optical=null}
         }
     }
     override fun onInterrupt(){enabled=false;autoOrders=false}
