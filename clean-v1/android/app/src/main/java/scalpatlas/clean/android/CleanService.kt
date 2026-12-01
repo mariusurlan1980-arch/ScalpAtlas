@@ -40,6 +40,7 @@ class CleanService:AccessibilityService(){
     @Volatile private var demoReads=0
     private var lastDemoRead=0L
     private var startButton:Button?=null
+    @Volatile private var diagnostic="Nicio citire validă"
     private data class Display(val output:Output,val detail:String,val at:Long)
     @Volatile private var latest=Display(Output(null,"CITIRE"),"",0L)
     private data class Optical(val pair:String,val at:Long,val candleId:String?,val stake:Long?,val colours:CandleReader.Reading?)
@@ -50,7 +51,7 @@ class CleanService:AccessibilityService(){
     private val real=Regex("""(?i)\bQT\s*Real\b""")
     private val account=Regex("""(?i)\bQT\s*(?:Demo|Real)\b""")
     private val pairs=Regex("""(?i)\b[A-Z]{3}\s*/\s*[A-Z]{3}(?:\s*\(?\s*OTC\s*\)?)?""")
-    private data class Read(val root:AccessibilityNodeInfo,val view:BrokerView,val nodes:Map<Int,AccessibilityNodeInfo>,val w:Int,val h:Int)
+    private data class Read(val root:AccessibilityNodeInfo,val view:BrokerView,val nodes:Map<Int,AccessibilityNodeInfo>,val w:Int,val h:Int,val labels:List<Label>)
     override fun onServiceConnected(){
         super.onServiceConnected()
         wm=getSystemService(WINDOW_SERVICE) as WindowManager
@@ -66,7 +67,15 @@ class CleanService:AccessibilityService(){
             orientation=LinearLayout.VERTICAL;setPadding(4,2,4,2);setBackgroundColor(Color.rgb(42,57,79))
         }
         fun label(s:String,size:Float)=TextView(this).apply{text=s;textSize=size;setTextColor(Color.WHITE);gravity=Gravity.CENTER}
-        root.addView(label("◉  SCALP ATLAS CLEAN",9f).apply{setTextColor(Color.rgb(108,192,255))})
+        root.addView(label("◉  SCALP ATLAS CLEAN",9f).apply{
+            setTextColor(Color.rgb(108,192,255))
+            setOnLongClickListener{
+                val clipboard=getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Clean V1 diagnostic",diagnostic))
+                android.widget.Toast.makeText(this@CleanService,"Diagnostic copiat",android.widget.Toast.LENGTH_SHORT).show()
+                true
+            }
+        })
         clock=label("--:--",16f).also{root.addView(it)}
         status=label("CITIRE",9f).also{it.maxLines=2;it.ellipsize=android.text.TextUtils.TruncateAt.END;root.addView(it)}
         val controls=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
@@ -189,7 +198,7 @@ class CleanService:AccessibilityService(){
         val actions=scroll?.actionList?.map{it.id}.orEmpty()
         return Read(root,view.copy(frame=view.frame.copy(
             listCanScrollForward=AccessibilityNodeInfo.ACTION_SCROLL_FORWARD in actions,
-            listCanScrollBackward=AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD in actions)),nodes,w,h)
+            listCanScrollBackward=AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD in actions)),nodes,w,h,labels)
     }
     // Only the common, bounded scrollable ancestor of the verified currency rows.
     private fun scrollNode(root:AccessibilityNodeInfo,view:BrokerView,nodes:Map<Int,AccessibilityNodeInfo>,w:Int,h:Int):AccessibilityNodeInfo?{
@@ -202,6 +211,23 @@ class CleanService:AccessibilityService(){
                 b.left>=0&&b.right<=w&&b.top>=h*.25f&&b.bottom<=h*.85f&&
                 rows.all{row->generateSequence(row){it.parent}.take(7).any{it==candidate}}
         }
+    }
+    // Opt-in, local-only diagnostic: no balance, stake, account identifiers,
+    // arbitrary labels or screenshot are exported.
+    private fun report(r:Read):String{
+        val f=r.view.frame
+        val evidence=r.labels.mapNotNull{label->
+            val kind=BrokerReader.positionEvidence(label.text)?:return@mapNotNull null
+            val node=r.nodes[label.id]?:return@mapNotNull null
+            fun pos(n:Float)=(100*n).toInt()
+            "$kind [${pos(label.left)},${pos(label.top)},${pos(label.right)},${pos(label.bottom)}] click=${node.isClickable}"
+        }.distinct().take(20)
+        val nativeSelectors=r.view.selectorIds.count{id->
+            generateSequence(r.nodes[id]){it.parent}.take(5).any{it.isClickable&&it.actionList.any{a->a.id==AccessibilityNodeInfo.ACTION_CLICK}}
+        }
+        return (listOf("CLEAN V1 DIAGNOSTIC","account=${f.account} screen=${f.screen} positions=${f.position}",
+            "payout=${f.payout?:-1} M5=${f.fiveMinute}","selectorLabels=${r.view.selectorIds.size} clickablePaths=$nativeSelectors",
+            "buyLabels=${r.view.buyIds.size} sellLabels=${r.view.sellIds.size}","positionEvidence=${evidence.size}")+evidence).joinToString("\n")
     }
     private fun withOptical(f:Frame,now:Long):Frame{
         val o=optical?.takeIf{it.pair==f.pair&&it.candleId!=null&&it.candleId==f.candleId&&
@@ -341,6 +367,7 @@ class CleanService:AccessibilityService(){
                 val r=read()
                 if(r!=null){
                     val f=r.view.frame
+                    diagnostic=report(r)
                     val now=SystemClock.elapsedRealtime()
                     if(f.account==Account.REAL){demoReads=0;stopReal()}
                     else if(f.account==Account.DEMO&&f.screen==Screen.CHART&&now-f.at in 0L..2000L){
@@ -369,7 +396,7 @@ class CleanService:AccessibilityService(){
                         name(reading.previous)+" + "+name(reading.current)
                     }?:"NECONFIRMATE"
                     latest=Display(if(accepted)out else Output(out.seconds,if(a is Action.Order&&orderDispatchAttempted)"ORDIN INCERT · BLOCAT" else "ACȚIUNE RESPINSĂ"),r.view.detail+" · CULORI: "+colours,now)
-                }else {demoReads=0;lastDemoRead=0L;latest=Display(Output(null,"BROKER NECONFIRMAT"),"",SystemClock.elapsedRealtime())}
+                }else {demoReads=0;lastDemoRead=0L;diagnostic="BROKER NECONFIRMAT";latest=Display(Output(null,"BROKER NECONFIRMAT"),"",SystemClock.elapsedRealtime())}
             }catch(e:Exception){latest=Display(Output(null,"CITIRE EȘUATĂ"),e.javaClass.simpleName,SystemClock.elapsedRealtime())}
             if(!closed)worker.postDelayed(this,350L)
         }
