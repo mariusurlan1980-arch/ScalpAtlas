@@ -1,7 +1,7 @@
-name: SA 677 independent clock start
+name: SA 678 selector ack
 on:
   push:
-    branches: [test/sa-677-independent-clock-start]
+    branches: [test/sa-678-selector-ack]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,7 +24,7 @@ jobs:
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
       - name: Verify exact restored 660 touch implementation
         run: |
-          test "$(git hash-object .github/vision-android/app/src/main/java/com/scalpatlas/app/TouchTestService.kt)" = "5dd491220fd0f380eea9884913b828e92552ea29"
+          test "$(git hash-object .github/vision-android/app/src/main/java/com/scalpatlas/app/TouchTestService.kt)" = "7bd280a49a8e9052452c6279e35e352acc66f8b9"
           grep -q 'disableSelf()' .github/vision-android/app/src/main/java/com/scalpatlas/app/TouchTestService.kt
           ! grep -q '\.dispatchGesture(' .github/vision-android/app/src/main/java/com/scalpatlas/app/TouchTestService.kt
       - name: Test observer and virtual ledger
@@ -66,6 +66,7 @@ jobs:
           assert 'DWELL_MS = 60_000L' in s and 'payout==92' in s
           assert 'eventGate676.request' in t and 'latchReal676();return' in t and 'val verified=activeRotationNodes(false,foregroundOnly=true)' in t
           assert 'RotationFrameGate677.fresh' in s and 'rotationClock.start(current,SystemClock.elapsedRealtime())' in s
+          assert 'selectorOpen678.waitForList' in s and 'uniqueTargets.getOrNull' in t
           assert 'SELECT_CONFIRM_MS = 2_000L' in s and 'safeAction660(svc,root,target,action,rect,expiresAt)' in t
           assert 'navigateOpenFxList' in s and 'reopenFxList' in s
           assert 'tradePause.remaining(now)' in s and 'realFxAccountVisible()' in s
@@ -100,17 +101,17 @@ jobs:
         run: |
           APK=.github/vision-android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          SIGNED=ScalpAtlas-SA-677-independent-clock-start-G24.apk
+          SIGNED=ScalpAtlas-SA-678-selector-ack-G24.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks scalp-atlas-new/android/app/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$SIGNED" "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$SIGNED" | tee /tmp/sa-certificate.txt
           grep -Fq "certificate SHA-256 digest: fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c" /tmp/sa-certificate.txt
           APK="$SIGNED"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.scalpatlas.livealerts'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "application-label:'SCALP ATLAS'"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "versionCode='677'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "versionCode='678'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "application-icon-"
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-SA-677-independent-clock-start-G24
-          path: ScalpAtlas-SA-677-independent-clock-start-G24.apk
+          name: ScalpAtlas-SA-678-selector-ack-G24
+          path: ScalpAtlas-SA-678-selector-ack-G24.apk
           if-no-files-found: error
