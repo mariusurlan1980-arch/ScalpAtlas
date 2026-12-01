@@ -1324,7 +1324,7 @@ jobs:
           cat > scalp-atlas-new/android/app/src/main/res/values/scalp_touch_test_strings.xml <<'XML'
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
-            <string name="touch_test_accessibility_description">Poate citi contul QT Demo și perechea selectată din Pocket Option și, numai după două apăsări explicite, poate trimite un singur clic BUY/SELL DEMO de 1 USD. Nu execută ordine pe contul Real.</string>
+            <string name="touch_test_accessibility_description">Citește interfața brokerului, inclusiv contul, perechea și tranzacțiile afișate. În modul automat, poate schimba perechea și executa apăsări BUY/SELL fără confirmare manuală pentru fiecare ordin. Utilizare prevăzută exclusiv QT Demo. Oprește LIVE sau revocă accesibilitatea pentru a opri utilizarea.</string>
           </resources>
           XML
           grep -Fq 'TouchTestService' scalp-atlas-new/android/app/src/main/AndroidManifest.xml
