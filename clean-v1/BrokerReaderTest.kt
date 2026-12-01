@@ -18,7 +18,15 @@ fun testBrokerReader(){
     val conflict=BrokerReader.read(pkg,1000,option).frame
     check(Engine().observe(conflict,1000,true).action==null)
     check(BrokerReader.read(pkg,1000,chart).frame.account==Account.DEMO)
-    println("PASS selected account, conflicting option veto, real header latch")
+    val withoutCount=chart.filter{it.id!=2}
+    check(BrokerReader.read(pkg,1000,withoutCount+l(40,"Tranzacții",.05f,.90f)+l(41,"0",.20f,.90f)).frame.position==Position.UNKNOWN)
+    for(label in listOf("Open positions (0)","Tranzactii deschise 0","Nicio tranzacție deschisă","No open trades")){
+        check(BrokerReader.read(pkg,1000,withoutCount+l(40,label,.05f,.90f)).frame.position==Position.FREE)
+    }
+    check(BrokerReader.read(pkg,1000,chart+l(40,"Poziții active: 2",.05f,.88f)).frame.position==Position.ACTIVE)
+    check(BrokerReader.positionEvidence("1,421.40 USD")==null)
+    check(BrokerReader.positionEvidence("Tranzacții")=="tranzactii")
+    println("PASS selected account, conflicting option veto, real header latch, explicit position count and diagnostic privacy")
     check(BrokerReader.read("other",1000,chart).frame.account==Account.UNKNOWN)
     val list=BrokerReader.read(pkg,2000,listOf(header,zero,l(9,"Valute",.1f,.26f),
         l(10,"AUD/CAD OTC",.15f,.34f),l(11,"92%",.78f,.34f),
