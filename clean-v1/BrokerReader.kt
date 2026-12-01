@@ -12,7 +12,22 @@ object BrokerReader {
     private val pct=Regex("""(?<!\d)(\d{1,3})\s*%(?!\d)""")
     private val real=Regex("""(?i)\bQT\s*Real\b""")
     private val demo=Regex("""(?i)\bQT\s*Demo\b""")
-    private val count=Regex("""(?i)^(?:tranzac[țţt]ii deschise|pozi[țţt]ii deschise|open trades|open positions)\s*:\s*(\d+)$""")
+    private fun fold(s:String)=java.text.Normalizer.normalize(s.trim().lowercase(java.util.Locale.ROOT),java.text.Normalizer.Form.NFD).replace(Regex("""\p{M}"""),"").replace(Regex("""\s+""")," ")
+    // Explicit open-position count only, never a generic Transactions count or an isolated 0.
+    private val count=Regex("""^(?:tranzactii deschise|pozitii deschise|open trades|open positions|active trades|active positions|tranzactii active|pozitii active)\s*(?:[:·]\s*)?(?:\((\d{1,3})\)|(\d{1,3}))$""")
+    private val noOpen=Regex("""^(?:nu exista (?:tranzactii|pozitii) (?:deschise|active)|nicio (?:tranzactie|pozitie) (?:deschisa|activa)|no open (?:trades|positions)|no active (?:trades|positions))$""")
+    fun openCount(s:String):Int? {
+        val text=fold(s)
+        if(noOpen.matches(text))return 0
+        val m=count.matchEntire(text)?:return null
+        return m.groupValues.drop(1).firstOrNull{it.isNotEmpty()}?.toIntOrNull()
+    }
+    fun positionEvidence(s:String):String?{
+        val text=fold(s)
+        openCount(s)?.let{return "OPEN_COUNT=$it"}
+        // Diagnostics show only approved generic labels, never arbitrary broker text.
+        return text.takeIf{it in setOf("tranzactii","transactions","trades","pozitii","positions","deschis","deschise","open","active","tranzactii deschise","open trades","open positions")}
+    }
     fun pairNames(s:String):Set<String> = pairPattern.findAll(s).map(::normalizePair).toSet()
     private fun pair(s:String):String?=pairNames(s).singleOrNull()
     private fun normalizePair(it:MatchResult):String=run{
@@ -46,7 +61,7 @@ object BrokerReader {
             headerDemo->Account.DEMO
             else->Account.UNKNOWN
         }
-        val counts=labels.mapNotNull{count.matchEntire(it.text.trim())?.groupValues?.get(1)?.toIntOrNull()}.distinct()
+        val counts=labels.mapNotNull{openCount(it.text)}.distinct()
         // A missing badge is not proof of zero. Optical confirmation is a separate adapter.
         val position=when{
             counts.any{it>0}->Position.ACTIVE
