@@ -603,8 +603,9 @@ jobs:
           grep -Fq 'Settings.ACTION_ACCESSIBILITY_SETTINGS' .github/native-overlay/TouchTestActivity.kt
           grep -Fq 'getTouchTestStatus' .github/native-overlay/ScalpOverlayModule.kt
           grep -Fq 'fun accessDiagnostic(context: Context)' .github/native-overlay/TouchTestService.kt
-          grep -Fq 'Accesibilitatea se acordă O SINGURĂ DATĂ' .github/native-overlay/TouchTestActivity.kt
-          grep -Fq 'PERMISIUNE DEJA ACORDATĂ' .github/native-overlay/TouchTestActivity.kt
+          grep -Fq 'Accesibilitatea este opțională' .github/native-overlay/TouchTestActivity.kt
+          grep -Fq 'revoca oricând' .github/native-overlay/TouchTestActivity.kt
+          grep -Fq 'PERMISIUNE ACORDATĂ' .github/native-overlay/TouchTestActivity.kt
           grep -Fq 'TouchTestService.ready() -> "CONECTAT • ACCESIBILITATE ACTIVĂ"' .github/native-overlay/ScalpOverlayModule.kt
           grep -Fq 'PERMISIUNE ACORDATĂ • NECONECTAT TEMPORAR' .github/native-overlay/ScalpOverlayModule.kt
           ! grep -Fq 'Dezactivează serviciul din Setări după probă' .github/native-overlay/TouchTestActivity.kt
