@@ -1,0 +1,198 @@
+package scalpatlas.clean.android
+
+import android.accessibilityservice.AccessibilityService
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import scalpatlas.clean.*
+
+/** Independent Android transport. Internal rotation phase; no order dispatch. */
+class CleanService:AccessibilityService(){
+    private val ui=Handler(Looper.getMainLooper())
+    private val thread=HandlerThread("CleanBrokerReader")
+    private lateinit var worker:Handler
+    private lateinit var wm:WindowManager
+    private var panel:LinearLayout?=null
+    private var clock:TextView?=null
+    private var status:TextView?=null
+    private var motor=Engine()
+    @Volatile private var enabled=false
+    @Volatile private var closed=false
+    @Volatile private var realStop=false
+    private data class Display(val output:Output,val detail:String,val at:Long)
+    @Volatile private var latest=Display(Output(null,"CITIRE"),"",0L)
+    private val allowed=setOf("com.pocketoption.broker","com.potradeweb")
+    private val real=Regex("""(?i)\bQT\s*Real\b""")
+    private val account=Regex("""(?i)\bQT\s*(?:Demo|Real)\b""")
+    private val pairs=Regex("""(?i)\b[A-Z]{3}\s*/\s*[A-Z]{3}(?:\s*\(?\s*OTC\s*\)?)?""")
+    private data class Read(val root:AccessibilityNodeInfo,val view:BrokerView,val nodes:Map<Int,AccessibilityNodeInfo>,val w:Int,val h:Int)
+    override fun onServiceConnected(){
+        super.onServiceConnected()
+        wm=getSystemService(WINDOW_SERVICE) as WindowManager
+        thread.start();worker=Handler(thread.looper)
+        createPanel()
+        worker.post(scan)
+        ui.post(paint)
+    }
+    private fun createPanel(){
+        val root=LinearLayout(this).apply{
+            orientation=LinearLayout.VERTICAL;setPadding(8,6,8,6);setBackgroundColor(Color.rgb(42,57,79))
+        }
+        fun label(s:String,size:Float)=TextView(this).apply{text=s;textSize=size;setTextColor(Color.WHITE);gravity=Gravity.CENTER}
+        root.addView(label("SCALP ATLAS CLEAN",12f))
+        clock=label("--:--",24f).also{root.addView(it)}
+        status=label("CITIRE",11f).also{root.addView(it)}
+        root.addView(Button(this).apply{
+            text="START ROTAȚIE DEMO"
+            setOnClickListener{
+                if(realStop)return@setOnClickListener
+                enabled=!enabled
+                text=if(enabled)"STOP" else "START ROTAȚIE DEMO"
+                worker.post{motor=Engine()}
+            }
+        })
+        root.addView(Button(this).apply{text="ÎNCHIDE";setOnClickListener{disableSelf()}})
+        val width=(resources.displayMetrics.density*180).toInt()
+        val params=WindowManager.LayoutParams(width,-2,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT)
+        params.gravity=Gravity.BOTTOM or Gravity.END
+        wm.addView(root,params);panel=root
+    }
+    private val paint=object:Runnable{
+        override fun run(){
+            if(closed)return
+            val d=latest
+            val seconds=d.output.seconds?.let{(it-((SystemClock.elapsedRealtime()-d.at).coerceAtLeast(0)/1000).toInt()).coerceAtLeast(0)}
+            clock?.text=if(realStop)"OPRIT" else seconds?.let{String.format(java.util.Locale.ROOT,"%02d:%02d",it/60,it%60)}?:"--:--"
+            status?.text=(if(realStop)"REAL · OPRIT" else d.output.status)+"\n"+d.detail
+            ui.postDelayed(this,250L)
+        }
+    }
+    private fun read():Read?{
+        val at=SystemClock.elapsedRealtime()
+        val root=rootInActiveWindow ?: return null
+        val pkg=root.packageName?.toString() ?: return null
+        if(pkg !in allowed)return null
+        val m=android.util.DisplayMetrics()
+        @Suppress("DEPRECATION")
+        wm.defaultDisplay.getRealMetrics(m)
+        val w=m.widthPixels;val h=m.heightPixels
+        if(w<300||h<600)return null
+        val labels=mutableListOf<Label>();val nodes=mutableMapOf<Int,AccessibilityNodeInfo>()
+        val q=ArrayDeque<AccessibilityNodeInfo>();q.add(root)
+        var id=0
+        while(q.isNotEmpty()&&id<450){
+            val n=q.removeFirst();id++
+            if(n.packageName?.toString()==pkg && n.isVisibleToUser){
+                val b=Rect();n.getBoundsInScreen(b)
+                if(!b.isEmpty){
+                    val values=listOfNotNull(n.text,n.contentDescription).map{it.toString().trim()}.filter{it.isNotEmpty()}.distinct()
+                    if(values.isNotEmpty()){
+                        nodes[id]=n
+                        values.forEach{labels.add(Label(id,it,b.left.toFloat()/w,b.top.toFloat()/h,b.right.toFloat()/w,b.bottom.toFloat()/h))}
+                    }
+                }
+            }
+            for(i in 0 until n.childCount.coerceAtMost(40))n.getChild(i)?.let(q::addLast)
+        }
+        if(q.isNotEmpty()||rootInActiveWindow!=root)return null
+        return Read(root,BrokerReader.read(pkg,at,labels),nodes,w,h)
+    }
+    // Only dispatch a native control on a newly read, verified Demo screen.
+    // Never infer a click target from fixed screen coordinates.
+    private fun dispatch(action:Action,original:Frame):Boolean{
+        if(closed||realStop||!enabled||action is Action.Order)return false
+        val r=read() ?: return false
+        val f=r.view.frame
+        if(f.account==Account.REAL){realStop=true;return false}
+        if(f.account!=Account.DEMO||f.position!=Position.FREE||SystemClock.elapsedRealtime()-f.at !in 0L..2000L)return false
+        val ids=when(action){
+            Action.OpenCurrencies->{
+                if(f.screen!=Screen.CHART||f.pair!=original.pair||f.payout!=original.payout)return false
+                r.view.selectorIds
+            }
+            is Action.Select->{
+                if(f.screen!=Screen.CURRENCIES||f.quotes.filter{it.pair==action.pair}.let{it.isEmpty()||it.any{q->q.payout!=92}})return false
+                r.view.rowIds[action.pair].orEmpty()
+            }
+            is Action.Order->return false
+        }
+        val wanted=when(action){Action.OpenCurrencies->original.pair;is Action.Select->action.pair;else->null}?:return false
+        fun isolated(n:AccessibilityNodeInfo):Boolean{
+            val q=ArrayDeque<AccessibilityNodeInfo>();q.add(n);var count=0
+            val names=mutableSetOf<String>()
+            while(q.isNotEmpty()){
+                if(++count>45)return false
+                val v=q.removeFirst()
+                for(text in listOfNotNull(v.text,v.contentDescription)){
+                    val s=text.toString()
+                    if(account.containsMatchIn(s)||Regex("""(?i)\b(?:BUY|SELL|CUMPĂRAȚI|VINDEȚI)\b""").containsMatchIn(s))return false
+                    pairs.findAll(s).forEach{names.add(it.value.uppercase(java.util.Locale.ROOT).replace(Regex("""\s+""")," ").trim())}
+                }
+                for(i in 0 until v.childCount.coerceAtMost(40))v.getChild(i)?.let(q::addLast)
+            }
+            return names==setOf(wanted)
+        }
+        val candidates=ids.flatMap{id->
+            generateSequence(r.nodes[id]){it.parent}.take(5).filter{n->
+                val b=Rect();n.getBoundsInScreen(b)
+                val region=when(action){
+                    Action.OpenCurrencies->b.left>=0&&b.right<=r.w*.52f&&b.top>=r.h*.115f&&b.bottom<=r.h*.25f
+                    is Action.Select->b.left>=0&&b.right<=r.w&&b.top>=r.h*.25f&&b.bottom<=r.h*.75f
+                    else->false
+                }
+                n.isVisibleToUser&&n.isEnabled&&n.isClickable&&n.packageName==r.root.packageName&&n.windowId==r.root.windowId&&
+                n.actionList.any{it.id==AccessibilityNodeInfo.ACTION_CLICK}&&region&&b.height()<=r.h*.075f&&isolated(n)
+            }.toList()
+        }.distinct()
+        val target=candidates.maxByOrNull{n->val b=Rect();n.getBoundsInScreen(b);b.width().toLong()*b.height()}?:return false
+        val before=Rect();target.getBoundsInScreen(before)
+        if(!target.refresh()||!target.isEnabled||!target.isVisibleToUser||!isolated(target))return false
+        val after=Rect();target.getBoundsInScreen(after)
+        if(before!=after||rootInActiveWindow!=r.root||realStop||!enabled||SystemClock.elapsedRealtime()-f.at !in 0L..2000L)return false
+        return target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+    private val scan=object:Runnable{
+        override fun run(){
+            if(closed)return
+            try{
+                val r=read()
+                if(r!=null){
+                    val f=r.view.frame
+                    if(f.account==Account.REAL){realStop=true;enabled=false;motor=Engine()}
+                    val now=SystemClock.elapsedRealtime()
+                    val out=if(enabled&&!realStop)motor.observe(f,now,false)else Output(null,"CITIRE · ROTAȚIE OPRITĂ")
+                    val a=out.action
+                    val accepted=a==null||dispatch(a,f)
+                    if(!accepted&&a!=null)motor.rejected(a)
+                    latest=Display(if(accepted)out else Output(out.seconds,"ACȚIUNE RESPINSĂ"),r.view.detail,now)
+                }else latest=Display(Output(null,"BROKER NECONFIRMAT"),"",SystemClock.elapsedRealtime())
+            }catch(e:Exception){latest=Display(Output(null,"CITIRE EȘUATĂ"),e.javaClass.simpleName,SystemClock.elapsedRealtime())}
+            if(!closed)worker.postDelayed(this,350L)
+        }
+    }
+    override fun onAccessibilityEvent(event:AccessibilityEvent?){
+        if(event?.packageName?.toString() in allowed &&
+            (event?.text.orEmpty()+listOfNotNull(event?.contentDescription)).any{real.containsMatchIn(it.toString())}){
+            realStop=true;enabled=false
+        }
+    }
+    override fun onInterrupt(){enabled=false}
+    override fun onDestroy(){
+        closed=true;enabled=false;ui.removeCallbacksAndMessages(null)
+        if(::worker.isInitialized){worker.removeCallbacksAndMessages(null);thread.quitSafely()}
+        panel?.let{try{wm.removeView(it)}catch(_:Exception){}}
+        super.onDestroy()
+    }
+}
