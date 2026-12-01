@@ -12,11 +12,13 @@ data class Frame(
     val pair:String?=null,val payout:Int?=null,
     val quotes:List<Quote> = emptyList(),val previous:Colour=Colour.UNKNOWN,
     val current:Colour=Colour.UNKNOWN,val candleId:String?=null,
-    val fiveMinute:Boolean=false
+    val fiveMinute:Boolean=false,
+    val listCanScrollForward:Boolean=false,val listCanScrollBackward:Boolean=false
 )
 sealed interface Action {
     object OpenCurrencies:Action
     data class Select(val pair:String):Action
+    data class ScrollCurrencies(val forward:Boolean):Action
     data class Order(val pair:String,val side:Side,val candleId:String):Action
 }
 data class Output(val seconds:Int?,val status:String,val action:Action?=null)
@@ -35,6 +37,11 @@ class Engine {
     private var signalAt=0L
     private val used=mutableSetOf<Pair<String,String>>()
     private val visited=linkedSetOf<String>()
+    private val views=mutableSetOf<Pair<Boolean,List<Quote>>>()
+    private var scrollForward=true
+    private var reversed=false
+    private var beforeScroll:List<Quote> = emptyList()
+    private fun resetSweep(){views.clear();scrollForward=true;reversed=false;beforeScroll=emptyList()}
     private val dwell=60_000L
     private val selection=2_000L
     private val maxAge=2_000L
@@ -90,11 +97,18 @@ class Engine {
             }
             is Action.Select->{
                 if(f.screen==Screen.CHART && f.pair==p.pair && f.payout==92){
-                    pair=p.pair;deadline=now+dwell;visited.add(p.pair);pending=null;signal=null
+                    pair=p.pair;deadline=now+dwell;visited.add(p.pair);pending=null;signal=null;resetSweep()
                     return out(now,"PERECHE CONFIRMATĂ")
                 }
                 if(now-pendingAt>=selection){pending=null;blocked=true;return out(now,"PERECHE NECONFIRMATĂ")}
                 return out(now,"AȘTEPT PERECHEA")
+            }
+            is Action.ScrollCurrencies->{
+                if(f.screen==Screen.CURRENCIES && f.quotes.isNotEmpty() && f.quotes!=beforeScroll){
+                    pending=null
+                }else if(now-pendingAt>=selection){
+                    pending=null;blocked=true;return out(now,"DERULARE NECONFIRMATĂ")
+                }else return out(now,"AȘTEPT LISTA DERULATĂ")
             }
             is Action.Order->return out(now,"AȘTEPT ORDINUL")
             null->{}
@@ -105,13 +119,23 @@ class Engine {
             val eligible=f.quotes.groupBy{it.pair}.values
                 .filter{group->group.isNotEmpty() && group.all{it.payout==92}}
                 .map{it.first()}.firstOrNull{it.pair.isNotBlank() && it.pair!=pair && it.pair !in visited}
-            return if(eligible!=null)send(now,Action.Select(eligible.pair)) else out(now,"NICIO PERECHE NOUĂ 92%")
+            if(eligible!=null)return send(now,Action.Select(eligible.pair))
+            if(f.quotes.isEmpty())return out(now,"RÂNDURI NECITITE")
+            fun possible(forward:Boolean)=if(forward)f.listCanScrollForward else f.listCanScrollBackward
+            if(!possible(scrollForward) || (scrollForward to f.quotes) in views){
+                if(reversed)return out(now,"NICIO PERECHE NOUĂ 92%")
+                reversed=true;scrollForward=!scrollForward
+            }
+            if(!possible(scrollForward) || !views.add(scrollForward to f.quotes))
+                return out(now,"NICIO PERECHE NOUĂ 92%")
+            beforeScroll=f.quotes.toList()
+            return send(now,Action.ScrollCurrencies(scrollForward))
         }
         if(f.screen!=Screen.CHART || f.pair.isNullOrBlank() || f.payout==null){
             signal=null;return out(now,"GRAFIC NECONFIRMAT")
         }
         if(f.pair!=pair || deadline==null){
-            pair=f.pair;deadline=if(f.payout==92)now+dwell else now;signal=null
+            pair=f.pair;deadline=if(f.payout==92)now+dwell else now;signal=null;resetSweep()
             if(f.payout==92)visited.add(f.pair)
         }
         if(f.payout!=92 || seconds(now)==0){signal=null;return send(now,Action.OpenCurrencies)}
