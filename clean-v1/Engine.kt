@@ -13,7 +13,8 @@ data class Frame(
     val quotes:List<Quote> = emptyList(),val previous:Colour=Colour.UNKNOWN,
     val current:Colour=Colour.UNKNOWN,val candleId:String?=null,
     val fiveMinute:Boolean=false,
-    val listCanScrollForward:Boolean=false,val listCanScrollBackward:Boolean=false
+    val listCanScrollForward:Boolean=false,val listCanScrollBackward:Boolean=false,
+    val stakeCents:Long?=null,val opticalAt:Long?=null
 )
 sealed interface Action {
     object OpenCurrencies:Action
@@ -35,6 +36,11 @@ class Engine {
     private var clearSince:Long?=null
     private var signal:Triple<String,Side,String>?=null
     private var signalAt=0L
+    private var signalStake:Long?=null
+    fun orderLocked()=orderAt!=null
+    fun orderWasSeen()=seenActive
+    // Restart conservatively: count five minutes from restart, not from an untrusted wall clock.
+    fun restoreOrderLock(now:Long,confirmedActive:Boolean){orderAt=now;seenActive=confirmedActive;clearSince=null;pending=null;signal=null}
     private val used=mutableSetOf<Pair<String,String>>()
     private val visited=linkedSetOf<String>()
     private val views=mutableSetOf<Pair<Boolean,List<Quote>>>()
@@ -139,16 +145,17 @@ class Engine {
             if(f.payout==92)visited.add(f.pair)
         }
         if(f.payout!=92 || seconds(now)==0){signal=null;return send(now,Action.OpenCurrencies)}
-        if(!auto || !f.fiveMinute || f.candleId.isNullOrBlank() ||
+        if(!auto || !f.fiveMinute || f.candleId.isNullOrBlank() || (f.stakeCents?:0L)<=0L ||
+            f.opticalAt==null || now-f.opticalAt !in 0L..maxAge ||
             f.previous==Colour.UNKNOWN || f.previous!=f.current){
             signal=null;return out(now,"ROTAȚIE")
         }
         val side=if(f.current==Colour.GREEN)Side.BUY else Side.SELL
         val candidate=Triple(f.pair,side,f.candleId)
-        if(candidate!=signal || f.at-signalAt>5_000L){
-            signal=candidate;signalAt=f.at;return out(now,"CONFIRM CULORILE")
+        if(candidate!=signal || signalStake!=f.stakeCents || f.opticalAt-signalAt>5_000L){
+            signal=candidate;signalAt=f.opticalAt;signalStake=f.stakeCents;return out(now,"CONFIRM CULORILE")
         }
-        if(f.at-signalAt<1_500L || (f.pair to f.candleId) in used)return out(now,"ROTAȚIE")
+        if(f.opticalAt-signalAt<1_500L || (f.pair to f.candleId) in used)return out(now,"ROTAȚIE")
         used.add(f.pair to f.candleId)
         orderAt=now;seenActive=false;signal=null
         return send(now,Action.Order(f.pair,side,f.candleId))
