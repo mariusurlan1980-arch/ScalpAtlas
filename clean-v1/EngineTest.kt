@@ -1,6 +1,7 @@
 package scalpatlas.clean
 fun main(){
     testBrokerReader()
+    testCandleReader()
     fun chart(t:Long,pair:String="A",payout:Int=92,position:Position=Position.FREE,
         account:Account=Account.DEMO,colour:Colour=Colour.UNKNOWN,id:String?=null)=
         Frame(t,account,Screen.CHART,position,pair,payout,previous=colour,current=colour,candleId=id,fiveMinute=true)
