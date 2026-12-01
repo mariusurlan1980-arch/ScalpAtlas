@@ -54,7 +54,7 @@ class TouchTestActivity : Activity() {
     }
 
     add(textView("TEST ATINGERE VIRTUALĂ · SCALP ATLAS"), 80)
-    add(textView("Accesibilitatea se acordă O SINGURĂ DATĂ. Nu o dezactiva după test. Android poate cere din nou permisiunea după actualizări."), 95)
+    add(textView("Accesibilitatea este opțională. O poți refuza sau revoca oricând din Setări Android. Fără ea, apăsările automate și citirea interfeței prin acest serviciu nu sunt disponibile."), 95)
     val settings = button("VERIFICĂ / DESCHIDE ACCESIBILITATE", Color.rgb(43, 76, 104))
     add(settings, 66)
     settings.setOnClickListener {
@@ -64,9 +64,9 @@ class TouchTestActivity : Activity() {
       val diagnostic = TouchTestService.accessDiagnostic(this)
       when {
         TouchTestService.ready() ->
-          status.text = "ROBOT CONECTAT • ACCESIBILITATE ACTIVĂ • NU O REACTIVA"
+          status.text = "ROBOT CONECTAT • ACCESIBILITATE ACTIVĂ"
         diagnostic.startsWith("ACCES DEJA PERMIS") ->
-          status.text = "PERMISIUNE DEJA ACORDATĂ • SERVICIUL ANDROID NU ESTE CONECTAT. VERIFICĂ BATERIA / REPORNEȘTE APLICAȚIA, NU DEZACTIVA PERMISIUNEA."
+          status.text = "PERMISIUNE ACORDATĂ • SERVICIUL ANDROID NECONECTAT. Verifică starea în Setări Android."
         else -> {
           // Hide the floating window over sensitive Android settings but
           // DO NOT stop the foreground LIVE service or its screen capture.
@@ -104,7 +104,7 @@ class TouchTestActivity : Activity() {
     sell.setOnClickListener { received("SELL") }
     requestBuy.setOnClickListener { simulate("BUY", buy) }
     requestSell.setOnClickListener { simulate("SELL", sell) }
-    add(textView("PĂSTREAZĂ ACCESIBILITATEA ACTIVĂ. Dacă sistemul o oprește după actualizare, doar Android poate cere reactivarea."), 95)
+    add(textView("Poți opri testul și revoca accesibilitatea oricând. Respectă avertismentele de securitate Android."), 95)
   }
 
   override fun onResume() {
