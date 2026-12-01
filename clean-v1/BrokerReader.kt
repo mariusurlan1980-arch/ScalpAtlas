@@ -32,10 +32,18 @@ object BrokerReader {
         l.right>l.left && l.bottom>l.top
     fun read(pkg:String,at:Long,raw:List<Label>):BrokerView{
         val labels=raw.filter(::valid)
+        // A menu option or a broad WebView description does not establish
+        // which account is selected. Any conflicting visible Real text still
+        // vetoes all actions, but only a verified active header latches Real.
+        val headerLabels=labels.filter{it.x in .42f.. .90f && it.y<.19f && it.height<=.08f && it.right-it.left<=.60f}
+        val headerDemo=headerLabels.any{demo.containsMatchIn(it.text)}
+        val headerReal=headerLabels.any{real.containsMatchIn(it.text)}
+        val anyReal=labels.any{real.containsMatchIn(it.text)}
         val account=when{
             pkg !in setOf("com.pocketoption.broker","com.potradeweb")->Account.UNKNOWN
-            labels.any{real.containsMatchIn(it.text)}->Account.REAL
-            labels.any{it.x in .42f.. .90f && it.y<.19f && demo.containsMatchIn(it.text)}->Account.DEMO
+            headerReal&&!headerDemo->Account.REAL
+            anyReal||headerReal->Account.UNKNOWN
+            headerDemo->Account.DEMO
             else->Account.UNKNOWN
         }
         val counts=labels.mapNotNull{count.matchEntire(it.text.trim())?.groupValues?.get(1)?.toIntOrNull()}.distinct()
