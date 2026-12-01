@@ -1,1 +1,1 @@
-<resources><string name="accessibility_description">Internal demo-only rotation reader. No real account actions and no order execution.</string></resources>
+<resources><string name="accessibility_description">Internal demo-only rotation reader. Explicitly armed demo-only rotation and order controls. No real account actions.</string></resources>
