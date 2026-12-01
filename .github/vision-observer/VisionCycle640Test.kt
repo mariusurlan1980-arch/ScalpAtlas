@@ -1,5 +1,15 @@
 package com.scalpatlas.app
 internal fun testCycle640(){
+  val independent=RotationClock670(60000L)
+  check(!RotationFrameGate677.fresh(1000L,0L))
+  independent.start("AED/CNY OTC",1000L)
+  check(independent.seconds(1000L)==60L)
+  check(independent.seconds(31000L)==30L)
+  check(independent.seconds(61000L)==0L)
+  check(!RotationFrameGate677.fresh(61000L,1000L))
+  check(!RotationFrameGate677.fresh(61000L,62000L))
+  check(RotationFrameGate677.fresh(61000L,60000L))
+  println("PASS timer runs independently; stale position evidence cannot authorize navigation")
   val gate=EventScanGate676(750L)
   check(gate.request(1000L)==0L)
   repeat(1000){check(gate.request(1001L+it)==null)}
