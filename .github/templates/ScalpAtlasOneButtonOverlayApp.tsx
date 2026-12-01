@@ -1,9 +1,10 @@
 // One-phone LIVE overlay entry point (Android 14 / Motorola G24).
-// No camera, tutorial carousel, second-phone steps or broker automation.
+// No camera or second-phone steps in this entry point. Native QT Demo automation requires informed user consent.
 // Native MediaProjection permission is requested at every Android session.
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   NativeModules,
   Platform,
   Pressable,
@@ -15,6 +16,20 @@ import {
 import { StatusBar } from 'expo-status-bar';
 
 type Session = 'OFF' | 'STARTING' | 'ON';
+
+function requestDemoConsent(): Promise<boolean> {
+  return new Promise(resolve => {
+    Alert.alert(
+      'Acces la ecran și accesibilitate',
+      'Scalp Atlas folosește captura ecranului și serviciul de accesibilitate Android pentru a citi interfața brokerului (inclusiv contul, perechea, graficul și tranzacțiile afișate). În modul automat, serviciul poate schimba perechea și apăsa BUY/SELL fără o apăsare manuală pentru fiecare ordin. Utilizarea prevăzută este exclusiv QT Demo; nu autoriza utilizarea pe contul Real. Poți refuza acum, opri LIVE și revoca permisiunile din Setări Android.',
+      [
+        { text: 'Refuz', style: 'cancel', onPress: () => resolve(false) },
+        { text: 'Accept pentru QT Demo', onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) },
+    );
+  });
+}
 
 export default function App() {
   const [session, setSession] = useState<Session>('OFF');
@@ -46,7 +61,7 @@ export default function App() {
     if (!native?.getLiveDiagnostics) return () => { alive = false; };
     let requesting = false;
     const refresh = () => {
-      if (requesting) return;
+      if (session !== 'ON' || requesting) return;
       requesting = true;
       native.getLiveDiagnostics()
         .then((value: unknown) => { if (alive) setLiveDiagnostics(String(value)); })
@@ -63,7 +78,7 @@ export default function App() {
     refreshTouch();
     const interval = setInterval(() => { refresh(); refreshTouch(); }, 2500);
     return () => { alive = false; clearInterval(interval); };
-  }, []);
+  }, [session]);
 
   async function toggleOverlay() {
     if (busy.current) return;
@@ -77,6 +92,10 @@ export default function App() {
         await NativeModules.ScalpOverlay.stopOverlayMode();
         setSession('OFF');
         setStatus('Suprapunerea este oprită.');
+        return;
+      }
+      if (!(await requestDemoConsent())) {
+        setStatus('Acord refuzat. Suprapunerea nu a pornit.');
         return;
       }
       setSession('STARTING');
@@ -102,10 +121,18 @@ export default function App() {
   }
 
   async function openTouchTest() {
+    if (busy.current) return;
+    busy.current = true;
     try {
+      if (!(await requestDemoConsent())) {
+        setStatus('Acord refuzat. Testul nu a pornit.');
+        return;
+      }
       await NativeModules.ScalpOverlay.openTouchTest();
     } catch {
       setStatus('Testul de atingere nu a putut fi deschis.');
+    } finally {
+      busy.current = false;
     }
   }
 
