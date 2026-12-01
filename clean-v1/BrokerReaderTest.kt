@@ -24,5 +24,12 @@ fun testBrokerReader(){
     check(motor.observe(list.frame.copy(at=62000),62000,false).action==Action.Select("AUD/CAD OTC"))
     val confirmed=BrokerReader.read(pkg,63000,chart.map{if(it.id==3)it.copy(text="AUD/CAD OTC")else it})
     check(motor.observe(confirmed.frame,63000,false).seconds==60)
+    val orderChart=chart+listOf(l(20,"00:05:00",.13f,.74f),l(21,"1",.67f,.74f),
+        l(22,"M5",.75f,.43f),l(23,"08:09:23 UTC+3",.12f,.19f))
+    val order=BrokerReader.read(pkg,64000,orderChart)
+    check(order.frame.fiveMinute && order.frame.stakeCents==100L && order.frame.candleId=="+3:97")
+    check(order.buyIds==setOf(4)&&order.sellIds==setOf(6))
+    check(!BrokerReader.read(pkg,65000,orderChart.filter{it.id!=20}).frame.fiveMinute)
+    check(BrokerReader.stakeCents("1,09")==109L && BrokerReader.stakeCents("0")==null)
     println("PASS synthetic accessibility chart/list/92% and controller integration")
 }
