@@ -399,11 +399,6 @@ class ScalpOverlayService : Service() {
     if (!TouchTestService.ready()) {
       cleanAccountReads=0; say("AȘTEPT ACCESIBILITATE"); return 2_000L
     }
-    // Let the reader receive its next frame before expensive selector work.
-    val tick=SystemClock.elapsedRealtime()
-    if(!tradePause.isLocked() && (latestPositionFrame==0L || tick-latestPositionFrame>4_500L)){
-      say("AȘTEPT CADRU LIVE");return 1_000L
-    }
     // A confirmed REAL account stops the service; ambiguous accounts remain read-only.
     if (TouchTestService.realFxAccountVisible()) {
       stopped=true;stopSelf();return 2_000L
@@ -433,11 +428,12 @@ class ScalpOverlayService : Service() {
       say("ÎNCHIDERE CONFIRMATĂ • REIAU ROTAȚIA")
       return 500L
     }
-    // No new selector actions while LIVE has not supplied a recent position frame.
-    if(latestPositionFrame==0L || now-latestPositionFrame>4_500L){
-      say("AȘTEPT VERIFICAREA TRADE");return 500L
-    }
+    // Only selector actions require fresh position evidence. The native
+    // chart clock must not depend on the OCR/strategy reader starting first.
     if (TouchTestService.fxListVisible(false)) {
+      if(!com.scalpatlas.app.RotationFrameGate677.fresh(SystemClock.elapsedRealtime(),latestPositionFrame)){
+        say("LISTĂ • AȘTEPT CADRU LIVE");return 500L
+      }
       val requested=pendingPair
       if (requested != null) {
         if (now < pendingUntil) return 250L
@@ -509,6 +505,7 @@ class ScalpOverlayService : Service() {
       } else rotationClock.expire(current,SystemClock.elapsedRealtime())
       selectorAttempts=0
       scrollHistory.clear(); forward=true; reversed=false
+      refreshPanel()
     }
     val remaining=deadline-SystemClock.elapsedRealtime()
     if (eligiblePair && remaining>0L) {
@@ -516,6 +513,9 @@ class ScalpOverlayService : Service() {
       return minOf(1_000L,remaining)
     }
     // A fresh clear chart is required immediately before opening the selector.
+    if(!com.scalpatlas.app.RotationFrameGate677.fresh(SystemClock.elapsedRealtime(),latestPositionFrame)){
+      say("0 S • CADRU LIVE ÎNTÂRZIAT");return 500L
+    }
     if(!navConfirmed(SystemClock.elapsedRealtime())){
       say("0 S • AȘTEPT GRAFIC LIBER"); return 500L
     }
