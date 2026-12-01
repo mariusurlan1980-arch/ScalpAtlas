@@ -6,7 +6,7 @@ data class Label(val id:Int,val text:String,val left:Float,val top:Float,val rig
     val y get()=(top+bottom)/2
     val height get()=bottom-top
 }
-data class BrokerView(val frame:Frame,val selectorIds:Set<Int>,val rowIds:Map<String,Set<Int>>,val detail:String)
+data class BrokerView(val frame:Frame,val selectorIds:Set<Int>,val rowIds:Map<String,Set<Int>>,val detail:String,val buyIds:Set<Int> = emptySet(),val sellIds:Set<Int> = emptySet())
 object BrokerReader {
     private val pairPattern=Regex("""(?i)\b([A-Z]{3})\s*/\s*([A-Z]{3})(?:\s*\(?\s*(OTC)\s*\)?)?""")
     private val pct=Regex("""(?<!\d)(\d{1,3})\s*%(?!\d)""")
@@ -18,6 +18,15 @@ object BrokerReader {
     private fun normalizePair(it:MatchResult):String=run{
         it.groupValues[1].uppercase(java.util.Locale.ROOT)+"/"+it.groupValues[2].uppercase(java.util.Locale.ROOT)+
             if(it.groupValues[3].isNotEmpty())" OTC" else ""
+    }
+    fun side(s:String):Side?=when{
+        Regex("""(?i)^(?:BUY|CUMPĂRAȚI|CUMPARATI)(?:\s+92\s*%)?$""").matches(s.trim())->Side.BUY
+        Regex("""(?i)^(?:SELL|VINDEȚI|VINDETI)(?:\s+92\s*%)?$""").matches(s.trim())->Side.SELL
+        else->null
+    }
+    fun stakeCents(s:String):Long?{
+        val m=Regex("""^(\d{1,7})(?:[.,](\d{1,2}))?$""").matchEntire(s.trim())?:return null
+        return (m.groupValues[1].toLong()*100L+m.groupValues[2].padEnd(2,'0').toLong()).takeIf{it>0}
     }
     private fun valid(l:Label)=l.left>=0 && l.right<=1 && l.top>=0 && l.bottom<=1 &&
         l.right>l.left && l.bottom>l.top
@@ -64,7 +73,17 @@ object BrokerReader {
         val hasSell=labels.any{it.x>.51f && it.y>.74f && Regex("""(?i)^(?:SELL|VINDEȚI|VINDETI)(?:\s+\d+%)?$""").matches(it.text.trim())}
         val payout=buy?.takeIf{it==sell && hasBuy && hasSell}
         val screen=if(selected!=null && payout!=null)Screen.CHART else Screen.UNKNOWN
-        return BrokerView(Frame(at,account,screen,position,selected,payout),selectors.map{it.id}.toSet(),emptyMap(),
-            "CONT: "+account+" · POZIȚII: "+position+" · GRAFIC: "+(selected?:"?")+" · PAYOUT: "+(payout?.toString()?:"?"))
+        val buyIds=labels.filter{it.x<.49f&&it.y in .76f.. .85f&&side(it.text)==Side.BUY}.map{it.id}.toSet()
+        val sellIds=labels.filter{it.x>.51f&&it.y in .76f.. .85f&&side(it.text)==Side.SELL}.map{it.id}.toSet()
+        val duration=labels.any{it.x<.49f&&it.y in .72f.. .79f&&it.text.trim()=="00:05:00"}
+        val stake=labels.filter{it.x>.51f&&it.y in .72f.. .79f}.mapNotNull{stakeCents(it.text)}.distinct().singleOrNull()
+        val m5=labels.any{it.x>.65f&&it.y in .20f.. .69f&&it.text.trim().equals("M5",true)}
+        // Broker chart clock, not the trade or candle countdown.
+        val clock=labels.filter{it.x<.48f&&it.y in .17f.. .23f}.mapNotNull{
+            Regex("""^([01]\d|2[0-3]):([0-5]\d):([0-5]\d)\s+UTC([+-]\d{1,2})$""").matchEntire(it.text.trim())
+        }.map{m->m.groupValues[4]+":"+((m.groupValues[1].toInt()*60+m.groupValues[2].toInt())/5)}.distinct().singleOrNull()
+        val candleId=clock?.takeIf{m5&&duration}
+        return BrokerView(Frame(at,account,screen,position,selected,payout,candleId=candleId,fiveMinute=m5&&duration,stakeCents=stake),selectors.map{it.id}.toSet(),emptyMap(),
+            "CONT: "+account+" · POZIȚII: "+position+" · GRAFIC: "+(selected?:"?")+" · PAYOUT: "+(payout?.toString()?:"?"),buyIds,sellIds)
     }
 }
