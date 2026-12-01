@@ -1,0 +1,55 @@
+name: Audit original Scalp Atlas 553 (no publication)
+on:
+  push:
+    branches: [recovery/original-motor-553-2026-12-01]
+    paths: ['.github/workflows/audit-original-553.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify original engine unchanged
+        run: |
+          git fetch --depth=1 origin 5875081a67be1ed8edf275ba8013b24d36290137
+          git diff --exit-code FETCH_HEAD HEAD -- .github/native-overlay scalp-atlas-new .github/templates .github/scripts
+      - name: Download exact published APK for static inspection only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p audit
+          gh release download scalpatlas-553-trend-auto-demo-5875081a67be --pattern ScalpAtlas-553-TREND-AUTO-DEMO-G24.apk --dir audit
+          cd audit
+          echo "534a8e17fe0e9303b8bac1a6a3e29670c1573f51eac37f50c4f3dff9da160299  ScalpAtlas-553-TREND-AUTO-DEMO-G24.apk" | sha256sum -c -
+          unzip -tq ScalpAtlas-553-TREND-AUTO-DEMO-G24.apk
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Inspect original signature, manifest, permissions and exported components
+        run: |
+          set -euo pipefail
+          APK=audit/ScalpAtlas-553-TREND-AUTO-DEMO-G24.apk
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          "$BT/apksigner" verify --verbose --print-certs "$APK" | tee audit/signature.txt
+          "$BT/aapt" dump badging "$APK" > audit/badging.txt
+          "$BT/aapt" dump permissions "$APK" | tee audit/permissions.txt
+          "$BT/aapt" dump xmltree "$APK" AndroidManifest.xml > audit/manifest.txt
+          unzip -Z1 "$APK" > audit/archive-entries.txt
+          sha256sum "$APK" > audit/sha256.txt
+          grep -F "name='com.scalpatlas.livealerts'" audit/badging.txt
+          grep -F "versionCode='553'" audit/badging.txt
+          printf '%s\n' 'Static inspection only. No APK executed, installed, resigned or released. Not a malware verdict or Google Play Protect approval.' > audit/limitations.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Original-553-static-security-report
+          path: audit/*.txt
+          if-no-files-found: error
+          retention-days: 30
