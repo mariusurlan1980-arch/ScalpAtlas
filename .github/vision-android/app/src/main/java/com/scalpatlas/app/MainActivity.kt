@@ -16,7 +16,7 @@ class MainActivity:Activity(){
     val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(32,48,32,32);setBackgroundColor(Color.rgb(17,24,39))}
     fun line(s:String,size:Float){root.addView(TextView(this).apply{text=s;textSize=size;setTextColor(Color.WHITE);setPadding(0,12,0,12)})}
     root.addView(ImageView(this).apply{setImageResource(R.drawable.sa_icon);layoutParams=LinearLayout.LayoutParams(140,140)})
-    line("SCALP ATLAS · 677",25f)
+    line("SCALP ATLAS · 678",25f)
     line("ROTAȚIE 60 s • QT Demo • 92%",19f)
     line("Rotație automată și BUY/SELL opțional: două lumânări M5 de aceeași culoare. Fără praguri de fitil. Miza aleasă manual în broker, fără modificare automată. QT Demo strict.",15f)
     line(TouchTestService.accessDiagnostic(this),14f)
