@@ -13,6 +13,19 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Compile clean controller only
-        run: kotlinc clean-v1/Engine.kt clean-v1/EngineTest.kt -include-runtime -d /tmp/clean-v1-tests.jar
+        run: kotlinc clean-v1/Engine.kt clean-v1/BrokerReader.kt clean-v1/BrokerReaderTest.kt clean-v1/EngineTest.kt -include-runtime -d /tmp/clean-v1-tests.jar
       - name: Run controller tests
         run: java -jar /tmp/clean-v1-tests.jar
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Prepare independent controller sources
+        run: |
+          mkdir -p clean-v1/android/app/src/generated/kotlin
+          cp clean-v1/Engine.kt clean-v1/BrokerReader.kt clean-v1/android/app/src/generated/kotlin/
+      - name: Compile independent Android transport (internal only)
+        working-directory: clean-v1/android
+        run: gradle :app:assembleDebug --no-daemon
