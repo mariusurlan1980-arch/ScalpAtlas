@@ -1,0 +1,28 @@
+package scalpatlas.clean
+fun testBrokerReader(){
+    fun l(id:Int,s:String,x:Float,y:Float)=Label(id,s,x,y,x+.08f,y+.018f)
+    val pkg="com.pocketoption.broker"
+    val header=l(1,"QT Demo",.65f,.07f)
+    val zero=l(2,"Tranzacții deschise: 0",.04f,.90f)
+    val chart=listOf(header,zero,l(3,"EUR/CHF OTC",.12f,.16f),
+        l(4,"CUMPĂRAȚI",.15f,.80f),l(5,"92%",.15f,.84f),
+        l(6,"VINDEȚI",.68f,.80f),l(7,"92%",.68f,.84f))
+    val a=BrokerReader.read(pkg,1000,chart)
+    check(a.frame.account==Account.DEMO && a.frame.position==Position.FREE && a.frame.payout==92)
+    check(a.frame.pair=="EUR/CHF OTC" && a.selectorIds==setOf(3))
+    check(BrokerReader.read(pkg,1000,chart.filter{it.id!=2}).frame.position==Position.UNKNOWN)
+    check(BrokerReader.read(pkg,1000,chart+ l(8,"QT Real",.65f,.11f)).frame.account==Account.REAL)
+    check(BrokerReader.read("other",1000,chart).frame.account==Account.UNKNOWN)
+    val list=BrokerReader.read(pkg,2000,listOf(header,zero,l(9,"Valute",.1f,.26f),
+        l(10,"AUD/CAD OTC",.15f,.34f),l(11,"92%",.78f,.34f),
+        l(12,"EUR/GBP OTC",.15f,.41f),l(13,"91%",.78f,.41f)))
+    check(list.frame.screen==Screen.CURRENCIES)
+    check(list.frame.quotes.toSet()==setOf(Quote("AUD/CAD OTC",92),Quote("EUR/GBP OTC",91)))
+    val motor=Engine()
+    check(motor.observe(a.frame,1000,false).seconds==60)
+    check(motor.observe(a.frame.copy(at=61000),61000,false).action==Action.OpenCurrencies)
+    check(motor.observe(list.frame.copy(at=62000),62000,false).action==Action.Select("AUD/CAD OTC"))
+    val confirmed=BrokerReader.read(pkg,63000,chart.map{if(it.id==3)it.copy(text="AUD/CAD OTC")else it})
+    check(motor.observe(confirmed.frame,63000,false).seconds==60)
+    println("PASS synthetic accessibility chart/list/92% and controller integration")
+}
