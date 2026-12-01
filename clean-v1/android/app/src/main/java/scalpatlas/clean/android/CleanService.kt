@@ -2,6 +2,8 @@ package scalpatlas.clean.android
 
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.view.Display as AndroidDisplay
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Handler
@@ -32,6 +34,10 @@ class CleanService:AccessibilityService(){
     @Volatile private var realStop=false
     private data class Display(val output:Output,val detail:String,val at:Long)
     @Volatile private var latest=Display(Output(null,"CITIRE"),"",0L)
+    private data class Optical(val pair:String,val at:Long,val colours:CandleReader.Reading?)
+    @Volatile private var optical:Optical?=null
+    private var screenshotPending=false
+    private var lastScreenshot=0L
     private val allowed=setOf("com.pocketoption.broker","com.potradeweb")
     private val real=Regex("""(?i)\bQT\s*Real\b""")
     private val account=Regex("""(?i)\bQT\s*(?:Demo|Real)\b""")
@@ -78,6 +84,38 @@ class CleanService:AccessibilityService(){
             status?.text=(if(realStop)"REAL · OPRIT" else d.output.status)+"\n"+d.detail
             ui.postDelayed(this,250L)
         }
+    }
+    // Optical data is read-only in this build. Nothing captured is saved or sent.
+    private fun sampleCandles(frame:Frame){
+        val now=SystemClock.elapsedRealtime()
+        val pair=frame.pair?:return
+        if(closed||realStop||frame.account!=Account.DEMO||frame.screen!=Screen.CHART||frame.payout!=92||
+            screenshotPending||now-lastScreenshot<1500L)return
+        screenshotPending=true;lastScreenshot=now
+        try{
+            takeScreenshot(AndroidDisplay.DEFAULT_DISPLAY,{task->worker.post(task)},object:TakeScreenshotCallback{
+                override fun onSuccess(result:ScreenshotResult){
+                    val buffer=result.hardwareBuffer
+                    var copy:Bitmap?=null
+                    try{
+                        if(closed||realStop)return
+                        val wrapped=Bitmap.wrapHardwareBuffer(buffer,result.colorSpace)?:return
+                        try{copy=wrapped.copy(Bitmap.Config.ARGB_8888,false)}finally{wrapped.recycle()}
+                        val bmp=copy?:return
+                        val fresh=read()?.view?.frame?:return
+                        val captured=result.timestamp
+                        if(fresh.account!=Account.DEMO||fresh.screen!=Screen.CHART||fresh.pair!=pair||
+                            fresh.payout!=92||SystemClock.elapsedRealtime()-captured !in 0L..2000L)return
+                        val pixels=IntArray(bmp.width*bmp.height)
+                        bmp.getPixels(pixels,0,bmp.width,0,0,bmp.width,bmp.height)
+                        val colours=CandleReader.read(bmp.width,bmp.height){x,y->pixels[y*bmp.width+x]}
+                        optical=Optical(pair,captured,colours)
+                    }catch(_:Exception){optical=null}
+                    finally{copy?.recycle();buffer.close();screenshotPending=false}
+                }
+                override fun onFailure(errorCode:Int){optical=null;screenshotPending=false}
+            })
+        }catch(_:Exception){optical=null;screenshotPending=false}
     }
     private fun read():Read?{
         val at=SystemClock.elapsedRealtime()
@@ -205,7 +243,14 @@ class CleanService:AccessibilityService(){
                     val a=out.action
                     val accepted=a==null||dispatch(a,f)
                     if(!accepted&&a!=null)motor.rejected(a)
-                    latest=Display(if(accepted)out else Output(out.seconds,"ACȚIUNE RESPINSĂ"),r.view.detail,now)
+                    if(f.account!=Account.DEMO||f.screen!=Screen.CHART)optical=null
+                    if(a==null&&f.account==Account.DEMO&&f.screen==Screen.CHART)sampleCandles(f)
+                    val observed=optical?.takeIf{it.pair==f.pair&&now-it.at in 0L..3000L}?.colours
+                    val colours=observed?.let{reading->
+                        fun name(c:Colour)=when(c){Colour.GREEN->"VERDE";Colour.RED->"ROȘU";else->"?"}
+                        name(reading.previous)+" + "+name(reading.current)
+                    }?:"NECONFIRMATE"
+                    latest=Display(if(accepted)out else Output(out.seconds,"ACȚIUNE RESPINSĂ"),r.view.detail+" · CULORI: "+colours,now)
                 }else latest=Display(Output(null,"BROKER NECONFIRMAT"),"",SystemClock.elapsedRealtime())
             }catch(e:Exception){latest=Display(Output(null,"CITIRE EȘUATĂ"),e.javaClass.simpleName,SystemClock.elapsedRealtime())}
             if(!closed)worker.postDelayed(this,350L)
