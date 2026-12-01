@@ -165,7 +165,7 @@ class ScalpOverlayService : Service() {
   private var pendingUntil = 0L
   private var pendingPhysicalRetry = false
   private var pendingChartReads = 0
-  private var selectorAttempts = 0
+  private val selectorOpen678=com.scalpatlas.app.SelectorOpenGate678(2_000L)
   private var forward = true
   private var reversed = false
   private var cleanAccountReads = 0
@@ -424,13 +424,17 @@ class ScalpOverlayService : Service() {
       return 500L
     }
     if(wasTradePaused){
-      wasTradePaused=false;rotationClock.clear();pendingPair=null;pendingChartReads=0;pendingPhysicalRetry=false
+      wasTradePaused=false;rotationClock.clear();pendingPair=null;pendingChartReads=0;pendingPhysicalRetry=false;selectorOpen678.reset()
       say("ÎNCHIDERE CONFIRMATĂ • REIAU ROTAȚIA")
       return 500L
     }
     // Only selector actions require fresh position evidence. The native
     // chart clock must not depend on the OCR/strategy reader starting first.
-    if (TouchTestService.fxListVisible(false)) {
+    val listVisible=TouchTestService.fxListVisible(false)
+    if(selectorOpen678.waitForList(SystemClock.elapsedRealtime(),listVisible)){
+      say("AȘTEPT DESCHIDEREA LISTEI");return 250L
+    }
+    if (listVisible) {
       if(!com.scalpatlas.app.RotationFrameGate677.fresh(SystemClock.elapsedRealtime(),latestPositionFrame)){
         say("LISTĂ • AȘTEPT CADRU LIVE");return 500L
       }
@@ -495,7 +499,7 @@ class ScalpOverlayService : Service() {
         }
         rejected.add(requested)
       }
-      pendingPair=null; pendingPhysicalRetry=false; pendingChartReads=0; selectorAttempts=0
+      pendingPair=null; pendingPhysicalRetry=false; pendingChartReads=0; selectorOpen678.reset()
     }
     if (current != pair || deadline==0L) {
       pair=current
@@ -503,7 +507,7 @@ class ScalpOverlayService : Service() {
         // The complete 60 seconds begin ONLY after the selected chart is confirmed.
         visited.add(current); rotationClock.start(current,SystemClock.elapsedRealtime())
       } else rotationClock.expire(current,SystemClock.elapsedRealtime())
-      selectorAttempts=0
+      selectorOpen678.reset()
       scrollHistory.clear(); forward=true; reversed=false
       refreshPanel()
     }
@@ -521,10 +525,16 @@ class ScalpOverlayService : Service() {
     }
     // No trading controls or history actions are reachable from this controller.
     say("0 S • SCHIMB PERECHEA")
-    val opened=TouchTestService.reopenFxList(current,bounds(),false,false,alternateClickable519=(selectorAttempts++%2==1))
-    if(opened){selectorGuardUntil=SystemClock.elapsedRealtime()+2_000L;observeNavQuiet(now,false)}
+    val index=selectorOpen678.begin(SystemClock.elapsedRealtime())
+    if(index==null){
+      say("SELECTOR NEDESCHIS • 2 ÎNCERCĂRI");return 2_000L
+    }
+    val opened=TouchTestService.reopenFxList(current,bounds(),false,false,alternateClickable519=(index==1))
+    val sentAt=SystemClock.elapsedRealtime()
+    selectorOpen678.dispatched(opened,sentAt)
+    if(opened){selectorGuardUntil=sentAt+2_000L;observeNavQuiet(now,false)}
     say(TouchTestService.selectorMessage673)
-    return if (opened) 1_500L else 2_000L
+    return if (opened) 250L else 1_000L
   }
 
   override fun onTaskRemoved(rootIntent: Intent?) {
