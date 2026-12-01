@@ -40,5 +40,36 @@ fun main(){
     check(real.observe(chart(2000),2000,true).status=="OPRIT · REAL")
     val unknown=Engine()
     check(unknown.observe(chart(1000,account=Account.UNKNOWN),1000,true).action==null)
+    // Verify ten genuinely distinct chart confirmations across two list viewports.
+    val rotation=Engine()
+    val names=listOf("A","B","C","D","E","F","G","H","I","J")
+    var t=1000L
+    check(rotation.observe(chart(t,names.first()),t,false).seconds==60)
+    for(index in 1 until names.size){
+        t+=60000L
+        check(rotation.observe(chart(t,names[index-1]),t,false).action==Action.OpenCurrencies)
+        t+=200L
+        val already=names.take(index).map{Quote(it,92)}
+        val view=list(t,*already.toTypedArray()).copy(listCanScrollForward=true)
+        check(rotation.observe(view,t,false).action==Action.ScrollCurrencies(true))
+        t+=200L
+        check(rotation.observe(view.copy(at=t),t,false).action==null)
+        t+=200L
+        check(rotation.observe(list(t,Quote("LOW",91),Quote(names[index],92)),t,false).action==Action.Select(names[index]))
+        t+=200L
+        check(rotation.observe(chart(t,names[index-1]),t,false).action==null)
+        t+=200L
+        check(rotation.observe(chart(t,names[index]),t,false).seconds==60)
+    }
+    t+=60000L
+    check(rotation.observe(chart(t,"J"),t,false).action==Action.OpenCurrencies)
+    t+=200L
+    check(rotation.observe(list(t,Quote("J",92),Quote("A",92)),t,false).action==Action.Select("A"))
+    val stuck=Engine()
+    check(stuck.observe(list(1000,Quote("X",36)).copy(listCanScrollForward=true),1000,false).action==Action.ScrollCurrencies(true))
+    check(stuck.observe(list(3000,Quote("X",36)).copy(listCanScrollForward=true),3000,false).status=="DERULARE NECONFIRMATĂ")
+    check(stuck.observe(list(4000,Quote("X",36)).copy(listCanScrollForward=true),4000,false).action==null)
+    check(BrokerReader.pairNames("🇪🇺 EUR / CHF (OTC)")==setOf("EUR/CHF OTC"))
+    println("PASS: ten distinct confirmed charts, list scrolling, no false acknowledgement, canonical labels")
     println("PASS: countdown, rotation, 92% filter, acknowledgments, BUY/SELL, one trade, five minutes, stale/unknown/Real safety")
 }
