@@ -104,10 +104,28 @@ class CleanService:AccessibilityService(){
                     }
                 }
             }
-            for(i in 0 until n.childCount.coerceAtMost(40))n.getChild(i)?.let(q::addLast)
+            if(n.childCount>40)return null
+            for(i in 0 until n.childCount)n.getChild(i)?.let(q::addLast)
         }
         if(q.isNotEmpty()||rootInActiveWindow!=root)return null
-        return Read(root,BrokerReader.read(pkg,at,labels),nodes,w,h)
+        val view=BrokerReader.read(pkg,at,labels)
+        val scroll=if(view.frame.screen==Screen.CURRENCIES)scrollNode(root,view,nodes,w,h)else null
+        val actions=scroll?.actionList?.map{it.id}.orEmpty()
+        return Read(root,view.copy(frame=view.frame.copy(
+            listCanScrollForward=AccessibilityNodeInfo.ACTION_SCROLL_FORWARD in actions,
+            listCanScrollBackward=AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD in actions)),nodes,w,h)
+    }
+    // Only the common, bounded scrollable ancestor of the verified currency rows.
+    private fun scrollNode(root:AccessibilityNodeInfo,view:BrokerView,nodes:Map<Int,AccessibilityNodeInfo>,w:Int,h:Int):AccessibilityNodeInfo?{
+        val rows=view.rowIds.values.flatten().mapNotNull{nodes[it]}.distinct()
+        if(rows.size<2)return null
+        return generateSequence(rows.first()){it.parent}.take(7).firstOrNull{candidate->
+            val b=Rect();candidate.getBoundsInScreen(b)
+            candidate.isVisibleToUser&&candidate.isEnabled&&candidate.isScrollable&&
+                candidate.packageName==root.packageName&&candidate.windowId==root.windowId&&
+                b.left>=0&&b.right<=w&&b.top>=h*.25f&&b.bottom<=h*.85f&&
+                rows.all{row->generateSequence(row){it.parent}.take(7).any{it==candidate}}
+        }
     }
     // Only dispatch a native control on a newly read, verified Demo screen.
     // Never infer a click target from fixed screen coordinates.
@@ -117,6 +135,16 @@ class CleanService:AccessibilityService(){
         val f=r.view.frame
         if(f.account==Account.REAL){realStop=true;return false}
         if(f.account!=Account.DEMO||f.position!=Position.FREE||SystemClock.elapsedRealtime()-f.at !in 0L..2000L)return false
+        if(action is Action.ScrollCurrencies){
+            if(f.screen!=Screen.CURRENCIES||f.quotes!=original.quotes)return false
+            val target=scrollNode(r.root,r.view,r.nodes,r.w,r.h)?:return false
+            val id=if(action.forward)AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+            val before=Rect();target.getBoundsInScreen(before)
+            if(!target.refresh()||!target.isEnabled||!target.isVisibleToUser||!target.isScrollable||target.actionList.none{it.id==id})return false
+            val after=Rect();target.getBoundsInScreen(after)
+            if(before!=after||rootInActiveWindow!=r.root||realStop||!enabled||closed||SystemClock.elapsedRealtime()-f.at !in 0L..2000L)return false
+            return target.performAction(id)
+        }
         val ids=when(action){
             Action.OpenCurrencies->{
                 if(f.screen!=Screen.CHART||f.pair!=original.pair||f.payout!=original.payout)return false
@@ -126,7 +154,7 @@ class CleanService:AccessibilityService(){
                 if(f.screen!=Screen.CURRENCIES||f.quotes.filter{it.pair==action.pair}.let{it.isEmpty()||it.any{q->q.payout!=92}})return false
                 r.view.rowIds[action.pair].orEmpty()
             }
-            is Action.Order->return false
+            is Action.Order,is Action.ScrollCurrencies->return false
         }
         val wanted=when(action){Action.OpenCurrencies->original.pair;is Action.Select->action.pair;else->null}?:return false
         fun isolated(n:AccessibilityNodeInfo):Boolean{
@@ -138,9 +166,10 @@ class CleanService:AccessibilityService(){
                 for(text in listOfNotNull(v.text,v.contentDescription)){
                     val s=text.toString()
                     if(account.containsMatchIn(s)||Regex("""(?i)\b(?:BUY|SELL|CUMPĂRAȚI|VINDEȚI)\b""").containsMatchIn(s))return false
-                    pairs.findAll(s).forEach{names.add(it.value.uppercase(java.util.Locale.ROOT).replace(Regex("""\s+""")," ").trim())}
+                    BrokerReader.pairNames(s).forEach{names.add(it)}
                 }
-                for(i in 0 until v.childCount.coerceAtMost(40))v.getChild(i)?.let(q::addLast)
+                if(v.childCount>40)return false
+                for(i in 0 until v.childCount)v.getChild(i)?.let(q::addLast)
             }
             return names==setOf(wanted)
         }
