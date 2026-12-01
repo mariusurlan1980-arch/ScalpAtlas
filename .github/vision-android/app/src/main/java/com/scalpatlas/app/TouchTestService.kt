@@ -695,8 +695,16 @@ class TouchTestService : AccessibilityService() {
           candidateBounds.right <= width * .53f &&
           !Rect.intersects(candidateBounds, overlayBounds)
       }
-      val target = safeTargets.getOrNull(if (alternateClickable519 && safeTargets.size>1) 1 else 0)
-        ?: return fail(if(ranked.isEmpty())"SELECTOR FĂRĂ ACȚIUNE NATIVĂ" else "SELECTOR ÎN AFARA ZONEI SIGURE")
+      // Prefer an actual clickable parent/control over a text leaf that merely
+      // advertises ACTION_CLICK. Retry only a geometrically distinct control.
+      val uniqueTargets=safeTargets.sortedWith(compareByDescending<AccessibilityNodeInfo>{it.isClickable}
+        .thenByDescending{candidate->
+          val rect=Rect();candidate.getBoundsInScreen(rect)
+          rect.width().toLong()*rect.height().toLong()
+        }).distinctBy{candidate->Rect().also{candidate.getBoundsInScreen(it)}}
+      val target = uniqueTargets.getOrNull(if(alternateClickable519)1 else 0)
+        ?: return fail(if(alternateClickable519)"FĂRĂ AL DOILEA CONTROL SIGUR"
+          else if(ranked.isEmpty())"SELECTOR FĂRĂ ACȚIUNE NATIVĂ" else "SELECTOR ÎN AFARA ZONEI SIGURE")
       if(!isolatedFxControl(target,pair))return fail("SELECTOR AMBIGUU")
       val exact=Rect();target.getBoundsInScreen(exact)
       val accepted=safeAction660(svc,root,target,action,exact)
@@ -778,7 +786,7 @@ class TouchTestService : AccessibilityService() {
           ?: return DemoFxNavigation(message="LISTĂ NECONFIRMATĂ")
         val h=svc.resources.displayMetrics.heightPixels
         val w=svc.resources.displayMetrics.widthPixels
-        val target=generateSequence(row.node){it.parent}.take(6).firstOrNull{node->
+        val targets=generateSequence(row.node){it.parent}.take(6).filter{node->
           val b=Rect();node.getBoundsInScreen(b)
           node.isVisibleToUser && node.isEnabled &&
             node.actionList.any{it.id==action} && node.packageName==root.packageName &&
@@ -786,7 +794,10 @@ class TouchTestService : AccessibilityService() {
             b.top>header.bottom && b.top>=h*.25f && b.bottom<=h*.72f &&
             b.height()<=h*.08f && b.left>=0 && b.right<=w &&
             !Rect.intersects(b,overlayBounds) && isolatedFxControl(node,next.quote.pair)
-        } ?: return DemoFxNavigation(rejectedPair=next.quote.pair,message="RÂND VALUTAR NEAPĂSABIL")
+        }.toList()
+        val target=targets.sortedWith(compareByDescending<AccessibilityNodeInfo>{it.isClickable}
+          .thenByDescending{node->val b=Rect();node.getBoundsInScreen(b);b.width().toLong()*b.height().toLong()})
+          .firstOrNull() ?: return DemoFxNavigation(rejectedPair=next.quote.pair,message="RÂND VALUTAR NEAPĂSABIL")
         val rect=Rect();target.getBoundsInScreen(rect)
         return if(safeAction660(svc,root,target,action,rect,expiresAt))
           DemoFxNavigation(pair=next.quote.pair,message="VERIFIC PERECHEA")
