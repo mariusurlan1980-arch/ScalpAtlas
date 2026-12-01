@@ -28,7 +28,9 @@ class CleanService:AccessibilityService(){
     private var panel:LinearLayout?=null
     private var clock:TextView?=null
     private var status:TextView?=null
+    private var autoButton:Button?=null
     private var motor=Engine()
+    private var orderDispatchAttempted=false
     @Volatile private var enabled=false
     @Volatile private var autoOrders=false
     private val journal by lazy { getSharedPreferences("clean_order_guard",MODE_PRIVATE) }
@@ -67,7 +69,7 @@ class CleanService:AccessibilityService(){
             text="START ROTAȚIE DEMO"
             setOnClickListener{
                 if(realStop)return@setOnClickListener
-                if(enabled){enabled=false;autoOrders=false;text="START DEMO"}
+                if(enabled){enabled=false;autoOrders=false;autoButton?.text="AUTO BUY/SELL: OFF";text="START DEMO"}
                 else{
                     worker.post{
                         if(!motor.orderLocked()&&!journal.getBoolean("locked",false))motor=Engine()
@@ -78,6 +80,7 @@ class CleanService:AccessibilityService(){
         })
         root.addView(Button(this).apply{
             text="AUTO BUY/SELL: OFF"
+            autoButton=this
             setOnClickListener{
                 if(!enabled||realStop||closed){autoOrders=false;text="AUTO BUY/SELL: OFF"}
                 else{autoOrders=!autoOrders;text=if(autoOrders)"AUTO BUY/SELL: ON" else "AUTO BUY/SELL: OFF"}
@@ -265,6 +268,7 @@ class CleanService:AccessibilityService(){
         return target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
     private fun dispatchOrder(action:Action.Order,original:Frame,r:Read):Boolean{
+        orderDispatchAttempted=false
         if(!autoOrders||!journal.getBoolean("locked",false))return false
         val f=withOptical(r.view.frame,SystemClock.elapsedRealtime())
         val wantedColour=if(action.side==Side.BUY)Colour.GREEN else Colour.RED
@@ -309,6 +313,7 @@ class CleanService:AccessibilityService(){
             latestFrame.pair!=f.pair||latestFrame.payout!=92||latestFrame.stakeCents!=f.stakeCents||
             !latestFrame.fiveMinute||latestFrame.candleId!=f.candleId||
             now-latestFrame.at !in 0L..2000L||now-(f.opticalAt?:return false) !in 0L..2000L)return false
+        orderDispatchAttempted=true
         return target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
     private val scan=object:Runnable{
@@ -325,8 +330,14 @@ class CleanService:AccessibilityService(){
                         else Output(null,"CITIRE · ROTAȚIE OPRITĂ")
                     val a=out.action
                     val stored=persistLock()
+                    orderDispatchAttempted=false
                     val accepted=a==null||(stored&&dispatch(a,enriched))
-                    if(!accepted&&a!=null)motor.rejected(a)
+                    if(!accepted&&a!=null){
+                        if(a is Action.Order&&!orderDispatchAttempted){
+                            motor.rejectedBeforeOrderDispatch(a)
+                            persistLock()
+                        }else motor.rejected(a)
+                    }
                     if(f.account!=Account.DEMO||f.screen!=Screen.CHART)optical=null
                     if(a==null&&f.account==Account.DEMO&&f.screen==Screen.CHART)sampleCandles(f)
                     val observed=optical?.takeIf{it.pair==f.pair&&now-it.at in 0L..3000L}?.colours
@@ -334,7 +345,7 @@ class CleanService:AccessibilityService(){
                         fun name(c:Colour)=when(c){Colour.GREEN->"VERDE";Colour.RED->"ROȘU";else->"?"}
                         name(reading.previous)+" + "+name(reading.current)
                     }?:"NECONFIRMATE"
-                    latest=Display(if(accepted)out else Output(out.seconds,"ACȚIUNE RESPINSĂ"),r.view.detail+" · CULORI: "+colours,now)
+                    latest=Display(if(accepted)out else Output(out.seconds,if(a is Action.Order&&orderDispatchAttempted)"ORDIN INCERT · BLOCAT" else "ACȚIUNE RESPINSĂ"),r.view.detail+" · CULORI: "+colours,now)
                 }else latest=Display(Output(null,"BROKER NECONFIRMAT"),"",SystemClock.elapsedRealtime())
             }catch(e:Exception){latest=Display(Output(null,"CITIRE EȘUATĂ"),e.javaClass.simpleName,SystemClock.elapsedRealtime())}
             if(!closed)worker.postDelayed(this,350L)
