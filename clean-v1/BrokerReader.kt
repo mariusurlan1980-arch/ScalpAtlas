@@ -13,7 +13,9 @@ object BrokerReader {
     private val real=Regex("""(?i)\bQT\s*Real\b""")
     private val demo=Regex("""(?i)\bQT\s*Demo\b""")
     private val count=Regex("""(?i)^(?:tranzac[țţt]ii deschise|pozi[țţt]ii deschise|open trades|open positions)\s*:\s*(\d+)$""")
-    private fun pair(s:String):String?=pairPattern.find(s)?.let{
+    fun pairNames(s:String):Set<String> = pairPattern.findAll(s).map(::normalizePair).toSet()
+    private fun pair(s:String):String?=pairNames(s).singleOrNull()
+    private fun normalizePair(it:MatchResult):String=run{
         it.groupValues[1].uppercase(java.util.Locale.ROOT)+"/"+it.groupValues[2].uppercase(java.util.Locale.ROOT)+
             if(it.groupValues[3].isNotEmpty())" OTC" else ""
     }
