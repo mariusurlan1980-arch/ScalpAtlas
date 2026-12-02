@@ -10,10 +10,6 @@ jobs:
   engine:
     runs-on: ubuntu-latest
     steps:
-      - name: Require permanent signing secret
-        env:
-          SIGNING_BUNDLE: ${{ secrets.SCALP_ATLAS_SIGNING_BUNDLE }}
-        run: test -n "$SIGNING_BUNDLE" || { echo 'Missing permanent signing secret SCALP_ATLAS_SIGNING_BUNDLE'; exit 1; }
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -43,6 +39,10 @@ jobs:
       - name: Compile independent Android transport (internal only)
         working-directory: clean-v1/android
         run: gradle :app:assembleDebug --no-daemon
+      - name: Require permanent signing secret
+        env:
+          SIGNING_BUNDLE: ${{ secrets.SCALP_ATLAS_SIGNING_BUNDLE }}
+        run: test -n "$SIGNING_BUNDLE" || { echo 'Missing permanent signing secret SCALP_ATLAS_SIGNING_BUNDLE'; exit 1; }
       - name: Sign, verify and stage Demo-only APK with permanent key
         env:
           SIGNING_BUNDLE: ${{ secrets.SCALP_ATLAS_SIGNING_BUNDLE }}
