@@ -28,6 +28,10 @@ class Engine {
     private var lastFrame=-1L
     private var pair:String?=null
     private var deadline:Long?=null
+    // Independent read-only verification countdown, never an action permission.
+    private var verificationDeadline:Long?=null
+    private var verificationPair:String?=null
+    private fun resetVerification(){verificationDeadline=null;verificationPair=null}
     private var pending:Action?=null
     private var pendingAt=0L
     private var blocked=false
@@ -40,7 +44,7 @@ class Engine {
     fun orderLocked()=orderAt!=null
     fun orderWasSeen()=seenActive
     // Restart conservatively: count five minutes from restart, not from an untrusted wall clock.
-    fun restoreOrderLock(now:Long,confirmedActive:Boolean){orderAt=now;seenActive=confirmedActive;clearSince=null;pending=null;signal=null}
+    fun restoreOrderLock(now:Long,confirmedActive:Boolean){orderAt=now;seenActive=confirmedActive;clearSince=null;pending=null;signal=null;resetVerification()}
     private val used=mutableSetOf<Pair<String,String>>()
     private val visited=linkedSetOf<String>()
     private val views=mutableSetOf<Pair<Boolean,List<Quote>>>()
@@ -59,7 +63,8 @@ class Engine {
         return out(now,"COMANDĂ EMISĂ · AȘTEPT CONFIRMAREA",action)
     }
     // No action is produced by tick. UI may call it at any frequency.
-    fun tick(now:Long):Output=out(now,when{
+    private fun verification(now:Long)=Output(verificationDeadline?.let{((it-now).coerceAtLeast(0L)+999)/1000L}?.toInt(),"VERIFIC POZIȚII · FĂRĂ ROTAȚIE")
+    fun tick(now:Long):Output=if(verificationDeadline!=null && !stopped && orderAt==null)verification(now) else out(now,when{
         stopped->"OPRIT · REAL"
         orderAt!=null->"PAUZĂ · TRADE"
         blocked->"OPRIT · ACȚIUNE NECONFIRMATĂ"
@@ -76,13 +81,14 @@ class Engine {
         if(pending==action){pending=null;blocked=true;signal=null}
     }
     fun observe(f:Frame,now:Long,auto:Boolean):Output{
-        if(f.account==Account.REAL){stopped=true;pending=null;signal=null}
+        if(f.account==Account.REAL){stopped=true;pending=null;signal=null;resetVerification()}
         if(stopped)return out(now,"OPRIT · REAL")
         if(f.at<=lastFrame || now-f.at !in 0L..maxAge)return out(now,"CADRU EXPIRAT")
         lastFrame=f.at
-        if(f.account!=Account.DEMO){signal=null;return out(now,"QT DEMO NECONFIRMAT")}
+        if(f.account!=Account.DEMO){signal=null;resetVerification();return Output(null,"QT DEMO NECONFIRMAT")}
         // Positive position evidence always takes precedence over navigation.
         if(f.position==Position.ACTIVE){
+            resetVerification()
             if(orderAt==null)orderAt=now
             seenActive=true;clearSince=null;signal=null
             if(pending is Action.Order)pending=null
@@ -96,7 +102,21 @@ class Engine {
                 return out(now,"PAUZĂ · VERIFIC ÎNCHIDEREA")
             orderAt=null;seenActive=false;clearSince=null;pending=null;deadline=null;signal=null
         }
-        if(f.position!=Position.FREE){signal=null;return out(now,"POZIȚII NECONFIRMATE")}
+        if(f.position!=Position.FREE){
+            signal=null
+            if(pending==null && !blocked && f.screen==Screen.CHART && !f.pair.isNullOrBlank() && f.payout==92){
+                // Show a real 60 s observation timer at START, even if broker
+                // position evidence is unavailable. At zero hold, do not rotate.
+                deadline=null
+                if(verificationDeadline==null || verificationPair!=f.pair){
+                    verificationPair=f.pair;verificationDeadline=now+dwell
+                }
+                return verification(now)
+            }
+            resetVerification()
+            return Output(null,"POZIȚII NECONFIRMATE")
+        }
+        resetVerification()
         if(blocked)return out(now,"OPRIT · ACȚIUNE NECONFIRMATĂ")
         when(val p=pending){
             Action.OpenCurrencies->{
