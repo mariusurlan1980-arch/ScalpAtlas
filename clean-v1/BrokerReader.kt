@@ -22,6 +22,31 @@ object BrokerReader {
         val m=count.matchEntire(text)?:return null
         return m.groupValues.drop(1).firstOrNull{it.isNotEmpty()}?.toIntOrNull()
     }
+    // Restore the original 646 footer badge recognition, positive evidence only.
+    private val openHeading=Regex("""^(?:tranzactii deschise|pozitii deschise|open trades|open positions|active trades|active positions|tranzactii active|pozitii active)\s*:?$""")
+    private val footerHeading=Regex("""^(?:tranzactii|transactions|trades)$""")
+    private val footerPositive=Regex("""^(?:tranzactii|transactions|trades)\s*(?:[:·]\s*)?(?:\(([1-9]\d{0,2})\)|([1-9]\d{0,2}))$""")
+    private fun splitOpenCounts(labels:List<Label>):List<Int>{
+        val headings=labels.filter{openHeading.matches(fold(it.text)) && it.height<=.07f && it.right-it.left<=.65f}
+        return headings.mapNotNull{heading->
+            labels.filter{n->n.id!=heading.id && n.left>=heading.right-.003f &&
+                n.left-heading.right<=.045f && kotlin.math.abs(n.y-heading.y)<=.012f &&
+                n.right-n.left<=.07f && n.height<=.045f &&
+                n.text.trim().matches(Regex("""\d{1,3}"""))}
+                .mapNotNull{it.text.trim().toIntOrNull()}.distinct().singleOrNull()
+        }
+    }
+    private fun positiveFooterCounts(labels:List<Label>):List<Int>{
+        val footer=labels.filter{it.x<.36f && it.y>.83f && it.height<=.07f}
+        val combined=footer.mapNotNull{l->footerPositive.matchEntire(fold(l.text))?.groupValues
+            ?.drop(1)?.firstOrNull{it.isNotEmpty()}?.toIntOrNull()}
+        val tabs=footer.filter{footerHeading.matches(fold(it.text))}
+        val badges=labels.filter{n->n.text.trim().matches(Regex("""[1-9]""")) &&
+            n.right-n.left<=.08f && n.height<=.045f &&
+            tabs.any{tab->kotlin.math.abs(n.x-tab.x)<.15f && n.y>=tab.y-.065f && n.y<=tab.y+.015f}}
+            .mapNotNull{it.text.trim().toIntOrNull()}
+        return combined+badges
+    }
     fun positionEvidence(s:String):String?{
         val text=fold(s)
         openCount(s)?.let{return "OPEN_COUNT=$it"}
@@ -61,7 +86,7 @@ object BrokerReader {
             headerDemo->Account.DEMO
             else->Account.UNKNOWN
         }
-        val counts=labels.mapNotNull{openCount(it.text)}.distinct()
+        val counts=(labels.mapNotNull{openCount(it.text)}+splitOpenCounts(labels)+positiveFooterCounts(labels)).distinct()
         // A missing badge is not proof of zero. Optical confirmation is a separate adapter.
         val position=when{
             counts.any{it>0}->Position.ACTIVE
