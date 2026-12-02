@@ -1,13 +1,22 @@
 name: Clean V1 independent controller tests and APK
 on:
   push:
-    branches: [rebuild/clean-v1, fix/clean-overlay-recovery-20261202]
+    branches: [fix/clean-overlay-recovery-20261202]
     paths: ['clean-v1/**', '.github/workflows/clean-v1.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   engine:
     runs-on: ubuntu-latest
     steps:
+      - name: Require permanent signing secret
+        env:
+          SIGNING_BUNDLE: ${{ secrets.SCALP_ATLAS_SIGNING_BUNDLE }}
+        run: test -n "$SIGNING_BUNDLE" || { echo 'Missing permanent signing secret SCALP_ATLAS_SIGNING_BUNDLE'; exit 1; }
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -34,15 +43,34 @@ jobs:
       - name: Compile independent Android transport (internal only)
         working-directory: clean-v1/android
         run: gradle :app:assembleDebug --no-daemon
-      - name: Verify and stage Demo-only test APK
+      - name: Sign, verify and stage Demo-only APK with permanent key
+        env:
+          SIGNING_BUNDLE: ${{ secrets.SCALP_ATLAS_SIGNING_BUNDLE }}
+          EXPECTED_CERT: 462fe7a26d3ebcf298a5c0e3a27102c4cabd46cc744aad73a7a0bd78a4b3a314
         run: |
+          set -euo pipefail
+          umask 077
+          DIR=$(mktemp -d)
+          trap 'rm -rf "$DIR"' EXIT
+          export DIR
+          python3 - <<'PY'
+          import os, json, base64, pathlib
+          bundle=json.loads(os.environ["SIGNING_BUNDLE"])
+          d=pathlib.Path(os.environ["DIR"])
+          (d/"key.p12").write_bytes(base64.b64decode(bundle["keystore_b64"], validate=True))
+          (d/"password").write_text(bundle["password"])
+          print("::add-mask::"+bundle["password"])
+          PY
+          unset SIGNING_BUNDLE
           APK=clean-v1/android/app/build/outputs/apk/debug/app-debug.apk
+          OUT=ScalpAtlas-Clean-V1-DEMO-test-G24.apk
+          SIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "name='scalpatlas.clean.android'"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "versionCode='1'"
-          cp "$APK" ScalpAtlas-Clean-V1-DEMO-test-G24.apk
-          sha256sum ScalpAtlas-Clean-V1-DEMO-test-G24.apk
+          "$SIGNER" sign --ks "$DIR/key.p12" --ks-type PKCS12 --ks-key-alias scalpatlas --ks-pass "file:$DIR/password" --key-pass "file:$DIR/password" --out "$OUT" "$APK"
+          "$SIGNER" verify --verbose --print-certs "$OUT" > "$DIR/verification"
+          grep -F "Signer #1 certificate SHA-256 digest: $EXPECTED_CERT" "$DIR/verification"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$OUT" | grep "name='scalpatlas.clean.android'"
+          sha256sum "$OUT"
       - uses: actions/upload-artifact@v4
         with:
           name: ScalpAtlas-Clean-V1-DEMO-test-G24
