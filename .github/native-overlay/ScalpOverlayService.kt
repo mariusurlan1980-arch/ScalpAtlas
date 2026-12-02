@@ -6491,8 +6491,10 @@ class ScalpOverlayService : Service() {
     }
     // Two independent DEMO detectors: SHOCK and M5 SCALP TREND.
     // Neither may use an unconfirmed direction, color alone, or broker orders.
-    val rawSignal = result.optString("signal", "NONE")
-    val rawStrategy = result.optString("strategy", "NONE")
+    // This test copy accepts ONLY reversal + two matching candles.
+    // The historical analyzer remains intact for regression checks.
+    val rawSignal = result.optString("reversalDirection553", "NONE")
+    val rawStrategy = if (rawSignal == "BUY" || rawSignal == "SELL") "SIMPLE_TREND" else "NONE"
     val score = 0 // no unvalidated probability displayed
     val quality = result.optInt("quality", 0)
     // Optical recognition is NOT a BUY/SELL signal. Show it in the miniature.
@@ -6631,10 +6633,11 @@ class ScalpOverlayService : Service() {
     val confirmedSimple553 = rawStrategy == "SIMPLE_TREND" &&
       rawDirectionValid && sameOpticalDirection && timeframe == "M5" &&
       detected && opticalQuality >= 75 && shockFrameFresh &&
-      result.optBoolean("simpleOpticalVerified553", false) &&
-      observedTrendMeasured && observedTrendHistoryCount == 3 &&
-      observedTrendDirection == rawSignal &&
-      observedTrendStrengthPercent >= 35
+      sameCandleColors &&
+      result.optString("beforePreviousCandleDirection") ==
+        (if (rawSignal == "BUY") "SELL" else "BUY") &&
+      result.optInt("observedBodyHeightPx", 0) >= 5 &&
+      result.optInt("previousBodyHeight553", 0) > result.optInt("observedBodyHeightPx", 0)
     val confirmedSignal =
       if (confirmedShock || confirmedScalp547 || confirmedSimple553) rawSignal else "NONE"
     val confirmedStrategy = when {
@@ -6663,7 +6666,7 @@ class ScalpOverlayService : Service() {
     val pattern = when {
       confirmedShock -> "ȘOC • A DOUA LUMÂNARE"
       confirmedScalp547 -> "SCALP TREND • M5"
-      confirmedSimple553 -> "TREND SIMPLU • M5 • DEMO"
+      confirmedSimple553 -> "ÎNTOARCERE + 2 LUMÂNĂRI • M5 • DEMO"
       else -> "AȘTEAPTĂ SEMNAL"
     }
     val reason = result.optString("reason", "")
