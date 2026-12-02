@@ -20,6 +20,18 @@ fun testBrokerReader(){
     check(BrokerReader.read(pkg,1000,chart).frame.account==Account.DEMO)
     val withoutCount=chart.filter{it.id!=2}
     check(BrokerReader.read(pkg,1000,withoutCount+l(40,"Tranzacții",.05f,.90f)+l(41,"0",.20f,.90f)).frame.position==Position.UNKNOWN)
+    val splitHeading=Label(50,"Poziții deschise",.05f,.90f,.25f,.925f)
+    val splitZero=Label(51,"0",.26f,.90f,.28f,.925f)
+    check(BrokerReader.read(pkg,1000,withoutCount+splitHeading+splitZero).frame.position==Position.FREE)
+    check(BrokerReader.read(pkg,1000,withoutCount+splitHeading+splitZero.copy(text="2")).frame.position==Position.ACTIVE)
+    check(BrokerReader.read(pkg,1000,withoutCount+splitHeading+splitZero.copy(top=.82f,bottom=.845f)).frame.position==Position.UNKNOWN)
+    val footer=Label(52,"Tranzacții",.05f,.90f,.20f,.925f)
+    val badge=Label(53,"1",.18f,.86f,.20f,.88f)
+    check(BrokerReader.read(pkg,1000,withoutCount+footer+badge).frame.position==Position.ACTIVE)
+    check(BrokerReader.read(pkg,1000,withoutCount+footer+badge.copy(text="0")).frame.position==Position.UNKNOWN)
+    check(BrokerReader.read(pkg,1000,withoutCount+footer.copy(text="Tranzacții (2)")).frame.position==Position.ACTIVE)
+    check(BrokerReader.read(pkg,1000,withoutCount+footer.copy(text="Tranzacții (0)")).frame.position==Position.UNKNOWN)
+    check(BrokerReader.read(pkg,1000,chart+footer+badge).frame.position==Position.ACTIVE)
     for(label in listOf("Open positions (0)","Tranzactii deschise 0","Nicio tranzacție deschisă","No open trades")){
         check(BrokerReader.read(pkg,1000,withoutCount+l(40,label,.05f,.90f)).frame.position==Position.FREE)
     }
