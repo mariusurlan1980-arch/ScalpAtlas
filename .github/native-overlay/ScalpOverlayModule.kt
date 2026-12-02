@@ -20,7 +20,8 @@ class ScalpOverlayModule(
 
   companion object {
     private const val CAPTURE_REQUEST = 4815
-    private var capturePromise: Promise? = null
+    @Volatile private var capturePromise: Promise? = null
+    @Volatile private var captureRequestOutstanding = false
   }
 
   private val activityListener: ActivityEventListener = object : BaseActivityEventListener() {
@@ -28,6 +29,7 @@ class ScalpOverlayModule(
       if (requestCode != CAPTURE_REQUEST) return
 
       // Ignore late or unsolicited results after STOP or a cancelled request.
+      captureRequestOutstanding = false
       val promise = capturePromise ?: return
       capturePromise = null
 
@@ -78,16 +80,18 @@ class ScalpOverlayModule(
       return
     }
 
-    if (capturePromise != null) {
+    if (captureRequestOutstanding || capturePromise != null) {
       promise.reject("BUSY", "Cererea pentru capturarea ecranului este deja deschisă.")
       return
     }
 
     val manager = reactContext.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+    captureRequestOutstanding = true
     capturePromise = promise
     try {
       activity.startActivityForResult(manager.createScreenCaptureIntent(), CAPTURE_REQUEST)
     } catch (error: Throwable) {
+      captureRequestOutstanding = false
       capturePromise = null
       promise.reject("CAPTURE_REQUEST_FAILED", "Cererea Android de capturare nu a pornit.", error)
     }
