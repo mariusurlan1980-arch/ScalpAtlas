@@ -39,6 +39,19 @@ jobs:
       - name: Compile independent Android transport (internal only)
         working-directory: clean-v1/android
         run: gradle :app:assembleDebug --no-daemon
+      - name: Verify intermediate APK for private local re-signing
+        run: |
+          APK=clean-v1/android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "name='scalpatlas.clean.android'"
+          sha256sum "$APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Clean-G24-intermediate-DO-NOT-INSTALL
+          path: clean-v1/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
       - name: Require permanent signing secret
         env:
           SIGNING_BUNDLE: ${{ secrets.SCALP_ATLAS_SIGNING_BUNDLE }}
