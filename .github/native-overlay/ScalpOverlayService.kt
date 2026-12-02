@@ -3602,7 +3602,7 @@ class ScalpOverlayService : Service() {
     // 1 USD, adequate demo balance, and a unique clickable trade button exist.
     // Verify account and exactly 1 USD without starting a transaction.
     // The current fail-closed error is shown verbatim to diagnose WebView nodes.
-    val fxButton = localButton("ROTAȚIE • 30 S", Color.rgb(71, 88, 118))
+    val fxButton = localButton("ROTAȚIE • 60 S", Color.rgb(71, 88, 118))
     fxRotationStatusButton513 = fxButton
     // 502: the robot is continuous; the large draggable status bar must NOT
     // silently turn FX rotation off on an accidental tap or tiny drag.
@@ -3966,9 +3966,9 @@ class ScalpOverlayService : Service() {
         lastTrendReject549 = "AȘTEAPTĂ DATE"
         visited.add(pair)
         scannedEligiblePairs.add(pair)
-        // 503: restore the requested 30-second interval for EVERY pair.
+        // 553R60: observe each verified pair for 60 seconds.
         // This is a rotation timer, NOT a relaxation of SHOCK rules.
-        dwell(pair, android.os.SystemClock.elapsedRealtime() + 20_000L, 12)
+        dwell(pair, android.os.SystemClock.elapsedRealtime() + 60_000L, 12)
       }
 
       fun dwell(pair: String, deadline: Long, retries: Int) {
