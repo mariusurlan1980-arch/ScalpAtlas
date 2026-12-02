@@ -22,7 +22,7 @@ import scalpatlas.clean.*
 /** Independent Android transport; explicitly armed QT Demo only. */
 class CleanService:AccessibilityService(){
     private val ui=Handler(Looper.getMainLooper())
-    private val thread=HandlerThread("CleanBrokerReader")
+    private lateinit var thread:HandlerThread
     private lateinit var worker:Handler
     private lateinit var wm:WindowManager
     private var panel:LinearLayout?=null
@@ -57,10 +57,27 @@ class CleanService:AccessibilityService(){
         wm=getSystemService(WINDOW_SERVICE) as WindowManager
         realStop=journal.getBoolean("real_stop",false)
         if(journal.getBoolean("locked",false))motor.restoreOrderLock(SystemClock.elapsedRealtime(),journal.getBoolean("seen",false))
-        thread.start();worker=Handler(thread.looper)
-        createPanel()
+        closed=false;enabled=false;autoOrders=false
+        ui.removeCallbacksAndMessages(null)
+        if(::worker.isInitialized)worker.removeCallbacksAndMessages(null)
+        if(!::thread.isInitialized||!thread.isAlive){
+            thread=HandlerThread("CleanBrokerReader");thread.start()
+        }
+        worker=Handler(thread.looper)
+        ensurePanel()
         worker.post(scan)
         ui.post(paint)
+    }
+    private fun ensurePanel(){
+        if(closed)return
+        if(panel?.isAttachedToWindow==true)return
+        enabled=false;autoOrders=false
+        panel?.let{try{wm.removeView(it)}catch(_:Exception){}}
+        panel=null
+        try{createPanel()}catch(e:Exception){
+            android.util.Log.e("ScalpAtlasClean","Accessibility overlay creation failed",e)
+            clock=null;status=null;startButton=null;autoButton=null
+        }
     }
     private fun createPanel(){
         val root=LinearLayout(this).apply{
@@ -122,6 +139,7 @@ class CleanService:AccessibilityService(){
     private val paint=object:Runnable{
         override fun run(){
             if(closed)return
+            ensurePanel()
             val d=latest
             val seconds=d.output.seconds?.let{(it-((SystemClock.elapsedRealtime()-d.at).coerceAtLeast(0)/1000).toInt()).coerceAtLeast(0)}
             clock?.text=if(realStop)"OPRIT" else seconds?.let{String.format(java.util.Locale.ROOT,"%02d:%02d",it/60,it%60)}?:"--:--"
@@ -415,6 +433,7 @@ class CleanService:AccessibilityService(){
         closed=true;enabled=false;ui.removeCallbacksAndMessages(null)
         if(::worker.isInitialized){worker.removeCallbacksAndMessages(null);thread.quitSafely()}
         panel?.let{try{wm.removeView(it)}catch(_:Exception){}}
+        panel=null;clock=null;status=null;startButton=null;autoButton=null
         super.onDestroy()
     }
 }
