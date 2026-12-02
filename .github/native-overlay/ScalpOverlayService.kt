@@ -3966,7 +3966,7 @@ class ScalpOverlayService : Service() {
         lastTrendReject549 = "AȘTEAPTĂ DATE"
         visited.add(pair)
         scannedEligiblePairs.add(pair)
-        // 553R60: observe each verified pair for 60 seconds.
+        // 553R60: observe each verified pair for 60 seconds; retain existing trade-pause and account guards.
         // This is a rotation timer, NOT a relaxation of SHOCK rules.
         dwell(pair, android.os.SystemClock.elapsedRealtime() + 60_000L, 12)
       }
