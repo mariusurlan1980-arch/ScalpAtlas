@@ -20,6 +20,12 @@ fun testBrokerReader(){
     check(BrokerReader.read(pkg,1000,chart).frame.account==Account.DEMO)
     val withoutCount=chart.filter{it.id!=2}
     check(BrokerReader.read(pkg,1000,withoutCount+l(40,"Tranzacții",.05f,.90f)+l(41,"0",.20f,.90f)).frame.position==Position.UNKNOWN)
+    check(BrokerReader.explicitPositionState("Poziții deschise","0")=="pozitii deschise 0")
+    check(BrokerReader.explicitPositionState("Open positions:","2")=="open positions 2")
+    check(BrokerReader.explicitPositionState("Tranzacții","0")==null)
+    check(BrokerReader.explicitPositionState("Open positions","unknown")==null)
+    check(BrokerReader.openCount("0 tranzacții deschise")==0)
+    check(BrokerReader.openCount("2 open positions")==2)
     val splitHeading=Label(50,"Poziții deschise",.05f,.90f,.25f,.925f)
     val splitZero=Label(51,"0",.26f,.90f,.28f,.925f)
     check(BrokerReader.read(pkg,1000,withoutCount+splitHeading+splitZero).frame.position==Position.FREE)
