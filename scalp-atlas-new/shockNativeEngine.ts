@@ -27,6 +27,17 @@ export const SHOCK_NATIVE_HTML = `<!doctype html><html><head><meta name="viewpor
     return recovery>=.30?{depth:Math.min(100,Math.round(wick*100/candle.previousBodyHeight)),
       recovery:Math.min(100,Math.round(recovery*100)),duration:now-extreme.t}:null;
   }
+  // Reversal + continuation: two adjacent closed candles and the current body.
+  // A smaller current body is a visual approximation of early formation,
+  // not proof of seconds since the broker's candle opened.
+  function reversalTwoCandle553(candle,tf){
+    if(tf!=='M5'||candle.opticalQuality<75||candle.bodyHeight<5||
+       candle.previousBodyHeight<=candle.bodyHeight||
+       candle.previousCandleDirection!==candle.dir)return 'NONE';
+    var opposite=candle.dir==='BUY'?'SELL':candle.dir==='SELL'?'BUY':'NONE';
+    return opposite!=='NONE'&&candle.beforePreviousCandleDirection===opposite?
+      candle.dir:'NONE';
+  }
   function nearRejectionWick(candle,recovery,preShockBody,sameColorContinuation){
     var wick=candle.dir==='BUY'?candle.connectedLowerWickPixels:candle.connectedUpperWickPixels;
     return (sameColorContinuation || wick>=Math.max(5,preShockBody*.35)) &&
@@ -132,6 +143,28 @@ export const SHOCK_NATIVE_HTML = `<!doctype html><html><head><meta name="viewpor
         previousCandleDirection=adjacent.dir;
       }
     }
+    // Do not skip a missing or thin intervening group to invent a reversal.
+    var beforePreviousCandleDirection='NONE',beforeAdjacent=groups[candleIndex-2];
+    if(previousCandleDirection!=='NONE' && viable.indexOf(beforeAdjacent)!==-1){
+      var bw=beforeAdjacent.end-beforeAdjacent.start+1;
+      var aw=adjacent.end-adjacent.start+1;
+      var gap1=candle.start-adjacent.end;
+      var gap2=adjacent.start-beforeAdjacent.end;
+      var spacing1=(candle.start+candle.end-adjacent.start-adjacent.end)/2;
+      var spacing2=(adjacent.start+adjacent.end-beforeAdjacent.start-beforeAdjacent.end)/2;
+      if(gap1>0&&gap2>0&&gap2<=aw*2&&spacing1>0&&spacing2>0&&
+         Math.abs(spacing1-spacing2)<=Math.max(3,spacing1*.35)){
+        var run=0,best=0;
+        for(var by=minY;by<maxY;by++){
+          var filled=0;
+          for(var bx=beforeAdjacent.start;bx<=beforeAdjacent.end;bx++)
+            if(isColor(p,(by*w+bx)*4)===beforeAdjacent.dir)filled++;
+          run=filled>=Math.ceil(bw*.8)?run+1:0;
+          best=Math.max(best,run);
+        }
+        if(best>=5)beforePreviousCandleDirection=beforeAdjacent.dir;
+      }
+    }
     var top=bodyRows[0],bottom=bodyRows[bodyRows.length-1];
     if(bottom-top>h*.35)return null; // large colored panels are not candles
     var close=candle.dir==='BUY'?top:bottom;
@@ -194,7 +227,7 @@ export const SHOCK_NATIVE_HTML = `<!doctype html><html><head><meta name="viewpor
         });
       }
     }
-    return {x:(candle.start+candle.end)/2,closeY:close,dir:candle.dir,previousCandleDirection:previousCandleDirection,previousBodyHeight:previousBodyHeight,
+    return {x:(candle.start+candle.end)/2,closeY:close,dir:candle.dir,previousCandleDirection:previousCandleDirection,previousBodyHeight:previousBodyHeight,beforePreviousCandleDirection:beforePreviousCandleDirection,
       width:width,bodyHeight:bottom-top,wickPixels:wickPixels,wickPercent:wickPercent,
       topWickPixels:upperWickPixels,bottomWickPixels:lowerWickPixels,
       connectedLowerWickPixels:connectedLowerWickPixels,
@@ -485,6 +518,9 @@ export const SHOCK_NATIVE_HTML = `<!doctype html><html><head><meta name="viewpor
           'Aștept ȘOC SIMPLU: retragere 30%, revenire 20%, fitil',
           quality,{
             strategy:strategy,signal:emittedDirection,
+             reversalDirection553:reversalTwoCandle553(candle,tf),
+             beforePreviousCandleDirection:candle.beforePreviousCandleDirection,
+             previousBodyHeight553:candle.previousBodyHeight,
              simpleOpticalVerified553:simpleTrend553,
             shockDirection:confirmed?dir:'NONE',
             scalpDirection:scalpConfirmed?scalpDir:'NONE',
