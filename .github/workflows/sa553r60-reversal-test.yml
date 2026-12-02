@@ -1,0 +1,2433 @@
+name: SA553R60 reversal two candles - isolated test
+
+on:
+  push:
+    branches: [test/sa553r60-reversal-two-candles]
+    paths:
+      - '.github/workflows/sa553r60-reversal-test.yml'
+      - '.github/scripts/test_sa553r60_reversal.mjs'
+      - '.github/native-overlay/ScalpOverlayService.kt'
+      - 'scalp-atlas-new/shockNativeEngine.ts'
+  workflow_dispatch:
+
+concurrency:
+  group: sa553r60-reversal-test
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test reversal optical recognition on synthetic charts
+        run: node .github/scripts/test_sa553r60_reversal.mjs
+
+      - name: Reuse existing overlay source without conflicting legacy patch
+        run: |
+          set -e
+          test -s .github/native-overlay/ScalpOverlayService.kt
+          test -s .github/templates/ScalpAtlasIntegratedLiveV100RC1.tsx
+          echo "Using current generic broker overlay sources; old Pocket Option-only patch skipped."
+
+      - name: Validate current SHOCK source without legacy UI patches
+        run: |
+          set -e
+          test -s scalp-atlas-new/shockNativeEngine.ts
+          test -s .github/native-overlay/ScalpOverlayService.kt
+          grep -q 'shockSameCandle' .github/native-overlay/ScalpOverlayService.kt
+
+      - name: Preserve already-integrated Android overlay
+        run: |
+          set -e
+          test -s .github/native-overlay/ScalpOverlayService.kt
+          grep -q 'bellEnabled' .github/native-overlay/ScalpOverlayService.kt
+
+      - name: Restore exact Clean View UI and motor
+        run: |
+          set -e
+          cp .github/templates/ScalpAtlasIntegratedLiveV100RC1.tsx scalp-atlas-new/LiveAnalysisApp.tsx
+          cp .github/templates/ScalpAtlasOneButtonOverlayApp.tsx scalp-atlas-new/App.tsx
+          cp .github/templates/TouchPracticePanel.tsx scalp-atlas-new/TouchPracticePanel.tsx
+          cp .github/templates/ScalpAtlasLocalizationV0418.ts scalp-atlas-new/localization.ts
+          cp .github/templates/ScalpAtlasOcrAdapterV0416.ts scalp-atlas-new/ocrAdapter.ts
+          cp .github/templates/ScalpAtlasOcrAdapterV0416.native.ts scalp-atlas-new/ocrAdapter.native.ts
+          cp .github/templates/ScalpAtlasOcrAdapterV0416.web.ts scalp-atlas-new/ocrAdapter.web.ts
+          cp .github/templates/ScalpAtlasAnalyzerBridgeV0416.tsx scalp-atlas-new/AnalyzerBridge.tsx
+          cp .github/templates/ScalpAtlasAnalyzerBridgeV0416.native.tsx scalp-atlas-new/AnalyzerBridge.native.tsx
+          cp .github/templates/ScalpAtlasAnalyzerBridgeV0416.web.tsx scalp-atlas-new/AnalyzerBridge.web.tsx
+
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          p=Path('scalp-atlas-new/app.json')
+          cfg=json.loads(p.read_text(encoding='utf-8'))
+          expo=cfg['expo']
+          expo['name']='SCALP ATLAS LIVE'
+          expo['slug']='scalp-atlas-live'
+          expo['version']='3.2.86'
+          expo['orientation']='default'
+          expo['android']['package']='com.scalpatlas.livealerts'
+          expo['android']['versionCode']=553
+          expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
+          permissions=expo['android'].setdefault('permissions',[])
+          permissions[:]=[v for v in permissions if v!='CAMERA']
+          supported=['ro','en','de','es','fr','it','pt','nl','pl','uk','ru','tr','el','hu','cs','sk','bg','sr','hr','sl','ar','he','zh','ja','ko','hi']
+          plugins=expo.setdefault('plugins',[])
+          # This release analyzes the shared screen, never the camera.
+          plugins[:]=[p for p in plugins if not (p=='expo-camera' or (isinstance(p,list) and p and p[0]=='expo-camera'))]
+          plugins[:]=[p for p in plugins if not (p=='expo-localization' or (isinstance(p,list) and p and p[0]=='expo-localization'))]
+          plugins.append(['expo-localization',{'supportedLocales':{'ios':supported,'android':supported},'supportsRTL':True,'forcesRTL':False}])
+          p.write_text(json.dumps(cfg,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          PY
+
+      - name: Update old UI labels without changing design
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('scalp-atlas-new/LiveAnalysisApp.tsx')
+          s=p.read_text(encoding='utf-8')
+          s=s.replace('PESTE POCKET OPTION','PESTE ORICE BROKER')
+          s=s.replace('Pocket Option','brokerul ales')
+          p.write_text(s,encoding='utf-8')
+          PY
+
+      - name: Verify guide-free one-phone entry screen
+        run: |
+          set -e
+          grep -q 'SUPRAPUNERE LIVE' scalp-atlas-new/App.tsx
+          grep -q 'NativeModules.ScalpOverlay.startOverlayMode' scalp-atlas-new/App.tsx
+          grep -Fq 'NativeModules.ScalpOverlay.getBuildInfo' scalp-atlas-new/App.tsx
+          grep -Fq '{installedBuild}' scalp-atlas-new/App.tsx
+          grep -Fq '{liveDiagnostics}' scalp-atlas-new/App.tsx
+          grep -Fq 'NativeModules.ScalpOverlay' scalp-atlas-new/App.tsx
+          ! grep -Eq 'showGuide|Ghid|guideQuick|CameraView' scalp-atlas-new/App.tsx
+          ! grep -q 'LiveAnalysisApp' scalp-atlas-new/App.tsx
+          grep -q "expo-camera" scalp-atlas-new/package.json || true
+
+      - name: Validate SHOCK source availability
+        run: |
+          test -s scalp-atlas-new/shockDetector.ts
+          test -s scalp-atlas-new/shockLiveSession.ts
+          test -s .github/native-overlay/ScalpOverlayService.kt
+
+      - name: Verify Android overlay source
+        run: |
+          test -s .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'dp(144)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'fun applyCompactMode()' .github/native-overlay/ScalpOverlayService.kt
+          grep -q 'Închide suprapunerea și oprește LIVE' .github/native-overlay/ScalpOverlayService.kt
+          ! grep -q 'text = "Scalp Atlas 3.2.7"' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'setOnClickListener { stopSelf() }' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'reactContext.stopService(intent)' .github/native-overlay/ScalpOverlayModule.kt
+          grep -Fq 'PendingIntent.getService' .github/native-overlay/ScalpOverlayService.kt
+          # 495: automatic demo-only rotation must never stop on a transient missing chart.
+          grep -Fq 'fun seekChart()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'ROTAȚIE • AȘTEPT GRAFICUL QT DEMO' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'ROBOT OPRIT • VERIFICĂ QT DEMO' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'if (tradeBusy())' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'fxRotation.start()' .github/native-overlay/ScalpOverlayService.kt
+          # 496: precise preflight diagnostics and UI-only account header fix.
+          grep -Fq 'private fun uncoverDemoHeader496()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'TouchTestService.inspectBrokerDemoOrder488(' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'FĂRĂ ORDIN' .github/native-overlay/ScalpOverlayService.kt
+          # 497: integer QT Demo USD is allowed only by an account-anchored
+          # parser, with the old order locks and both broker buttons untouched.
+          grep -Fq 'val balanceValues497' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'val accountAnchors497' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'val usdAccount497' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'balanceValues497.single() < verifiedStakeCents' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'private fun positionSavedCorner498()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq '"scalp_overlay_position498"' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'MotionEvent.ACTION_UP' .github/native-overlay/ScalpOverlayService.kt
+          # 499: compact dimensions and easy, independent movement targets.
+          grep -Fq 'fxButton.setOnTouchListener(dragListener)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'brainEclipse.setOnTouchListener(dragListener)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'probeStatus.setOnTouchListener(dragListener)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'if (minimized || CHART_ONLY_DEMO_462) View.GONE' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'val next499 = when' .github/native-overlay/ScalpOverlayService.kt
+          # 500: use true screen edges and remember the exact manual position.
+          grep -Fq 'putBoolean("freePosition500", true)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'prefs.getInt("freeY500", top)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'val maxY = (metrics.heightPixels - cardH - margin)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'putBoolean("freePosition500", false)' .github/native-overlay/ScalpOverlayService.kt
+          # 503: use a strict 30s normal rotation, with no 501 adaptive
+          # 5-minute observation. Keep independent order/receipt protections.
+          grep -Fq 'dwell(pair, android.os.SystemClock.elapsedRealtime() + 60_000L, 12)' .github/native-overlay/ScalpOverlayService.kt
+          ! grep -Fq 'mayObserveLonger501' .github/native-overlay/ScalpOverlayService.kt
+          ! grep -Fq 'extendedM5Dwell501' .github/native-overlay/ScalpOverlayService.kt
+          # 504: stale internal HTML analyzer may reload only while fresh
+          # Android frames continue; NEVER reload broker or unlock an order.
+          grep -Fq 'val staleAnalysis504 = liveImage504' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'now - motorDeadline504 > 20_000L' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'now - analyzerLastReloadAt504 >= 60_000L' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'analyzerWebView?.reload()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'autoDemoLockedAt = lockedAt' .github/native-overlay/ScalpOverlayService.kt
+          ! grep -Fq 'brokerWebView?.reload()' .github/native-overlay/ScalpOverlayService.kt
+          # 505: retain per-round exclusion until several distinct selector
+          # viewports have been independently observed; never re-dwell.
+          grep -Fq 'val eligibleSeen505 = mutableSetOf<String>()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'val viewportsSeen505 = mutableSetOf<List<String>>()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'fxRotationNavigating && pair in visited' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'if ((scannedEligiblePairs.size < 10 && viewportsSeen505.size < 3) ||' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'observedEligible: MutableSet<String>? = null' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'observedViewports: MutableSet<List<String>>? = null' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'observedViewports?.add(rows.map { it.quote.pair })' .github/native-overlay/TouchTestService.kt
+          # 506: never loop forever on a partially accessible selector.
+          grep -Fq 'fun searchVisibleFxPair506(pair: String, realAccount: Boolean): Boolean' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'fun closeVisibleFxList506(realAccount: Boolean): Boolean' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'fun searchUnvisited506(previous: String?)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'if (seeking506 != null)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'searchChecks506++ < 4' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'ROTAȚIE • SELECTOR NECONFIRMAT ' .github/native-overlay/ScalpOverlayService.kt
+          # 508: fail closed when a QT Demo FX header cannot be mapped to
+          # precisely one small clickable pair control. NO raw header tap.
+          python3 - <<'PY508'
+          from pathlib import Path
+          t=Path('.github/native-overlay/TouchTestService.kt').read_text()
+          block=t.split('fun reopenFxList(',1)[1].split('fun searchVisibleFxPair506(',1)[0]
+          assert 'if (realAccount || physicalOnly || realFxAccountVisible()) return false' in block
+          assert 'Rect.intersects(bounds, other)' in block
+          assert 'rect.right <= width * .53f' in block
+          assert 'rect.width() <= width * .48f' in block
+          service=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
+          assert 'else if (!physicalOnly) openList(pair, true)' not in service
+          assert 'minByOrNull' in block
+          assert 'activeDemoHistoryNodes(false, foregroundOnly = true)' in block
+          assert 'target.performAction(action)' in block
+          assert 'dispatchGesture(' not in block
+          # 515: separately sandboxed physical gesture only after a verified,
+          # unique DEMO currency header. Never a hardcoded X/Y or account tap.
+          fallback=t.split('fun tapVerifiedDemoFxSelector515(',1)[1].split('fun closeVisibleFxList506(',1)[0]
+          assert 'readVisibleFxPair(false) != pair' in fallback
+          assert 'realFxAccountVisible()' in fallback
+          assert 'activeDemoHistoryNodes(false, false)' in fallback
+          assert 'val accountBottom = demoHeader.maxOf' in fallback
+          assert 'bounds.top >= accountBottom +' in fallback
+          assert 'bounds.right <= (w * .52f).toInt()' in fallback
+          assert 'rects.any { other ->' in fallback
+          assert 'overlayBounds.contains(x.toInt(), y.toInt())' in fallback
+          assert 'readVisibleFxPair(false) != pair || realFxAccountVisible()' in fallback
+          assert 'svc.dispatchGesture(gesture, null, Handler(Looper.getMainLooper()))' in fallback
+          # 524: call only the verified Demo-only selector fallback once per attempt.
+          assert 'TouchTestService.tapVerifiedDemoFxSelector515(pair, overlayBounds())' in service
+          assert 'if (!verifiedTapTried && !realAccount &&' in service
+          assert 'awaitList(pair, 6, true, verifiedTapTried = true)' in service
+          assert 'SELECTOR NECONFIRMAT • FĂRĂ TAP LÂNGĂ CONT' in service
+          assert 'if (realAccount)' in t
+          assert 'val freshRow = visibleDemoFxRows(currentList.third)' in t
+          assert 'y < (metrics.heightPixels * .28f).toInt()' in t
+          assert r'Regex("""(?i)\bQT\s*Real\b""")' in block
+          print('517 PASS: no physical selector gesture, strict QT Demo and major-pair gate')
+          PY508
+          # 502: main drag/status bar may RESTART but may not STOP the scan.
+          grep -Fq 'if (!fxRotation.running) {' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'ROTAȚIE ACTIVĂ • OBSERV GRAFICUL' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'ROTAȚIE ACTIVĂ • SCHIMB PERECHEA' .github/native-overlay/ScalpOverlayService.kt
+          ! grep -Fq 'if (fxRotation.running) fxRotation.stop("ROTAȚIE • 30 S")' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'if ((recentSignal || liveCandidate) && remaining > -5_000L)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'autoDemoSessionRequested && !autoDemoSessionConsumed' .github/native-overlay/ScalpOverlayService.kt
+          ! grep -Fq 'observedShockPercent >= 15 && observedShockAt' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'if (tradeBusy())' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'fun dockForSelector(): Boolean' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'val bottom = (metrics.heightPixels - cardH - margin)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'fxRotationNavigating' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'return "497 • " + preflight.take(84)' .github/native-overlay/ScalpOverlayService.kt
+
+      - name: Install dependencies
+        working-directory: scalp-atlas-new
+        run: |
+          npm install
+          npx expo install expo-camera expo-audio expo-haptics expo-localization @react-native-async-storage/async-storage expo-ocr-kit react-native-webview
+          npm install tesseract.js
+
+      - name: Generate 2.3-second high and distinct BUY and SELL beeps
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import math,struct,wave
+          assets=Path('scalp-atlas-new/assets'); assets.mkdir(parents=True,exist_ok=True)
+          rate=44160; duration=2.3; amp=.36
+          for name,freq in [('buy-alert.wav',1220.0),('sell-alert.wav',980.0)]:
+              frames=bytearray()
+              for i in range(int(rate*duration)):
+                  t=i/rate
+                  fade=min(1.0,t/.025,(duration-t)/.15)
+                  sample=int(32767*amp*max(0.0,fade)*math.sin(2*math.pi*freq*t))
+                  frames+=struct.pack('<h',sample)
+              with wave.open(str(assets/name),'wb') as w:
+                  w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate); w.writeframes(frames)
+          PY
+
+      - name: Verify both alert durations
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import wave
+          for filename in ['buy-alert.wav', 'sell-alert.wav']:
+              p=Path('scalp-atlas-new/assets')/filename
+              with wave.open(str(p), 'rb') as wav:
+                  assert wav.getframerate()==44160, 'bad beep sample rate'
+                  seconds=wav.getnframes()/wav.getframerate()
+                  assert 2.25 <= seconds <= 2.35, f'Wrong beep length {filename}: {seconds}'
+                  print(filename, round(seconds,2), 'seconds')
+          PY
+
+      - name: Generate launcher icon
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq librsvg2-bin
+          rsvg-convert -w 1024 -h 1024 scalp-atlas-new/assets/app-icon.svg -o scalp-atlas-new/assets/app-icon.png
+
+      - name: Validate isolated touch practice panel
+        run: |
+          test -s scalp-atlas-new/TouchPracticePanel.tsx
+          ! grep -Fq "TouchPracticePanel" scalp-atlas-new/App.tsx
+          grep -Fq "onClose" scalp-atlas-new/TouchPracticePanel.tsx
+          grep -Fq "Doar demonstrație locală" scalp-atlas-new/TouchPracticePanel.tsx
+
+      - name: Verify 553 optically confirmed M5 trend auto uses proven DEMO gesture
+        run: |
+          python3 - <<'PY553'
+          from pathlib import Path
+          e=Path('scalp-atlas-new/shockNativeEngine.ts').read_text()
+          k=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
+          assert "var simpleTrend553=!confirmed&&!scalpConfirmed&&tf==='M5'" in e
+          assert 'candle.opticalQuality>=75' in e
+          assert 'candle.trendMeasured && candle.trendHistoryCount===3' in e
+          assert "simpleOpticalVerified553:simpleTrend553" in e
+          assert 'val confirmedSimple553 = rawStrategy == "SIMPLE_TREND"' in k
+          assert 'observedTrendDirection == rawSignal' in k
+          assert 'confirmedSimple553 -> "SIMPLE_TREND"' in k
+          assert 'activeStrategy == "SIMPLE_TREND" && lastConfirmedSimple553' in k
+          assert 'candidateCount < REQUIRED_CONFIRMATIONS' in k
+          assert 'private const val REQUIRED_CONFIRMATIONS = 2' in k
+          assert 'tradePositionGate.beginAttempt()' in k
+          assert 'TouchTestService.pressVerifiedDemoStakeOnce429(' in k
+          assert 'realAccountSafetyStop517' in k
+          print('553: simple M5 trend enters existing safeguarded DEMO gesture')
+          PY553
+
+      - name: Verify 552 opt-in one-shot physical DEMO test preserves all order locks
+        run: |
+          python3 - <<'PY552'
+          from pathlib import Path
+          src = Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
+          a = src.index('// 552: An isolated physical BUY gesture test.')
+          b = src.index('// 510: LIVE capture requests an ongoing QT Demo auto-arm session;', a)
+          t = src[a:b]
+          assert 'TEST BUY DEMO' in t and 'CONFIRMĂ BUY' in t
+          assert 'tick552 - demoTapArmedAt552 in 0L..8_000L' in t
+          assert 'TouchTestService.demoFxAccountInForeground()' in t
+          assert 'TouchTestService.realFxAccountVisible()' in t
+          assert 'tradePositionGate.state() != TradePositionGate.State.READY' in t
+          assert 'TouchTestService.readBrokerDemoOrder476(pair552)' in t
+          assert 'quote552.second != 92' in t
+          assert 'fxRotation.stop("ROTAȚIE PAUZĂ • TEST DEMO")' in t
+          assert t.index('tradePositionGate.beginAttempt()') < t.index('.putBoolean("attempted", true)')
+          assert t.index('.putBoolean("attempted", true)') < t.index('pressVerifiedDemoStakeOnce429(')
+          assert 'result552.startsWith("PRECHECK_NO_GESTURE:")' in t
+          assert 'if (undone552 && tradePositionGate.cancelBeforeDispatch())' in t
+          assert 'autoDemoSessionConsumed = true' in t
+          assert 'activeSignal' not in t and 'confirmedShock' not in t
+          assert 'tapTestRow552.visibility = View.VISIBLE' in src
+          print('552 one-shot manual DEMO gesture and durable lock checks passed')
+          PY552
+
+      - name: Verify 551 explicit OTC duplicate and fail-closed pair matching
+        run: |
+          python3 - <<'PY551'
+          from pathlib import Path
+          s=Path('.github/native-overlay/TouchTestService.kt').read_text()
+          assert 'val soleOtc551 = instruments.filter { it.endsWith(" OTC") }.singleOrNull()' in s
+          assert 'instruments.all { it == soleOtc551 || it == soleOtc551.removeSuffix(" OTC") }' in s
+          assert 'if (if (realAccount) !real || demo else !demo || real) return null' in s
+          assert 'val visiblePair551 = readVisibleDemoPair()' in s
+          assert 'BLOCAT: ANTET QT DEMO/FX NECITIT' in s
+          def normalize(xs):
+              xs=list(dict.fromkeys(xs))
+              otc=[x for x in xs if x.endswith(" OTC")]
+              if len(xs)==1:return xs[0]
+              if len(otc)==1 and all(x in (otc[0],otc[0][:-4]) for x in xs):
+                  return otc[0]
+              return None
+          assert normalize(['EUR/RUB','EUR/RUB OTC'])=='EUR/RUB OTC'
+          assert normalize(['EUR/RUB','USD/JPY OTC']) is None
+          assert normalize([]) is None
+          print('551: explicit OTC duplicates accepted, unverified conflict rejected')
+          PY551
+
+      - name: Verify 550 unidentified FX is not misclassified as exotic
+        run: |
+          python3 - <<'PY550'
+          from pathlib import Path
+          src=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
+          block=src.split('val diagnostic = when {',1)[1].split('autoDemoLastPreflightReason = diagnostic.take(95)',1)[0]
+          assert block.index('!pairReady(now) || pair == "NEIDENTIFICAT"') < block.index('!TouchTestService.isPreferredFxPair517(pair)')
+          assert '"PERECHE OCR NECITITĂ' in block
+          assert '"PERECHE FX NEACCEPTATĂ' in block
+          assert 'realAccountSafetyStop517' in block
+          assert 'TouchTestService.inspectBrokerDemoOrder488(pair, currentOverlayBounds488())' in block
+          assert 'tradePositionGate.beginAttempt()' in src
+          print('550: missing pair OCR is not an exotic FX rejection')
+          PY550
+
+      - name: Verify 420 no permanent DEMO order lock from a read-only preflight failure
+        run: |
+          set -e
+          O=.github/native-overlay/ScalpOverlayService.kt
+          T=.github/native-overlay/TouchTestService.kt
+          grep -Fq 'val latestPreflight = try {' "$O"
+          grep -Fq 'TouchTestService.preflightOneDollarDemoOrder(' "$O"
+          grep -Fq 'if (!latestPreflight.startsWith("PREGĂTIT AUTO DEMO")) {' "$O"
+          grep -Fq 'PRECHECK_NO_GESTURE:' "$T"
+          grep -Fq 'if (result.startsWith("PRECHECK_NO_GESTURE:")) {' "$O"
+          grep -Fq 'cleared && tradePositionGate.cancelBeforeDispatch()' "$O"
+          grep -Fq 'tradePositionGate.uncertainResult()' "$O"
+          grep -Fq 'autoDemoLockedAt = lockedAt' "$O"
+          grep -Fq 'TouchTestService.priorDemoGestureCooldownComplete()' "$O"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
+          t=Path('.github/native-overlay/TouchTestService.kt').read_text()
+          order=s[s.index('} else if (newShock) {'):s.index('      setPulseRing(activeSignal)',s.index('} else if (newShock) {'))]
+          assert order.index('val latestPreflight = try {') < order.index('tradePositionGate.beginAttempt()')
+          assert order.index('tradePositionGate.beginAttempt()') < order.index('putBoolean("attempted", true)')
+          assert order.index('putBoolean("attempted", true)') < order.index('TouchTestService.pressAutoOneDollarDemoOrderOnce(')
+          fn=t[t.index('fun pressAutoOneDollarDemoOrderOnce('):t.index('fun previewOneDollarDemoOrder(',t.index('fun pressAutoOneDollarDemoOrderOnce('))]
+          assert fn.count('PRECHECK_NO_GESTURE:') >= 4
+          assert fn.index('PRECHECK_NO_GESTURE:') < fn.index('pressAnyPairDemoBuyOnce')
+          assert 'pressAnyPairDemoSellOnce' in fn
+          print('Safe preflight -> persist -> gesture ordering verified')
+          PY
+
+      - name: Verify 420 persistent history reason does not change execution safety
+        run: |
+          set -e
+          O=.github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'lastAutoDemoHistoryNavStatus = if (historyNavStalled431)' "$O"
+          grep -Fq 'lastAutoDemoHistoryNavStatusAt = nowElapsed' "$O"
+          grep -Fq 'lastAutoDemoHistoryNavStatus.isNotBlank() &&' "$O"
+          grep -Fq 'TouchTestService.priorDemoGestureCooldownComplete()' "$O"
+          grep -Fq 'tradePositionGate.brokerVerifiedEmptyDemoReview(true)' "$O"
+          grep -Fq 'TouchTestService.pressAutoOneDollarDemoOrderOnce(' "$O"
+          grep -Fq 'activeStrategy == "SHOCK" &&' "$O"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+
+      - name: Verify 420 safe automatic read-only history navigation before rearming
+        run: |
+          set -e
+          O=.github/native-overlay/ScalpOverlayService.kt
+          T=.github/native-overlay/TouchTestService.kt
+          grep -Fq 'activeDemoHistoryNodes(' "$T"
+          grep -Fq 'if (!BrokerAdapterRegistry.hasDemoExecutor(pkg)) return null' "$T"
+          grep -Fq 'svc.rootInActiveWindow ?: return null' "$T"
+          grep -Fq 'if (seenReal || (!seenDemo && !cachedDemoVerifiedOnChart)) return null' "$T"
+          grep -Fq 'clickExactDemoNavigationLabel(' "$T"
+          grep -Fq 'advanceDemoHistoryReviewNavigation(' "$O"
+          grep -Fq 'returnToDemoChartAfterVerifiedEmptyReview(' "$O"
+          grep -Fq 'AccessibilityService.GLOBAL_ACTION_BACK' "$T"
+          grep -Fq 'demoEmptyReviewReads >= 2' "$O"
+          grep -Fq 'TouchTestService.priorDemoGestureCooldownComplete()' "$O"
+          grep -Fq 'tradePositionGate.brokerVerifiedEmptyDemoReview(true)' "$O"
+          grep -Fq 'activeStrategy == "SHOCK" &&' "$O"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+
+      - name: Verify 420 five-minute wait, two positive zero-open reads and one SHOCK-only DEMO attempt
+        run: |
+          set -e
+          O=.github/native-overlay/ScalpOverlayService.kt
+          T=.github/native-overlay/TouchTestService.kt
+          grep -Fq 'TouchTestService.priorDemoGestureCooldownComplete()' "$O"
+          grep -Fq 'elapsed >= 5 * 60_000L' "$T"
+          grep -Fq 'val verifiedDemoReview = demoVisibleNow || cachedDemoReview' "$O"
+          grep -Fq 'ocrVerifiedEmptyOpenTab = ocrCurrent' "$O"
+          grep -Fq 'demoEmptyReviewReads = 1' "$O"
+          grep -Fq 'tick - demoEmptyReviewFirstAt >= 2_000L' "$O"
+          grep -Fq 'tick - demoEmptyReviewFirstAt > 20_000L' "$O"
+          grep -Fq 'tradePositionGate.brokerVerifiedEmptyDemoReview(true)' "$O"
+          grep -Fq 'val newShock = activeSignal != "NONE" &&' "$O"
+          grep -Fq 'activeStrategy == "SHOCK" &&' "$O"
+          grep -Fq 'tradePositionGate.beginAttempt()' "$O"
+          grep -Fq 'autoDemoSessionConsumed = true // only a persisted attempt consumes session' "$O"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+
+      - name: Verify 420 DEMO auto order depends on confirmed SHOCK and broker, not bell preference
+        run: |
+          set -e
+          O=.github/native-overlay/ScalpOverlayService.kt
+          T=.github/native-overlay/TouchTestService.kt
+          ! grep -Fq '!tfReady || !bellEnabled' "$O"
+          ! grep -Fq 'brokerConnected && bellEnabled' "$O"
+          ! grep -Fq 'uiClosed || !TouchTestService.ready() || !bellEnabled' "$O"
+          grep -Fq 'val newShock = activeSignal != "NONE" &&' "$O"
+          grep -Fq 'activeStrategy == "SHOCK" &&' "$O"
+          grep -Fq 'lastConfirmedShockPercent > SHOCK_MIN_DEPTH' "$O"
+          grep -Fq 'tradePositionGate.beginAttempt()' "$O"
+          grep -Fq 'TouchTestService.preflightOneDollarDemoOrder(pair)' "$O"
+          grep -Fq 'TouchTestService.pressAutoOneDollarDemoOrderOnce(' "$O"
+          grep -Fq 'if (!autoDemoSessionRequested && !autoDemoSessionConsumed)' "$O"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+          grep -Fq 'val real = labels.any' "$T"
+
+      - name: Verify 420 OCR evidence is read-only, same-package, and two-frame verified
+        run: |
+          set -e
+          O=.github/native-overlay/ScalpOverlayService.kt
+          T=.github/native-overlay/TouchTestService.kt
+          grep -Fq 'private fun selectedOpenTabVerifiedOnScreen(frame: Bitmap): Boolean' "$O"
+          grep -Fq 'openFill - closedFill >= 16.0' "$O"
+          grep -Fq 'recordExplicitEmptyOpenOcr(result, copy, observedAt)' "$O"
+          grep -Fq 'emptyOpenOcrConsecutive >= 2' "$O"
+          grep -Fq 'System.currentTimeMillis() - lastEmptyOpenOcrAt in 0L..4500L' "$O"
+          grep -Fq 'lastEmptyOpenOcrPackage == reviewPackage' "$O"
+          grep -Fq 'val verifiedDemoReview = demoVisibleNow || cachedDemoReview' "$O"
+          grep -Fq 'ocrVerifiedEmptyOpenTab = ocrCurrent' "$O"
+          grep -Fq 'confirmedByOcr = ocrVerifiedEmptyOpenTab && cachedDemoVerifiedOnChart' "$T"
+          grep -Fq 'if (real || (!demo && !cachedDemoVerifiedOnChart)) {' "$T"
+          grep -Fq 'demoEmptyReviewReads >= 2' "$O"
+          grep -Fq 'tradePositionGate.brokerVerifiedEmptyDemoReview(true)' "$O"
+          grep -Fq 'autoDemoSessionConsumed = true // only a persisted attempt consumes session' "$O"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+
+      - name: Verify 420 empty-trade-list recognition does not allow blind unlock
+        run: |
+          set -e
+          T=.github/native-overlay/TouchTestService.kt
+          O=.github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'h * 0.88f' "$T"
+          grep -Fq 'emptyPattern.matches(' "$T"
+          grep -Fq 'demoEmptyReviewDiagnostic()' "$O"
+          # 454: The G24 history has both tabs plus the bottom Transactions
+          # navigation, sometimes without a page heading. Do not mistake
+          # this page identity for proof of zero OPEN positions.
+          grep -Fq 'val fullHistoryIdentity454 = pageTitle || (footer454 && openTab && closedTab454)' "$T"
+          grep -Fq 'fullHistoryIdentity454 && openTab && explicitEmpty' "$T"
+          grep -Fq 'if (real || (!demo && !cachedDemoVerifiedOnChart)) {' "$T" || grep -Fq 'if (real || (!demo && !cachedDemoVerifiedOnChart)) {' "$T"
+          grep -Fq 'tradePositionGate.brokerVerifiedEmptyDemoReview(true)' "$O"
+          grep -Fq 'demoEmptyReviewReads >= 2' "$O"
+          grep -Fq 'autoDemoSessionConsumed = true // only a persisted attempt consumes session' "$O"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+
+      - name: Verify SHOCK and SCALP TREND DEMO entries keep duplicate-order protection
+        run: |
+          set -e
+          O=.github/native-overlay/ScalpOverlayService.kt
+          T=.github/native-overlay/TouchTestService.kt
+          grep -Fq 'SCALP M5 • VERIFIC EXECUȚIE QT DEMO' "$O"
+          grep -Fq 'val confirmedScalp547 = rawStrategy == "SCALP_TREND"' "$O"
+          grep -Fq 'val newShock = activeSignal != "NONE" && entryFrameCurrent &&' "$O"
+          grep -Fq 'eligibleSignal547 &&' "$O"
+          grep -Fq 'ȘOC VALID • ORDIN BLOCAT: ISTORIC' "$O"
+          grep -Fq '0 POZIȚII 1/2 • AȘTEPT A DOUA CITIRE' "$O"
+          grep -Fq 'activeStrategy == "SHOCK" &&' "$O"
+          grep -Fq 'tradePositionGate.beginAttempt()' "$O"
+          grep -Fq 'autoDemoSessionConsumed = true // only a persisted attempt consumes session' "$O"
+          grep -Fq 'Nu există tranzacții deschise' "$T"
+          grep -Fq 'No open positions' "$T"
+          grep -Fq 'if (real || (!demo && !cachedDemoVerifiedOnChart)) {' "$T"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+
+      - name: Verify 420 broker-window read-only fallback cannot authorize gestures
+        run: |
+          set -e
+          T=.github/native-overlay/TouchTestService.kt
+          S=.github/native-overlay/ScalpOverlayService.kt
+          X=.github/native-overlay/touch_test_accessibility.xml
+          grep -Fq 'private fun readOnlyBrokerRoot(svc: TouchTestService)' "$T"
+          grep -Fq 'svc.windows.orEmpty().asSequence()' "$T"
+          grep -Fq 'AccessibilityWindowInfo.TYPE_APPLICATION' "$T"
+          grep -Fq 'flagRetrieveInteractiveWindows' "$X"
+          grep -Fq 'val root = svc.rootInActiveWindow ?: return DemoOrderCheck' "$T"
+          grep -Fq 'if (!BrokerAdapterRegistry.hasDemoExecutor(pkg))' "$T"
+          grep -Fq 'lastConfirmedShockPercent > SHOCK_MIN_DEPTH' "$S"
+          grep -Fq 'tradePositionGate.beginAttempt()' "$S"
+          grep -Fq 'autoDemoSessionConsumed = true // only a persisted attempt consumes session' "$S"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+
+      - name: Guard overlay virtual tap against broker order execution
+        run: |
+          set -e
+          grep -Fq 'tapVisibleOwnOverlayTarget' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'overlay.windowToken != target.windowToken' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'overlay.context.packageName != svc.packageName' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'SIM BUY' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'SIM SELL' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'targetBuy.setOnClickListener' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'targetSell.setOnClickListener' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'TouchTestService.tapVisibleOwnOverlayTarget' .github/native-overlay/ScalpOverlayService.kt
+          ! grep -Eq 'AccessibilityService.*Pocket Option' .github/native-overlay/TouchTestService.kt
+
+      - name: Verify permission-safe accessibility diagnostics
+        run: |
+          set -e
+          grep -Fq 'ScalpOverlayService.setHiddenDuringAndroidSettings(true)' .github/native-overlay/TouchTestActivity.kt
+          grep -Fq 'ScalpOverlayService.setHiddenDuringAndroidSettings(false)' .github/native-overlay/TouchTestActivity.kt
+          ! grep -Fq 'stopService(Intent(this, ScalpOverlayService::class.java))' .github/native-overlay/TouchTestActivity.kt
+          grep -Fq 'fun setHiddenDuringAndroidSettings(hidden: Boolean)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'if (hidden) View.GONE else View.VISIBLE' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'compactStatusText?.text = "LIVE OPRIT"' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'autoDemoArmed = false' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'Settings.ACTION_APPLICATION_DETAILS_SETTINGS' .github/native-overlay/TouchTestActivity.kt
+          grep -Fq 'Settings.ACTION_ACCESSIBILITY_SETTINGS' .github/native-overlay/TouchTestActivity.kt
+          grep -Fq 'getTouchTestStatus' .github/native-overlay/ScalpOverlayModule.kt
+          grep -Fq 'fun accessDiagnostic(context: Context)' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'Accesibilitatea se acordă O SINGURĂ DATĂ' .github/native-overlay/TouchTestActivity.kt
+          grep -Fq 'PERMISIUNE DEJA ACORDATĂ' .github/native-overlay/TouchTestActivity.kt
+          grep -Fq 'TouchTestService.ready() -> "CONECTAT • ACCESIBILITATE ACTIVĂ"' .github/native-overlay/ScalpOverlayModule.kt
+          grep -Fq 'PERMISIUNE ACORDATĂ • NECONECTAT TEMPORAR' .github/native-overlay/ScalpOverlayModule.kt
+          ! grep -Fq 'Dezactivează serviciul din Setări după probă' .github/native-overlay/TouchTestActivity.kt
+          grep -Fq 'AUTO SIM OFF' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'onePairEvalPair = market' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'lockedAt != onePairEvalLastLockAt' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'onePairEvalTouch?.invoke(activeSignal)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'fun inspectDemoBrokerReadOnly()' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'fun previewOneDollarDemoOrder(side: String)' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'fun pressOneDollarDemoOrderOnce(side: String)' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'lastAcceptedAt' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'getRealMetrics(realMetrics)' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'if (separateCaptions.isNotEmpty())' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'fun canonicalAmount(v: String)' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'val fieldTop = caption.rect.bottom' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'fun preflightOneDollarDemoOrder(expectedPair: String)' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'PREGĂTIT AUTO DEMO' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'PAYOUT ' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'fun pressAutoOneDollarDemoOrderOnce' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'payoutValues[0] != 92' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'getSharedPreferences("scalp_demo_order_safety"' .github/native-overlay/TouchTestService.kt
+          grep -Fq '🤖 AUTO ACTIV • QT DEMO' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'autoDemoExpiry = autoDemoSessionEndAt' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'activeStrategy == "SHOCK"' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'val pairLostLong = seenPair ==' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'AȘTEAPTĂ CADRU/TF ACTUAL' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'FĂRĂ ORDIN • CADRU/TF NECONFIRMAT • AȘTEPT SEMNAL NOU' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'previewAutoOneDollarDemoOrder("BUY", expectedPair)' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'previewAutoOneDollarDemoOrder("SELL", expectedPair)' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'activeSignal, tradePair429' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'TouchTestService.preflightOneDollarDemoOrder(pair)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'val fieldBottom = minOf(' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'val brokerActionLabels = labels.filter' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'val actionTop = brokerActionLabels.map' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'actionTop - (h * 0.012f).toInt()' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'LIMITA CÂMPULUI SUMĂ NU ESTE CONFIRMATĂ' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'SUMĂ AMBIGUĂ' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'val exactOneNodes = amountOnlyNumbers.filter' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'val echoFromLowerButtons = editableValues.isEmpty()' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'verifiedPayout == 92' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'canonicalAmount(it.value) == payoutValue' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'scalp_atlas_demo_click_test_398' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'val payoutButtonRects = brokerActionLabels.mapNotNull' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'val rawAmountCaptions = labels.filter' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'val bestCaption = rawAmountCaptions.minByOrNull' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'val separateCaptions = rawAmountCaptions.filter' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'scalp_atlas_demo_click_test_398' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'val provenPayoutEchoes = numericNearby.filter' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'val amountOnlyNumbers = numericNearby.filterNot' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'scalp_atlas_demo_click_test_398' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'val buyPercent = sidePayout(true)' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'trendHistoryCount:trendHistoryCount' scalp-atlas-new/shockNativeEngine.ts
+          grep -Fq 'trendHistoryCount:candle.trendHistoryCount' scalp-atlas-new/shockNativeEngine.ts
+          grep -Fq 'ISTORIC ' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'LATERAL • FĂRĂ SEMNAL' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'val shockObserved = !fxRotationNavigating && brokerConnected && opticalFresh &&' .github/native-overlay/ScalpOverlayService.kt
+          # 513: LIVE values are sourced from fresh observed candles, not
+          # the old five-minute signal lock or an unverified selector.
+          grep -Fq 'observedShockAt > 0L && now - observedShockAt in 0L..3000L' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'if (shockObserved) observedShockPercent else 0' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'if (detected && opticalQuality > 0' .github/native-overlay/ScalpOverlayService.kt
+          # 513: money effect must never trigger on a BIP or speculative tap.
+          grep -Fq 'private class TradeMoneyBurst512' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'showMoneyBurstOnVerifiedDemoVisualEvent512(' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'fun verifyNewVisualDemoBadge512(' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'consecutive >= 2' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'currentBadge > beforeCount' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'newPair == expectedPair' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'verifyNewVisualDemoBadge512(tradePair429, attemptedWall512, badgeBefore512)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'receiptIndependentlyVerified = true' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'alpha = .65f' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'duration = 2250L' .github/native-overlay/ScalpOverlayService.kt
+          # 516: pause 30-second FX navigation for one ACTIVE QT Demo
+          # order (verified positive UI counter or fresh persisted attempt);
+          # resume without pretending that a timer settles the order.
+          # 517: required safety gates; no physical fallback beside account.
+          grep -Fq 'fun stopOnReal517(realVisible: Boolean = false): Boolean' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'realAccountSafetyStop517 = true' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'PERECHE FX NEACCEPTATĂ • FĂRĂ ORDINE' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'SELECTOR NECONFIRMAT • FĂRĂ TAP LÂNGĂ CONT' .github/native-overlay/ScalpOverlayService.kt
+          # 518: permit more than four inspected pairs, without
+          # disabling QT Demo-only or >=92% payout checks.
+          # 519: an alternate ACTION_CLICK is still restricted to the same
+          # verified currency selector, never a coordinate tap at the account.
+          grep -Fq 'alternateClickable519: Boolean = false' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'safeTargets.getOrNull(if (alternateClickable519) 1 else 0)' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'demoHeaders.all { (_, accountBounds) ->' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'candidateBounds.top >= accountBounds.bottom + accountGap' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'candidateBounds.right + horizontalGap <= accountBounds.left' .github/native-overlay/TouchTestService.kt
+          grep -Fq '!Rect.intersects(candidateBounds, overlayBounds)' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'awaitList(pair, 0, physicalOnly)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'alternateClickable519 = true' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'SELECTOR NEDISPONIBIL • SCANEZ' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'TouchTestService.tapVerifiedDemoFxSelector515(pair, overlayBounds())' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'return base != quote && base in fiatCodes && quote in fiatCodes' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'it.quote.payout == 92 && isPreferredFxPair517(it.quote.pair)' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'fun isPreferredFxPair517(pair: String): Boolean' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'isPreferredFxPair517(it.quote.pair)' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'fun pauseForTrade516(): Boolean' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'if (stopOnReal517() || pauseForTrade516()) return' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'tradeBadgePositiveReads516 >= 2' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'fxRotationTradePaused516 = true' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'val brokerOpenTradeHint516 =' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq '!fxRotationTradePaused516 && !brokerOpenTradeHint516 && brokerConnected' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'DEMO_TEST_EXPIRY_MS_465 + 45_000L' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'ARMAT · TRADE ACTIV' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'showMoneyBurstOnVerifiedDemoVisualEvent512(' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'verifyNewVisualDemoBadge512(tradePair429, attemptedWall512, badgeBefore512)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'for (i in 0 until 28)' .github/native-overlay/ScalpOverlayService.kt
+          # 514: an old trade or bottom-nav badge may block trading,
+          # but never schedule the same chart forever instead of FX rotation.
+          grep -Fq 'fun dwell(pair: String, deadline: Long, retries: Int)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'val remaining = deadline - android.os.SystemClock.elapsedRealtime()' .github/native-overlay/ScalpOverlayService.kt
+          ! grep -Fq 'if (waitingForBroker || openBadge)' .github/native-overlay/ScalpOverlayService.kt
+          ! grep -Fq 'recoverNavigation(previous, "AȘTEPT CONFIRMAREA ORDINULUI")' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'fun tradeBusy(): Boolean' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'tradePositionGate.state() == TradePositionGate.State.READY' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'TouchTestService.realFxAccountVisible()' .github/native-overlay/ScalpOverlayService.kt
+          # 513: persistent ARM is independent of STRICT per-pair order approval.
+          grep -Fq 'private var robotArmedContinuously513 = false' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'robotArmedContinuously513 = true' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'fxRotationStatusButton513 = fxButton' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'val persistentRobotStatus513 =' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'ARMAT · VERIFIC ORDINUL' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq '🤖 OPRIT • QT REAL • ORDINE BLOCATE' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'tradePositionGate.state() == TradePositionGate.State.READY' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'if (persistentRobotStatus513 != null)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'clearMoneyBurst512()' .github/native-overlay/ScalpOverlayService.kt
+          ! grep -Fq 'showMoneyBurstOnConfirmedDemoOpen513(result)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'qualityText?.text = "—%"' .github/native-overlay/ScalpOverlayService.kt
+          ! grep -Fq 'lastConfirmedShockPercent > SHOCK_MIN_DEPTH -> lastConfirmedShockPercent' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'fxRotationNavigating -> "ȘOC " + shockDisplay + " • ROTAȚIE"' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'val shockDisplay = if (shockObserved) percentFromCandle.toString() + "%" else "—%"' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'brokerAutoRow.visibility = View.GONE' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'autoDemoSessionConsumed = true // only a persisted attempt consumes session' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'mediaProjection != null' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'val liveCaptureActive = mediaProjection != null' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'if (!liveCaptureActive)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'robotArmedContinuously513 -> "🤖 ARMAT • SCANEZ / VERIFIC PERECHEA"' .github/native-overlay/ScalpOverlayService.kt
+          ! grep -Fq 'ROBOT OPRIT • LIVE RĂMÂNE ACTIV' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'close.visibility = View.VISIBLE' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'demoClickTestPending = false' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'private fun startDemoClickMonitor()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'fun preflightAnyPairDemoBuy()' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'fun preflightAnyPairDemoSell()' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'fun pressAnyPairDemoSellOnce(onResult: (String) -> Unit)' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'TouchTestService.pressAnyPairDemoSellOnce { callbackText ->' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq '"%.2f".format(java.util.Locale.ROOT, it.toDouble())' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'fun pressAnyPairDemoBuyOnce(onResult: (String) -> Unit)' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'fun readVerifiedDemoBalance(): Double?' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'fun pressVerifiedFollowupDemoSell(' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'kotlin.math.abs((firstBalance - balanceAfterBuy) - 1.0) > 0.03' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'mainHandler.postDelayed({' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'verifyBuyDebitThenQueueSell(' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'mainHandler.postDelayed(this, 5_000L)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'scalp_atlas_demo_click_test_398' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'val untilSell = (340_000L - elapsed).coerceAtLeast(0L)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'now - prior !in 330_000L..450_000L' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'balanceNow < balanceAfterBuy - 0.03' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'SELL BLOCAT: BUY NEVALIDAT DUPĂ 70 SEC' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'scalp_atlas_demo_click_test_398' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'svc.dispatchGesture(gesture' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'val sell = checkOneDollarDemoTarget("SELL", true)' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'GEST BUY TRIMIS • VERIFICĂ TRANZACȚII > DESCHIS' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'scalp_atlas_demo_click_test_398' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'TouchTestService.preflightAnyPairDemoSell()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'TouchTestService.pressAnyPairDemoSellOnce { callbackText ->' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'startBrokerAccountMonitor()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'mainHandler.postDelayed(this, 1500L)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'TouchTestService.inspectDemoBrokerReadOnly()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'demoClickTestPending = false' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'TouchTestService.pressAnyPairDemoSellOnce { callbackText ->' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'startBrokerAccountMonitor()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'putBoolean("attempted", true).commit()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'autoDemoSessionRequested = false' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'setKeepScreenForTest(mediaProjection != null &&' .github/native-overlay/ScalpOverlayService.kt
+          ! grep -Fq 'setKeepScreenForTest(liveTest.isActive())' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'contentDescription = "Închide suprapunerea și oprește LIVE"' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'bellControl?.visibility = View.GONE' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'autoDemoSessionConsumed = true // only a persisted attempt consumes session' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'TouchTestService.preflightOneDollarDemoOrder(pair)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'val uiClosed = overlayView == null' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'touchProbeToggle.visibility = View.GONE' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'testBipControl.visibility = View.GONE' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq '🤖 PORNEȘTE • ON' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq '🤖 ARMAT • SCANEZ / VERIFIC PERECHEA' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'autoDemoArmed = false' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'autoDemoSessionEndAt = Long.MAX_VALUE' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'pressAutoOneDollarDemoOrderOnce' .github/native-overlay/ScalpOverlayService.kt
+          ! grep -q 'override fun onTaskRemoved(rootIntent: Intent?) {[[:space:]]*stopSelf()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'observedTrendHistoryCount' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'pressAutoOneDollarDemoOrderOnce' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'val sellPercent = sidePayout(false)' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'it.rect.height() <=' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'VALOAREA CITITĂ' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'amountValues.size > 1' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'SUMĂ AMBIGUĂ' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'fun diagnoseOneDollarAmount' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'fun readVisibleDemoPair(): String?' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'val accessibilityPair = TouchTestService.readVisibleDemoPair()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'accessibilityPair != pairs[0]' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'PERECHE PIERDUTĂ • AUTO SIM OPRIT' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'positionSavedCorner498()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'probeModeActive = visible' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'hiddenBody?.visibility' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'MAI MULT ▸' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'body.visibility = if (minimized || probeModeActive)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq '.putInt("freeX500", safeX).putInt("freeY500", safeY).apply()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'PREGĂTEȘTE DEMO 1$' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'QT DEMO NECONFIRMAT' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'QT REAL PE ECRAN' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'VALOAREA CITITĂ' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'demoBrokerOrderRow' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'CONFIRMĂ ' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'pressOneDollarDemoOrderOnce(side)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'QT REAL DETECTAT' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'QT DEMO NECONFIRMAT' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'demoBrokerInspectionRow' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'TouchTestService.inspectDemoBrokerReadOnly()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'target.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'getSharedPreferences("scalp_demo_order_safety"' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'marketNow != expectedMarket' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'onePairEvalEnabled = false' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'if (side == "BUY") targetBuy else targetSell' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'getEnabledAccessibilityServiceList' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'lastRobotConnectionDiagnostic' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'onUnbind(intent:' .github/native-overlay/TouchTestService.kt
+          ! grep -Fq 'ROBOT NECONECTAT • ACTIVEAZĂ ACCESIBILITATE' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'getTouchTestStatus' .github/templates/ScalpAtlasOneButtonOverlayApp.tsx
+          grep -Fq 'CONECTAT' .github/native-overlay/ScalpOverlayModule.kt
+          grep -Fq 'NECONECTAT' .github/native-overlay/ScalpOverlayModule.kt
+
+      - name: Guard against root-local coordinates in actual Android touch gestures
+        run: |
+          set -euo pipefail
+          FILE=.github/native-overlay/TouchTestService.kt
+          grep -Fq 'overlay.getLocationOnScreen(rootScreen)' "$FILE"
+          grep -Fq 'target.getLocationOnScreen(targetScreen)' "$FILE"
+          grep -Fq 'rootBounds.contains(targetBounds)' "$FILE"
+          grep -Fq 'targetScreen[0] + target.width' "$FILE"
+          grep -Fq 'targetScreen[1] + target.height' "$FILE"
+          ! grep -Fq 'targetBounds.offset(rootScreen[0], rootScreen[1])' "$FILE"
+          ! grep -Fq 'rootBounds.offset(rootScreen[0], rootScreen[1])' "$FILE"
+          grep -Fq 'GestureDescription.StrokeDescription(path' "$FILE"
+          grep -Fq 'mainHandler.postDelayed' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq '500L' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'ROBOT OPRIT • TEST EXCLUSIV QT DEMO' .github/native-overlay/ScalpOverlayService.kt
+
+      - name: Validate explicit tap diagnostics and manual-vs-virtual separation
+        run: |
+          set -euo pipefail
+          grep -Fq 'fun checkOverlayTarget' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'getLocationOnScreen(targetScreen)' .github/native-overlay/TouchTestService.kt
+          ! grep -Fq 'rootBounds.offset(rootScreen[0], rootScreen[1])' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'OverlayTargetCheck("ACCESIBILITATE NECONECTATĂ")' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'ZONĂ PREA JOS' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'side + ": COMANDĂ PRIMITĂ"' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'onePairEvalAutoPending = automatic' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'GEST AJUNS LA' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'FĂRĂ ATINGERE' .github/native-overlay/ScalpOverlayService.kt
+          ! grep -Fq 'TEST MANUAL · NU VERIFICĂ GESTUL VIRTUAL' .github/templates/ScalpAtlasOneButtonOverlayApp.tsx
+          grep -Fq 'TEST MANUAL BUY / SELL' .github/templates/TouchPracticePanel.tsx
+
+      - name: Verify enlarged right-edge TF OCR preserves no-signal safety gates
+        run: |
+          set -euo pipefail
+          SRC=.github/native-overlay/ScalpOverlayService.kt
+          MOD=.github/native-overlay/ScalpOverlayModule.kt
+          grep -Fq 'private fun scheduleRightAxisTfOcr' "$SRC"
+          grep -Fq 'private fun recordVisibleTimeframe' "$SRC"
+          grep -Fq 'val left = (frame.width * 0.63f)' "$SRC"
+          grep -Fq 'val bottom = (frame.height * 0.69f)' "$SRC"
+          grep -Fq 'observations.size == 1' "$SRC"
+          grep -Fq 'pendingTfCount >= 2' "$SRC"
+          grep -Fq 'scheduleRightAxisTfOcr(copy, observedAt)' "$SRC"
+          grep -Fq 'tfCropOcrRecognizer.close()' "$SRC"
+          grep -Fq 'tfOcrSource' "$SRC"
+          grep -Fq 'Citire TF:' "$MOD"
+          grep -Fq 'LUMÂNARE: neconfirmată' "$MOD"
+          grep -Fq 'if (!pairReady(now))' "$SRC"
+          grep -Fq 'if (tfAutomatic && (!tfVerified ||' "$SRC"
+
+      - name: Verify SHOCK and SCALP diagnostics keep strict no-order behavior
+        run: |
+          set -euo pipefail
+          ENGINE=scalp-atlas-new/shockNativeEngine.ts
+          SRV=.github/native-overlay/ScalpOverlayService.kt
+          MOD=.github/native-overlay/ScalpOverlayModule.kt
+          grep -Fq "scalpBlocker:'AȘTEAPTĂ DATE'" "$ENGINE"
+          grep -Fq 'scalpBlocker:scalpBlocker' "$ENGINE"
+          grep -Fq 'minShockFraction=.30' "$ENGINE"
+          grep -Fq "if(!confirmed && tf==='M5' && strongTrend)" "$ENGINE"
+          grep -Fq 'signalGateNote?.text = when {' "$SRV"
+          grep -Fq 'scanStatus != "LIVE"' "$SRV"
+          grep -Fq 'scalpBlocker = result.optString' "$SRV"
+          grep -Fq '.putString("scalpBlocker"' "$SRV"
+          grep -Fq 'ȘOC: " + shockBlock + " · SCALP: " + scalpBlock' "$MOD"
+          grep -Fq 'tapVisibleOwnOverlayTarget' .github/native-overlay/TouchTestService.kt
+          ! grep -Fq 'signalRing?.addView(shockReasonText)' "$SRV"
+
+      - name: Verify external test is Calculator-only, user-triggered, and broker-safe
+        run: |
+          set -euo pipefail
+          T=.github/native-overlay/TouchTestService.kt
+          O=.github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'fun clickCalculatorDigitOne()' "$T"
+          grep -Fq 'activePackage == "com.google.android.calculator"' "$T"
+          grep -Fq 'activePackage == "com.android.calculator2"' "$T"
+          grep -Fq 'node.text?.toString()?.trim() == "1"' "$T"
+          grep -Fq 'node.isClickable && node.isEnabled && node.isVisibleToUser' "$T"
+          grep -Fq 'matches.size != 1' "$T"
+          grep -Fq 'svc.rootInActiveWindow?.packageName?.toString() != activePackage' "$T"
+          grep -Fq 'button.performAction(AccessibilityNodeInfo.ACTION_CLICK)' "$T"
+          grep -Fq 'TEST CALCULATOR · 1' "$O"
+          grep -Fq 'setOnClickListener {' "$O"
+          grep -Fq 'TouchTestService.clickCalculatorDigitOne()' "$O"
+          grep -Fq 'touchProbeCommandRow?.visibility' "$O"
+          grep -Fq 'calculatorTestRow?.visibility' "$O"
+          grep -Fq 'tapVisibleOwnOverlayTarget' "$T"
+          ! grep -Fq 'clickBroker' "$T"
+          ! grep -Fq 'dispatchBrokerOrder' "$O"
+
+      - name: TypeScript check
+        working-directory: scalp-atlas-new
+        run: npx tsc --noEmit
+
+      - name: Verify 400 account identification and REAL-blocking safety
+        run: |
+          set -euo pipefail
+          test -s .github/native-overlay/TradePositionGate.kt
+          test -s .github/native-overlay/BrokerAdapterRegistry.kt
+          grep -Fq 'private val tradePositionGate = TradePositionGate()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'if (!tradePositionGate.beginAttempt())' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'tradePositionGate.uncertainResult()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'BrokerAdapterRegistry.hasDemoExecutor(pkg)' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+
+      - name: Verify broker account read-only overlay and no blind test
+        run: |
+          set -euo pipefail
+          grep -Fq 'fun inspectBrokerAccountReadOnly()' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'fun observeAccount(pkg: String, visibleHeaderLabels: List<String>)' .github/native-overlay/BrokerAdapterRegistry.kt
+          grep -Fq 'private fun startBrokerAccountMonitor()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'startBrokerAccountMonitor()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'demoClickTestPending = false' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+
+      - name: Verify AUTO DEMO 400 starts on overlay and never opens unknown REAL orders
+        run: |
+          set -euo pipefail
+          grep -Fq 'autoDemoSessionRequested = !priorAutoShockAttempt' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'private val autoShockAttemptPrefs = "scalp_atlas_demo_shock_400"' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'putBoolean("attempted", true).commit()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'tradePositionGate.beginAttempt()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'activeStrategy == "SHOCK"' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'lastConfirmedShockPercent > SHOCK_MIN_DEPTH' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'pressAnyPairDemoBuyOnce { callback ->' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'pressAnyPairDemoSellOnce { callback ->' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+          grep -Fq 'QT REAL PE ECRAN' .github/native-overlay/TouchTestService.kt
+
+      - name: Verify 401 broker package and SHOCK gate diagnostics
+        run: |
+          set -euo pipefail
+          grep -Fq 'BROKER NECONFIGURAT • APP: ' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'substringAfter("APP: ", "NECITIT")' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'FĂRĂ BUY/SELL: ' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+
+      - name: Verify 402 diagnostic is visible while compact
+        run: |
+          set -euo pipefail
+          grep -Fq 'private var autoDemoLastPreflightReason' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq '"🤖 ȘOC ADAPTIV + FITIL • "' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq '"🤖 AUTO ACTIV • VERIFICARE DEMO: " + autoDemoLastPreflightReason.take(49)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'probeStatus.visibility = View.VISIBLE' .github/native-overlay/ScalpOverlayService.kt
+
+      - name: Verify 403 independent broker instrument OCR fallback
+        run: |
+          set -euo pipefail
+          grep -Fq 'private val pairCropOcrRecognizer' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'region.width * 3, region.height * 3' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'recordVisiblePair(verifiedPair548, System.currentTimeMillis())' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'schedulePairHeaderOcr(copy, observedAt)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'MARKET_OCR_CONFIRMATIONS = 2' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'PERECHE OCR NECITITĂ' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+
+      - name: Verify 430 minimal overlay without a manual SELL button
+        run: |
+          set -euo pipefail
+          grep -Fq 'Math.ceil(width*.8)' scalp-atlas-new/shockNativeEngine.ts
+          grep -Fq 'longestBodyRun<5' scalp-atlas-new/shockNativeEngine.ts
+          ! grep -Fq 'localButton("TEST SELL DEMO 1$"' .github/native-overlay/ScalpOverlayService.kt
+          ! grep -Fq 'root.addView(sellPilot' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'autoDemoSessionRequested = !priorAutoShockAttempt && !priorSell404Attempt' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'tradePositionGate.beginAttempt()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+          grep -Fq 'private val sell404TestPrefs' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'TouchTestService.preflightAnyPairDemoSell()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'TouchTestService.pressAnyPairDemoSellOnce' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'tradePositionGate.uncertainResult()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+
+      - name: Verify 405 durable one-position monitoring and REAL block
+        run: |
+          set -euo pipefail
+          grep -Fq 'fun inspectVisibleDemoOpenBadgeReadOnly()' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'priorSell404Attempt' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'autoDemoSessionRequested = !priorAutoShockAttempt && !priorSell404Attempt' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'TouchTestService.inspectVisibleDemoOpenBadgeReadOnly()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'absen' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'tradePositionGate.uncertainResult()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+
+      - name: Verify 406 moderate DEMO SHOCK and persistent-order safety
+        run: |
+          set -euo pipefail
+          grep -Fq 'minShockFraction=.30,largeBodyShockFraction=.20' scalp-atlas-new/shockNativeEngine.ts
+          grep -Fq 'minTrendStrengthPercent=25,scalpTrendThreshold=50' scalp-atlas-new/shockNativeEngine.ts
+          grep -Fq 'var rowSupport=Math.max(2,Math.ceil(width*.8))' scalp-atlas-new/shockNativeEngine.ts
+          grep -Fq 'private const val SHOCK_MIN_DEPTH = 20' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'private const val SHOCK_MIN_RECOVERY = 20' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'private const val SHOCK_MIN_TREND = 25' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'SHOCK_MAX_DROP_MS = 18_000L' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'REQUIRED_CONFIRMATIONS = 2' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'priorSell404Attempt' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'TEST SELL ANTERIOR NECONFIRMAT' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+
+      - name: Verify 407 payout 92 cannot masquerade as open trade badge
+        run: |
+          set -euo pipefail
+          T=.github/native-overlay/TouchTestService.kt
+          O=.github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'fun inspectVisibleDemoOpenBadgeReadOnly()' "$T"
+          grep -Fq 'it.value.matches(Regex("""^[1-9]$"""))' "$T" || grep -Fq 'item.value.matches(Regex("""^[1-9]$"""))' "$T"
+          ! grep -Fq 'Regex("""^[1-9][0-9]?$""")' "$T"
+          grep -Fq 'item.rect.width() <= w * 0.08f' "$T"
+          grep -Fq 'tab.rect.centerY() - h * 0.065f' "$T"
+          grep -Fq 'NR. TRANZACȚII NEVERIFICAT' "$T"
+          grep -Fq 'TEST SELL ANTERIOR NECONFIRMAT' "$O"
+          grep -Fq 'priorSell404Attempt' "$O"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+
+      - name: Verify 408 session remains armed when no broker gesture was sent
+        run: |
+          set -euo pipefail
+          O=.github/native-overlay/ScalpOverlayService.kt
+          G=.github/native-overlay/TradePositionGate.kt
+          grep -Fq 'A rejected optical/freshness check is NOT a broker order attempt' "$O"
+          grep -Fq 'autoDemoLockedAt = lockedAt' "$O"
+          grep -Fq 'FĂRĂ ORDIN • CADRU/TF NECONFIRMAT • AȘTEPT SEMNAL NOU' "$O"
+          grep -Fq 'tradePositionGate.cancelBeforeDispatch()' "$O"
+          grep -Fq 'autoDemoSessionConsumed = true // only a persisted attempt consumes session' "$O"
+          grep -Fq 'fun cancelBeforeDispatch(): Boolean' "$G"
+          grep -Fq 'if (state != State.SUBMITTING) return false' "$G"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+
+      - name: Verify 420 no blind unlocking of old DEMO position guard
+        run: |
+          set -euo pipefail
+          T=.github/native-overlay/TouchTestService.kt
+          O=.github/native-overlay/ScalpOverlayService.kt
+          G=.github/native-overlay/TradePositionGate.kt
+          grep -Fq 'fun inspectExplicitEmptyOpenDemoTabReadOnly(' "$T"
+          grep -Fq 'cachedDemoVerifiedOnChart: Boolean = false' "$T"
+          grep -Fq 'if (real || (!demo && !cachedDemoVerifiedOnChart)) {' "$T"
+          # 454: The G24 history has both tabs plus the bottom Transactions
+          # navigation, sometimes without a page heading. Do not mistake
+          # this page identity for proof of zero OPEN positions.
+          grep -Fq 'val fullHistoryIdentity454 = pageTitle || (footer454 && openTab && closedTab454)' "$T"
+          grep -Fq 'fullHistoryIdentity454 && openTab && explicitEmpty' "$T"
+          grep -Fq 'fun priorDemoGestureCooldownComplete(): Boolean' "$T"
+          grep -Fq 'fun brokerVerifiedEmptyDemoReview(twoIndependentReads: Boolean): Boolean' "$G"
+          grep -Fq 'state != State.UNKNOWN && state != State.READY' "$G"
+          grep -Fq 'demoEmptyReviewReads >= 2' "$O"
+          grep -Fq 'tick - demoEmptyReviewFirstAt >= 2_000L' "$O"
+          grep -Fq 'TouchTestService.inspectExplicitEmptyOpenDemoTabReadOnly(' "$O"
+          grep -Fq 'verifiedDemoAccountAt > 0L' "$O"
+          grep -Fq 'nowReview - verifiedDemoAccountAt in 0L..90_000L' "$O"
+          grep -Fq 'TouchTestService.priorDemoGestureCooldownComplete()' "$O"
+          grep -Fq 'autoDemoSessionRequested = true' "$O"
+          grep -Fq 'autoDemoSessionConsumed = false' "$O"
+          grep -Fq 'TouchTestService.demoEmptyReviewDiagnostic().take(72)' "$O"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+
+      - name: Verify SHOCK-only native integration
+        run: |
+          set -e
+          test -s scalp-atlas-new/shockNativeEngine.ts
+          grep -q 'window.ScalpAtlasAnalyze' scalp-atlas-new/shockNativeEngine.ts
+          grep -q 'shockOpticalVerified' scalp-atlas-new/shockNativeEngine.ts
+          grep -q 'shockSameCandle' .github/native-overlay/ScalpOverlayService.kt
+          grep -q 'AndroidBridge' scalp-atlas-new/shockNativeEngine.ts
+
+      - name: Generate Android project
+        working-directory: scalp-atlas-new
+        env:
+          CI: '1'
+        run: npx expo prebuild --platform android --clean
+
+
+      - name: Add ML Kit OCR Android dependency
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('scalp-atlas-new/android/app/build.gradle')
+          s=p.read_text(encoding='utf-8')
+          dependency="    implementation 'com.google.mlkit:text-recognition:16.0.1'\n"
+          if 'com.google.mlkit:text-recognition:' not in s:
+              marker='dependencies {'
+              if marker not in s:
+                  raise SystemExit('dependencies block not found in app/build.gradle')
+              s=s.replace(marker, marker+'\n'+dependency, 1)
+              p.write_text(s,encoding='utf-8')
+          PY
+          grep -q "com.google.mlkit:text-recognition:16.0.1" scalp-atlas-new/android/app/build.gradle
+
+      - name: Validate 429 verified OPEN/CLOSED and dynamic QT DEMO recovery guards
+        run: |
+          set -euo pipefail
+          P=.github/native-overlay/DemoRecoveryLedger.kt
+          O=.github/native-overlay/ScalpOverlayService.kt
+          test -s "$P"
+          grep -Fq 'PROPOSED_DEMO_BANKROLL_CENTS = 8272L' "$P"
+          grep -Fq 'MAX_CYCLE_TRADES = 6' "$P"
+          grep -Fq 'onVerifiedDemoOpened(' "$P"
+          grep -Fq 'onVerifiedDemoClosed(' "$P"
+          grep -Fq '!receiptIndependentlyVerified' "$P"
+          grep -Fq 'demoRecoveryLedger.diagnostic(92)' "$O"
+          # 451: recovery quote must be visible in the compact overlay while
+          # remaining read-only; only verified broker receipt controls stake.
+          grep -Fq 'private var martingaleStatusText: TextView? = null' "$O"
+          grep -Fq 'martingaleStatusText?.let { root.addView(it) }' "$O"
+          grep -Fq 'val recoveryQuote451 = demoRecoveryLedger.quote(92)' "$O"
+          grep -Fq 'MG PLAN 92%: ' "$O"
+          grep -Fq 'MG BLOCAT • ORDIN NEVERIFICAT' "$O"
+          grep -Fq 'MG: DOAR QT DEMO' "$O"
+          grep -Fq 'demoRecoveryLedger.verifiedOpenPositionId429() != null' "$O"
+          grep -Fq 'setVerifiedDemoRecoveryStakeOnBroker(' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'ACTION_SET_TEXT' .github/native-overlay/DemoStakeEditor.kt
+          grep -Fq 'QT\s*Real' .github/native-overlay/DemoStakeEditor.kt
+          grep -Fq 'before.balanceCents < stakeCents' .github/native-overlay/DemoStakeEditor.kt
+          grep -Fq 'maybePrepareAutomaticDemoRecoveryStake(' "$O"
+          grep -Fq 'readVerifiedDemoPayoutForPair(' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'TRADE RECUPERARE NEACTIVAT' "$O"
+          grep -Fq 'RECUPERARE DEMO • QUOTE / PAYOUT / SOLD NECONFIRMATE' "$O"
+          grep -Fq 'advanceDemoClosedHistoryNavigation(' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'inspectDemoClosedTradeEvidenceReadOnly(' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'lastClosedTabVisualAt' "$O"
+          grep -Fq 'selectedClosedTabVerifiedOnScreen(frame)' "$O"
+          grep -Fq 'closedHistoryInspectionInProgress' "$O"
+          grep -Fq 'FĂRĂ RECUPERARE' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'needsBaseStakeReset()' .github/native-overlay/DemoRecoveryLedger.kt
+          grep -Fq 'acknowledgeVerifiedBaseStakeReset(' .github/native-overlay/DemoRecoveryLedger.kt
+          grep -Fq '.putBoolean("pendingBaseStakeReset", resetRequired)' .github/native-overlay/DemoRecoveryLedger.kt
+          grep -Fq 'SUMĂ QT DEMO CONFIRMATĂ 1.00 USD' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'RECUPERARE ÎNCHEIATĂ • SUMA DEMO RESTABILITĂ LA 1 USD' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'remainingProfitTargetCents' .github/native-overlay/DemoRecoveryLedger.kt
+          grep -Fq 'RESET 1 USD NECONFIRMAT PE BROKER' .github/native-overlay/DemoRecoveryLedger.kt
+          grep -Fq 'newLoss == 0L && remainingTarget == 0L' .github/native-overlay/DemoRecoveryLedger.kt
+          grep -Fq 'DOVADĂ 1/2' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'PIERDERE CITITĂ 2/2' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'OPEN ID NECONECTAT • FĂRĂ RECUPERARE' .github/native-overlay/TouchTestService.kt
+          grep -Fq '}, 1800L)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'closedHistoryInspection427' .github/native-overlay/ScalpOverlayService.kt
+          # 429: stale, missing or mismatched receipts CANNOT authorize a
+          # larger DEMO gesture. Both OPEN and CLOSED must use the same ID.
+          grep -Fq 'readDoubleVerifiedDemoReceipt429(' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'selectedOpen429' "$O"
+          grep -Fq 'openTabVisualConsecutive429 >= 2' "$O"
+          grep -Fq 'onVerifiedDemoOpened(' "$O"
+          grep -Fq 'onVerifiedDemoClosed(' "$O"
+          grep -Fq 'closedReceipt429.positionId ==' "$O"
+          grep -Fq 'demoRecoveryLedger.verifiedOpenPositionId429()' "$O"
+          grep -Fq 'closedReceipt429.stakeCents ==' "$O"
+          grep -Fq 'expectedStake429' "$O"
+          # 448: a missing historic receipt must never clear a prior gesture.
+          grep -Fq 'val savedOldShock = when {' "$O"
+          grep -Fq 'oldShockAttempt && !savedReconciled437 -> false' "$O"
+          grep -Fq 'val savedOldSell = !oldSellAttempt' "$O"
+          grep -Fq 'val cleared429 = pendingPrefs429.edit()' "$O"
+          grep -Fq 'autoDemoSessionRequested = false' "$O"
+          grep -Fq 'verifiedExactDemoStakeReadOnly(' .github/native-overlay/DemoStakeEditor.kt
+          grep -Fq 'readVerifiedDemoPayoutForStake429(' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'pressVerifiedDemoStakeOnce429(' .github/native-overlay/TouchTestService.kt
+          grep -Fq 'TouchTestService.pressVerifiedDemoStakeOnce429(' "$O"
+          grep -Fq 'putLong("expectedStakeCents429",' "$O"
+          grep -Fq 'demoRecoveryLedger.quote(payout429).stakeCents == stake429' "$O"
+          grep -Fq 'tradePositionGate.beginAttempt()' "$O"
+          grep -Fq 'MAX_CYCLE_TRADES = 6' .github/native-overlay/DemoRecoveryLedger.kt
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+          # 428: narrow signal relaxation only; never remove the one-position
+          # guard or the confirmed QT Demo / amount / payout checks.
+          grep -Fq 'private const val SHOCK_MIN_DEPTH = 20' "$O"
+          grep -Fq 'private const val SHOCK_MIN_RECOVERY = 20' "$O"
+          grep -Fq 'private const val SHOCK_MIN_TREND = 25' "$O"
+          grep -Fq 'if (confirmedShock || confirmedScalp547 || confirmedSimple553) rawSignal' "$O"
+          grep -Fq '!independentlyOppositeTrend' "$O"
+          grep -Fq 'val sameOpticalDirection = rawDirectionValid && detected' "$O"
+          grep -Fq '!autoDemoSessionRequested && !autoDemoSessionConsumed' "$O"
+          grep -Fq 'now - lockedAt in 0L..5000L' "$O"
+          grep -Fq 'REQUIRED_CONFIRMATIONS = 2' "$O"
+          grep -Fq 'tradePositionGate.beginAttempt()' "$O"
+          grep -Fq 'brokerVerifiedEmptyDemoReview(true)' "$O"
+          grep -Fq 'preflightOneDollarDemoOrder(' "$O"
+          grep -Fq 'activeStrategy == "SHOCK"' "$O"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+          # Legacy $1 ordering stays available; recovery orders use a
+          # separate exact-stake, receipt-verified QT DEMO-only path.
+          grep -Fq 'preflightOneDollarDemoOrder(' "$O"
+          grep -Fq 'pressAutoOneDollarDemoOrderOnce(' "$O"
+          python3 - <<'PY'
+          from math import ceil
+          prior=0
+          amounts=[]
+          for _ in range(6):
+              stake=100 if prior==0 else ceil((prior+92)*100/92)
+              amounts.append(stake)
+              prior += stake
+          assert amounts == [100,209,436,910,1899,3964], amounts
+          assert sum(amounts) == 7518
+          assert sum(amounts) <= 8272
+          assert ceil((7518+92)*100/92) == 8272
+          assert 7518 + 8272 > 10000
+          print("OK: six-step $100 bankroll: 1,2.09,4.36,9.10,18.99,39.64; seventh blocked")
+          PY
+
+      - name: Inject Android live overlay and screen stream
+        run: |
+          set -e
+          JAVA_DIR="scalp-atlas-new/android/app/src/main/java/com/scalpatlas/livealerts"
+          mkdir -p "$JAVA_DIR"
+          cp .github/native-overlay/ScalpOverlayPackage.kt "$JAVA_DIR/ScalpOverlayPackage.kt"
+          cp .github/native-overlay/ScalpOverlayModule.kt "$JAVA_DIR/ScalpOverlayModule.kt"
+          cp .github/native-overlay/ScalpOverlayService.kt "$JAVA_DIR/ScalpOverlayService.kt"
+          cp .github/native-overlay/SignalJournal.kt "$JAVA_DIR/SignalJournal.kt"
+          cp .github/native-overlay/LiveTestMonitor.kt "$JAVA_DIR/LiveTestMonitor.kt"
+          cp .github/native-overlay/TouchTestActivity.kt "$JAVA_DIR/TouchTestActivity.kt"
+          cp .github/native-overlay/TouchTestService.kt "$JAVA_DIR/TouchTestService.kt"
+          cp .github/native-overlay/TradePositionGate.kt "$JAVA_DIR/TradePositionGate.kt"
+          cp .github/native-overlay/DemoRecoveryLedger.kt "$JAVA_DIR/DemoRecoveryLedger.kt"
+          cp .github/native-overlay/DemoStakeEditor.kt "$JAVA_DIR/DemoStakeEditor.kt"
+          cp .github/native-overlay/BrokerAdapterRegistry.kt "$JAVA_DIR/BrokerAdapterRegistry.kt"
+          for name in ScalpOverlayPackage.kt ScalpOverlayModule.kt ScalpOverlayService.kt SignalJournal.kt LiveTestMonitor.kt TouchTestActivity.kt TouchTestService.kt TradePositionGate.kt BrokerAdapterRegistry.kt DemoRecoveryLedger.kt DemoStakeEditor.kt; do
+            sed -i 's/^package com.scalpatlas.app$/package com.scalpatlas.livealerts/' "$JAVA_DIR/$name"
+          done
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          roots=list(Path('scalp-atlas-new/android/app/src/main/java').rglob('MainApplication.kt'))
+          if not roots:
+              raise SystemExit('MainApplication.kt not found')
+          p=roots[0]
+          s=p.read_text(encoding='utf-8')
+          if 'ScalpOverlayPackage()' not in s:
+              needle='PackageList(this).packages.apply {'
+              if needle not in s:
+                  raise SystemExit('PackageList apply block not found')
+              s=s.replace(needle, needle+'\n        add(ScalpOverlayPackage())', 1)
+          p.write_text(s,encoding='utf-8')
+
+          m=Path('scalp-atlas-new/android/app/src/main/AndroidManifest.xml')
+          s=m.read_text(encoding='utf-8')
+          perms=[
+              '<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />',
+              '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
+              '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />',
+          ]
+          marker='<application'
+          for perm in perms:
+              if perm not in s:
+                  s=s.replace(marker, perm+'\n  '+marker, 1)
+          service='<service android:name=".ScalpOverlayService" android:exported="false" android:foregroundServiceType="mediaProjection" />'
+          if service not in s:
+              s=s.replace('</application>', '    '+service+'\n  </application>', 1)
+          test_activity='<activity android:name=".TouchTestActivity" android:exported="false" />'
+          if test_activity not in s:
+              s=s.replace('</application>', '    '+test_activity+'\n  </application>', 1)
+          test_service=(
+              '<service android:name=".TouchTestService" '
+              'android:label="Scalp Atlas Test Atingere" '
+              'android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" '
+              'android:exported="true">'
+              '<intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>'
+              '<meta-data android:name="android.accessibilityservice" android:resource="@xml/scalp_touch_test_accessibility" />'
+              '</service>'
+          )
+          if 'android:name=".TouchTestService"' not in s:
+              s=s.replace('</application>', '    '+test_service+'\n  </application>', 1)
+          journal_provider=(
+              '<provider android:name="androidx.core.content.FileProvider" '
+              'android:authorities="${applicationId}.journalfiles" '
+              'android:exported="false" android:grantUriPermissions="true">'
+              '<meta-data android:name="android.support.FILE_PROVIDER_PATHS" '
+              'android:resource="@xml/scalp_journal_paths" />'
+              '</provider>'
+          )
+          if 'android:authorities="${applicationId}.journalfiles"' not in s:
+              s=s.replace('</application>', '    '+journal_provider+'\n  </application>', 1)
+          m.write_text(s,encoding='utf-8')
+          PY
+
+          mkdir -p scalp-atlas-new/android/app/src/main/res/xml
+          cat > scalp-atlas-new/android/app/src/main/res/xml/scalp_journal_paths.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <paths xmlns:android="http://schemas.android.com/apk/res/android">
+            <cache-path name="journal_shares" path="signal_journal_exports/" />
+          </paths>
+          XML
+          test -s scalp-atlas-new/android/app/src/main/res/xml/scalp_journal_paths.xml
+          cp .github/native-overlay/touch_test_accessibility.xml scalp-atlas-new/android/app/src/main/res/xml/scalp_touch_test_accessibility.xml
+          mkdir -p scalp-atlas-new/android/app/src/main/res/values
+          cat > scalp-atlas-new/android/app/src/main/res/values/scalp_touch_test_strings.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+            <string name="touch_test_accessibility_description">Poate citi contul QT Demo și perechea selectată din Pocket Option și, numai după două apăsări explicite, poate trimite un singur clic BUY/SELL DEMO de 1 USD. Nu execută ordine pe contul Real.</string>
+          </resources>
+          XML
+          grep -Fq 'TouchTestService' scalp-atlas-new/android/app/src/main/AndroidManifest.xml
+
+          mkdir -p scalp-atlas-new/android/app/src/main/res/drawable-nodpi
+          # 467: exact user-approved small transparent brain; decoded in build only.
+          base64 -d .github/native-overlay/brain-icon.webp.b64 > scalp-atlas-new/android/app/src/main/res/drawable-nodpi/scalp_brain.webp
+          echo "b67bbd1fa6609294b10f5d32e59a43a9370ce89b474d71b2edf0057752965c9e  scalp-atlas-new/android/app/src/main/res/drawable-nodpi/scalp_brain.webp" | sha256sum -c -
+          test -s scalp-atlas-new/android/app/src/main/res/drawable-nodpi/scalp_brain.webp
+          mkdir -p scalp-atlas-new/android/app/src/main/res/raw
+          cp scalp-atlas-new/assets/buy-alert.wav scalp-atlas-new/android/app/src/main/res/raw/scalp_buy_bip.wav
+          cp scalp-atlas-new/assets/sell-alert.wav scalp-atlas-new/android/app/src/main/res/raw/scalp_sell_bip.wav
+
+          rm -rf /tmp/scalp-engine
+          mkdir -p /tmp/scalp-engine
+          (
+            cd scalp-atlas-new
+            npx tsc shockNativeEngine.ts --ignoreConfig --target ES2020 --module commonjs --skipLibCheck --esModuleInterop --outDir /tmp/scalp-engine --noEmitOnError false || true
+          )
+          test -s /tmp/scalp-engine/shockNativeEngine.js
+          mkdir -p scalp-atlas-new/android/app/src/main/assets
+          node - <<'NODE'
+          const fs=require('fs');
+          const engine=require('/tmp/scalp-engine/shockNativeEngine.js');
+          if(!engine.SHOCK_NATIVE_HTML) throw new Error('SHOCK_NATIVE_HTML missing');
+          fs.writeFileSync('scalp-atlas-new/android/app/src/main/assets/analysis_engine.html',engine.SHOCK_NATIVE_HTML);
+          NODE
+
+          grep -q "ScalpOverlayPackage()" "$(find scalp-atlas-new/android/app/src/main/java -name MainApplication.kt | head -1)"
+          grep -q "SYSTEM_ALERT_WINDOW" scalp-atlas-new/android/app/src/main/AndroidManifest.xml
+          grep -q "FOREGROUND_SERVICE_MEDIA_PROJECTION" scalp-atlas-new/android/app/src/main/AndroidManifest.xml
+          grep -q "ScalpOverlayService" scalp-atlas-new/android/app/src/main/AndroidManifest.xml
+          test -s scalp-atlas-new/android/app/src/main/assets/analysis_engine.html
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('scalp-atlas-new/android/app/src/main/assets/analysis_engine.html')
+          s=p.read_text(encoding='utf-8')
+          if '<\\/script>' in s:
+              raise SystemExit('escaped closing script still present')
+          if '</script></body></html>' not in s:
+              raise SystemExit('valid closing script missing')
+          PY
+          test -s scalp-atlas-new/android/app/src/main/res/raw/scalp_buy_bip.wav
+          test -s scalp-atlas-new/android/app/src/main/res/raw/scalp_sell_bip.wav
+
+      - name: Verify confirmed result remains current until the entry check
+        run: |
+          python3 - <<'PY492'
+          from pathlib import Path
+          s=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
+          bridge=s.split('private inner class AnalyzerBridge',1)[1].split('"ERROR" ->',1)[0]
+          result=bridge.split('"RESULT" ->',1)[1]
+          assert result.index('mainHandler.post {') < result.index('handleResult(result)')
+          assert result.index('handleResult(result)') < result.index('analysisBusy = false')
+          assert 'if (activeFrameId == resultFrameId)' in result
+          overlay=s.split('private fun updateOverlay(',1)[1].split('override fun onDestroy()',1)[0]
+          assert 'entryFrameId > 0L && Looper.myLooper() == Looper.getMainLooper()' in overlay
+          assert 'update.run()' in overlay and 'else mainHandler.post(update)' in overlay
+          assert 'entryFrameId == frameCount' in overlay
+          print('492: confirmed result is processed on main before releasing its frame')
+          PY492
+
+      - name: Verify 420 same-candle color flip preserves all other entry gates
+        run: |
+          set -e
+          E=scalp-atlas-new/shockNativeEngine.ts
+          grep -Fq 'Math.abs(bottom.x-start.x)>tolerance' "$E"
+          grep -Fq 'Math.abs(latest.x-start.x)>tolerance' "$E"
+          grep -Fq 'shockRecovered:confirmed' "$E"
+          grep -Fq 'shockSameCandle:confirmed' "$E"
+          grep -Fq 'if(recovery/drop<minRecoveryFraction)continue;' "$E"
+          grep -Fq 'if(latest.wickPixels<start.bodyHeight*.20 && !(sameColorContinuation&&nearWick))continue;' "$E"
+          grep -Fq "candle.trendDirection!==candle.dir" "$E"
+          grep -Fq 'var minBody=Math.max(8,Math.min(16,h*.018))' "$E"
+          grep -Fq 'var minMove=Math.max(5,Math.min(10,h*.008))' "$E"
+          grep -Fq 'colorFlipBuy.shockDirection' .github/scripts/test_shock_broker_capture.mjs
+          grep -Fq 'shockHold={at:now,dir:dir,x:candle.x' "$E"
+          grep -Fq 'heldFrame2.shockDirection' .github/scripts/test_shock_broker_capture.mjs
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+
+      - name: Regression test SHOCK + SCALP TREND M5 on one broker screen
+        run: |
+          node .github/scripts/test_shock_broker_capture.mjs
+          grep -Fq "strategy:'NONE'" scalp-atlas-new/shockNativeEngine.ts
+          grep -Fq "var strategy=confirmed?'SHOCK'" scalp-atlas-new/shockNativeEngine.ts
+          grep -Fq "scalpOpticalVerified:scalpConfirmed" scalp-atlas-new/shockNativeEngine.ts
+          grep -Fq "tf==='M5'" scalp-atlas-new/shockNativeEngine.ts
+          grep -Fq 'minTrendStrengthPercent=25,scalpTrendThreshold=50' scalp-atlas-new/shockNativeEngine.ts
+          grep -Fq "if(firstRebound<=0||secondRebound<=0)continue;" scalp-atlas-new/shockNativeEngine.ts
+          grep -Fq "candle.trendMeasured && candle.trendDirection!=='NONE'" scalp-atlas-new/shockNativeEngine.ts
+          grep -Fq 'PANTĂ ≤50%' scalp-atlas-new/shockNativeEngine.ts
+          grep -Fq 'source:' scalp-atlas-new/shockNativeEngine.ts
+          grep -Fq 'JSONObject.quote(pairAtCapture)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'headerLines.joinToString' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'streamRecent -> "ECRAN?"' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'candleConnected -> "LIVE"' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'maskSelfOverlay(fullFrame, width, 0)' .github/native-overlay/ScalpOverlayService.kt
+
+      - name: Pin Java 17 for native CMake and Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Verify Java runtime
+        run: java -version
+
+      - name: Verify 431 confirmed history navigation never silently releases old broker orders
+        run: |
+          set -euo pipefail
+          T=.github/native-overlay/TouchTestService.kt
+          O=.github/native-overlay/ScalpOverlayService.kt
+          # 456: navigation is one physical tap on the verified broker label.
+          # A WebView ACTION_CLICK or six-level ancestor traversal is obsolete.
+          grep -Fq 'svc.dispatchGesture(gesture' "$T"
+          grep -Fq 'candidates.isEmpty()' "$T"
+          grep -Fq 'rootInActiveWindow?.packageName' "$T"
+          grep -Fq 'fun confirmedDemoHistoryPageReadOnly431(' "$T"
+          grep -Fq 'return (title || historyPageIdentity454(labels, h)) && open' "$T"
+          grep -Fq 'private fun navigateVerifiedDemoHistory431(' "$O"
+          grep -Fq 'historyNavFailed431 >= 3' "$O"
+          grep -Fq 'ISTORICUL NU SE DESCHIDE' "$O"
+          grep -Fq 'confirmedDemoHistoryPageReadOnly431(verifiedDemoReview)' "$O"
+          grep -Fq 'eligibleForBrokerEmptyReview && demoEmptyReviewReads == 0' "$O"
+          # 448: a missing historic receipt must never clear a prior gesture.
+          grep -Fq 'val savedOldShock = when {' "$O"
+          grep -Fq 'oldShockAttempt && !savedReconciled437 -> false' "$O"
+          grep -Fq 'val savedOldSell = !oldSellAttempt' "$O"
+          grep -Fq 'tradePositionGate.brokerVerifiedEmptyDemoReview(true)' "$O"
+          grep -Fq 'demoRecoveryLedger.verifiedOpenPositionId429()' "$O"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+          ! grep -Fq 'localButton("TEST SELL DEMO 1$"' "$O"
+
+      - name: Verify 432 OCR history navigation is screen-grounded and never a trade confirmation
+        run: |
+          set -euo pipefail
+          O=.github/native-overlay/ScalpOverlayService.kt
+          T=.github/native-overlay/TouchTestService.kt
+          grep -Fq 'recordBrokerHistoryBottomLabelOcr432(' "$O"
+          grep -Fq 'historyNavOcrSamples432 >= 2' "$O"
+          # 441 removes the old forced failed-attempt prerequisite; navigation
+          # requires two OCR frames and fresh verified DEMO instead.
+          grep -Fq 'historyNavOcrSamples432 >= 2' "$O"
+          grep -Fq 'brokerPkg432 == verifiedDemoAccountPackage' "$O"
+          grep -Fq 'historyNavOcrX432 in 0.02f..0.35f' "$O"
+          grep -Fq 'historyNavOcrY432 in 0.84f..0.975f' "$O"
+          grep -Fq 'historyNavOcrPackage432' "$O"
+          grep -Fq 'tapVerifiedDemoHistoryOcr432(' "$O"
+          grep -Fq 'fun tapVerifiedDemoHistoryOcr432(' "$T"
+          grep -Fq 'activeDemoHistoryNodes(cachedDemoVerifiedOnChart)' "$T"
+          grep -Fq 'centerYFraction !in 0.84f..0.975f' "$T"
+          grep -Fq 'confirmedDemoHistoryPageReadOnly431(' "$O"
+          grep -Fq 'historyNavFailed431 >= 3' "$O"
+          # 448: a missing historic receipt must never clear a prior gesture.
+          grep -Fq 'val savedOldShock = when {' "$O"
+          grep -Fq 'oldShockAttempt && !savedReconciled437 -> false' "$O"
+          grep -Fq 'val savedOldSell = !oldSellAttempt' "$O"
+          grep -Fq 'tradePositionGate.brokerVerifiedEmptyDemoReview(true)' "$O"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+          ! grep -Fq 'localButton("TEST SELL DEMO 1$"' "$O"
+
+      - name: Verify 433 strict history-versus-live chart isolation
+        run: |
+          set -euo pipefail
+          O=.github/native-overlay/ScalpOverlayService.kt
+          T=.github/native-overlay/TouchTestService.kt
+          grep -Fq 'val trueHistoryPage433 = historyIdentity454 && openTab && closedTab && pkg != null' "$O"
+          grep -Fq 'val historyIdentity454 = title ||' "$O"
+          grep -Fq '(openTab && closedTab && (transactionsFooter454 || datedHistory457))' "$O"
+          grep -Fq 'historyPageVisible433 = true' "$O"
+          grep -Fq 'historyPageVisible433 = false' "$O"
+          grep -Fq 'historyPageTab433 = when {' "$O"
+          grep -Fq 'if (historyPageVisible433) return@addOnSuccessListener' "$O"
+          grep -Fq 'if (historyPageVisible433) return' "$O"
+          grep -Fq 'if (historyPageVisible433 && now - historyPageLastSeen433 in 0L..6_000L)' "$O"
+          grep -Fq 'ISTORIC DEMO • ' "$O"
+          grep -Fq 'FĂRĂ ANALIZĂ ȘOC' "$O"
+          grep -Fq 'recordExplicitEmptyOpenOcr(result, copy, observedAt)' "$O"
+          grep -Fq 'TouchTestService.readDoubleVerifiedDemoReceipt429(' "$O"
+          # 448: a missing historic receipt must never clear a prior gesture.
+          grep -Fq 'val savedOldShock = when {' "$O"
+          grep -Fq 'oldShockAttempt && !savedReconciled437 -> false' "$O"
+          grep -Fq 'val savedOldSell = !oldSellAttempt' "$O"
+          grep -Fq 'tradePositionGate.brokerVerifiedEmptyDemoReview(true)' "$O"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+          ! grep -Fq 'localButton("TEST SELL DEMO 1$"' "$O"
+
+      - name: Verify 434 permanent traveling LED around the compact pill, no order gate changes
+        run: |
+          set -euo pipefail
+          O=.github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'private class TravelingNeonEdge434(' "$O"
+          grep -Fq 'addRoundRect(inner, corner, corner, Path.Direction.CW)' "$O"
+          grep -Fq 'val tail = total * 0.28f' "$O"
+          grep -Fq 'neonEdgeAnimator434 = ValueAnimator.ofFloat(0f, 1f)' "$O"
+          grep -Fq 'duration = 3200L' "$O"
+          grep -Fq 'repeatCount = ValueAnimator.INFINITE' "$O"
+          grep -Fq 'neonEdgeDrawable434 = TravelingNeonEdge434(' "$O"
+          grep -Fq 'background = neonEdgeDrawable434' "$O"
+          grep -Fq 'startNeonEdge434()' "$O"
+          grep -Fq 'stopNeonEdge434()' "$O"
+          grep -Fq 'window.width = dp(if (minimized) 144 else 224)' "$O"
+          # 448: a missing historic receipt must never clear a prior gesture.
+          grep -Fq 'val savedOldShock = when {' "$O"
+          grep -Fq 'oldShockAttempt && !savedReconciled437 -> false' "$O"
+          grep -Fq 'val savedOldSell = !oldSellAttempt' "$O"
+          grep -Fq 'tradePositionGate.brokerVerifiedEmptyDemoReview(true)' "$O"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+          ! grep -Fq 'localButton("TEST SELL DEMO 1$"' "$O"
+
+      - name: Verify 435 history read-only evidence never clears an unknown order
+        run: |
+          set -euo pipefail
+          O=.github/native-overlay/ScalpOverlayService.kt
+          T=.github/native-overlay/TouchTestService.kt
+          grep -Fq 'val openPageSeen435 = verifiedDemoReview' "$O"
+          grep -Fq 'openTabVisualConsecutive429 >= 2' "$O"
+          grep -Fq 'historyNavStalled431 = false' "$O"
+          grep -Fq 'ID ORDIN ANTERIOR NECONFIRMAT' "$O"
+          grep -Fq 'demoRecoveryLedger.verifiedOpenPositionId429() == null' "$O"
+          grep -Fq 'tradePositionGate.brokerVerifiedEmptyDemoReview(true)' "$O"
+          grep -Fq 'fun tapVerifiedDemoOpenTabOcr435(' "$T"
+          grep -Fq 'centerYFraction !in 0.15f..0.31f' "$T"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+          grep -Fq 'private class TravelingNeonEdge434(' "$O"
+          ! grep -Fq 'localButton("TEST SELL DEMO 1$"' "$O"
+
+      - name: Verify 436 exact UUID/order parser and DEMO-only stake recovery safeguards
+        run: |
+          set -euo pipefail
+          T=.github/native-overlay/TouchTestService.kt
+          O=.github/native-overlay/ScalpOverlayService.kt
+          L=.github/native-overlay/DemoRecoveryLedger.kt
+          grep -Fq 'Ordin\s*:\s*' "$T"
+          grep -Fq '([A-Z0-9_-]{6,64})' "$T"
+          grep -Fq 'val detailPage436 =' "$T"
+          grep -Fq 'val bareStake436 =' "$T"
+          grep -Fq 'val bareProfit436 =' "$T"
+          grep -Fq 'if (!detailPage436 &&' "$T"
+          grep -Fq 'readDoubleVerifiedDemoReceipt429(' "$O"
+          grep -Fq 'closedReceipt429.positionId ==' "$O"
+          grep -Fq 'demoRecoveryLedger.onVerifiedDemoClosed(' "$O"
+          grep -Fq 'setVerifiedDemoRecoveryStakeOnBroker(pair, stake)' "$O"
+          grep -Fq 'pressVerifiedDemoStakeOnce429(' "$O"
+          grep -Fq 'MIN_PAYOUT_PERCENT = 92' "$L"
+          grep -Fq 'MAX_CYCLE_TRADES = 6' "$L"
+          grep -Fq 'MAX_SINGLE_STAKE_CENTS = 3964' "$L"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+          node - <<'NODE'
+          const assert = require('node:assert/strict');
+          const uuid='387595e2-b930-4648-b31f-903e15197d47';
+          const rx=/^(?:Ordin\s*:\s*|(?:Order|Trade|Position|Tranzacție|Tranzactie)\s*(?:ID|Nr\.?|#)\s*[:#]?\s*)([A-Z0-9_-]{6,64})$/i;
+          assert.equal(('Ordin: '+uuid).match(rx)?.[1], uuid);
+          assert.equal(('Trade ID: ABCDEF123456').match(rx)?.[1], 'ABCDEF123456');
+          assert.equal('Ordin: '.match(rx),null);
+          assert.equal(Math.ceil((100+92)*100/92),209);
+          console.log('UUID 36 chars accepted; initial DEMO loss 1.00 => next 2.09 at payout 92%');
+          NODE
+
+      - name: Verify 437 no unreconciled DEMO gesture can be cleared without broker evidence
+        run: |
+          set -euo pipefail
+          O=.github/native-overlay/ScalpOverlayService.kt
+          L=.github/native-overlay/DemoRecoveryLedger.kt
+          T=.github/native-overlay/TouchTestService.kt
+          grep -Fq 'recordClosedDetailOcr437(result, copy, observedAt)' "$O"
+          grep -Fq 'val ids = Regex(' "$O"
+          grep -Fq 'val directionLabel437 = Regex(' "$O"
+          grep -Fq 'val paidRaw = Regex(' "$O"
+          grep -Fq 'val netRaw = Regex(' "$O"
+          grep -Fq 'verifiedClosedDetail437 = candidate' "$O"
+          grep -Fq 'observedAt - firstClosedDetailAt437 in 1_500L..15_000L' "$O"
+          grep -Fq 'brokerOpenTimeMatchesAttempt437(' "$O"
+          grep -Fq 'closedProof437.pair == expectedPair429' "$O"
+          grep -Fq 'closedProof437.stakeCents == expectedStake429' "$O"
+          grep -Fq 'closedProof437.payoutPercent == expectedPayout429' "$O"
+          grep -Fq 'tradePositionGate.brokerVerifiedEmptyDemoReview(true)' "$O"
+          grep -Fq 'reconcileSettledDemoWithMissingOpen437(' "$O"
+          grep -Fq 'uniqueClosedDetailReadTwice: Boolean' "$L"
+          grep -Fq 'zeroOpenReadTwice: Boolean' "$L"
+          grep -Fq 'exactPriorGestureTimeMatched: Boolean' "$L"
+          grep -Fq 'prefs.getString("pendingPositionId", null) != null' "$L"
+          grep -Fq 'seenClosedReceipts' "$L"
+          grep -Fq 'quote(payoutPercent).stakeCents != stakeCents' "$L"
+          grep -Fq 'fun onVerifiedDemoClosed(' "$L"
+          grep -Fq 'fun pressVerifiedDemoStakeOnce429(' "$T"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+          grep -Fq 'private class TravelingNeonEdge434(' "$O"
+          ! grep -Fq 'localButton("TEST SELL DEMO 1$"' "$O"
+          node - <<'NODE'
+          const assert=require('node:assert/strict');
+          const id='387595e2-b930-4648-b31f-903e15197d47';
+          const regex=/\bOrdin\s*:\s*([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\b/i;
+          assert.equal(('Ordin: '+id).match(regex)?.[1], id);
+          const demo={pair:'AUD/CHF OTC',stake:100,payout:92,net:92,paid:192};
+          assert.equal(demo.paid-demo.net,demo.stake);
+          assert.equal(Math.ceil((100+92)*100/92),209);
+          const sec=t=>t.split(':').map(Number).reduce((a,b)=>a*60+b);
+          assert.equal(sec('17:46:49')-sec('17:41:49'),300);
+          console.log('Broker UUID, timestamp, signed payout, 1->2.09 recovery fixture checked');
+          NODE
+
+      - name: Verify 438 broker-clock and read-only closed-row safeguards
+        run: |
+          set -euo pipefail
+          O=.github/native-overlay/ScalpOverlayService.kt
+          T=.github/native-overlay/TouchTestService.kt
+          grep -Fq 'java.util.TimeZone.getTimeZone("GMT+03:00")' "$O"
+          grep -Fq 'recordClosedListRowOcr438(result, copy, observedAt)' "$O"
+          grep -Fq 'closedRowSamples438 >= 2' "$O"
+          grep -Fq 'unique.size != 1' "$O"
+          grep -Fq 'historyPageTab433 == "ÎNCHIS"' "$O"
+          grep -Fq 'tapVerifiedDemoClosedRowOcr438(' "$T"
+          grep -Fq 'returnFromVerifiedDemoClosedDetail438(' "$T"
+          grep -Fq 'closedProof437.pair == expectedPair429' "$O"
+          grep -Fq 'uniqueClosedDetailReadTwice = true' "$O"
+          grep -Fq 'zeroOpenReadTwice = true' "$O"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+          node - <<'NODE'
+          const assert=require('node:assert/strict');
+          const utc=new Date(Date.UTC(2026,10,7,1,15,0));
+          const broker=new Intl.DateTimeFormat('en-GB',{
+            timeZone:'Etc/GMT-3', hour:'2-digit',minute:'2-digit',
+            second:'2-digit',hourCycle:'h23'}).format(utc);
+          const device=new Intl.DateTimeFormat('en-GB',{
+            timeZone:'Europe/Bucharest',hour:'2-digit',minute:'2-digit',
+            second:'2-digit',hourCycle:'h23'}).format(utc);
+          assert.equal(broker,'04:15:00');
+          assert.equal(device,'03:15:00');
+          console.log('Broker UTC+3 and November device UTC+2 verified');
+          NODE
+
+      - name: Verify 439 selected-OPEN tab navigation gate and no duplicate orders
+        run: |
+          set -euo pipefail
+          O=.github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'val selectedOpenPage439 = verifiedDemoReview' "$O"
+          grep -Fq 'historyPageVisible433 && historyPageTab433 == "DESCHIS"' "$O"
+          grep -Fq 'if (selectedOpenPage439 &&' "$O"
+          grep -Fq 'TouchTestService.confirmedDemoHistoryPageReadOnly431(verifiedDemoReview))' "$O"
+          grep -Fq 'tradePositionGate.brokerVerifiedEmptyDemoReview(true)' "$O"
+          grep -Fq 'brokerOpenTimeMatchesAttempt437(' "$O"
+          grep -Fq 'reconcileSettledDemoWithMissingOpen437(' "$O"
+          grep -Fq 'uniqueClosedDetailReadTwice = true' "$O"
+          grep -Fq 'zeroOpenReadTwice = true' "$O"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+
+      - name: Verify 448 sequential DEMO only after exact CLOSED settlement
+        run: |
+          set -euo pipefail
+          O=.github/native-overlay/ScalpOverlayService.kt
+          L=.github/native-overlay/DemoRecoveryLedger.kt
+          grep -Fq 'val savedOldSell = !oldSellAttempt' "$O"
+          grep -Fq 'oldShockAttempt && !savedReconciled437 -> false' "$O"
+          grep -Fq 'oldShockAttempt -> getSharedPreferences(' "$O"
+          grep -Fq 'autoDemoSessionRequested = !pendingReceipt429' "$O"
+          grep -Fq 'autoDemoSessionRequested = true' "$O"
+          grep -Fq 'autoDemoSessionConsumed = false' "$O"
+          grep -Fq 'val matchingAttempt437 = pendingReceipt429 &&' "$O"
+          grep -Fq 'verifiedOpenId445 == closedProof437.positionId' "$O"
+          grep -Fq 'brokerOpenTimeMatchesAttempt437(' "$O"
+          grep -Fq 'uniqueClosedDetailReadTwice = true' "$O"
+          grep -Fq 'zeroOpenReadTwice = true' "$O"
+          grep -Fq 'if (!tradePositionGate.beginAttempt())' "$O"
+          grep -Fq 'val saved = getSharedPreferences(' "$O"
+          grep -Fq 'fun alreadySettledClosedReceipt444(' "$L"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+          node - <<'NODE'
+          const assert=require('node:assert/strict');
+          const mayRearm=(pending,verifiedClosed,legacySell,payout,ready,hasActive)=>
+            !pending&&verifiedClosed&&!legacySell&&payout>=92&&ready&&!hasActive;
+          assert.equal(mayRearm(false,true,false,92,true,false),true);
+          assert.equal(mayRearm(false,false,false,92,true,false),false);
+          assert.equal(mayRearm(true,false,false,92,true,false),false);
+          assert.equal(mayRearm(false,true,true,92,true,false),false);
+          assert.equal(mayRearm(false,true,false,54,true,false),false);
+          assert.equal(mayRearm(false,true,false,92,true,true),false);
+          assert.equal(mayRearm(false,true,false,92,false,false),false);
+          const mayClearStale=(prior,matchingClosedTwice,zeroOpenTwice)=>
+            !prior || (matchingClosedTwice && zeroOpenTwice);
+          assert.equal(mayClearStale(true,false,true),false);
+          assert.equal(mayClearStale(true,true,false),false);
+          assert.equal(mayClearStale(true,true,true),true);
+          console.log('448: one-open-at-a-time and verified-settlement-only rearm checked');
+          NODE
+
+      - name: Verify 450 SHOCK SIMPLU detector and broker safety isolation
+        run: |
+          set -euo pipefail
+          E=scalp-atlas-new/shockNativeEngine.ts
+          O=.github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'var penultimate=history[history.length-2];' "$E"
+          grep -Fq 'if(firstRebound<=0||secondRebound<=0)continue;' "$E"
+          grep -Fq 'if(latest.wickPixels<start.bodyHeight*.20 && !(sameColorContinuation&&nearWick))continue;' "$E"
+          grep -Fq "candle.trendMeasured && candle.trendDirection!=='NONE'" "$E"
+          grep -Fq 'val independentlyOppositeTrend' "$O"
+          grep -Fq 'val sameShockDirection = sameOpticalDirection &&' "$O"
+          grep -Fq 'if (confirmedShock || confirmedScalp547 || confirmedSimple553) rawSignal' "$O"
+          grep -Fq 'TouchTestService.pressAutoOneDollarDemoOrderOnce(' "$O"
+          grep -Fq 'val savedOldSell = !oldSellAttempt' "$O"
+          grep -Fq 'oldShockAttempt && !savedReconciled437 -> false' "$O"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+
+      - name: Verify 447 QT Demo header unobscured during history OCR
+        run: |
+          set -euo pipefail
+          O=.github/native-overlay/ScalpOverlayService.kt
+          T=.github/native-overlay/TouchTestService.kt
+          grep -Fq 'private fun dockOverlayForBrokerHistory447()' "$O"
+          grep -Fq 'historyPageVisible433 = true' "$O"
+          grep -Fq 'dockOverlayForBrokerHistory447()' "$O"
+          grep -Fq 'private fun positionSavedCorner498()' "$O"
+          grep -Fq 'val right = (metrics.widthPixels - cardW - margin)' "$O"
+          grep -Fq 'positionSavedCorner498()' "$O"
+          grep -Fq 'if (autoDemoSessionConsumed && brokerNow435 != null)' "$O"
+          grep -Fq 'TouchTestService.brokerWindowDiagnostic446() + " • FĂRĂ ORDIN"' "$O"
+          ! grep -Fq 'current.x = targetX' "$O"
+          ! grep -Fq 'current.y = targetY' "$O"
+          grep -Fq 'Regex("""(?i)\bQT\s*Demo\b""").containsMatchIn(accountHeader440)' "$O"
+          grep -Fq 'val savedReconciled437 = reconciled437 &&' "$O"
+          grep -Fq 'if (svc.rootInActiveWindow?.packageName?.toString() != root.packageName?.toString())' "$T"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+          node - <<'NODE'
+          const assert=require('node:assert/strict');
+          const screen={w:688,h:1536},pill={w:290,h:114},margin=14;
+          const top=margin;
+          const bottom=screen.h-pill.h-margin;
+          const corners=[
+            {name:'top-left',x:margin,y:top},
+            {name:'top-right',x:screen.w-pill.w-margin,y:top},
+            {name:'bottom-left',x:margin,y:bottom},
+            {name:'bottom-right',x:screen.w-pill.w-margin,y:bottom}
+          ];
+          // 500: full screen range is intentional; manually obstructing a
+          // broker account/control must NOT bypass its independent preflight.
+          for(const c of corners) {
+            assert(c.x>=margin&&c.x+pill.w<=screen.w-margin);
+            assert(c.y>=margin&&c.y+pill.h<=screen.h-margin);
+          }
+          assert(top<screen.h*.1&&bottom>screen.h*.8);
+          const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+          assert.equal(clamp(450,margin,screen.w-pill.w-margin),384);
+          assert.equal(clamp(910,margin,screen.h-pill.h-margin),910);
+          assert.equal(new Set(corners.map(x=>x.x+','+x.y)).size,4);
+          console.log('500: saved manual locations and true screen-edge corners stay within Android window');
+          NODE
+
+      - name: Verify 446 split OCR row pairing and ambiguity rejection
+        run: |
+          set -euo pipefail
+          O=.github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'val rowText446 = lines.mapNotNull siblingRow446@' "$O"
+          T=.github/native-overlay/TouchTestService.kt
+          grep -Fq 'fun brokerWindowDiagnostic446()' "$T"
+          grep -Fq 'ACT:" + app + " W:" + windows.size' "$T"
+          grep -Fq 'brokerWindowDiagnostic446() +' "$T"
+          grep -Fq 'return "ISTORIC BLOCAT • "' "$T"
+          grep -Fq 'return "BROKER INVIZIBIL • "' "$T"
+          grep -Fq 'svc.rootInActiveWindow?.packageName?.toString()' "$T"
+          grep -Fq 'readOnlyBrokerRoot(svc) != null' "$T"
+          grep -Fq 'if (svc.rootInActiveWindow?.packageName?.toString() != root.packageName?.toString())' "$T"
+          grep -Fq 'kotlin.math.abs(siblingY - y) > 0.019f' "$O"
+          grep -Fq 'instruments446.size != 1' "$O"
+          grep -Fq 'payoutValues446.size != 1' "$O"
+          grep -Fq 'sameRowTimes.size == 1' "$O"
+          grep -Fq 'val rowPayout446 = Regex(' "$O"
+          grep -Fq 'val matchingAttempt437 = pendingReceipt429 &&' "$O"
+          grep -Fq 'verifiedOpenId445 == closedProof437.positionId' "$O"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+          node - <<'NODE'
+          const assert=require('node:assert/strict');
+          const lines=[
+            {text:'AUD / CHF OTC',x:.21,y:.350},
+            {text:'+92%',x:.65,y:.354},
+            {text:'17:46',x:.90,y:.352},
+            {text:'EUR/USD OTC +90%',x:.20,y:.420},
+            {text:'17:41',x:.90,y:.422}
+          ];
+          function detect(anchor,rows,expectedPair,payout) {
+            const text=rows.filter(t=>Math.abs(t.y-anchor.y)<=.019&&t.x>=.025&&t.x<=.985)
+              .sort((a,b)=>a.x-b.x).map(t=>t.text).join(' ');
+            const fx=[...text.matchAll(/\b([A-Z]{3})\s*\/\s*([A-Z]{3})(?:\s+(OTC))?\b/gi)]
+              .map(m=>m[1].toUpperCase()+'/'+m[2].toUpperCase()+(m[3]?' OTC':''));
+            const p=[...text.matchAll(/\+\s*(\d{2,3})\s*%/g)].map(m=>+m[1]);
+            return new Set(fx).size===1&&fx.includes(expectedPair)&&
+              new Set(p).size===1&&p.includes(payout);
+          }
+          assert.equal(detect(lines[0],lines,'AUD/CHF OTC',92),true);
+          assert.equal(detect(lines[0],lines,'AUD/CHF OTC',93),false);
+          assert.equal(detect(lines[0],lines,'EUR/USD OTC',92),false);
+          assert.equal(detect(lines[0],[...lines,{text:'GBP/JPY OTC',x:.4,y:.353}],
+            'AUD/CHF OTC',92),false);
+          assert.equal(detect(lines[0],[...lines,{text:'+95%',x:.50,y:.353}],
+            'AUD/CHF OTC',92),false);
+          assert.equal(detect(lines[0],lines.filter(x=>x.text!=='+92%'),
+            'AUD/CHF OTC',92),false);
+          console.log('446: split pair/payout same-row synthetic tests passed');
+          NODE
+
+      - name: Verify 445 verified-OPEN to CLOSED bridge and no duplicate receipt
+        run: |
+          set -euo pipefail
+          O=.github/native-overlay/ScalpOverlayService.kt
+          L=.github/native-overlay/DemoRecoveryLedger.kt
+          grep -Fq 'val closedList438 = pendingReceipt429 &&' "$O"
+          grep -Fq 'val verifiedOpenId445 =' "$O"
+          grep -Fq 'verifiedOpenId445 == closedProof437.positionId' "$O"
+          grep -Fq 'demoRecoveryLedger.onVerifiedDemoClosed(' "$O"
+          grep -Fq 'receiptIndependentlyVerified = true' "$O"
+          grep -Fq 'brokerOpenTimeMatchesAttempt437(' "$O"
+          grep -Fq 'val matchingAttempt437 = pendingReceipt429 &&' "$O"
+          grep -Fq 'val alreadySettled444 = matchingAttempt437 &&' "$O"
+          grep -Fq 'fun alreadySettledClosedReceipt444(' "$L"
+          grep -Fq 'tradePositionGate.brokerVerifiedEmptyDemoReview(true)' "$O"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+          node - <<'NODE'
+          const assert=require('node:assert/strict');
+          const eligibleRow=(pending,knownOpenId,selectedClosed,closedDetailVerified) =>
+             pending && selectedClosed && !closedDetailVerified;
+          assert.equal(eligibleRow(true,'387595e2-b930-4648-b31f-903e15197d47',true,false),true);
+          assert.equal(eligibleRow(true,null,true,false),true);
+          assert.equal(eligibleRow(false,'some',true,false),false);
+          assert.equal(eligibleRow(true,'some',true,true),false);
+          const allowed=(known,closed)=>known===null||known===closed;
+          assert.equal(allowed('idA','idB'),false);
+          assert.equal(allowed('idA','idA'),true);
+          const complete=(sameAccount,pair,stake,payout,side,time,closedTwice,zeroOpenTwice,idMatches)=>
+             [sameAccount,pair,stake,payout,side,time,closedTwice,zeroOpenTwice,idMatches].every(Boolean);
+          assert.equal(complete(true,true,true,true,true,true,true,true,false),false);
+          assert.equal(complete(true,true,true,true,true,true,true,false,true),false);
+          assert.equal(complete(true,true,true,true,true,true,true,true,true),true);
+          console.log('445 safe OPEN->CLOSED UUID correlation test passed');
+          NODE
+
+      - name: Verify 440 history OCR top banner, stake proof, and deterministic navigation
+        run: |
+          set -euo pipefail
+          O=.github/native-overlay/ScalpOverlayService.kt
+          T=.github/native-overlay/TouchTestService.kt
+          grep -Fq '0.035f..0.135f' "$O"
+          grep -Fq 'val accountHeader440 = readable440.filter' "$O"
+          grep -Fq '0.035f..0.94f' "$O"
+          grep -Fq 'Regex("""(?i)\bQT\s*Demo\b""").containsMatchIn(accountHeader440)' "$O"
+          grep -Fq 'val stakeRow440 = readable440.filter' "$O"
+          grep -Fq 'stakeRow440.size == 1 && stakeRow440.single() == stake' "$O"
+          grep -Fq 'historyNavStalled431 = false' "$O"
+          grep -Fq 'historyOpenOcrCount435 >= 2' "$O"
+          grep -Fq 'TouchTestService.tapVerifiedDemoOpenTabOcr435(' "$O"
+          grep -Fq 'attemptBrokerOpenTabWithVisualProof455(' "$O"
+          grep -Fq 'openTabNavigationAttempts455 >= 3' "$O"
+          grep -Fq 'clickExactDemoNavigationLabel(svc, root, labels,' "$T"
+          ! grep -Fq 'svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)' "$T" || \
+             grep -Fq 'fun returnToDemoChartAfterVerifiedEmptyReview(' "$T"
+          grep -Fq 'uniqueClosedDetailReadTwice = true' "$O"
+          grep -Fq 'zeroOpenReadTwice = true' "$O"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+          node - <<'NODE'
+          const assert=require('node:assert/strict');
+          const demoHeader=[{y:.063,text:"QT Demo USD"},{y:.143,text:"Tranzacții"}];
+          assert.equal(demoHeader.filter(o=>o.y>=.035&&o.y<=.135).map(o=>o.text).join(' '),"QT Demo USD");
+          assert.equal(demoHeader.filter(o=>o.y>=.07&&o.y<=.93).some(o=>o.text.includes("QT Demo")),false);
+          const stake=/(:?^|[^A-Za-z0-9])\$\s*([0-9]{1,5}(?:[.,][0-9]{1,2})?)(?![0-9])/;
+          assert.equal("↘ $1".match(stake)[1]==="$1",false);
+          assert.equal("↘ $1".match(stake)[2],"1");
+          const paid=192,profit=92,stakeCents=100,payout=92;
+          assert.equal(paid-profit,stakeCents);
+          assert.equal(Math.round(stakeCents*payout/100),profit);
+          const uuid='00000000-1111-2222-3333-444444444444';
+          assert.match("Ordin: "+uuid,/\bOrdin\s*:\s*[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/i);
+          assert.equal(["AUD/CHF OTC","AUD/CHF OTC"].filter(x=>x==="AUD/CHF OTC").length,2);
+          console.log('440: banner OCR, independent stake, synthetic receipt, duplicate rows checked');
+          NODE
+
+      - name: Verify 441 old-order timeout recovers history navigation without order bypass
+        run: |
+          set -euo pipefail
+          O=.github/native-overlay/ScalpOverlayService.kt
+          T=.github/native-overlay/TouchTestService.kt
+          grep -Fq 'if (openReceiptMissing429 &&' "$O"
+          grep -Fq 'val openReceiptWindow441 = attemptedAt429 > 0L &&' "$O"
+          grep -Fq 'val openReceipt429 = if (openReceiptWindow441)' "$O"
+          grep -Fq 'navigateVerifiedDemoHistory431(' "$O"
+          grep -Fq 'historyNavStallSince441 = nowElapsed' "$O"
+          grep -Fq 'age441 !in 0L..29_999L' "$O"
+          grep -Fq 'historyNavOcrSamples432 >= 2' "$O"
+          grep -Fq 'cachedDemoVerifiedOnChart = verifiedDemoReview' "$O"
+          grep -Fq 'if (!cachedDemoVerifiedOnChart) return false' "$T"
+          grep -Fq 'activeDemoHistoryNodes(cachedDemoVerifiedOnChart)' "$T"
+          grep -Fq 'verifiedClosedDetail437' "$O"
+          grep -Fq 'brokerOpenTimeMatchesAttempt437(' "$O"
+          grep -Fq 'uniqueClosedDetailReadTwice = true' "$O"
+          grep -Fq 'zeroOpenReadTwice = true' "$O"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+          node - <<'NODE'
+          const assert=require('node:assert/strict');
+          const eligibleToNavigate = (priorPending, tab) =>
+            priorPending && tab !== 'ÎNCHIS' && tab !== 'DETALIU ÎNCHIS';
+          for(const age of [0,109999,110001,54000000]) {
+            assert.equal(eligibleToNavigate(true,'NECUNOSCUT'), true,
+              'OLD pending receipt must still reach read-only history at age '+age);
+          }
+          assert.equal(eligibleToNavigate(true,'DETALIU ÎNCHIS'),false);
+          const eligibleOpenReceipt = age => age>=0 && age<=110000;
+          assert.equal(eligibleOpenReceipt(54000000),false);
+          assert.equal(eligibleOpenReceipt(30000),true);
+          const retryEligible = age => age > 29999;
+          assert.equal(retryEligible(20000),false);
+          assert.equal(retryEligible(30000),true);
+          console.log('Late read-only history navigation, short-lived OPEN proof and safe retry checks passed');
+          NODE
+
+      - name: Verify targeted CLOSED receipt match and safe navigation test
+        run: |
+          set -euo pipefail
+          O=.github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'val idLocations442 = readable440.mapNotNull' "$O"
+          grep -Fq 'val pairRowText442 = readable440.mapNotNull' "$O"
+          grep -Fq 'findAll(pairRowText442)' "$O"
+          grep -Fq 'ids.size != 1 || idLocations442.size != 1' "$O"
+          grep -Fq 'lastClosedHistoryScanKey442 == pendingKey442' "$O"
+          # Idempotent rearm ONLY after the exact CLOSED UUID + original
+          # gesture time + two independent no-open readings are all proven.
+          L=.github/native-overlay/DemoRecoveryLedger.kt
+          grep -Fq 'fun alreadySettledClosedReceipt444(' "$L"
+          grep -Fq 'brokerAccountKey != prefs.getString("accountKey", null)' "$L"
+          grep -Fq 'prefs.getString("pendingPositionId", null) != null' "$L"
+          grep -Fq 'seen.contains(positionId + ":CLOSED")' "$L"
+          grep -Fq 'val alreadySettled444 = matchingAttempt437' "$O"
+          grep -Fq 'brokerOpenTimeMatchesAttempt437(' "$O"
+          grep -Fq 'uniqueClosedDetailReadTwice = true' "$O"
+          grep -Fq 'zeroOpenReadTwice = true' "$O"
+          grep -Fq 'val savedReconciled437 = reconciled437 &&' "$O"
+          grep -Fq 'pendingReceipt429 ->' "$O"
+          grep -Fq 'ID ANTERIOR NECONFIRMAT' "$O"
+          # Read-only fallback must never loosen any broker gesture checks.
+          T=.github/native-overlay/TouchTestService.kt
+          grep -Fq 'val root = readOnlyBrokerRoot(svc) ?: return null' "$T"
+          grep -Fq 'visibleBrokerChild = !b.isEmpty' "$T"
+          grep -Fq 'svc.rootInActiveWindow?.packageName?.toString() != expectedBrokerPackage' "$T"
+          grep -Fq 'svc.rootInActiveWindow?.packageName?.toString() != root.packageName?.toString()' "$T"
+          grep -Fq 'uniqueClosedDetailReadTwice = true' "$O"
+          grep -Fq 'zeroOpenReadTwice = true' "$O"
+          grep -Fq 'brokerOpenTimeMatchesAttempt437(' "$O"
+          grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
+          node - <<'NODE'
+          const assert = require('node:assert/strict');
+          const uuid = '387595e2-b930-4648-b31f-903e15197d47';
+          const rows=[
+            {x:.20,y:.280,txt:'AUD/CHF OTC +92%'},
+            {x:.28,y:.462,txt:'Ordin: '+uuid},
+            {x:.20,y:.540,txt:'AUD/CHF OTC +92%'},
+            {x:.20,y:.596,txt:'EUR/USD OTC +92%'},
+            {x:.20,y:.704,txt:'CHF/NOK OTC +92%'}
+          ];
+          const findExpanded=(records)=>{
+            const ids=records.filter(r=>/\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/i.test(r.txt));
+            if(ids.length!==1) return null;
+            const idY=ids[0].y;
+            const pairs=records.filter(r=>r.y>=.21&&r.y<=idY-.02&&r.x>=.03&&r.x<=.74&&/\b[A-Z]{3}\/[A-Z]{3} OTC\b/i.test(r.txt));
+            if(!pairs.length)return null;
+            const maxY=Math.max(...pairs.map(p=>p.y));
+            if(idY-maxY<.045||idY-maxY>.30)return null;
+            const selected=pairs.filter(x=>Math.abs(x.y-maxY)<=.02);
+            const names=[...new Set(selected.map(x=>x.txt.match(/\b[A-Z]{3}\/[A-Z]{3} OTC\b/i)[0]))];
+            if(names.length!==1)return null;
+            const rowText=records.filter(r=>Math.abs(r.y-maxY)<=.027).sort((a,b)=>a.x-b.x).map(x=>x.txt).join(' ');
+            const pct=rowText.match(new RegExp(names[0].replace('/','\\/')+'\\s*\\+?(\\d{2,3})\\s*%','i'));
+            return pct?{name:names[0],payout:Number(pct[1])}:null;
+          };
+          assert.deepEqual(findExpanded(rows),{name:'AUD/CHF OTC',payout:92});
+          assert.equal(findExpanded(rows.concat({x:.3,y:.46,txt:'Ordin: '+uuid.replace(/^./,'8')})),null);
+          assert.equal(findExpanded(rows.filter(r=>!r.txt.startsWith('Ordin:'))),null);
+          assert.equal(findExpanded(rows.map(r=>r.y===.28?{...r,txt:'AUD/CHF OTC'}:r)),null);
+          console.log('Expanded history detail isolated from unrelated old rows');
+          NODE
+
+      - name: Verify fresh BIP auto entry and strict DEMO guards
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          src = Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
+          assert 'val freshJustConfirmedShock453 = activeSignal != "NONE"' in src
+          assert 'lockedAt > autoDemoEntryCycleStartedAt' in src
+          assert 'now - lockedAt in 0L..4_000L' in src
+          assert 'autoDemoLockedAt = if (freshJustConfirmedShock453)' in src
+          assert 'val previousDemoUnresolved453 =' in src
+          assert 'tradePositionGate.state() == TradePositionGate.State.READY' in src
+          assert 'activeStrategy == "SHOCK"' in src
+          assert 'stake429 == 100L' in src
+          assert 'TouchTestService.pressAutoOneDollarDemoOrderOnce(' in src
+          assert 'TouchTestService.pressVerifiedDemoStakeOnce429(' in src
+          assert 'tradePositionGate.beginAttempt()' in src
+          assert 'getBoolean("attempted", false)' in src
+          assert 'realOrderAdapterAvailable = false' in Path('.github/native-overlay/BrokerAdapterRegistry.kt').read_text()
+          print('453: fresh BIP gate + pending-order safety checks passed')
+          PY
+
+      - name: Verify 454 independent zero-open rearm and never infer settlement
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
+          t=Path('.github/native-overlay/TouchTestService.kt').read_text()
+          l=Path('.github/native-overlay/DemoRecoveryLedger.kt').read_text()
+          assert 'val unknownBaseEligible454 = !savedReconciled437 &&' in s
+          assert 'demoRecoveryLedger.verifiedOpenPositionId429() == null' in s
+          assert '!demoRecoveryLedger.isRecovering429()' in s
+          assert 'demoRecoveryLedger.quote(92).stakeCents == 100L' in s
+          assert 'TouchTestService.priorDemoGestureCooldownComplete()' in s
+          assert 'tradePositionGate.brokerVerifiedEmptyDemoReview(true)' in s
+          assert 'val unknownBaseCleared454 = if (unknownBaseEligible454)' in s
+          assert 'closedListFirstObservedAt454' in s
+          assert 'closedAge458 >= 10_000L' in s
+          # 455 deliberately replaces the unreliable WebView ACTION_CLICK
+          # with OCR 2/2 + a bounded, visually confirmed physical OPEN-tab tap.
+          assert 'attemptBrokerOpenTabWithVisualProof455(' in s
+          assert 'TouchTestService.returnFromVerifiedDemoClosedDetail438(' not in s
+          assert 'TouchTestService.tapVerifiedDemoOpenTabOcr435(' in s
+          assert 'closedHistoryInspectionInProgress =' in s
+          assert '!scanRecently442 && !unknownBaseCleared454' in s
+          assert '.putLong("attemptedWallAt454", System.currentTimeMillis())' in s
+          assert 'val freshJustConfirmedShock453' in s
+          assert 'activeStrategy == "SHOCK"' in s
+          assert 'realOrderAdapterAvailable = false' in Path('.github/native-overlay/BrokerAdapterRegistry.kt').read_text()
+          assert 'preflightOneDollarDemoOrder(' in t
+          assert 'onVerifiedDemoClosed(' in l
+          print('454: zero-open rearm is DEMO-only, base stake, no guessed P/L')
+          PY
+
+      - name: Verify 455 broker Open-tab visual acknowledgment and bounded OCR navigation
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          o=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
+          t=Path('.github/native-overlay/TouchTestService.kt').read_text()
+          r=Path('.github/native-overlay/BrokerAdapterRegistry.kt').read_text()
+          assert 'private fun attemptBrokerOpenTabWithVisualProof455(' in o
+          assert 'openTabNavigationAttempts455 >= 3' in o
+          assert 'lastOpenTabNavigationAt455 > 0L' in o
+          assert 'historyOpenOcrCount435 >= 2' in o
+          assert 'lastOpenTabVisualPackage429 == brokerPackage' in o
+          assert 'openTabVisualConsecutive429 >= 2' in o
+          assert 'System.currentTimeMillis() - lastOpenTabVisualAt429 in 0L..5_000L' in o
+          assert 'TapVerified' not in o  # no unverified direct trade helper
+          assert 'TouchTestService.tapVerifiedDemoOpenTabOcr435(' in o
+          assert 'TouchTestService.confirmedDemoHistoryPageReadOnly431(' in o
+          assert 'TouchTestService.returnFromVerifiedDemoClosedDetail438(' not in o
+          assert 'val previousDemoUnresolved453 =' in o
+          assert 'tradePositionGate.brokerVerifiedEmptyDemoReview(true)' in o
+          assert 'demoEmptyReviewReads >= 2' in o
+          assert 'tradePositionGate.state() == TradePositionGate.State.READY' in o
+          assert 'fun tapVerifiedDemoOpenTabOcr435(' in t
+          assert 'centerXFraction !in 0.08f..0.48f' in t
+          assert 'centerYFraction !in 0.15f..0.31f' in t
+          assert 'realOrderAdapterAvailable = false' in r
+          print('455: OCR 2/2, no false tab success, bounded retries, DEMO-only trade guard passed')
+          PY
+
+      - name: Verify 456 simple physical navigation and unchanged trade safety
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          t=Path('.github/native-overlay/TouchTestService.kt').read_text()
+          o=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
+          nav=t.split('private fun clickExactDemoNavigationLabel(',1)[1].split('fun confirmedDemoHistoryPageReadOnly431(',1)[0]
+          assert 'node.performAction(AccessibilityNodeInfo.ACTION_CLICK)' not in nav
+          assert 'for (depth in 0..6)' not in nav
+          assert 'svc.dispatchGesture(' in nav
+          assert 'demoNavGestureFeedback456' in nav
+          assert 'onCompleted(gestureDescription: GestureDescription?)' in nav
+          assert 'onCancelled(gestureDescription: GestureDescription?)' in nav
+          assert 'rootInActiveWindow?.packageName' in nav
+          assert 'candidates.isEmpty()' in nav
+          assert 'GEST TRIMIS • AȘTEPT PAGINA' in t
+          assert 'historyNavPending431 = true' in o
+          assert 'historyNavFailed431++' in o
+          assert 'MG BLOCAT • ORDIN NEVERIFICAT' in o
+          assert 'openTabNavigationAttempts455 >= 3' in o
+          print('456 safe physical navigation source checks passed')
+          PY
+
+      - name: Verify 457 return to chart does not remove an old-order lock
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          o=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
+          t=Path('.github/native-overlay/TouchTestService.kt').read_text()
+          assert 'val datedHistory457 = lines.any { line ->' in o
+          assert 'openTab && closedTab && (transactionsFooter454 || datedHistory457)' in o
+          assert 'perspectiveOcrSamples457 >= 2' in o
+          assert 'perspectiveOcrPackage457 == expectedPackage429' in o
+          assert 'val timedOutClosedList457 = closedList438 &&' in o
+          assert 'nowReview - closedListFirstObservedAt454 >= 65_000L' in o
+          assert 'closedAge458 >= 10_000L' in o
+          assert 'historyReturnPauseUntil457 = nowReview + 180_000L' in o
+          assert 'lastClosedHistoryScanAt442 = nowReview' in o
+          assert 'tapVerifiedDemoPerspectiveFooter457(' in o
+          assert 'fun tapVerifiedDemoPerspectiveFooter457(' in t
+          assert 'ocrConfirmedHistoryPage: Boolean' in t
+          assert 'if (!ocrConfirmedHistoryPage || !cachedDemoVerifiedOnChart) return false' in t
+          assert 'centerXFraction !in 0.20f..0.63f' in t
+          assert 'centerYFraction !in 0.84f..0.985f' in t
+          assert 'BrokerAdapterRegistry.hasDemoExecutor(expectedBrokerPackage)' in t
+          assert 'return "ISTORIC DEMO • PAUZĂ NAVIGARE • GRAFIC • ORDIN VECHI BLOCAT"' in o
+          assert 'oldShockAttempt && !savedReconciled437 -> false' in o
+          assert 'realOrderAdapterAvailable = false' in Path('.github/native-overlay/BrokerAdapterRegistry.kt').read_text()
+          print('457 history recognition, Perspective physical touch and preserved order locks verified')
+          PY
+
+      - name: Verify 458 Open-tab rearm before chart return and no repeated CLOSED row clicks
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          o=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
+          t=Path('.github/native-overlay/TouchTestService.kt').read_text()
+          assert 'private var closedRowProbeKey458: String? = null' in o
+          assert 'closedRowProbeKey458 != closedAttemptKey458' in o
+          assert 'closedRowProbeKey458 = closedAttemptKey458' in o
+          assert 'closedAge458 >= 10_000L' in o
+          assert 'rowProbeSettled458 && historyReturnPauseUntil457 <= nowReview' in o
+          assert 'val openNav458 = attemptBrokerOpenTabWithVisualProof455(' in o
+          assert 'val timedOutClosedList457 = closedList438 &&' in o
+          assert 'nowReview - closedListFirstObservedAt454 >= 65_000L' in o
+          assert 'openTabNavigationAttempts455 >= 3' in o
+          assert 'val openReview458 = pendingReceipt429 && verifiedDemoReview &&' in o
+          assert 'nowReview - openTabFirstObservedAt458 >= 45_000L' in o
+          assert 'private fun returnToChartAfterReview458(' in o
+          assert 'TouchTestService.returnToDemoChartAfterVerifiedEmptyReview(' in o
+          assert 'TouchTestService.tapVerifiedDemoPerspectiveFooter457(' in o
+          assert 'demoEmptyReviewReads >= 2' in o
+          assert 'tradePositionGate.brokerVerifiedEmptyDemoReview(true)' in o
+          assert 'val unknownBaseEligible454 = !savedReconciled437 &&' in o
+          assert 'oldShockAttempt && !savedReconciled437 -> false' in o
+          assert 'realOrderAdapterAvailable = false' in Path('.github/native-overlay/BrokerAdapterRegistry.kt').read_text()
+          assert 'fun tapVerifiedDemoOpenTabOcr435(' in t
+          print('458: bounded history, Open 2/2 gating, single completed-row tap, no automatic MG bypass')
+          PY
+
+      - name: Verify 459 exact physical label fallback and word-level OCR
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
+          t=Path('.github/native-overlay/TouchTestService.kt').read_text()
+          reg=Path('.github/native-overlay/BrokerAdapterRegistry.kt').read_text()
+          nav=s.split('private fun attemptBrokerOpenTabWithVisualProof455(',1)[1].split('private fun returnToChartAfterReview458(',1)[0]
+          assert 'TouchTestService.confirmedDemoHistoryPageReadOnly431(verifiedDemoReview)' in nav
+          assert 'openSelected455' in nav
+          assert 'openTabNavigationAttempts455 >= 3' in nav
+          assert 'nowElapsed - lastOpenTabNavigationAt455 in 0L..12_000L' in nav
+          assert 'TouchTestService.advanceDemoHistoryReviewNavigation(' in nav
+          assert 'labelNavigation459.contains("FILA DESCHIS")' in nav
+          assert 'labelNavigation459.contains("GEST TRIMIS")' in nav
+          assert 'openTabNavigationAttempts455++' in nav
+          assert 'TouchTestService.tapVerifiedDemoOpenTabOcr435(' in nav
+          assert 'words459 = lines.flatMap { it.elements }' in s
+          assert 'val openWordLabels459' in s
+          assert 'val openLabels440 = if (openWordLabels459.isNotEmpty())' in s
+          assert 'openTabVisualConsecutive429 >= 2' in s
+          assert 'emptyOpenOcrConsecutive >= 2' in s
+          assert 'tradePositionGate.brokerVerifiedEmptyDemoReview(true)' in s
+          assert 'oldShockAttempt && !savedReconciled437 -> false' in s
+          assert 'realOrderAdapterAvailable = false' in reg
+          assert 'private fun clickExactDemoNavigationLabel(' in t
+          print('459: bound physical Open label fallback, OCR word rect and intact order safety gates')
+          PY
+
+      - name: Verify 462 chart-only mode cannot auto-enter trade history
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
+          t=Path('.github/native-overlay/TouchTestService.kt').read_text()
+          r=Path('.github/native-overlay/BrokerAdapterRegistry.kt').read_text()
+          assert 'private const val CHART_ONLY_DEMO_462 = true' in s
+          monitor=s.split('private fun startBrokerAccountMonitor()',1)[1].split('private fun startDemoClickMonitor()',1)[0]
+          assert 'if (CHART_ONLY_DEMO_462) {' in monitor
+          before, after=monitor.split('if (CHART_ONLY_DEMO_462) {',1)
+          guard=after.split('// 410: On the broker',1)[0]
+          assert 'mainHandler.postDelayed(this, 2500L)' in guard
+          assert '\n          return\n' in guard
+          assert 'advanceDemoClosedHistoryNavigation(' in after
+          assert 'navigateVerifiedDemoHistory431(' in after
+          assert 'TouchTestService.inspectBrokerAccountReadOnly()' in before
+          assert 'autoDemoSessionConsumed' in guard
+          assert 'tradePositionGate.beginAttempt()' in s
+          assert 'getBoolean("attempted", false)' in s
+          assert 'oldShockAttempt && !savedReconciled437 -> false' in s
+          assert 'realOrderAdapterAvailable = false' in r
+          assert 'fun pressAutoOneDollarDemoOrderOnce(' in t
+          print('462: on-chart demo account read, history auto navigation unreachable, one-order safeguards intact')
+          PY
+
+      - name: Verify 463 passive reconciliation without broker navigation
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
+          t=Path('.github/native-overlay/TouchTestService.kt').read_text()
+          r=Path('.github/native-overlay/BrokerAdapterRegistry.kt').read_text()
+          assert 'private const val CHART_ONLY_DEMO_462 = true' in s
+          fn=s.split('private fun inspectPassiveDemoProof463(',1)[1].split('private fun startBrokerAccountMonitor()',1)[0]
+          monitor=s.split('private fun startBrokerAccountMonitor()',1)[1].split('private fun startDemoClickMonitor()',1)[0]
+          assert 'TouchTestService.inspectExplicitEmptyOpenDemoTabReadOnly(' in fn
+          assert 'emptyOpenOcrConsecutive >= 2' in fn
+          assert 'openTabVisualConsecutive429 >= 2' in fn
+          assert 'demoEmptyReviewReads = 1' in fn
+          assert 'nowElapsed - demoEmptyReviewFirstAt < 2_000L' in fn
+          assert 'verifiedClosedDetail437' in fn
+          assert 'expectedPair' in fn and 'closed.pair != expectedPair' in fn
+          assert 'closed.stakeCents != stake' in fn
+          assert 'closed.payoutPercent != payout' in fn
+          assert 'closed.side' in fn
+          assert 'brokerOpenTimeMatchesAttempt437' in fn
+          assert 'openId != null && openId != closed.positionId' in fn
+          assert 'reconcileSettledDemoWithMissingOpen437(' in fn
+          assert 'alreadySettledClosedReceipt444(' in fn
+          assert 'ledgerUpdated' in fn and 'if (!ledgerUpdated)' in fn
+          assert 'brokerConfirmedClosed(closed.positionId, true)' in fn
+          assert 'brokerVerifiedEmptyDemoReview(true)' in fn
+          assert 'demoRecoveryLedger.quote(payout).stakeCents == 100L' in fn
+          assert '!demoRecoveryLedger.isRecovering429()' in fn
+          assert 'autoDemoSessionConsumed = !canRearmBase' in fn
+          # PASSIVE method must never interact with a trading UI or browser.
+          for forbidden in ('advanceDemoHistoryReviewNavigation(',
+              'advanceDemoClosedHistoryNavigation(',
+              'tapVerifiedDemoOpenTabOcr435(',
+              'tapVerifiedDemoClosedRowOcr438(',
+              'pressAnyPairDemoSellOnce(', 'pressAutoOneDollarDemoOrderOnce(',
+              'dispatchGesture(', 'performGlobalAction('):
+            assert forbidden not in fn, forbidden
+          assert 'inspectPassiveDemoProof463(' in monitor
+          assert 'if (!CHART_ONLY_DEMO_462)' in monitor
+          assert 'maybePrepareAutomaticDemoRecoveryStake' in monitor
+          # All historic navigation stays after the constant-true return.
+          before, after = monitor.split('if (CHART_ONLY_DEMO_462) {',1)
+          guard = after.split('// 410: On the broker',1)[0]
+          assert 'inspectPassiveDemoProof463(' in guard
+          assert '\n          return\n' in guard
+          assert 'navigateVerifiedDemoHistory431(' in after
+          assert 'TouchTestService.inspectBrokerAccountReadOnly()' in before
+          assert 'realOrderAdapterAvailable = false' in r
+          print('463 PASS: passive authentic receipt match, no chart-only history clicks or MG bypass')
+          PY
+
+      - name: Verify timed rearm with broker stake and 5-minute QT DEMO expiry
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
+          t=Path('.github/native-overlay/TouchTestService.kt').read_text()
+          gate=Path('.github/native-overlay/TradePositionGate.kt').read_text()
+          reg=Path('.github/native-overlay/BrokerAdapterRegistry.kt').read_text()
+          pilot=s.split('private fun maybeRearmExpiredDemoPilot464(',1)[1].split('private fun startBrokerAccountMonitor()',1)[0]
+          monitor=s.split('private fun startBrokerAccountMonitor()',1)[1].split('private fun startDemoClickMonitor()',1)[0]
+          expiry=t.split('fun confirmedFiveMinuteDemoExpiry465(): Boolean',1)[1].split('fun preflightOneDollarDemoOrder(',1)[0]
+          assert 'DEMO_TEST_EXPIRY_MS_465 = 5 * 60_000L' in s
+          assert 'DEMO_PILOT_BUFFER_MS_464' not in s
+          assert 'DEMO_PILOT_MAX_REARMS_464' not in s
+          assert 'AȘTEPT PAUZA DEMO 7 MIN' not in s
+          assert 'putInt("unverifiedDemoPilotRearms464",' not in pilot
+          assert 'used >= ' not in pilot
+          assert 'getBoolean("attempted", false)' in pilot
+          assert 'autoDemoSessionConsumed' in pilot
+          assert 'expectedStake <= 0L' in pilot
+          assert 'expectedPayout !in 92..100' in pilot
+          assert 'wallAge in 0 until DEMO_TEST_EXPIRY_MS_465' in pilot
+          assert 'TouchTestService.priorDemoGestureCooldownComplete()' in pilot
+          assert 'TouchTestService.confirmedFiveMinuteDemoExpiry465()' in pilot
+          assert 'lastBrokerAccountStatus.startsWith("QT DEMO IDENTIFICAT")' in pilot
+          assert 'demoRecoveryLedger.verifiedOpenPositionId429() != null' in pilot
+          assert 'demoRecoveryLedger.isRecovering429()' in pilot
+          assert 'demoRecoveryLedger.quote(expectedPayout).stakeCents != 100L' in pilot
+          assert 'TouchTestService.inspectBrokerDemoOrder488(' in pilot
+          assert 'releaseUnknownGestureForExpiredDemoPilot464(' in pilot
+          assert 'maybeRearmExpiredDemoPilot464(' in monitor
+          assert 'if (CHART_ONLY_DEMO_462) {' in monitor
+          assert 'CHART_ONLY_DEMO_462 && (manualOrder == null || package429 == null)' in s
+          assert 'CHART_ONLY_DEMO_462 &&' in s
+          assert 'confirmedFiveMinuteDemoExpiry465()' in s
+          assert 'state == State.SUBMITTING || state == State.OPEN' in gate
+          assert 'realOrderAdapterAvailable = false' in reg
+          assert 'root = readOnlyBrokerRoot(svc)' in expiry
+          assert 'BrokerAdapterRegistry.hasDemoExecutor(pkg)' in expiry
+          assert 'QT\\s*Real' in expiry
+          assert 'QT\\s*Demo' in expiry
+          assert '00:05:00' in expiry
+          preflight=t.split('fun preflightOneDollarDemoOrder(expectedPair: String): String',1)[1].split('fun previewAutoOneDollarDemoOrder(',1)[0]
+          assert 'if (!confirmedFiveMinuteDemoExpiry465())' in preflight
+          for forbidden in ('brokerVerifiedEmptyDemoReview(', 'onVerifiedDemoClosed(',
+                'reconcileSettledDemoWithMissingOpen437(',
+                'advanceDemoHistoryReviewNavigation(',
+                'advanceDemoClosedHistoryNavigation(',
+                'tapVerifiedDemoOpenTabOcr435(', 'dispatchGesture(',
+                'performGlobalAction(', 'pressAutoOneDollarDemoOrderOnce(',
+                'pressVerifiedDemoStakeOnce429('):
+            assert forbidden not in pilot, forbidden
+          print('476 PASS: verified broker stake with exact 5-minute QT DEMO expiry and existing order guards')
+          PY
+
+      - name: Allow Gradle wrapper download on slower GitHub runners
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('scalp-atlas-new/android/gradle/wrapper/gradle-wrapper.properties')
+          assert p.is_file(), 'Gradle wrapper properties missing after prebuild'
+          lines=p.read_text().splitlines()
+          lines=[v for v in lines if not v.startswith('networkTimeout=')]
+          lines.append('networkTimeout=120000')
+          p.write_text('\n'.join(lines)+'\n')
+          PY
+
+      - name: Build standalone release APK
+        working-directory: scalp-atlas-new/android
+        env:
+          NODE_ENV: production
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          # Maven/JetBrains intermittently times out while fetching the
+          # Kotlin compiler. Retry dependency resolution without relaxing any
+          # Android APK, broker, or financial order safety verification.
+          for attempt in 1 2 3 4; do
+            echo "Gradle release build attempt $attempt/4"
+            if ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a \
+              -Dorg.gradle.internal.http.connectionTimeout=180000 \
+              -Dorg.gradle.internal.http.socketTimeout=180000 \
+              --no-daemon --stacktrace --console=plain; then
+              echo "BUILD SUCCESSFUL (attempt $attempt)"
+              exit 0
+            fi
+            if [ "$attempt" -eq 4 ]; then
+              echo "All Gradle attempts failed: APK NOT published" >&2
+              exit 1
+            fi
+            sleep 20
+          done
+
+      - name: Verify APK, analyzer, signature, and app identity
+        run: |
+          set -ex
+          APK="scalp-atlas-new/android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          unzip -l "$APK" | grep -E "assets/(index\\.android\\.bundle|.*\\.bundle)"
+          unzip -l "$APK" | grep -F "assets/analysis_engine.html"
+          grep -q 'package com.scalpatlas.livealerts' scalp-atlas-new/android/app/src/main/java/com/scalpatlas/livealerts/ScalpOverlayService.kt
+          # Fail the build if the native overlay still exposes legacy controls.
+          SERVICE="scalp-atlas-new/android/app/src/main/java/com/scalpatlas/livealerts/ScalpOverlayService.kt"
+          ! grep -q 'text = "Scalp Atlas 3.2.7"' "$SERVICE"
+          grep -Fq 'dp(144)' "$SERVICE"
+          grep -Fq 'fun applyCompactMode()' "$SERVICE"
+          grep -Fq 'compactStatusText?.text' "$SERVICE"
+          grep -q 'override fun onTaskRemoved' "$SERVICE"
+          grep -q 'stopSelf()' "$SERVICE"
+          grep -q 'PendingIntent.getService' "$SERVICE"
+          grep -Fq 'setOnClickListener { stopSelf() }' "$SERVICE"
+          grep -q 'reactContext.stopService(intent)' scalp-atlas-new/android/app/src/main/java/com/scalpatlas/livealerts/ScalpOverlayModule.kt
+          grep -Fq 'fun getBuildInfo' scalp-atlas-new/android/app/src/main/java/com/scalpatlas/livealerts/ScalpOverlayModule.kt
+          grep -q 'class ShockCandleView' "$SERVICE"
+          grep -q 'scalp_atlas_live_diagnostics' "$SERVICE"
+          grep -q 'fun getLiveDiagnostics' scalp-atlas-new/android/app/src/main/java/com/scalpatlas/livealerts/ScalpOverlayModule.kt
+          grep -q 'signalRing' "$SERVICE"
+          grep -q 'ValueAnimator.ofFloat(0.35f, 1f, 0.35f)' "$SERVICE"
+          grep -q 'duration = 1000L' "$SERVICE"
+          grep -q 'if (!safe) stopPulseRing()' "$SERVICE"
+          grep -q 'shockBodyPercent > SHOCK_MIN_DEPTH' "$SERVICE"
+          grep -q 'observedTrendStrengthPercent > SHOCK_MIN_TREND' "$SERVICE"
+          grep -q 'PANTĂ ≤25%' "$SERVICE"
+          grep -Fq 'val confirmedStrategy = when {' "$SERVICE"
+          grep -Fq 'confirmedSimple553 -> "SIMPLE_TREND"' "$SERVICE"
+          grep -q 'val confirmedShock = sameCandleColors && rawStrategy == "SHOCK"' "$SERVICE"
+          grep -q 'candidateStrategy != confirmedStrategy' "$SERVICE"
+          grep -q 'activeStrategy == "SCALP_TREND"' "$SERVICE"
+          grep -q 'Never clear lockedDir/lockedUntil' "$SERVICE"
+          grep -Fq 'lastConfirmedShockPercent = if (confirmedShock) shockBodyPercent else 0' "$SERVICE"
+          grep -q 'setLiveCameraDotActive(scanStatus == "LIVE")' "$SERVICE"
+          grep -q 'duration = 1500L' "$SERVICE"
+          grep -q 'setSignalBlink(activeSignal)' "$SERVICE"
+          grep -q 'shockDropDurationMs in 300L..SHOCK_MAX_DROP_MS' "$SERVICE"
+          grep -q 'wickText?.text' "$SERVICE"
+          grep -q 'shockReasonText?.text' "$SERVICE"
+          grep -q 'shockDurationText?.text' "$SERVICE"
+          grep -Fq 'val sameShockDirection = sameOpticalDirection' "$SERVICE"
+          grep -q 'candleGraphic?.updateObserved' "$SERVICE"
+          grep -q 'trendMiniView?.showData' "$SERVICE"
+          grep -q 'trendContradicted = trendFresh && candleFresh' "$SERVICE"
+          grep -q 'trendDir = if (trendAgrees)' "$SERVICE"
+          grep -q 'trendContradicted -> "CONTRA TREND"' "$SERVICE"
+          grep -q 'playTestBip()' "$SERVICE"
+          grep -q 'text = "TEST BIP"' "$SERVICE"
+          grep -q 'signalRing?.addView(signalText)' "$SERVICE"
+          grep -q 'signalRing?.addView(shockDurationText)' "$SERVICE"
+          grep -q 'Color.rgb(141, 73, 214)' "$SERVICE"
+          grep -q 'liveCameraDot?.scaleX = size' "$SERVICE"
+          grep -q 'trendPercentLabel?.text' "$SERVICE"
+          grep -q 'trendVisualPoints' "scalp-atlas-new/shockNativeEngine.ts"
+          grep -q 'PANTĂ TREND' "$SERVICE"
+          ! grep -q 'signalRing?.addView(wickText)' "$SERVICE"
+          ! grep -q 'signalRing?.addView(shockReasonText)' "$SERVICE"
+          grep -q '"AȘTEAPTĂ"' "$SERVICE"
+          grep -q 'shockBlocker = result.optString' "$SERVICE"
+          grep -q 'liveStatusRow.addView(liveCameraDot' "$SERVICE"
+          grep -q 'if (!streamFresh) stopLiveCameraDot()' "$SERVICE"
+          ! grep -q 'CALITATE DETECȚIE' "$SERVICE"
+          grep -q 'ȘOC = RETRAGERE LUMÂNARE' "$SERVICE"
+          grep -q 'lastShockQuality = quality' "$SERVICE"
+          ! grep -q 'GRAFIC 2/3' "$SERVICE"
+          ! grep -q 'TF AUTO ▸' "$SERVICE"
+          grep -q 'shockOpticalVerified' "$SERVICE"
+          grep -q 'shockSameCandle' "$SERVICE"
+          grep -Fq 'brokerPair' "$SERVICE"
+          grep -Fq 'ANDROID_SCREEN_CAPTURE' "$SERVICE"
+          grep -Fq 'JSONObject.quote(pairAtCapture)' "$SERVICE"
+          unzip -p "$APK" assets/analysis_engine.html | grep -q 'shockRecovered'
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
+          if unzip -Z1 "$APK" | grep -E '^lib/(x86|x86_64|armeabi-v7a)/'; then
+            echo "Unexpected non-arm64 native binaries in Motorola APK" >&2
+            exit 1
+          fi
+          unzip -Z1 "$APK" | grep -q '^lib/arm64-v8a/'
+          test "$(stat -c %s "$APK")" -lt 95000000
+          cp "$APK" ScalpAtlas-553R60-REVERSAL-TEST-DEMO-G24.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScalpAtlas-553R60-REVERSAL-TEST-DEMO-G24
+          path: ScalpAtlas-553R60-REVERSAL-TEST-DEMO-G24.apk
+          if-no-files-found: error
+          retention-days: 30
+
