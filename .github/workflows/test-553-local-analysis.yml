@@ -1,0 +1,54 @@
+name: Scalp Atlas local analysis checks
+on:
+  push:
+    branches:
+      - recovery/553-local-analysis-2026-12-02
+    paths:
+      - 'docs/scalpatlas-553-local-clock.html'
+      - '.github/workflows/test-553-local-analysis.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify optical source and exercise local controls
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+          const html=fs.readFileSync('docs/scalpatlas-553-local-clock.html','utf8');
+          const original=fs.readFileSync('docs/scalpatlas-553-optical-lab.html','utf8');
+          const scripts=s=>[...s.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
+          const [wrapper,engine]=scripts(html);
+          assert.equal(engine,scripts(original)[1]);
+          assert.equal(/\b(fetch|XMLHttpRequest|WebSocket)\s*\(/.test(html),false);
+          new vm.Script(engine);
+          let now=1000,beeps=0,interval=null;
+          const nodes=new Map();
+          const el=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',files:[],value:'AUD/CHF OTC',listeners:{},addEventListener(k,f){this.listeners[k]=f;}});return nodes.get(id);};
+          const doc={hidden:false,getElementById:el,listeners:{},addEventListener(k,f){this.listeners[k]=f;}};
+          class Audio { constructor(){this.state='running';this.destination={};this.currentTime=0;} resume(){return Promise.resolve();} createOscillator(){return {frequency:{},connect(){},start(){beeps++;},stop(){}};} createGain(){return {gain:{},connect(){}};} }
+          const window={AudioContext:Audio};
+          vm.runInNewContext(wrapper,{window,document:doc,performance:{now:()=>now},setInterval:f=>{interval=f;return 1;},clearInterval:()=>{interval=null;},location:{reload(){}},URL:{},JSON});
+          const click=id=>el(id).listeners.click();
+          (async()=>{
+            click('startClock');assert.equal(el('clock').textContent,'01:00');
+            now+=1000;interval();assert.equal(el('clock').textContent,'00:59');
+            now+=59000;interval();assert.equal(el('clock').textContent,'00:00');assert.equal(interval,null);assert.equal(beeps,1);
+            click('startClock');click('stopClock');assert.equal(interval,null);assert.equal(el('clock').textContent,'01:00');
+            click('startClock');doc.hidden=true;doc.listeners.visibilitychange();assert.equal(interval,null);assert.match(el('clockState').textContent,/Oprit/);
+            await click('testBip');assert.equal(beeps,2);
+            window.AndroidBridge.postMessage(JSON.stringify({type:'READY'}));assert.match(el('result').textContent,/pregătit/);
+            console.log('PASS: identical optical source; valid JS syntax; no direct network calls; countdown, expiry, stop, hidden page stop, mocked sound and ready status.');
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          NODE
+      - name: Retain standalone local test page
+        uses: actions/upload-artifact@v4
+        with:
+          name: ScalpAtlas-553-local-browser-test
+          path: docs/scalpatlas-553-local-clock.html
+          if-no-files-found: error
+          retention-days: 30
