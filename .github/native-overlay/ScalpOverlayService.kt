@@ -3638,6 +3638,7 @@ class ScalpOverlayService : Service() {
       var tradeBadgePositiveReads516 = 0
       var tradeBadgeMissingReads516 = 0
       var tradeBadgeBurstShown516 = false
+      var lastPositiveManualBadgeAt = 0L
 
       // 516: The 30-second FX rotation pauses while a QT Demo trade is
       // visibly active (small bottom-nav counter) or a newly dispatched
@@ -3658,6 +3659,7 @@ class ScalpOverlayService : Service() {
           elapsed - attemptedAt in 0L..(DEMO_TEST_EXPIRY_MS_465 + 15_000L)
         val badge = readDemoBadgeForEffect512()
         if (badge != null && badge > 0) {
+          if (lastPositiveManualBadgeAt == 0L) lastPositiveManualBadgeAt = elapsed
           tradeBadgePositiveReads516 = (tradeBadgePositiveReads516 + 1).coerceAtMost(3)
           tradeBadgeMissingReads516 = 0
           if (tradeBadgePositiveReads516 >= 2 && !tradeBadgeBurstShown516) {
@@ -3677,7 +3679,13 @@ class ScalpOverlayService : Service() {
             if (tradeBadgeMissingReads516 >= 2) tradeBadgeBurstShown516 = false
           } else tradeBadgeMissingReads516 = 0
         }
-        val visuallyActive = tradeBadgePositiveReads516 > 0
+        // A temporary missing badge must not prematurely resume rotation.
+        // This is a conservative pause only, never evidence of settlement.
+        val retainedManualPause = lastPositiveManualBadgeAt > 0L &&
+          elapsed - lastPositiveManualBadgeAt in 0L until DEMO_TEST_EXPIRY_MS_465
+        if (!retainedManualPause && badge == 0 && tradeBadgeMissingReads516 >= 2)
+          lastPositiveManualBadgeAt = 0L
+        val visuallyActive = tradeBadgePositiveReads516 > 0 || retainedManualPause
         val verifiedOpen = demoRecoveryLedger.verifiedOpenPositionId429() != null ||
           tradePositionGate.state() == TradePositionGate.State.OPEN
         val orderMayBeActive = pendingFiveMinuteOrder || visuallyActive || verifiedOpen
@@ -3869,6 +3877,7 @@ class ScalpOverlayService : Service() {
         tradeBadgePositiveReads516 = 0
         tradeBadgeMissingReads516 = 0
         tradeBadgeBurstShown516 = false
+        lastPositiveManualBadgeAt = 0L
         seekChart()
       }
 
@@ -3881,6 +3890,11 @@ class ScalpOverlayService : Service() {
         reversed = false
         newPass = false
         fxRotationNavigating = true
+        // Invalidate the previous instrument immediately; require fresh OCR.
+        marketVerified = false
+        latestMarketAt = 0L
+        pendingMarket = null
+        pendingMarketCount = 0
         // 511: selector is not a chart. Remove the previous pair's displayed
         // percentage immediately; only a NEW verified candle may refill it.
         observedShockPercent = 0
@@ -6036,7 +6050,10 @@ class ScalpOverlayService : Service() {
               (pairs.size == 1 && accessibilityPair != null &&
                 pairs[0] != accessibilityPair))
             schedulePairHeaderOcr(copy, observedAt)
-          if (marketVerified && observedAt - latestMarketAt > MARKET_STALE_MS) {
+          val conflictingPair = accessibilityPair != null && pairs.isNotEmpty() &&
+            pairs.none { it == accessibilityPair ||
+              (accessibilityPair.endsWith(" OTC") && it == accessibilityPair.removeSuffix(" OTC")) }
+          if (marketVerified && (conflictingPair || observedAt - latestMarketAt > MARKET_STALE_MS)) {
             marketVerified = false
             marketLabelAmbiguous = false
             pendingMarket = null
