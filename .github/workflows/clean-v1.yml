@@ -1,7 +1,7 @@
-name: Clean V1 independent controller tests
+name: Clean V1 independent controller tests and APK
 on:
   push:
-    branches: [rebuild/clean-v1]
+    branches: [rebuild/clean-v1, fix/clean-overlay-recovery-20261202]
     paths: ['clean-v1/**', '.github/workflows/clean-v1.yml']
 jobs:
   engine:
