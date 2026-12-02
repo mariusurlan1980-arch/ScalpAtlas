@@ -624,7 +624,7 @@ class ScalpOverlayService : Service() {
           autoDemoLockedAt = lockedAt // never trade from a preexisting signal
           // The single automated session uses the same audible confirmed SHOCK alert.
           // This is session-local; no user bell preference is overwritten.
-          bellEnabled = true
+          // Keep the user's persisted mute preference on LIVE restart.
           startProjection(resultCode, data)
           retryDemoRotationAfterLiveRestart?.invoke()
           startBrokerAccountMonitor()
@@ -3109,7 +3109,7 @@ class ScalpOverlayService : Service() {
     header.addView(compactStatus, LinearLayout.LayoutParams(0, dp(28), 1f))
     bellControl = TextView(this).apply {
       text = if (bellEnabled) "🔔" else "🔕"
-      textSize = 17f
+      textSize = 23f
       gravity = Gravity.CENTER
       contentDescription = "Activează sau dezactivează bipul"
       setOnClickListener {
@@ -3192,8 +3192,8 @@ class ScalpOverlayService : Service() {
     }
     header.addView(touchProbeToggle, LinearLayout.LayoutParams(dp(42), dp(28)))
     header.addView(testBipControl, LinearLayout.LayoutParams(dp(55), dp(28)))
-    bellControl?.visibility = View.GONE // No ON/OFF controls on the floating status panel.
-    header.addView(bellControl, LinearLayout.LayoutParams(dp(30), dp(28)))
+    bellControl?.visibility = View.VISIBLE // Audio only; never arms or disarms orders.
+    header.addView(bellControl, LinearLayout.LayoutParams(dp(34), dp(28)))
     val minimizeToggle = TextView(this).apply {
       text = "+"
       textSize = 22f
@@ -4601,7 +4601,6 @@ class ScalpOverlayService : Service() {
               mediaProjection == null || !autoDemoSessionRequested ||
                 autoDemoSessionConsumed -> "BLOCAT: SESIUNE DEMO / ORDIN ANTERIOR NEVERIFICAT"
               onePairEvalEnabled -> "BLOCAT: OPREȘTE AUTO SIM"
-              !bellEnabled -> "BLOCAT: ACTIVEAZĂ BIPUL"
               !TouchTestService.ready() -> TouchTestService.accessDiagnostic(this@ScalpOverlayService)
               !pairReady(wallNow) || pair == "NEIDENTIFICAT" ->
                 "BLOCAT: PERECHEA NU ESTE STABILĂ"
@@ -6837,8 +6836,8 @@ class ScalpOverlayService : Service() {
     } catch (_: Throwable) {
       // The signal/audio can still work if file storage temporarily fails.
     }
-    try { liveTest.onBeep(now, confirmedSignal, currentPair(now)) } catch (_: Throwable) {}
-    playBip(confirmedSignal)
+    // Signal confirmation alone is silent in this execution trial.
+    // Audio is emitted only after Android accepts the verified DEMO gesture.
     updateOverlay(
       confirmedSignal,
       "Scor orientativ " + score + " • Durată " + if (expiry > 0) expiry.toString() + " min" else "—",
@@ -7364,6 +7363,13 @@ class ScalpOverlayService : Service() {
                   activeSignal, tradePair429, stake429!!
                 )
                 demoDiagLastGesture546 = result.take(95)
+                if (result.contains("ACCEPTAT DE ANDROID") ||
+                    result.contains("TRANSMIS • AȘTEPT ID OPEN")) {
+                  if (bellEnabled) {
+                    try { liveTest.onBeep(System.currentTimeMillis(), activeSignal, tradePair429) } catch (_: Throwable) {}
+                    playBip(activeSignal)
+                  }
+                }
                 if (CHART_ONLY_DEMO_462 &&
                     (result.contains("ACCEPTAT DE ANDROID") ||
                      result.contains("TRANSMIS • AȘTEPT ID OPEN"))) {
