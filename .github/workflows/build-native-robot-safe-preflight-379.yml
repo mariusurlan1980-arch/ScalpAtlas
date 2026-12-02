@@ -39,7 +39,7 @@ on:
 
 concurrency:
   group: scalp-atlas-g24-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -2455,7 +2455,7 @@ jobs:
           test "$(stat -c %s "$APK")" -lt 95000000
           cp "$APK" ScalpAtlas-553-TREND-AUTO-DEMO-G24.apk
 
-      - name: Record build verification without distributing APK
+      - name: Record exact candidate for security review (not a release)
         run: |
           set -euo pipefail
           APK="ScalpAtlas-553-TREND-AUTO-DEMO-G24.apk"
@@ -2473,10 +2473,12 @@ jobs:
           grep -Fq 'android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION' build-review/permissions.txt
           grep -Fq 'android.permission.SYSTEM_ALERT_WINDOW' build-review/permissions.txt
           echo "Permission minimization verified; accessibility remains explicitly declared for review."
-          printf '%s\n' 'Compilation and static verification only. No APK published. No Google Play Protect approval or device test.' > build-review/limitations.txt
+          printf '%s\n' 'Security review candidate only; retained with its exact SHA-256. No public release, no Google Play Protect approval, no device test. Do not bypass Android security warnings.' > build-review/limitations.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-553-consent-build-review
-          path: build-review/*.txt
+          name: ScalpAtlas-553-security-review-only
+          path: |
+            build-review/*.txt
+            ScalpAtlas-553-TREND-AUTO-DEMO-G24.apk
           if-no-files-found: error
           retention-days: 30
