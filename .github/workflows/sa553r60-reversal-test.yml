@@ -167,7 +167,7 @@ jobs:
           grep -Fq 'val usdAccount497' .github/native-overlay/TouchTestService.kt
           grep -Fq 'balanceValues497.single() < verifiedStakeCents' .github/native-overlay/TouchTestService.kt
           grep -Fq 'private fun positionSavedCorner498()' .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq '"scalp_overlay_position498"' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq '"scalp_overlay_horizontal553"' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'MotionEvent.ACTION_UP' .github/native-overlay/ScalpOverlayService.kt
           # 499: compact dimensions and easy, independent movement targets.
           grep -Fq 'fxButton.setOnTouchListener(dragListener)' .github/native-overlay/ScalpOverlayService.kt
@@ -738,7 +738,7 @@ jobs:
           ! grep -Fq 'showMoneyBurstOnConfirmedDemoOpen513(result)' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'qualityText?.text = "—%"' .github/native-overlay/ScalpOverlayService.kt
           ! grep -Fq 'lastConfirmedShockPercent > SHOCK_MIN_DEPTH -> lastConfirmedShockPercent' .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq 'fxRotationNavigating -> "ȘOC " + shockDisplay + " • ROTAȚIE"' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'fxRotationNavigating -> "SA • ROTAȚIE"' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'val shockDisplay = if (shockObserved) percentFromCandle.toString() + "%" else "—%"' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'brokerAutoRow.visibility = View.GONE' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'autoDemoSessionConsumed = true // only a persisted attempt consumes session' .github/native-overlay/ScalpOverlayService.kt
