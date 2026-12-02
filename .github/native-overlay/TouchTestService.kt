@@ -2335,11 +2335,16 @@ class TouchTestService : AccessibilityService() {
         return DemoOrderCheck(reason = "BLOCAT: ANTET QT DEMO USD NECITIT")
       val balanceFormat497 =
         Regex("""(?i)^(?:(?:USD|\$)\s*)?(\d{1,5})(?:[.,](\d{1,2}))?(?:\s*(?:USD|\$))?$""")
+      // Strict US grouped balance, as shown by the QT Demo USD account tile.
+      // Keep the existing unique-value, account, currency and stake checks.
+      val groupedBalanceFormat497 =
+        Regex("""(?i)^(?:(?:USD|\$)\s*)?(\d{1,3}(?:,\d{3}){1,2})\.(\d{2})(?:\s*(?:USD|\$))?$""")
       val balanceValues497 = accountLabels497.mapNotNull { label ->
         val text = label.value.replace(Regex("""\s+"""), " ").trim()
           .replace(Regex("""(?i)^QT\s*Demo\b"""), "").trim()
-        val match = balanceFormat497.matchEntire(text) ?: return@mapNotNull null
-        val whole = match.groupValues[1].toLongOrNull() ?: return@mapNotNull null
+        val match = balanceFormat497.matchEntire(text)
+          ?: groupedBalanceFormat497.matchEntire(text) ?: return@mapNotNull null
+        val whole = match.groupValues[1].replace(",", "").toLongOrNull() ?: return@mapNotNull null
         val fraction = match.groupValues[2]
         val cents = when (fraction.length) {
           0 -> 0L
