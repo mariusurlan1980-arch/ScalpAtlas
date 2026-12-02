@@ -19,8 +19,18 @@ object BrokerReader {
     fun openCount(s:String):Int? {
         val text=fold(s)
         if(noOpen.matches(text))return 0
+        val reversed=Regex("""^(\d{1,3})\s+(?:tranzactii deschise|pozitii deschise|open trades|open positions|active trades|active positions|tranzactii active|pozitii active)$""").matchEntire(text)
+        if(reversed!=null)return reversed.groupValues[1].toIntOrNull()
         val m=count.matchEntire(text)?:return null
         return m.groupValues.drop(1).firstOrNull{it.isNotEmpty()}?.toIntOrNull()
+    }
+    // Android may expose the count in stateDescription instead of text.
+    // Only combine a semantic open-position heading with a numeric state from
+    // the same accessibility node. Generic Transactions is not sufficient.
+    fun explicitPositionState(label:String,state:String):String?{
+        val value=fold(state)
+        if(!openHeading.matches(fold(label)) || !value.matches(Regex("""\d{1,3}""")))return null
+        return fold(label).trimEnd(':').trim()+" "+value
     }
     // Restore the original 646 footer badge recognition, positive evidence only.
     private val openHeading=Regex("""^(?:tranzactii deschise|pozitii deschise|open trades|open positions|active trades|active positions|tranzactii active|pozitii active)\s*:?$""")
