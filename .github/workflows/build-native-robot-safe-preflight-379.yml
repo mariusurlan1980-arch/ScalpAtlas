@@ -1,8 +1,8 @@
-name: Build Scalp Atlas 553 SIMPLE TREND AUTO QT Demo G24
+name: Scalp Atlas 553 consent review - compile only
 
 on:
   push:
-    branches: [feature/scalpatlas-history-timeout441, fix/scalpatlas-closed-history-loop, fix/scalpatlas-readonly-broker-window443, fix/scalpatlas-repeat-settlement444, fix/scalpatlas-verified-open-closed-bridge445, fix/scalpatlas-closed-row-ocr446, fix/scalpatlas-history-header-dock447, fix/scalpatlas-sequential-demo448, fix/scalpatlas-early-history-dock449, fix/scalpatlas-simple-shock-demo450, fix/scalpatlas-martingale-overlay451, fix/scalpatlas-simple-engine452, fix/scalpatlas-fresh-bip-auto-demo453, fix/scalpatlas-history-rearm-demo454, fix/scalpatlas-open-tab-visual-proof455, fix/scalpatlas-physical-history-nav456, fix/scalpatlas-return-to-chart457, fix/scalpatlas-rearm-open-tab458, fix/scalpatlas-open-tab-accessibility459, fix/scalpatlas-chart-only462, fix/scalpatlas-passive-proof463, fix/scalpatlas-demo-expiry-pilot464, experiment/scalpatlas-second-candle494, fix/scalpatlas-rotation-reconnect495, fix/scalpatlas-demo-preflight-visibility496, fix/scalpatlas-balance20-overlay497, fix/scalpatlas-four-corners498, fix/scalpatlas-compact-easy-drag499, fix/scalpatlas-free-drag-edges500, fix/scalpatlas-adaptive-m5-observation501, fix/scalpatlas-rotation-guard502, fix/scalpatlas-rotation-30s503, fix/scalpatlas-analyzer-watchdog504, fix/scalpatlas-unique-fx-sweep505, fix/scalpatlas-selector-search506, fix/scalpatlas-selector-recovery507, fix/scalpatlas-demo-account-touch-guard508, fix/scalpatlas-continuous-arm513, fix/scalpatlas-rotation-stall514, fix/scalpatlas-selector-verified-gesture515, fix/scalpatlas-active-trade-pause-burst516, fix/scalpatlas-demo-only-major-fx517, fix/scalpatlas-wider-fx-sweep518, fix/scalpatlas-selector-accessibility-fallback519, fix/scalpatlas-rotation-animation520, feature/android-soc-doua-lumanari, fix/order-verification-diagnostic]
+    branches: [recovery/553-consent-review-2026-12-02]
     paths:
       - '.github/workflows/build-native-robot-safe-preflight-379.yml'
       - '.github/native-overlay/TouchTestActivity.kt'
@@ -42,7 +42,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -2450,25 +2450,17 @@ jobs:
           test "$(stat -c %s "$APK")" -lt 95000000
           cp "$APK" ScalpAtlas-553-TREND-AUTO-DEMO-G24.apk
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ScalpAtlas-553-TREND-AUTO-DEMO-G24
-          path: ScalpAtlas-553-TREND-AUTO-DEMO-G24.apk
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Publish direct Android APK (no ZIP)
-        if: github.ref == 'refs/heads/fix/order-verification-diagnostic'
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Record build verification without distributing APK
         run: |
           set -euo pipefail
-          FILE="ScalpAtlas-553-TREND-AUTO-DEMO-G24.apk"
-          test -s "$FILE"
-          # Unique tag per commit: never overwrite or confuse an older installed APK.
-          TAG="scalpatlas-553-trend-auto-demo-${GITHUB_SHA:0:12}"
-          gh release create "$TAG" "$FILE" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --title "Scalp Atlas 553 - semnal simplu M5 auto QT Demo" \
-            --notes "Adauga semnal experimental TREND SIMPLU pe M5, confirmat in doua cadre separate, folosind calea de gest Android validata in 552. Exclusiv QT Demo, payout 92%, miza broker, un singur ordin pana la decontarea verificata; rotatia 20s si protectiile raman. Fara promisiuni de castig."
+          APK="ScalpAtlas-553-TREND-AUTO-DEMO-G24.apk"
+          mkdir -p build-review
+          sha256sum "$APK" > build-review/sha256.txt
+          cp signing.txt build-review/signing.txt
+          printf '%s\n' 'Compilation and static verification only. No APK published. No Google Play Protect approval or device test.' > build-review/limitations.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScalpAtlas-553-consent-build-review
+          path: build-review/*.txt
+          if-no-files-found: error
+          retention-days: 30
