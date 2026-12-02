@@ -1,8 +1,8 @@
-name: SA553R60 reversal - bell and dispatch trial
+name: SA553R60 compact horizontal overlay trial
 
 on:
   push:
-    branches: [test/sa553r60-reversal-bell-dispatch]
+    branches: [test/sa553r60-compact-horizontal]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa553r60-reversal-bell-dispatch
+  group: sa553r60-compact-horizontal
   cancel-in-progress: true
 
 permissions:
@@ -23,6 +23,18 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Verify compact horizontal layout
+        run: |
+          python3 - <<'PYLAYOUT'
+          from pathlib import Path
+          k=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
+          assert 'compactCenter.addView(fxButton' in k
+          assert 'tapTestRow552.visibility = if (minimized) View.GONE else View.VISIBLE' in k
+          assert 'minimizeToggle.visibility = View.VISIBLE' in k
+          assert 'horizontalOverlayWidth553()' in k
+          assert 'scalp_overlay_horizontal553' in k
+          assert 'dwell(pair, android.os.SystemClock.elapsedRealtime() + 60_000L, 12)' in k
+          PYLAYOUT
       - name: Verify independent mute and gesture-triggered audio
         run: |
           python3 - <<'PYBELL'
@@ -348,7 +360,7 @@ jobs:
           assert 'if (undone552 && tradePositionGate.cancelBeforeDispatch())' in t
           assert 'autoDemoSessionConsumed = true' in t
           assert 'activeSignal' not in t and 'confirmedShock' not in t
-          assert 'tapTestRow552.visibility = View.VISIBLE' in src
+          assert 'tapTestRow552.visibility = if (minimized) View.GONE else View.VISIBLE' in src
           print('552 one-shot manual DEMO gesture and durable lock checks passed')
           PY552
 
@@ -970,7 +982,7 @@ jobs:
           grep -Fq 'private var autoDemoLastPreflightReason' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq '"🤖 ȘOC ADAPTIV + FITIL • "' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq '"🤖 AUTO ACTIV • VERIFICARE DEMO: " + autoDemoLastPreflightReason.take(49)' .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq 'probeStatus.visibility = View.VISIBLE' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'probeStatus.visibility = if (minimized) View.GONE else View.VISIBLE' .github/native-overlay/ScalpOverlayService.kt
 
       - name: Verify 403 independent broker instrument OCR fallback
         run: |
@@ -1515,7 +1527,7 @@ jobs:
           grep -Fq 'background = neonEdgeDrawable434' "$O"
           grep -Fq 'startNeonEdge434()' "$O"
           grep -Fq 'stopNeonEdge434()' "$O"
-          grep -Fq 'window.width = dp(if (minimized) 144 else 224)' "$O"
+          grep -Fq 'window.width = horizontalOverlayWidth553()' "$O"
           # 448: a missing historic receipt must never clear a prior gesture.
           grep -Fq 'val savedOldShock = when {' "$O"
           grep -Fq 'oldShockAttempt && !savedReconciled437 -> false' "$O"
@@ -2436,12 +2448,12 @@ jobs:
           fi
           unzip -Z1 "$APK" | grep -q '^lib/arm64-v8a/'
           test "$(stat -c %s "$APK")" -lt 95000000
-          cp "$APK" ScalpAtlas-553R60-REVERSAL-BELL-TEST-DEMO-G24.apk
+          cp "$APK" ScalpAtlas-553R60-HORIZONTAL-TEST-DEMO-G24.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-553R60-REVERSAL-BELL-TEST-DEMO-G24
-          path: ScalpAtlas-553R60-REVERSAL-BELL-TEST-DEMO-G24.apk
+          name: ScalpAtlas-553R60-HORIZONTAL-TEST-DEMO-G24
+          path: ScalpAtlas-553R60-HORIZONTAL-TEST-DEMO-G24.apk
           if-no-files-found: error
           retention-days: 30
 
