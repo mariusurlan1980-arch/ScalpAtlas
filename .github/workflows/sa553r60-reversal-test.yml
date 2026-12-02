@@ -1,8 +1,8 @@
-name: SA553R60 reversal two candles - isolated test
+name: SA553R60 reversal - bell and dispatch trial
 
 on:
   push:
-    branches: [test/sa553r60-reversal-two-candles]
+    branches: [test/sa553r60-reversal-bell-dispatch]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa553r60-reversal-test
+  group: sa553r60-reversal-bell-dispatch
   cancel-in-progress: true
 
 permissions:
@@ -23,6 +23,20 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Verify independent mute and gesture-triggered audio
+        run: |
+          python3 - <<'PYBELL'
+          from pathlib import Path
+          k=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
+          assert 'bellControl?.visibility = View.VISIBLE' in k
+          assert 'putBoolean(bellPrefsKey, bellEnabled)' in k
+          assert '!bellEnabled -> "BLOCAT: ACTIVEAZĂ BIPUL"' not in k
+          assert 'playBip(confirmedSignal)' not in k
+          assert 'playBip(activeSignal)' in k
+          assert 'result.contains("ACCEPTAT DE ANDROID")' in k
+          assert 'private const val DEMO_TEST_EXPIRY_MS_465 = 5 * 60_000L' in k
+          print('Audio control is independent of DEMO order arm; original expiry retained')
+          PYBELL
       - name: Test reversal optical recognition on synthetic charts
         run: node .github/scripts/test_sa553r60_reversal.mjs
 
@@ -759,7 +773,7 @@ jobs:
           grep -Fq 'setKeepScreenForTest(mediaProjection != null &&' .github/native-overlay/ScalpOverlayService.kt
           ! grep -Fq 'setKeepScreenForTest(liveTest.isActive())' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'contentDescription = "Închide suprapunerea și oprește LIVE"' .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq 'bellControl?.visibility = View.GONE' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'bellControl?.visibility = View.VISIBLE' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'autoDemoSessionConsumed = true // only a persisted attempt consumes session' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'TouchTestService.preflightOneDollarDemoOrder(pair)' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'val uiClosed = overlayView == null' .github/native-overlay/ScalpOverlayService.kt
@@ -2422,12 +2436,12 @@ jobs:
           fi
           unzip -Z1 "$APK" | grep -q '^lib/arm64-v8a/'
           test "$(stat -c %s "$APK")" -lt 95000000
-          cp "$APK" ScalpAtlas-553R60-REVERSAL-TEST-DEMO-G24.apk
+          cp "$APK" ScalpAtlas-553R60-REVERSAL-BELL-TEST-DEMO-G24.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-553R60-REVERSAL-TEST-DEMO-G24
-          path: ScalpAtlas-553R60-REVERSAL-TEST-DEMO-G24.apk
+          name: ScalpAtlas-553R60-REVERSAL-BELL-TEST-DEMO-G24
+          path: ScalpAtlas-553R60-REVERSAL-BELL-TEST-DEMO-G24.apk
           if-no-files-found: error
           retention-days: 30
 
