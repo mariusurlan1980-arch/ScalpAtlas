@@ -99,7 +99,12 @@ jobs:
           expo['android']['versionCode']=553
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
-          permissions[:]=[v for v in permissions if v!='CAMERA']
+          # The live entry point uses MediaProjection, not the camera.
+          # The journal uses internal files/cache and explicit FileProvider sharing.
+          unnecessary={'android.permission.CAMERA','android.permission.READ_EXTERNAL_STORAGE','android.permission.WRITE_EXTERNAL_STORAGE'}
+          permissions[:]=[v for v in permissions if ('android.permission.'+v if '.' not in v else v) not in unnecessary]
+          blocked=expo['android'].setdefault('blockedPermissions',[])
+          blocked[:]=sorted(set(blocked)|unnecessary)
           supported=['ro','en','de','es','fr','it','pt','nl','pl','uk','ru','tr','el','hu','cs','sk','bg','sr','hr','sl','ar','he','zh','ja','ko','hi']
           plugins=expo.setdefault('plugins',[])
           # This release analyzes the shared screen, never the camera.
@@ -2457,6 +2462,17 @@ jobs:
           mkdir -p build-review
           sha256sum "$APK" > build-review/sha256.txt
           cp signing.txt build-review/signing.txt
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          "$AAPT" dump permissions "$APK" > build-review/permissions.txt
+          "$AAPT" dump xmltree "$APK" AndroidManifest.xml > build-review/manifest.txt
+          if grep -Eq "name='android.permission.(CAMERA|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)'" build-review/permissions.txt; then
+            echo "Unnecessary camera or external storage permission retained in merged APK" >&2
+            exit 1
+          fi
+          grep -Fq 'android.permission.BIND_ACCESSIBILITY_SERVICE' build-review/manifest.txt
+          grep -Fq 'android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION' build-review/permissions.txt
+          grep -Fq 'android.permission.SYSTEM_ALERT_WINDOW' build-review/permissions.txt
+          echo "Permission minimization verified; accessibility remains explicitly declared for review."
           printf '%s\n' 'Compilation and static verification only. No APK published. No Google Play Protect approval or device test.' > build-review/limitations.txt
       - uses: actions/upload-artifact@v4
         with:
