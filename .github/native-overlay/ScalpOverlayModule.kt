@@ -27,7 +27,8 @@ class ScalpOverlayModule(
     override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
       if (requestCode != CAPTURE_REQUEST) return
 
-      val promise = capturePromise
+      // Ignore late or unsolicited results after STOP or a cancelled request.
+      val promise = capturePromise ?: return
       capturePromise = null
 
       if (resultCode != Activity.RESULT_OK || data == null) {
@@ -84,7 +85,12 @@ class ScalpOverlayModule(
 
     val manager = reactContext.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
     capturePromise = promise
-    activity.startActivityForResult(manager.createScreenCaptureIntent(), CAPTURE_REQUEST)
+    try {
+      activity.startActivityForResult(manager.createScreenCaptureIntent(), CAPTURE_REQUEST)
+    } catch (error: Throwable) {
+      capturePromise = null
+      promise.reject("CAPTURE_REQUEST_FAILED", "Cererea Android de capturare nu a pornit.", error)
+    }
   }
 
   /**
@@ -165,7 +171,7 @@ class ScalpOverlayModule(
     promise.resolve(when {
       TouchTestService.ready() -> "CONECTAT • ACCESIBILITATE ACTIVĂ"
       diagnostic.startsWith("ACCES DEJA PERMIS") ->
-        "PERMISIUNE ACORDATĂ • NECONECTAT TEMPORAR • NU REACTIVA ACCESIBILITATEA"
+        "PERMISIUNE ACORDATĂ • NECONECTAT TEMPORAR"
       else -> "NECONECTAT • " + diagnostic
     })
   }
@@ -185,6 +191,10 @@ class ScalpOverlayModule(
 
   @ReactMethod
   fun stopOverlayMode(promise: Promise) {
+    // Cancel pending consent before stopping, so an old Android result cannot restart LIVE.
+    val pending = capturePromise
+    capturePromise = null
+    pending?.reject("CAPTURE_CANCELLED", "Pornirea LIVE a fost anulată.")
     // stopService is immediate and works even when Android forbids starting
     // background services; onDestroy removes the floating window and capture.
     val intent = Intent(reactContext, ScalpOverlayService::class.java)
