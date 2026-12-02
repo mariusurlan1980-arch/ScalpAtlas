@@ -6660,7 +6660,7 @@ class ScalpOverlayService : Service() {
       "ȘOC • AȘTEPT DOUĂ LUMÂNĂRI DE ACEEAȘI CULOARE"
       else if (wickRejected) shockBlocker
       else if (rawStrategy == "SCALP_TREND") "TREND: " + scalpBlocker
-      else "AȘTEPT ȘOC / TREND"
+      else "AȘTEPT ÎNTOARCERE + 2 LUMÂNĂRI"
     val expiry = 5 // five-minute DEMO alert timer, not an automatic broker order
     val directionMax = result.optInt("directionMax", 0)
     val pattern = when {
@@ -6730,7 +6730,7 @@ class ScalpOverlayService : Service() {
 
     if (confirmedSignal != "BUY" && confirmedSignal != "SELL") {
       val candidateStillFresh =
-        !wickRejected && candidateDir != null &&
+        rawDirectionValid && !wickRejected && candidateDir != null &&
         candidateCount > 0 &&
         candidateLastSeenAt > 0L &&
         now - candidateLastSeenAt <= CANDIDATE_EVIDENCE_GRACE_MS &&
