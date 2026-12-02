@@ -21,6 +21,16 @@ import scalpatlas.clean.*
 
 /** Independent Android transport; explicitly armed QT Demo only. */
 class CleanService:AccessibilityService(){
+    companion object {
+        @Volatile private var connected:CleanService?=null
+        @Volatile var overlayState="Serviciu Android neconectat"
+            private set
+        fun requestOverlay():Boolean {
+            val svc=connected?:return false
+            return svc.ui.post{ if(!svc.closed)svc.ensurePanel() }
+        }
+    }
+    private var panelRequestedAt=0L
     private val ui=Handler(Looper.getMainLooper())
     private lateinit var thread:HandlerThread
     private lateinit var worker:Handler
@@ -64,17 +74,23 @@ class CleanService:AccessibilityService(){
             thread=HandlerThread("CleanBrokerReader");thread.start()
         }
         worker=Handler(thread.looper)
-        ensurePanel()
+        connected=this
+        overlayState="Serviciu conectat · pregătesc macheta"
         worker.post(scan)
-        ui.post(paint)
+        ui.postDelayed(paint,500L)
     }
     private fun ensurePanel(){
         if(closed)return
-        if(panel?.isAttachedToWindow==true)return
+        if(panel?.isAttachedToWindow==true){overlayState="Machetă atașată";return}
+        val now=SystemClock.elapsedRealtime()
+        if(panel!=null && now-panelRequestedAt<2500L)return
+        if(panel==null && panelRequestedAt!=0L && now-panelRequestedAt<1000L)return
+        panelRequestedAt=now
         enabled=false;autoOrders=false
         panel?.let{try{wm.removeView(it)}catch(_:Exception){}}
         panel=null
         try{createPanel()}catch(e:Exception){
+            overlayState="Eroare suprapunere: "+e.javaClass.simpleName
             android.util.Log.e("ScalpAtlasClean","Accessibility overlay creation failed",e)
             clock=null;status=null;startButton=null;autoButton=null
         }
@@ -134,6 +150,10 @@ class CleanService:AccessibilityService(){
         params.gravity=Gravity.BOTTOM or Gravity.END
         val nav=resources.getIdentifier("navigation_bar_height","dimen","android")
         params.y=if(nav>0)resources.getDimensionPixelSize(nav)else (resources.displayMetrics.density*40).toInt()
+        root.addOnAttachStateChangeListener(object:android.view.View.OnAttachStateChangeListener{
+            override fun onViewAttachedToWindow(v:android.view.View){overlayState="Machetă atașată"}
+            override fun onViewDetachedFromWindow(v:android.view.View){overlayState="Machetă detașată"}
+        })
         wm.addView(root,params);panel=root
     }
     private val paint=object:Runnable{
@@ -434,6 +454,7 @@ class CleanService:AccessibilityService(){
     override fun onInterrupt(){enabled=false;autoOrders=false}
     override fun onDestroy(){
         closed=true;enabled=false;ui.removeCallbacksAndMessages(null)
+        if(connected===this){connected=null;overlayState="Serviciu Android oprit"}
         if(::worker.isInitialized){worker.removeCallbacksAndMessages(null);thread.quitSafely()}
         panel?.let{try{wm.removeView(it)}catch(_:Exception){}}
         panel=null;clock=null;status=null;startButton=null;autoButton=null
