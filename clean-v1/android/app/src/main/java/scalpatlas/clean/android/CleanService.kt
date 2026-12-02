@@ -200,7 +200,10 @@ class CleanService:AccessibilityService(){
             if(n.packageName?.toString()==pkg && n.isVisibleToUser){
                 val b=Rect();n.getBoundsInScreen(b)
                 if(!b.isEmpty){
-                    val values=listOfNotNull(n.text,n.contentDescription).map{it.toString().trim()}.filter{it.isNotEmpty()}.distinct()
+                    val baseValues=listOfNotNull(n.text,n.contentDescription).map{it.toString().trim()}.filter{it.isNotEmpty()}.distinct()
+                    val state=if(android.os.Build.VERSION.SDK_INT>=30)n.stateDescription?.toString()?.trim() else null
+                    val positionState=state?.let{value->baseValues.mapNotNull{BrokerReader.explicitPositionState(it,value)}}.orEmpty()
+                    val values=(baseValues+positionState).distinct()
                     if(values.isNotEmpty()){
                         nodes[id]=n
                         values.forEach{labels.add(Label(id,it,b.left.toFloat()/w,b.top.toFloat()/h,b.right.toFloat()/w,b.bottom.toFloat()/h))}
