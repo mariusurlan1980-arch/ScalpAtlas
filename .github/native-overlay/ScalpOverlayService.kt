@@ -4690,9 +4690,22 @@ class ScalpOverlayService : Service() {
     touchProbeRow = probeRow
     touchProbeStatus = probeStatus
 
-    // Start in an unobtrusive status-pill mode; all live monitoring and the
-    // enabled/disabled bell continue to work. Opening the card is manual.
-    var minimized = true
+    // Permanent open low-profile dock. Keep the legacy tall panel hidden.
+    // Reparent only the existing manual test and status views; no listeners
+    // or broker checks are changed.
+    val dockFooter553 = LinearLayout(this).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+    }
+    root.removeView(tapTestRow552)
+    root.removeView(probeStatus)
+    tapTestRow552.setPadding(0, 0, 0, 0)
+    tapTestButton552.layoutParams = LinearLayout.LayoutParams(-1, dp(24))
+    tapTestButton552.textSize = 9f
+    dockFooter553.addView(tapTestRow552, LinearLayout.LayoutParams(dp(88), dp(24)))
+    dockFooter553.addView(probeStatus, LinearLayout.LayoutParams(0, dp(26), 1f))
+    root.addView(dockFooter553, LinearLayout.LayoutParams(-1, dp(26)))
+    val minimized = true
     fun applyCompactMode() {
       body.visibility = if (minimized || probeModeActive) View.GONE else View.VISIBLE
       trendRow.visibility = if (minimized || probeModeActive) View.GONE else View.VISIBLE
@@ -4707,7 +4720,8 @@ class ScalpOverlayService : Service() {
       )
       martingaleStatusText?.visibility =
         if (minimized || CHART_ONLY_DEMO_462) View.GONE else View.VISIBLE
-      probeStatus.maxLines = if (minimized) 3 else 3
+      probeStatus.maxLines = 2
+      probeStatus.ellipsize = android.text.TextUtils.TruncateAt.END
       probeStatus.setPadding(dp(2), dp(1), dp(2), dp(1))
       val rotationParams499 = fxButton.layoutParams
       rotationParams499.height = dp(18)
@@ -4718,12 +4732,12 @@ class ScalpOverlayService : Service() {
       compactStatus.textSize = 10f
       // 552: one explicit, temporary diagnostic BUY control is visible.
       // Legacy SELL buttons remain hidden. It needs two deliberate taps.
-      tapTestRow552.visibility = if (minimized) View.GONE else View.VISIBLE
+      tapTestRow552.visibility = View.VISIBLE // Permanent two-tap DEMO test.
       touchProbeToggle.visibility = View.GONE
       testBipControl.visibility = View.GONE
       brokerAutoRow.visibility = View.GONE // Session auto-arms after Android LIVE consent.
-      probeStatus.visibility = if (minimized) View.GONE else View.VISIBLE
-      probeStatus.textSize = if (minimized) 8.5f else 10f
+      probeStatus.visibility = View.VISIBLE // Permanent live status.
+      probeStatus.textSize = 8.5f
       compactStatus.visibility = View.VISIBLE
       headerGap.visibility = View.GONE
       if (minimized) {
@@ -4743,8 +4757,8 @@ class ScalpOverlayService : Service() {
         armedDemoMarket = null
         armedDemoAt = 0L
         calcRow.visibility = View.GONE
-        // Full diagnostic is available when expanding the panel.
-        probeStatus.visibility = View.GONE
+        // Status remains visible in the fixed footer.
+        probeStatus.visibility = View.VISIBLE
         onePairEvalEnabled = false
         onePairEvalPair = null
         evaluationButton.text = "AUTO SIM OFF"
@@ -4753,7 +4767,7 @@ class ScalpOverlayService : Service() {
         // still disarm as before.
       }
       minimizeToggle.text = if (minimized) "+" else "−"
-      minimizeToggle.visibility = View.VISIBLE // Expand only for diagnostics.
+      minimizeToggle.visibility = View.GONE // No plus/minus or tall expansion.
       minimizeToggle.contentDescription = if (minimized)
         "Extinde panoul Scalp Atlas" else "Micșorează panoul Scalp Atlas"
       val window = overlayWindowParams ?: return
@@ -4762,10 +4776,6 @@ class ScalpOverlayService : Service() {
       val metrics = resources.displayMetrics
       window.x = window.x.coerceIn(0, (metrics.widthPixels - window.width).coerceAtLeast(0))
       root.post { positionSavedCorner498() }
-    }
-    minimizeToggle.setOnClickListener {
-      minimized = !minimized
-      applyCompactMode()
     }
     applyCompactMode()
 
@@ -4780,9 +4790,9 @@ class ScalpOverlayService : Service() {
       PixelFormat.TRANSLUCENT
     ).apply {
       gravity = Gravity.TOP or Gravity.START
-      x = ((resources.displayMetrics.widthPixels - width) / 2).coerceAtLeast(0)
-      y = (resources.displayMetrics.heightPixels * 0.85f).toInt()
-      // Approximate dock from G24 screenshot; user can still drag.
+      x = (resources.displayMetrics.widthPixels - width - dp(4)).coerceAtLeast(0)
+      y = (resources.displayMetrics.heightPixels - dp(71)).coerceAtLeast(0)
+      // Bottom right dock; first quarter remains clear for Transactions.
     }
 
     // 500: drag freely to any screen edge, including far up or far down.
@@ -4838,14 +4848,14 @@ class ScalpOverlayService : Service() {
               margin, (metrics.widthPixels - cardW - margin).coerceAtLeast(margin))
             val safeY = params.y.coerceIn(
               margin, (metrics.heightPixels - cardH - margin).coerceAtLeast(margin))
-            getSharedPreferences("scalp_overlay_horizontal553", Context.MODE_PRIVATE)
+            getSharedPreferences("scalp_overlay_open_dock553", Context.MODE_PRIVATE)
               .edit().putBoolean("freePosition500", true)
               .putInt("freeX500", safeX).putInt("freeY500", safeY).apply()
             positionSavedCorner498()
           } else if (hitView499 === brainEclipse) {
             // No broker input or arm change: just cycle the remembered corner.
             val saved499 = getSharedPreferences(
-              "scalp_overlay_horizontal553", Context.MODE_PRIVATE
+              "scalp_overlay_open_dock553", Context.MODE_PRIVATE
             )
             val next499 = when (saved499.getString("corner", "TR")) {
               "TR" -> "BR"
@@ -6913,7 +6923,7 @@ class ScalpOverlayService : Service() {
    * fail the independent DEMO/amount/payout/gesture preflight.
    */
   private fun horizontalOverlayWidth553(): Int =
-    minOf(dp(360), (resources.displayMetrics.widthPixels * 0.90f).toInt())
+    minOf(dp(360), (resources.displayMetrics.widthPixels * 0.74f).toInt())
       .coerceAtLeast(dp(144))
 
   private fun positionSavedCorner498(): Boolean {
@@ -6928,15 +6938,15 @@ class ScalpOverlayService : Service() {
     val right = (metrics.widthPixels - cardW - margin).coerceAtLeast(margin)
     val top = margin
     val bottom = (metrics.heightPixels - cardH - margin).coerceAtLeast(top)
-    val prefs = getSharedPreferences("scalp_overlay_horizontal553", Context.MODE_PRIVATE)
+    val prefs = getSharedPreferences("scalp_overlay_open_dock553", Context.MODE_PRIVATE)
     val corner = prefs.getString("corner", "DOCK") ?: "DOCK"
     val newX = if (prefs.getBoolean("freePosition500", false))
       prefs.getInt("freeX500", left).coerceIn(left, right)
-    else if (corner == "DOCK") ((metrics.widthPixels - cardW) / 2).coerceIn(left, right)
+    else if (corner == "DOCK") right
     else if (corner.endsWith("R")) right else left
     val newY = if (prefs.getBoolean("freePosition500", false))
       prefs.getInt("freeY500", top).coerceIn(top, bottom)
-    else if (corner == "DOCK") (metrics.heightPixels * 0.85f).toInt().coerceIn(top, bottom)
+    else if (corner == "DOCK") bottom
     else if (corner.startsWith("B")) bottom else top
     if (params.x == newX && params.y == newY) return false
     params.x = newX
