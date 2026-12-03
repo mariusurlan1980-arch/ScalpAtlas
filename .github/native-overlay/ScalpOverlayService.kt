@@ -1230,11 +1230,6 @@ class ScalpOverlayService : Service() {
     if (!cleared)
       return "463 • REZULTAT CITIT, DAR BLOCAREA NU S-A SALVAT"
 
-    // Cosmetic observer of the existing verified positive settlement only.
-    if (!alreadySettled && closed.netProfitCents > 0L) {
-      try { queueVerifiedWinVisual553(closed.positionId, closed.netProfitCents) }
-      catch (_: Throwable) {}
-    }
     val gateReady = when (tradePositionGate.state()) {
       TradePositionGate.State.OPEN ->
         tradePositionGate.brokerConfirmedClosed(closed.positionId, true)
@@ -2640,7 +2635,68 @@ class ScalpOverlayService : Service() {
     moneyBurstView512 = null
   }
 
-  // The only caller supplies the existing, independently matched CLOSED result.
+  // A deliberately strict chart notification parser. Never interprets a bare
+  // amount, green candle, price, balance, payout, BUY or open marker as WIN.
+  private fun chartWinNoticeCents553(text: String, stake: Long, payout: Int): Long? {
+    if (stake <= 0L || stake > 100_000_000L || payout != 92) return null
+    val normalized = text.replace(Regex("""\s+"""), " ").trim()
+    val result = Regex("""(?iu)^(?:WIN|CÂȘTIG|CASTIG|PROFIT|NET PROFIT|REZULTAT|RESULT)\s*[:=]?\s*([+]?)\s*(?:USD\s*|\$\s*)?(\d{1,8})[.,](\d{2})\s*(?:USD|\$)?$""")
+      .matchEntire(normalized) ?: return null
+    val amount = (result.groupValues[2].toLongOrNull() ?: return null)*100L +
+      (result.groupValues[3].toLongOrNull() ?: return null)
+    val net = (stake * payout + 50L) / 100L
+    if (net <= 0L) return null
+    val explicitWin = Regex("""(?iu)^(?:WIN|CÂȘTIG|CASTIG)\b""").containsMatchIn(normalized)
+    // Only explicit WIN may label the gross return; other labels must be
+    // the exact net profit, and generic RESULT additionally needs '+'.
+    val generic = Regex("""(?iu)^(?:REZULTAT|RESULT)\b""").containsMatchIn(normalized)
+    if (generic && result.groupValues[1] != "+") return null
+    return if (amount == net || (explicitWin && amount == stake + net)) net else null
+  }
+
+  private fun observeChartWinVisual553(
+    result: com.google.mlkit.vision.text.Text, frame: Bitmap, capturedAt: Long
+  ) {
+    if (shuttingDown || mediaProjection == null || historyPageVisible433 ||
+        fxRotationNavigating || realAccountSafetyStop517 ||
+        TouchTestService.realFxAccountVisible() ||
+        !TouchTestService.demoFxAccountInForeground()) return
+    val prefs = getSharedPreferences(autoShockAttemptPrefs, Context.MODE_PRIVATE)
+    if (!prefs.getBoolean("attempted", false)) return
+    val wall = prefs.getLong("attemptedWallAt454", -1L)
+    val pair = prefs.getString("expectedPair429", null) ?: return
+    val pkg = prefs.getString("expectedPackage429", null) ?: return
+    val stake = prefs.getLong("expectedStakeCents429", -1L)
+    val payout = prefs.getInt("expectedPayout429", -1)
+    if (wall <= 0L || capturedAt - wall !in 299_000L..330_000L ||
+        System.currentTimeMillis() - capturedAt !in 0L..4_000L ||
+        TouchTestService.activeDemoExecutorPackageForReview() != pkg ||
+        TouchTestService.readVisibleDemoPair() != pair) return
+    // Use existing full-screen OCR, only broker chart area; no extra camera,
+    // no history navigation and no change to position/rearm logic.
+    val candidates = result.textBlocks.flatMap { block ->
+      val lines = block.lines.filter { line ->
+        val r = line.boundingBox ?: return@filter false
+        r.top >= frame.height * .17f && r.bottom <= frame.height * .74f &&
+          r.width() <= frame.width * .82f
+      }
+      val single = lines.map { it.text }
+      val adjacent = lines.zipWithNext().mapNotNull { (a,b) ->
+        val ra = a.boundingBox ?: return@mapNotNull null
+        val rb = b.boundingBox ?: return@mapNotNull null
+        if (kotlin.math.abs(ra.centerX()-rb.centerX()) <= frame.width*.20f &&
+            kotlin.math.abs(ra.centerY()-rb.centerY()) <= frame.height*.055f)
+          a.text + " " + b.text else null
+      }
+      single + adjacent
+    }.mapNotNull { chartWinNoticeCents553(it, stake, payout) }.distinct()
+    val net = candidates.singleOrNull() ?: return
+    // Visual notice only. Persist a unique attempt key in the visual module;
+    // never mark the broker receipt settled or authorize a new trade.
+    queueVerifiedWinVisual553("chart:" + pkg + ":" + wall, net)
+  }
+
+  // The only caller supplies an explicit positive chart notification.
   // Wait briefly for the chart to be visible without navigating the broker.
   private fun queueVerifiedWinVisual553(positionId: String, netProfitCents: Long) {
     if (netProfitCents <= 0L || positionId.isBlank()) return
@@ -6012,6 +6068,8 @@ class ScalpOverlayService : Service() {
         // Continue the independent OPEN/CLOSED evidence checker above,
         // but NEVER parse past trade rows as live chart identity.
         if (historyPageVisible433) return@addOnSuccessListener
+        try { observeChartWinVisual553(result, copy, now) }
+        catch (_: Throwable) { /* Cosmetic observer cannot interrupt OCR. */ }
         // Read an explicit FX pair only when visible on the captured broker screen.
         // If OCR cannot find one, never guess which asset was selected.
         // OTC and ordinary charts using the same currency symbols must NOT
