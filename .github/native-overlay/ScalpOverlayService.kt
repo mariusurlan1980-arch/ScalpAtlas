@@ -2637,6 +2637,47 @@ class ScalpOverlayService : Service() {
 
   // A deliberately strict chart notification parser. Never interprets a bare
   // amount, green candle, price, balance, payout, BUY or open marker as WIN.
+  // Text is white on a dark capsule; the separate green check is to its right.
+  // Coordinates scale with the OCR line height, not a hard-coded phone size.
+  private fun chartGreenBadge553(frame: Bitmap, r: Rect): Boolean {
+    val h = r.height()
+    if (h < 6 || h > frame.height * .08f || r.width() < h) return false
+    fun fraction(l: Int, t: Int, right: Int, bottom: Int, match: (Int) -> Boolean): Double {
+      val x0 = l.coerceIn(0, frame.width)
+      val x1 = right.coerceIn(0, frame.width)
+      val y0 = t.coerceIn(0, frame.height)
+      val y1 = bottom.coerceIn(0, frame.height)
+      if (x1 <= x0 || y1 <= y0) return 0.0
+      var hit = 0
+      var count = 0
+      for (y in y0 until y1) for (x in x0 until x1) {
+        count++
+        if (match(frame.getPixel(x, y))) hit++
+      }
+      return hit.toDouble()/count
+    }
+    fun green(c: Int): Boolean {
+      val g = Color.green(c)
+      return g > 100 && g > Color.red(c)*1.3 && g > Color.blue(c)*1.15
+    }
+    fun white(c: Int): Boolean {
+      val lo = minOf(Color.red(c), Color.green(c), Color.blue(c))
+      val hi = maxOf(Color.red(c), Color.green(c), Color.blue(c))
+      return lo > 175 && hi-lo < 60
+    }
+    val l = r.right + (.55*h).toInt()
+    val right = r.right + (2.8*h).toInt()
+    val top = r.top - (.3*h).toInt()
+    val bottom = r.bottom + (.3*h).toInt()
+    val greenCheck = fraction(l, top, right, bottom, ::green)
+    val whiteCheck = fraction(l, top, right, bottom, ::white)
+    val greenOutline = fraction(r.left, r.top-(.65*h).toInt(), r.right, r.top, ::green)
+    val darkText = fraction(r.left, r.top, r.right, r.bottom) {
+      maxOf(Color.red(it), Color.green(it), Color.blue(it)) < 60
+    }
+    return greenCheck >= .20 && whiteCheck >= .025 && greenOutline >= .08 && darkText >= .35
+  }
+
   private fun chartWinNoticeCents553(text: String, stake: Long, payout: Int): Long? {
     if (stake <= 0L || stake > 100_000_000L || payout != 92) return null
     val normalized = text.replace(Regex("""\s+"""), " ").trim()
@@ -2652,6 +2693,17 @@ class ScalpOverlayService : Service() {
     val generic = Regex("""(?iu)^(?:REZULTAT|RESULT)\b""").containsMatchIn(normalized)
     if (generic && result.groupValues[1] != "+") return null
     return if (amount == net || (explicitWin && amount == stake + net)) net else null
+  }
+
+  // Match the broker's unlabeled +$ gross-return badge only with independent
+  // visual evidence of the green result badge. Never infer WIN from OCR alone.
+  private fun chartBareWinCents553(text: String, stake: Long, payout: Int, badge: Boolean): Long? {
+    if (!badge || stake <= 0L || stake > 100_000_000L || payout != 92) return null
+    val m = Regex("""^\+\s*\$\s*(\d{1,8})[.,](\d{2})$""").matchEntire(text.trim()) ?: return null
+    val paid = (m.groupValues[1].toLongOrNull() ?: return null)*100L +
+      (m.groupValues[2].toLongOrNull() ?: return null)
+    val net = (stake*payout + 50L)/100L
+    return if (net > 0L && paid == stake + net) net else null
   }
 
   private fun observeChartWinVisual553(
@@ -2689,8 +2741,15 @@ class ScalpOverlayService : Service() {
           a.text + " " + b.text else null
       }
       single + adjacent
-    }.mapNotNull { chartWinNoticeCents553(it, stake, payout) }.distinct()
-    val net = candidates.singleOrNull() ?: return
+    }.mapNotNull { chartWinNoticeCents553(it, stake, payout) }
+    val visualBadgeCandidates = result.textBlocks.flatMap { it.lines }.mapNotNull { line ->
+      val r = line.boundingBox ?: return@mapNotNull null
+      if (r.top < frame.height*.17f || r.bottom > frame.height*.74f ||
+          r.width() > frame.width*.82f) return@mapNotNull null
+      if (chartBareWinCents553(line.text, stake, payout, true) == null) return@mapNotNull null
+      chartBareWinCents553(line.text, stake, payout, chartGreenBadge553(frame, r))
+    }
+    val net = (candidates + visualBadgeCandidates).distinct().singleOrNull() ?: return
     // Visual notice only. Persist a unique attempt key in the visual module;
     // never mark the broker receipt settled or authorize a new trade.
     queueVerifiedWinVisual553("chart:" + pkg + ":" + wall, net)
@@ -2758,7 +2817,7 @@ class ScalpOverlayService : Service() {
     moneyBurstView512 = overlay
     prefs.edit().putBoolean("win:" + positionId, true).apply()
     moneyBurstAnimator512 = ValueAnimator.ofFloat(0f, 1f).apply {
-      duration = 5600L
+      duration = 10_000L
       interpolator = LinearInterpolator()
       addUpdateListener { animator ->
         if (moneyBurstView512 === overlay) overlay.progress = animator.animatedValue as Float
@@ -4068,6 +4127,11 @@ class ScalpOverlayService : Service() {
         if ((recentSignal || liveCandidate) && remaining > -5_000L) {
           fxButton.text = "$pair • CONFIRM ȘOC"
           after(minOf(750L, 5_000L + remaining)) { dwell(pair, deadline, retries) }
+          return
+        }
+        // Visual-only dwell extension. Keep the existing trade/account guards above.
+        if (moneyBurstView512 != null) {
+          after(250L) { dwell(pair, deadline, retries) }
           return
         }
         // Snapshot the reason before navigation clears the old chart.
