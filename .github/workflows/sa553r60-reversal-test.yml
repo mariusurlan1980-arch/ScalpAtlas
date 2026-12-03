@@ -30,46 +30,57 @@ jobs:
           s=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
           assert s.count('queueVerifiedWinVisual553(')==2
           assert s.count('showMoneyBurstOnVerifiedDemoWin553(')==3
-          assert 'observeChartWinVisual553(result, copy, now)' in s
-          assert 'capturedAt - wall !in 299_000L..330_000L' in s
-          assert 'queueVerifiedWinVisual553("chart:" + pkg + ":" + wall, net)' in s
-          assert 'queueVerifiedWinVisual553(closed.positionId' not in s
-          assert 'if (netProfitCents <= 0L || positionId.isBlank()) return' in s
+          assert 'observeChartWinVisual553(fullFrame, now)' in s
+          assert 'findChartWinBadge553(pixels,frame.width,frame.height)' in s
+          assert 'chartPositiveBadgeAmount553(it)' in s
+          assert 'if (positiveAmountCents <= 0L || positionId.isBlank()) return' in s
           assert 'prefs.getBoolean("win:" + positionId, false)' in s
           assert 'showMoneyBurstOnVerifiedDemoVisualEvent512' not in s
-          block=s.split('private fun queueVerifiedWinVisual553(',1)[1].split('private fun readDemoBadgeForEffect512(',1)[0]
+          block=s.split('private fun observeChartWinVisual553(',1)[1].split('private fun readDemoBadgeForEffect512(',1)[0]
           assert 'FLAG_NOT_TOUCHABLE' in block and 'FLAG_NOT_FOCUSABLE' in block
           assert 'duration = 10_000L' in block
-          assert 'chartBareWinCents553(line.text, stake, payout, chartGreenBadge553(frame, r))' in s
-          assert 'if (moneyBurstView512 != null)' in s
+          assert 'if (winVisualHold553())' in s
           assert 'dispatchGesture' not in block and 'performAction' not in block
           assert 'tradePositionGate' not in block and 'autoDemoSessionRequested =' not in block
+          assert 'autoShockAttemptPrefs' not in block and 'attemptedWallAt454' not in block
+          assert 'TouchTestService.realFxAccountVisible()' in block
+          assert 'TouchTestService.demoFxAccountInForeground()' in block
           assert 'CHART_ONLY_DEMO_462 = true' in s
-          print('PASS: visual only on explicit chart profit notice; no OPEN/badge/BIP trigger')
+          print('PASS: independent chart-only visual; no order, history, BIP or real-account trigger')
           PYWIN
-      - name: Test actual chart WIN notice parser
+      - name: Test actual chart WIN notice parser and optical badge
         run: |
           python3 - <<'PYCHART'
           from pathlib import Path
           s=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
-          a=s.index('  private fun chartWinNoticeCents553(')
-          b=s.index('  private fun observeChartWinVisual553(',a)
+          a=s.index('  private fun findChartWinBadge553(')
+          b=s.index('  @Volatile private var winBadgeOcrBusy553',a)
           test = '''
           fun main() {
-            val good = listOf("WIN +1.00 USD", "WIN 2.09", "Profit: 1.00", "CÂȘTIG 1,00", "Rezultat +1.00")
-            val bad = listOf("LOSS 0.00", "DRAW 1.09", "BUY 1.09", "1.00", "Profit -1.00", "Profit 2.09", "WIN 0.00", "WIN 1.09", "WIN 1.01", "Rezultat 1.00", "92%", "WIN +1.00 USD extra")
-            good.forEach { check(chartWinNoticeCents553(it,109L,92)==100L) { it } }
-            bad.forEach { check(chartWinNoticeCents553(it,109L,92)==null) { it } }
-            check(chartWinNoticeCents553("WIN 1.00",109L,91)==null)
-            check(chartBareWinCents553("+$"+"2.09",109L,92,true)==100L)
-            check(chartBareWinCents553("+$"+"2.09",109L,92,false)==null)
-            check(chartBareWinCents553("+$"+"2,09",109L,92,true)==100L)
-            check(chartBareWinCents553("+$"+"1.09",109L,92,true)==null)
-            check(chartBareWinCents553("+$"+"0.00",109L,92,true)==null)
-            check(chartBareWinCents553("+$"+"2.08",109L,92,true)==null)
-            check(chartBareWinCents553("+$"+"2.09",109L,91,true)==null)
-            check(chartBareWinCents553("$"+"2.09",109L,92,true)==null)
-            println("PASS: explicit and green-badge chart notification cases")
+            check(chartPositiveBadgeAmount553("+$"+"2.09")==209L)
+            check(chartPositiveBadgeAmount553("+ $ "+"2,09")==209L)
+            check(chartPositiveBadgeAmount553("+S2.09")==209L)
+            check(chartPositiveBadgeAmount553("$"+"2.09")==209L)
+            listOf("0.00","+0.00","LOSS 0.00","DRAW 1.09","BUY 1.09","92%","-2.09","2.09").forEach {
+              check(chartPositiveBadgeAmount553(it)==null) { it }
+            }
+            val w=720; val h=1600
+            val pixels=IntArray(w*h){0x1B2032}
+            fun rect(l:Int,t:Int,r:Int,b:Int,c:Int) {
+              for(y in t until b) for(x in l until r) pixels[y*w+x]=c
+            }
+            check(findChartWinBadge553(pixels,w,h)==null)
+            rect(410,894,524,895,0x42B84B)
+            rect(410,925,524,926,0x42B84B)
+            rect(410,895,499,925,0x030403)
+            rect(504,897,525,923,0x38B345)
+            rect(510,908,519,911,0xFFFFFF)
+            check(findChartWinBadge553(pixels,w,h)==null)
+            for(x in 424 until 489 step 9) rect(x,903,x+3,917,0xFFFFFF)
+            check(findChartWinBadge553(pixels,w,h)!=null)
+            rect(504,897,525,923,0xE63333)
+            check(findChartWinBadge553(pixels,w,h)==null)
+            println("PASS: positive OCR amount and independent green capsule shape")
           }
           '''
           Path('/tmp/ScalpChartWinTest.kt').write_text(s[a:b]+test)

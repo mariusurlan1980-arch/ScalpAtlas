@@ -2635,156 +2635,173 @@ class ScalpOverlayService : Service() {
     moneyBurstView512 = null
   }
 
-  // A deliberately strict chart notification parser. Never interprets a bare
-  // amount, green candle, price, balance, payout, BUY or open marker as WIN.
-  // Text is white on a dark capsule; the separate green check is to its right.
-  // Coordinates scale with the OCR line height, not a hard-coded phone size.
-  private fun chartGreenBadge553(frame: Bitmap, r: Rect): Boolean {
-    val h = r.height()
-    if (h < 6 || h > frame.height * .08f || r.width() < h) return false
-    fun fraction(l: Int, t: Int, right: Int, bottom: Int, match: (Int) -> Boolean): Double {
-      val x0 = l.coerceIn(0, frame.width)
-      val x1 = right.coerceIn(0, frame.width)
-      val y0 = t.coerceIn(0, frame.height)
-      val y1 = bottom.coerceIn(0, frame.height)
-      if (x1 <= x0 || y1 <= y0) return 0.0
-      var hit = 0
-      var count = 0
-      for (y in y0 until y1) for (x in x0 until x1) {
-        count++
-        if (match(frame.getPixel(x, y))) hit++
-      }
-      return hit.toDouble()/count
+  private fun findChartWinBadge553(pixels: IntArray, w: Int, h: Int): IntArray? {
+    if (w < 200 || h < 300 || pixels.size != w*h) return null
+    fun red(c: Int) = (c ushr 16) and 255
+    fun green(c: Int) = (c ushr 8) and 255
+    fun blue(c: Int) = c and 255
+    fun isGreen(c: Int): Boolean {
+      val g = green(c)
+      return g > 85 && g*10 > red(c)*13 && g*100 > blue(c)*115
     }
-    fun green(c: Int): Boolean {
-      val g = Color.green(c)
-      return g > 100 && g > Color.red(c)*1.3 && g > Color.blue(c)*1.15
-    }
-    fun white(c: Int): Boolean {
-      val lo = minOf(Color.red(c), Color.green(c), Color.blue(c))
-      val hi = maxOf(Color.red(c), Color.green(c), Color.blue(c))
+    fun isDark(c: Int) = maxOf(red(c),green(c),blue(c)) < 60
+    fun isWhite(c: Int): Boolean {
+      val lo = minOf(red(c),green(c),blue(c))
+      val hi = maxOf(red(c),green(c),blue(c))
       return lo > 175 && hi-lo < 60
     }
-    val l = r.right + (.55*h).toInt()
-    val right = r.right + (2.8*h).toInt()
-    val top = r.top - (.3*h).toInt()
-    val bottom = r.bottom + (.3*h).toInt()
-    val greenCheck = fraction(l, top, right, bottom, ::green)
-    val whiteCheck = fraction(l, top, right, bottom, ::white)
-    val greenOutline = fraction(r.left, r.top-(.65*h).toInt(), r.right, r.top, ::green)
-    val darkText = fraction(r.left, r.top, r.right, r.bottom) {
-      maxOf(Color.red(it), Color.green(it), Color.blue(it)) < 60
+    fun fraction(l: Int,t: Int,r: Int,b: Int,match: (Int)->Boolean): Double {
+      var count = 0
+      var hit = 0
+      for (y in t until b) for (x in l until r) {
+        count++
+        if (match(pixels[y*w+x])) hit++
+      }
+      return if (count == 0) 0.0 else hit.toDouble()/count
     }
-    return greenCheck >= .20 && whiteCheck >= .025 && greenOutline >= .08 && darkText >= .35
+    val start = (.175*h).toInt()
+    val end = (.735*h).toInt()
+    val minW = maxOf(20,(.08*w).toInt())
+    val maxW = (.4*w).toInt()
+    val minH = maxOf(6,(.023*w).toInt())
+    val maxH = (.075*w).toInt()
+    val runs = Array(h) { mutableListOf<IntArray>() }
+    for (y in start until end) {
+      var x = 0
+      while (x < w) {
+        if (!isGreen(pixels[y*w+x])) { x++; continue }
+        val l = x
+        while (x < w && isGreen(pixels[y*w+x])) x++
+        if (x-l in minW..maxW) runs[y].add(intArrayOf(l,x))
+      }
+    }
+    for (y in start until end) for (run in runs[y]) {
+      val l = run[0]
+      val r = run[1]
+      val width = r-l
+      val tol = maxOf(4,(.16*width).toInt())
+      for (by in y+minH until minOf(y+maxH+1,end)) for (bottom in runs[by]) {
+        if (kotlin.math.abs(l-bottom[0]) > tol || kotlin.math.abs(r-bottom[1]) > tol) continue
+        val ht = by-y
+        if (width.toDouble()/ht !in 2.0..8.0) continue
+        val x = l+(.78*width).toInt()
+        val t = y+(.2*ht).toInt()
+        val b = by-(.2*ht).toInt()
+        if (fraction(l,t,x,b,::isDark) < .45 ||
+            fraction(l,t,x,b,::isWhite) < .035 ||
+            fraction(x,t,r,b,::isGreen) < .28 ||
+            fraction(x,t,r,b,::isWhite) < .025) continue
+        return intArrayOf(l,y,r,by)
+      }
+    }
+    return null
   }
 
-  private fun chartWinNoticeCents553(text: String, stake: Long, payout: Int): Long? {
-    if (stake <= 0L || stake > 100_000_000L || payout != 92) return null
-    val normalized = text.replace(Regex("""\s+"""), " ").trim()
-    val result = Regex("""(?iu)^(?:WIN|CÂȘTIG|CASTIG|PROFIT|NET PROFIT|REZULTAT|RESULT)\s*[:=]?\s*([+]?)\s*(?:USD\s*|\$\s*)?(\d{1,8})[.,](\d{2})\s*(?:USD|\$)?$""")
-      .matchEntire(normalized) ?: return null
-    val amount = (result.groupValues[2].toLongOrNull() ?: return null)*100L +
-      (result.groupValues[3].toLongOrNull() ?: return null)
-    val net = (stake * payout + 50L) / 100L
-    if (net <= 0L) return null
-    val explicitWin = Regex("""(?iu)^(?:WIN|CÂȘTIG|CASTIG)\b""").containsMatchIn(normalized)
-    // Only explicit WIN may label the gross return; other labels must be
-    // the exact net profit, and generic RESULT additionally needs '+'.
-    val generic = Regex("""(?iu)^(?:REZULTAT|RESULT)\b""").containsMatchIn(normalized)
-    if (generic && result.groupValues[1] != "+") return null
-    return if (amount == net || (explicitWin && amount == stake + net)) net else null
-  }
-
-  // Match the broker's unlabeled +$ gross-return badge only with independent
-  // visual evidence of the green result badge. Never infer WIN from OCR alone.
-  private fun chartBareWinCents553(text: String, stake: Long, payout: Int, badge: Boolean): Long? {
-    if (!badge || stake <= 0L || stake > 100_000_000L || payout != 92) return null
-    val m = Regex("""^\+\s*\$\s*(\d{1,8})[.,](\d{2})$""").matchEntire(text.trim()) ?: return null
-    val paid = (m.groupValues[1].toLongOrNull() ?: return null)*100L +
+  // This amount is only an animation cue, never a settlement or a net P/L.
+  // OCR may insert spaces or read the dollar glyph as S.
+  private fun chartPositiveBadgeAmount553(text: String): Long? {
+    val normalized = text.replace(Regex("""\s+"""), "")
+    val m = Regex("""^(?:\+[$S]?|\$)(\d{1,8})[.,](\d{2})$""").matchEntire(normalized) ?: return null
+    val amount = (m.groupValues[1].toLongOrNull() ?: return null)*100L +
       (m.groupValues[2].toLongOrNull() ?: return null)
-    val net = (stake*payout + 50L)/100L
-    return if (net > 0L && paid == stake + net) net else null
+    return amount.takeIf { it > 0L }
   }
 
-  private fun observeChartWinVisual553(
-    result: com.google.mlkit.vision.text.Text, frame: Bitmap, capturedAt: Long
-  ) {
+  @Volatile private var winBadgeOcrBusy553 = false
+  @Volatile private var winBadgeLastSeen553 = 0L
+  @Volatile private var winBadgeLatched553 = false
+  @Volatile private var winBadgePendingUntil553 = 0L
+  @Volatile private var winBadgeLastScan553 = 0L
+  private val winBadgeOcr553 by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
+
+  private fun winVisualHold553(): Boolean =
+    moneyBurstView512 != null || android.os.SystemClock.elapsedRealtime() < winBadgePendingUntil553
+
+  // Independent, passive chart observer for manual AND automated DEMO trades.
+  // Never uses attempt flags, order timing, broker history, or any order gate.
+  private fun observeChartWinVisual553(frame: Bitmap, capturedAt: Long) {
+    val now = android.os.SystemClock.elapsedRealtime()
     if (shuttingDown || mediaProjection == null || historyPageVisible433 ||
         fxRotationNavigating || realAccountSafetyStop517 ||
-        TouchTestService.realFxAccountVisible() ||
-        !TouchTestService.demoFxAccountInForeground()) return
-    val prefs = getSharedPreferences(autoShockAttemptPrefs, Context.MODE_PRIVATE)
-    if (!prefs.getBoolean("attempted", false)) return
-    val wall = prefs.getLong("attemptedWallAt454", -1L)
-    val pair = prefs.getString("expectedPair429", null) ?: return
-    val pkg = prefs.getString("expectedPackage429", null) ?: return
-    val stake = prefs.getLong("expectedStakeCents429", -1L)
-    val payout = prefs.getInt("expectedPayout429", -1)
-    if (wall <= 0L || capturedAt - wall !in 299_000L..330_000L ||
-        System.currentTimeMillis() - capturedAt !in 0L..4_000L ||
-        TouchTestService.activeDemoExecutorPackageForReview() != pkg ||
-        TouchTestService.readVisibleDemoPair() != pair) return
-    // Use existing full-screen OCR, only broker chart area; no extra camera,
-    // no history navigation and no change to position/rearm logic.
-    val candidates = result.textBlocks.flatMap { block ->
-      val lines = block.lines.filter { line ->
-        val r = line.boundingBox ?: return@filter false
-        r.top >= frame.height * .17f && r.bottom <= frame.height * .74f &&
-          r.width() <= frame.width * .82f
-      }
-      val single = lines.map { it.text }
-      val adjacent = lines.zipWithNext().mapNotNull { (a,b) ->
-        val ra = a.boundingBox ?: return@mapNotNull null
-        val rb = b.boundingBox ?: return@mapNotNull null
-        if (kotlin.math.abs(ra.centerX()-rb.centerX()) <= frame.width*.20f &&
-            kotlin.math.abs(ra.centerY()-rb.centerY()) <= frame.height*.055f)
-          a.text + " " + b.text else null
-      }
-      single + adjacent
-    }.mapNotNull { chartWinNoticeCents553(it, stake, payout) }
-    val visualBadgeCandidates = result.textBlocks.flatMap { it.lines }.mapNotNull { line ->
-      val r = line.boundingBox ?: return@mapNotNull null
-      if (r.top < frame.height*.17f || r.bottom > frame.height*.74f ||
-          r.width() > frame.width*.82f) return@mapNotNull null
-      if (chartBareWinCents553(line.text, stake, payout, true) == null) return@mapNotNull null
-      chartBareWinCents553(line.text, stake, payout, chartGreenBadge553(frame, r))
-    }
-    val net = (candidates + visualBadgeCandidates).distinct().singleOrNull() ?: return
-    // Visual notice only. Persist a unique attempt key in the visual module;
-    // never mark the broker receipt settled or authorize a new trade.
-    queueVerifiedWinVisual553("chart:" + pkg + ":" + wall, net)
-  }
-
-  // The only caller supplies an explicit positive chart notification.
-  // Wait briefly for the chart to be visible without navigating the broker.
-  private fun queueVerifiedWinVisual553(positionId: String, netProfitCents: Long) {
-    if (netProfitCents <= 0L || positionId.isBlank()) return
-    val deadline = android.os.SystemClock.elapsedRealtime() + 30_000L
-    mainHandler.post(object : Runnable {
-      override fun run() {
-        try {
-          if (shuttingDown || mediaProjection == null ||
-              android.os.SystemClock.elapsedRealtime() > deadline ||
-              TouchTestService.realFxAccountVisible()) return
-          if (!historyPageVisible433 && !fxRotationNavigating &&
-              TouchTestService.demoFxAccountInForeground()) {
-            showMoneyBurstOnVerifiedDemoWin553(positionId, netProfitCents)
-          } else mainHandler.postDelayed(this, 500L)
-        } catch (_: Throwable) { /* Visual failure never changes motor state. */ }
-      }
-    })
-  }
-
-  private fun showMoneyBurstOnVerifiedDemoWin553(positionId: String, netProfitCents: Long) {
-    if (Looper.myLooper() != Looper.getMainLooper()) {
-      mainHandler.post { showMoneyBurstOnVerifiedDemoWin553(positionId, netProfitCents) }
+        moneyBurstView512 != null || winBadgeOcrBusy553 ||
+        now-winBadgeLastScan553 < 500L) return
+    winBadgeLastScan553 = now
+    val pixels = IntArray(frame.width*frame.height)
+    frame.getPixels(pixels,0,frame.width,0,0,frame.width,frame.height)
+    val badge = findChartWinBadge553(pixels,frame.width,frame.height)
+    if (badge == null) {
+      // Ignore brief OCR/capture losses; one persistent marker cannot replay.
+      if (now-winBadgeLastSeen553 > 3_000L) winBadgeLatched553 = false
       return
     }
-    if (netProfitCents <= 0L || positionId.isBlank() || shuttingDown || mediaProjection == null ||
+    winBadgeLastSeen553 = now
+    if (winBadgeLatched553 || TouchTestService.realFxAccountVisible() ||
+        !TouchTestService.demoFxAccountInForeground()) return
+    val pair = TouchTestService.readVisibleDemoPair()
+    val l = badge[0]
+    val t = badge[1]
+    val w = badge[2]-l
+    val h = badge[3]-t
+    // Isolate only the dark text area; omit the green check and other chart labels.
+    val left = (l-2).coerceAtLeast(0)
+    val top = (t+2).coerceAtLeast(0)
+    val right = (l+(.79*w).toInt()).coerceAtMost(frame.width)
+    val bottom = (t+h-1).coerceAtMost(frame.height)
+    if (right <= left || bottom <= top) return
+    val crop = Bitmap.createBitmap(frame,left,top,right-left,bottom-top)
+    val enlarged = Bitmap.createScaledBitmap(crop,crop.width*3,crop.height*3,true)
+    if (enlarged !== crop) crop.recycle()
+    winBadgeOcrBusy553 = true
+    winBadgePendingUntil553 = now+2_500L
+    try {
+      winBadgeOcr553.process(InputImage.fromBitmap(enlarged,0))
+        .addOnSuccessListener { result ->
+          if (shuttingDown || mediaProjection == null || historyPageVisible433 ||
+              fxRotationNavigating || realAccountSafetyStop517 ||
+              System.currentTimeMillis()-capturedAt !in 0L..4_000L ||
+              TouchTestService.realFxAccountVisible() ||
+              !TouchTestService.demoFxAccountInForeground() ||
+              (pair != null && TouchTestService.readVisibleDemoPair() != pair)) return@addOnSuccessListener
+          val amounts = (result.textBlocks.flatMap { it.lines }.map { it.text } +
+            result.text).mapNotNull { chartPositiveBadgeAmount553(it) }.distinct()
+          val amount = amounts.singleOrNull() ?: return@addOnSuccessListener
+          if (!winBadgeLatched553) {
+            winBadgeLatched553 = true
+            queueVerifiedWinVisual553("visual553:"+capturedAt,amount)
+            android.util.Log.i("ScalpAtlasWIN","Chart WIN badge recognized")
+          }
+        }
+        .addOnCompleteListener {
+          enlarged.recycle()
+          winBadgeOcrBusy553 = false
+          winBadgePendingUntil553 = 0L
+        }
+    } catch (_: Throwable) {
+      enlarged.recycle()
+      winBadgeOcrBusy553 = false
+      winBadgePendingUntil553 = 0L
+    }
+  }
+
+  // Do not defer to a different chart: this cue is for the current badge only.
+  private fun queueVerifiedWinVisual553(positionId: String, positiveAmountCents: Long) {
+    if (positiveAmountCents <= 0L || positionId.isBlank()) return
+    if (shuttingDown || mediaProjection == null || historyPageVisible433 ||
+        fxRotationNavigating || TouchTestService.realFxAccountVisible() ||
+        !TouchTestService.demoFxAccountInForeground()) return
+    showMoneyBurstOnVerifiedDemoWin553(positionId, positiveAmountCents)
+  }
+
+  private fun showMoneyBurstOnVerifiedDemoWin553(positionId: String, positiveAmountCents: Long) {
+    if (Looper.myLooper() != Looper.getMainLooper()) {
+      mainHandler.post { showMoneyBurstOnVerifiedDemoWin553(positionId, positiveAmountCents) }
+      return
+    }
+    if (positiveAmountCents <= 0L || positionId.isBlank() || shuttingDown || mediaProjection == null ||
         TouchTestService.realFxAccountVisible() || !TouchTestService.demoFxAccountInForeground()) return
     val panel = overlayView ?: return
     if (!panel.isAttachedToWindow || panel.width <= 0 || panel.height <= 0) return
-    // Exactly once per verified positive CLOSED ID, including across restarts.
+    // Exactly once per fresh visual event ID, including across restarts.
     val prefs = getSharedPreferences("scalp_atlas_win_visual553", Context.MODE_PRIVATE)
     if (prefs.getBoolean("win:" + positionId, false)) return
     val loc = IntArray(2)
@@ -3825,6 +3842,11 @@ class ScalpOverlayService : Service() {
           after(1_000L) { seekChart() }
           return true
         }
+        // A visible WIN cue may hold navigation only, never order state.
+        if (winVisualHold553()) {
+          after(250L) { seekChart() }
+          return true
+        }
         val wasPaused = fxRotationTradePaused516
         fxRotationTradePaused516 = false
         // Keep the expired pause anchored while the same active hint persists.
@@ -3833,9 +3855,13 @@ class ScalpOverlayService : Service() {
         // original persisted safety lock still prevents ANY new broker tap.
         if (wasPaused) {
           fxButton.text = "ROTAȚIE • VERIFIC PERECHEA DUPĂ TRADE"
-          after(250L) {
+          // Leave a bounded observation window for the broker's result capsule.
+          after(1_500L) {
             val pair = TouchTestService.readVisibleFxPair(false)
-            if (pair != null && !TouchTestService.realFxAccountVisible()) {
+            if (winVisualHold553()) {
+              fxRotationTradePaused516 = true
+              seekChart()
+            } else if (pair != null && !TouchTestService.realFxAccountVisible()) {
               beginNavigation()
               openList(pair, false)
             } else seekChart()
@@ -4130,7 +4156,7 @@ class ScalpOverlayService : Service() {
           return
         }
         // Visual-only dwell extension. Keep the existing trade/account guards above.
-        if (moneyBurstView512 != null) {
+        if (winVisualHold553()) {
           after(250L) { dwell(pair, deadline, retries) }
           return
         }
@@ -6132,9 +6158,7 @@ class ScalpOverlayService : Service() {
         // Continue the independent OPEN/CLOSED evidence checker above,
         // but NEVER parse past trade rows as live chart identity.
         if (historyPageVisible433) return@addOnSuccessListener
-        try { observeChartWinVisual553(result, copy, now) }
-        catch (_: Throwable) { /* Cosmetic observer cannot interrupt OCR. */ }
-        // Read an explicit FX pair only when visible on the captured broker screen.
+         // Read an explicit FX pair only when visible on the captured broker screen.
         // If OCR cannot find one, never guess which asset was selected.
         // OTC and ordinary charts using the same currency symbols must NOT
         // share confirmations, locks or per-instrument diagnostics.
@@ -6464,6 +6488,8 @@ class ScalpOverlayService : Service() {
 
       // OCR reads the BROKER SCREEN, not the reduced chart crop.
       // No signal is permitted in AUTO until timeframe is confirmed.
+      try { observeChartWinVisual553(fullFrame, now) }
+      catch (_: Throwable) { /* Cosmetic observer cannot interrupt the motor. */ }
       scheduleTimeframeOcr(fullFrame, now)
       // 433: The transaction-history screen is not a chart. Prevent all
       // new optical trade analysis until the chart is independently
@@ -8006,6 +8032,7 @@ class ScalpOverlayService : Service() {
     try { imageReader?.close() } catch (_: Throwable) {}
     try { mediaProjection?.stop() } catch (_: Throwable) {}
     try { ocrRecognizer.close() } catch (_: Throwable) {}
+    try { winBadgeOcr553.close() } catch (_: Throwable) {}
     try { tfCropOcrRecognizer.close() } catch (_: Throwable) {}
     try { pairCropOcrRecognizer.close() } catch (_: Throwable) {}
     onePairEvalEnabled = false
