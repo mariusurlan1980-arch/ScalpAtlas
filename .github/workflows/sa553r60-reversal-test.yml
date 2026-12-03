@@ -1,8 +1,8 @@
-name: SA553R60 always-open bottom-right dock trial
+name: SA553R60 verified WIN visual-only trial
 
 on:
   push:
-    branches: [test/sa553r60-fixed-open-dock]
+    branches: [test/sa553r60-win-visual-only]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa553r60-fixed-open-dock
+  group: sa553r60-win-visual-only
   cancel-in-progress: true
 
 permissions:
@@ -23,6 +23,25 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Verify WIN-only visual and unchanged trading paths
+        run: |
+          python3 - <<'PYWIN'
+          from pathlib import Path
+          s=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
+          assert s.count('queueVerifiedWinVisual553(')==2
+          assert s.count('showMoneyBurstOnVerifiedDemoWin553(')==3
+          assert 'if (!alreadySettled && closed.netProfitCents > 0L)' in s
+          assert 'if (netProfitCents <= 0L || positionId.isBlank()) return' in s
+          assert 'prefs.getBoolean("win:" + positionId, false)' in s
+          assert 'showMoneyBurstOnVerifiedDemoVisualEvent512' not in s
+          block=s.split('private fun queueVerifiedWinVisual553(',1)[1].split('private fun readDemoBadgeForEffect512(',1)[0]
+          assert 'FLAG_NOT_TOUCHABLE' in block and 'FLAG_NOT_FOCUSABLE' in block
+          assert 'duration = 5600L' in block
+          assert 'dispatchGesture' not in block and 'performAction' not in block
+          assert 'tradePositionGate' not in block and 'autoDemoSessionRequested =' not in block
+          assert 'CHART_ONLY_DEMO_462 = true' in s
+          print('PASS: visual only on verified positive closed receipt; no OPEN/badge/BIP trigger')
+          PYWIN
       - name: Verify exact grouped USD balance parser
         run: |
           python3 - <<'PYBAL'
@@ -699,7 +718,7 @@ jobs:
           grep -Fq 'if (detected && opticalQuality > 0' .github/native-overlay/ScalpOverlayService.kt
           # 513: money effect must never trigger on a BIP or speculative tap.
           grep -Fq 'private class TradeMoneyBurst512' .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq 'showMoneyBurstOnVerifiedDemoVisualEvent512(' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'showMoneyBurstOnVerifiedDemoWin553(' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'fun verifyNewVisualDemoBadge512(' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'consecutive >= 2' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'currentBadge > beforeCount' .github/native-overlay/ScalpOverlayService.kt
@@ -708,7 +727,7 @@ jobs:
           grep -Fq 'receiptIndependentlyVerified = true' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'alpha = .65f' .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq 'duration = 2250L' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'duration = 5600L' .github/native-overlay/ScalpOverlayService.kt
           # 516: pause 30-second FX navigation for one ACTIVE QT Demo
           # order (verified positive UI counter or fresh persisted attempt);
           # resume without pretending that a timer settles the order.
@@ -743,9 +762,9 @@ jobs:
           grep -Fq '!fxRotationTradePaused516 && !brokerOpenTradeHint516 && brokerConnected' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'DEMO_TEST_EXPIRY_MS_465 + 45_000L' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'ARMAT · TRADE ACTIV' .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq 'showMoneyBurstOnVerifiedDemoVisualEvent512(' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'showMoneyBurstOnVerifiedDemoWin553(' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'verifyNewVisualDemoBadge512(tradePair429, attemptedWall512, badgeBefore512)' .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq 'for (i in 0 until 28)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'for (i in 0 until 12)' .github/native-overlay/ScalpOverlayService.kt
           # 514: an old trade or bottom-nav badge may block trading,
           # but never schedule the same chart forever instead of FX rotation.
           grep -Fq 'fun dwell(pair: String, deadline: Long, retries: Int)' .github/native-overlay/ScalpOverlayService.kt
@@ -2478,12 +2497,12 @@ jobs:
           fi
           unzip -Z1 "$APK" | grep -q '^lib/arm64-v8a/'
           test "$(stat -c %s "$APK")" -lt 95000000
-          cp "$APK" ScalpAtlas-553R60-OPEN-DOCK-TEST-DEMO-G24.apk
+          cp "$APK" ScalpAtlas-553R60-WIN-VISUAL-TEST-DEMO-G24.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-553R60-OPEN-DOCK-TEST-DEMO-G24
-          path: ScalpAtlas-553R60-OPEN-DOCK-TEST-DEMO-G24.apk
+          name: ScalpAtlas-553R60-WIN-VISUAL-TEST-DEMO-G24
+          path: ScalpAtlas-553R60-WIN-VISUAL-TEST-DEMO-G24.apk
           if-no-files-found: error
           retention-days: 30
 
