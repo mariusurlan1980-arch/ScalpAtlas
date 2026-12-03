@@ -1230,6 +1230,11 @@ class ScalpOverlayService : Service() {
     if (!cleared)
       return "463 • REZULTAT CITIT, DAR BLOCAREA NU S-A SALVAT"
 
+    // Cosmetic observer of the existing verified positive settlement only.
+    if (!alreadySettled && closed.netProfitCents > 0L) {
+      try { queueVerifiedWinVisual553(closed.positionId, closed.netProfitCents) }
+      catch (_: Throwable) {}
+    }
     val gateReady = when (tradePositionGate.state()) {
       TradePositionGate.State.OPEN ->
         tradePositionGate.brokerConfirmedClosed(closed.positionId, true)
@@ -1593,14 +1598,7 @@ class ScalpOverlayService : Service() {
                 receiptIndependentlyVerified = true
               )
               if (stored) {
-                // 512: an independently verified QT DEMO OPEN receipt is the
-                // strongest visual trigger. Share the gesture event key with
-                // a previously observed new demo badge to avoid double bursts.
-                val wallAttempt512 = pendingPrefs429.getLong("attemptedWallAt454", -1L)
-                showMoneyBurstOnVerifiedDemoVisualEvent512(
-                  if (wallAttempt512 > 0L) "attempt:" + wallAttempt512
-                  else "open:" + openReceipt429.positionId
-                )
+                // An OPEN receipt is not profit; no celebration.
                 touchProbeStatus?.text = "✅ ORDIN DESCHIS DEMO • ID VERIFICAT 2/2"
                 returnToChartAfterReview458(
                                   true,
@@ -2558,72 +2556,73 @@ class ScalpOverlayService : Service() {
    * NEVER optical detection quality or estimated WIN probability.
    * There are no legacy TF, journal or test rows in the visible overlay.
    */
-  // 512: Visual-only banknote burst. It is displayed OUTSIDE the small
-  // Scalp Atlas card by a temporary transparent, non-touchable overlay.
-  // No extra click, broker action, position unlock, or WIN claim.
+  // 553: Decorative positive-settlement effect only. Never submits or unlocks orders.
   private class TradeMoneyBurst512(context: Context, private val source: Rect) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val d = resources.displayMetrics.density
     var progress: Float = 0f
-      set(value) {
-        field = value
-        invalidate()
-      }
-
+      set(value) { field = value; invalidate() }
     init {
       isClickable = false
       isFocusable = false
       importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
-
     override fun onDraw(canvas: Canvas) {
       super.onDraw(canvas)
-      val p = progress.coerceIn(0f, 1f)
-      if (p <= 0f || p >= 1f) return
-      val spread = 1f - (1f - p) * (1f - p)
-      val opacity = (225f * (1f - p) * (if (p < .15f) p / .15f else 1f))
-        .toInt().coerceIn(0, 225)
-      val originX = source.exactCenterX()
-      val originY = source.top.toFloat() + 4f * d
-      for (i in 0 until 28) {
-        // Outward upper semicircle: neither the card's contents nor the
-        // broker's bottom BUY/SELL buttons are used as drawing surfaces.
-        val angle = Math.PI * (1.04 + i * .92 / 27.0)
-        val distance = (68f + (i * 43 % 125).toFloat()) * d * spread
-        val x = originX + kotlin.math.cos(angle).toFloat() * distance
-        val y = originY + kotlin.math.sin(angle).toFloat() * distance - p * 13f * d
-        // 516: variant 1 uses clearly VISIBLE flying banknotes rather than
-        // the tiny rectangles of 512 which were imperceptible on Moto G24.
-        val w = (22f + (i % 4) * 6f) * d
-        val h = (11f + (i % 3) * 2f) * d
+      val screen = IntArray(2)
+      getLocationOnScreen(screen)
+      val originX = source.exactCenterX() - screen[0]
+      val originY = (source.top - screen[1]).toFloat()
+      val travel = (originY - 18f * d).coerceAtLeast(1f)
+      // Stagger a few distinct objects; no branch lines or broker screenshot.
+      for (i in 0 until 12) {
+        val delay = i * .035f
+        val p = (progress - delay) / .60f
+        if (p <= 0f || p >= 1f) continue
+        val opacity = (255f * minOf(1f, p / .12f, (1f - p) / .24f)).toInt()
+        val spread = ((i % 5) - 2) * width * .095f
+        val x = (originX + spread * p + kotlin.math.sin(p * 4f + i) * 9f * d * p)
+          .coerceIn(18f * d, (width - 18f * d).coerceAtLeast(18f * d))
+        val y = originY - travel * p
+        val size = (7f + 32f * p) * d
         canvas.save()
         canvas.translate(x, y)
-        canvas.rotate((i * 29 % 70 - 35).toFloat() + p * (150f + (i % 4) * 55f))
+        canvas.rotate(((i % 5) - 2) * 11f + kotlin.math.sin(p * 5f + i) * 15f)
         paint.style = Paint.Style.FILL
-        paint.color = if (i % 4 == 0) Color.argb(opacity, 255, 204, 74)
-          else Color.argb(opacity, 172, 231, 157)
-        canvas.drawRoundRect(-w / 2f, -h / 2f, w / 2f, h / 2f, 2f * d, 2f * d, paint)
-        paint.color = Color.argb(opacity, 23, 91, 62)
-        canvas.drawRoundRect(-w * .37f, -h * .34f, w * .37f, h * .34f, d, d, paint)
-        paint.color = Color.argb(opacity, 242, 231, 162)
-        canvas.drawCircle(0f, 0f, h * .25f, paint)
         paint.textAlign = Paint.Align.CENTER
-        paint.textSize = h * .52f
-        paint.color = Color.argb(opacity, 28, 86, 58)
-        canvas.drawText("$", 0f, h * .18f, paint)
-        paint.strokeWidth = .85f * d
-        paint.style = Paint.Style.STROKE
-        canvas.drawRect(-w * .46f, -h * .43f, w * .46f, h * .43f, paint)
-        paint.style = Paint.Style.FILL
-        canvas.restore()
-        if (i % 2 == 0) {
-          val sparkX = x - 7f * d
-          val sparkY = y - 9f * d
-          paint.color = Color.argb(opacity, 255, 194, 74)
-          paint.strokeWidth = (1.1f + i % 3 * .3f) * d
-          canvas.drawLine(sparkX - 3f * d, sparkY, sparkX + 3f * d, sparkY, paint)
-          canvas.drawLine(sparkX, sparkY - 3f * d, sparkX, sparkY + 3f * d, paint)
+        paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
+        if (i % 4 < 2) {
+          val w = size * 1.65f
+          val h = size * .82f
+          val euro = i % 4 == 1
+          paint.color = if (euro) Color.argb(opacity, 247, 185, 108) else Color.argb(opacity, 190, 232, 175)
+          canvas.drawRoundRect(-w/2, -h/2, w/2, h/2, 2f*d, 2f*d, paint)
+          paint.color = if (euro) Color.argb(opacity, 149, 74, 31) else Color.argb(opacity, 26, 101, 63)
+          paint.style = Paint.Style.STROKE
+          paint.strokeWidth = 1.2f*d
+          canvas.drawRoundRect(-w*.44f, -h*.39f, w*.44f, h*.39f, d, d, paint)
+          paint.style = Paint.Style.FILL
+          paint.textSize = h*.69f
+          canvas.drawText(if (euro) "€" else "$", 0f, h*.24f, paint)
+        } else {
+          val r = size*.46f
+          paint.color = Color.argb(opacity, 182, 111, 21)
+          canvas.drawCircle(0f, 0f, r, paint)
+          paint.color = Color.argb(opacity, 255, 213, 82)
+          canvas.drawCircle(0f, 0f, r*.86f, paint)
+          paint.style = Paint.Style.STROKE
+          paint.strokeWidth = 1.2f*d
+          paint.color = Color.argb(opacity, 255, 243, 163)
+          canvas.drawCircle(0f, 0f, r*.74f, paint)
+          paint.style = Paint.Style.FILL
+          paint.color = Color.argb(opacity, 135, 80, 14)
+          paint.textSize = r*1.12f
+          canvas.drawText(if (i % 4 == 2) "₿" else "$", 0f, r*.39f, paint)
         }
+        canvas.restore()
+        // A small soft gold accent, not a drawn trajectory.
+        paint.color = Color.argb(opacity / 2, 255, 213, 94)
+        canvas.drawCircle(x - size*.55f, y + size*.65f, 1.6f*d, paint)
       }
     }
   }
@@ -2641,19 +2640,38 @@ class ScalpOverlayService : Service() {
     moneyBurstView512 = null
   }
 
-  private fun showMoneyBurstOnVerifiedDemoVisualEvent512(positionId: String) {
+  // The only caller supplies the existing, independently matched CLOSED result.
+  // Wait briefly for the chart to be visible without navigating the broker.
+  private fun queueVerifiedWinVisual553(positionId: String, netProfitCents: Long) {
+    if (netProfitCents <= 0L || positionId.isBlank()) return
+    val deadline = android.os.SystemClock.elapsedRealtime() + 30_000L
+    mainHandler.post(object : Runnable {
+      override fun run() {
+        try {
+          if (shuttingDown || mediaProjection == null ||
+              android.os.SystemClock.elapsedRealtime() > deadline ||
+              TouchTestService.realFxAccountVisible()) return
+          if (!historyPageVisible433 && !fxRotationNavigating &&
+              TouchTestService.demoFxAccountInForeground()) {
+            showMoneyBurstOnVerifiedDemoWin553(positionId, netProfitCents)
+          } else mainHandler.postDelayed(this, 500L)
+        } catch (_: Throwable) { /* Visual failure never changes motor state. */ }
+      }
+    })
+  }
+
+  private fun showMoneyBurstOnVerifiedDemoWin553(positionId: String, netProfitCents: Long) {
     if (Looper.myLooper() != Looper.getMainLooper()) {
-      mainHandler.post { showMoneyBurstOnVerifiedDemoVisualEvent512(positionId) }
+      mainHandler.post { showMoneyBurstOnVerifiedDemoWin553(positionId, netProfitCents) }
       return
     }
-    if (positionId.isBlank() || shuttingDown || mediaProjection == null ||
-        TouchTestService.realFxAccountVisible()) return
+    if (netProfitCents <= 0L || positionId.isBlank() || shuttingDown || mediaProjection == null ||
+        TouchTestService.realFxAccountVisible() || !TouchTestService.demoFxAccountInForeground()) return
     val panel = overlayView ?: return
     if (!panel.isAttachedToWindow || panel.width <= 0 || panel.height <= 0) return
-    // One effect per new DEMO trade indicator or verified OPEN receipt,
-    // including across restarts. Never trigger on BIP or on gesture alone.
-    val prefs = getSharedPreferences("scalp_atlas_money_burst512", Context.MODE_PRIVATE)
-    if (prefs.getString("lastOpenId", null) == positionId) return
+    // Exactly once per verified positive CLOSED ID, including across restarts.
+    val prefs = getSharedPreferences("scalp_atlas_win_visual553", Context.MODE_PRIVATE)
+    if (prefs.getBoolean("win:" + positionId, false)) return
     val loc = IntArray(2)
     panel.getLocationOnScreen(loc)
     val rect = Rect(loc[0], loc[1], loc[0] + panel.width, loc[1] + panel.height)
@@ -2682,9 +2700,9 @@ class ScalpOverlayService : Service() {
       return
     }
     moneyBurstView512 = overlay
-    prefs.edit().putString("lastOpenId", positionId).apply()
+    prefs.edit().putBoolean("win:" + positionId, true).apply()
     moneyBurstAnimator512 = ValueAnimator.ofFloat(0f, 1f).apply {
-      duration = 2250L
+      duration = 5600L
       interpolator = LinearInterpolator()
       addUpdateListener { animator ->
         if (moneyBurstView512 === overlay) overlay.progress = animator.animatedValue as Float
@@ -2715,7 +2733,6 @@ class ScalpOverlayService : Service() {
     if (beforeCount == null || attemptedWall <= 0L) return
     val prefs = getSharedPreferences(autoShockAttemptPrefs, Context.MODE_PRIVATE)
     val expectedPackage = prefs.getString("expectedPackage429", null) ?: return
-    val eventKey = "attempt:" + attemptedWall
     mainHandler.postDelayed(object : Runnable {
       var checks = 0
       var consecutive = 0
@@ -2733,9 +2750,7 @@ class ScalpOverlayService : Service() {
             currentBadge != null && currentBadge > beforeCount)
           consecutive + 1 else 0
         if (consecutive >= 2) {
-          // Two new positive UI reads after the attempt: cosmetic burst only.
-          // They are NOT a broker OPEN-ID, result or profit confirmation.
-          showMoneyBurstOnVerifiedDemoVisualEvent512(eventKey)
+          // A new badge is not a settled result; no celebration.
         } else {
           mainHandler.postDelayed(this, 700L)
         }
@@ -3670,9 +3685,7 @@ class ScalpOverlayService : Service() {
             val pairForBurst = TouchTestService.readVisibleFxPair(false)
             if (!pairForBurst.isNullOrBlank()) {
               tradeBadgeBurstShown516 = true
-              showMoneyBurstOnVerifiedDemoVisualEvent512(
-                "badge516:" + pairForBurst + ":" + System.currentTimeMillis()
-              )
+              // A positive badge is not profit; no celebration.
             }
           }
         } else {
