@@ -1,8 +1,8 @@
-name: SA553R60 compact horizontal overlay trial
+name: SA553R60 demo balance format trial
 
 on:
   push:
-    branches: [test/sa553r60-compact-horizontal]
+    branches: [test/sa553r60-demo-balance-fix]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa553r60-compact-horizontal
+  group: sa553r60-demo-balance-fix
   cancel-in-progress: true
 
 permissions:
@@ -23,6 +23,30 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Verify exact grouped USD balance parser
+        run: |
+          python3 - <<'PYBAL'
+          from pathlib import Path
+          s=Path('.github/native-overlay/TouchTestService.kt').read_text()
+          start=s.index('    private fun parseDemoHeaderBalance553(')
+          end=s.index('    private fun checkOneDollarDemoTarget(',start)
+          assert 'parseDemoHeaderBalance553(label.value)' in s
+          assert 'parseDemoHeaderBalance553(it.first)' in s
+          assert 'balanceValues497.size != 1' in s
+          assert 'balanceValues497.single() < verifiedStakeCents' in s
+          test = '''
+          fun main() {
+            val good = mapOf("1,418.22" to 141822L, "QT Demo USD 1,418.22" to 141822L, "1418.22 USD" to 141822L, "1,420.40" to 142040L, "20" to 2000L, "20,5" to 2050L, "99,999.99" to 9999999L, "0.00" to 0L)
+            val bad = listOf("QT Real USD 1,418.22", "1,41.22", "1,418", "1,418.222", "92%", "1.11214", "1,418.22 1.09", "-1,418.22", "USD", "100,000.00")
+            good.forEach { (s,n) -> check(parseDemoHeaderBalance553(s)==n) { s } }
+            bad.forEach { s -> check(parseDemoHeaderBalance553(s)==null) { s } }
+            println("PASS: 18 exact balance parser cases")
+          }
+          '''
+          Path('/tmp/ScalpBalanceTest.kt').write_text(s[start:end]+test)
+          PYBAL
+          kotlinc /tmp/ScalpBalanceTest.kt -include-runtime -d /tmp/ScalpBalanceTest.jar
+          java -jar /tmp/ScalpBalanceTest.jar
       - name: Verify compact horizontal layout
         run: |
           python3 - <<'PYLAYOUT'
@@ -2448,12 +2472,12 @@ jobs:
           fi
           unzip -Z1 "$APK" | grep -q '^lib/arm64-v8a/'
           test "$(stat -c %s "$APK")" -lt 95000000
-          cp "$APK" ScalpAtlas-553R60-HORIZONTAL-TEST-DEMO-G24.apk
+          cp "$APK" ScalpAtlas-553R60-BALANCE-TEST-DEMO-G24.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-553R60-HORIZONTAL-TEST-DEMO-G24
-          path: ScalpAtlas-553R60-HORIZONTAL-TEST-DEMO-G24.apk
+          name: ScalpAtlas-553R60-BALANCE-TEST-DEMO-G24
+          path: ScalpAtlas-553R60-BALANCE-TEST-DEMO-G24.apk
           if-no-files-found: error
           retention-days: 30
 
