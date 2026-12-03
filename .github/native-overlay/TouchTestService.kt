@@ -2010,6 +2010,26 @@ class TouchTestService : AccessibilityService() {
     )
     private const val DEMO_TEST_LOCK_MS = 300_000L
 
+    // Parse a complete account amount, never a substring of a chart price.
+    // Grouped US numbers require exactly two decimal digits after the dot.
+    private fun parseDemoHeaderBalance553(text: String): Long? {
+      val value = text.replace(Regex("""\s+"""), " ").trim()
+        .replace(Regex("""(?i)^QT\s*Demo\b"""), "").trim()
+      val grouped = Regex("""(?i)^(?:(?:USD|\$)\s*)?(\d{1,2},\d{3})\.(\d{2})(?:\s*(?:USD|\$))?$""")
+        .matchEntire(value)
+      val plain = Regex("""(?i)^(?:(?:USD|\$)\s*)?(\d{1,5})(?:[.,](\d{1,2}))?(?:\s*(?:USD|\$))?$""")
+        .matchEntire(value)
+      val match = grouped ?: plain ?: return null
+      val whole = match.groupValues[1].replace(",", "").toLongOrNull() ?: return null
+      val fraction = match.groupValues[2]
+      val cents = when (fraction.length) {
+        0 -> 0L
+        1 -> fraction.toLongOrNull()?.times(10L) ?: return null
+        else -> fraction.toLongOrNull() ?: return null
+      }
+      return whole * 100L + cents
+    }
+
     private fun checkOneDollarDemoTarget(
       side: String,
       requirePayout92: Boolean = false,
@@ -2333,20 +2353,8 @@ class TouchTestService : AccessibilityService() {
       }
       if (accountAnchors497.isEmpty() || !usdAccount497)
         return DemoOrderCheck(reason = "BLOCAT: ANTET QT DEMO USD NECITIT")
-      val balanceFormat497 =
-        Regex("""(?i)^(?:(?:USD|\$)\s*)?(\d{1,5})(?:[.,](\d{1,2}))?(?:\s*(?:USD|\$))?$""")
       val balanceValues497 = accountLabels497.mapNotNull { label ->
-        val text = label.value.replace(Regex("""\s+"""), " ").trim()
-          .replace(Regex("""(?i)^QT\s*Demo\b"""), "").trim()
-        val match = balanceFormat497.matchEntire(text) ?: return@mapNotNull null
-        val whole = match.groupValues[1].toLongOrNull() ?: return@mapNotNull null
-        val fraction = match.groupValues[2]
-        val cents = when (fraction.length) {
-          0 -> 0L
-          1 -> fraction.toLongOrNull()?.times(10L) ?: return@mapNotNull null
-          else -> fraction.toLongOrNull() ?: return@mapNotNull null
-        }
-        whole * 100L + cents
+        parseDemoHeaderBalance553(label.value)
       }.distinct()
       if (balanceValues497.size != 1)
         return DemoOrderCheck(reason = "BLOCAT: SOLD QT DEMO USD NECITIT/AMBIGUU")
@@ -2709,15 +2717,28 @@ class TouchTestService : AccessibilityService() {
           it.second.centerY() < metrics.heightPixels * 0.28f &&
             Regex("""(?i)\bQT\s*Demo\b""").containsMatchIn(it.first)
         }) return null
-      val values = labels.filter {
-        it.second.centerX() in
-          (metrics.widthPixels * 0.48f).toInt()..(metrics.widthPixels * 0.86f).toInt() &&
-        it.second.centerY() < metrics.heightPixels * 0.17f
-      }.mapNotNull {
-        Regex("""(?<!\d)(\d{1,5}[.,]\d{2})(?!\d)""").find(it.first)
-          ?.groupValues?.getOrNull(1)?.replace(',', '.')?.toDoubleOrNull()
-      }.distinct()
-      return values.singleOrNull()
+      val anchors = labels.filter {
+        it.second.centerY() < metrics.heightPixels * .19f &&
+          it.second.centerX() in (metrics.widthPixels * .42f).toInt()..(metrics.widthPixels * .90f).toInt() &&
+          it.second.width() <= metrics.widthPixels * .62f &&
+          it.second.height() <= metrics.heightPixels * .15f &&
+          Regex("""(?i)\bQT\s*Demo\b""").containsMatchIn(it.first)
+      }
+      val tile = labels.filter { (_, r) ->
+        r.centerX() in (metrics.widthPixels * .46f).toInt()..(metrics.widthPixels * .90f).toInt() &&
+          r.centerY() < metrics.heightPixels * .20f &&
+          r.width() <= metrics.widthPixels * .60f &&
+          r.height() <= metrics.heightPixels * .14f &&
+          anchors.any { (_, a) ->
+            r.centerX() >= a.left - metrics.widthPixels * .08f &&
+              r.centerX() <= a.right + metrics.widthPixels * .08f &&
+              r.centerY() >= a.top - metrics.heightPixels * .03f &&
+              r.centerY() <= a.bottom + metrics.heightPixels * .075f
+          }
+      }
+      if (!tile.any { Regex("""(?i)\bUSD\b""").containsMatchIn(it.first) }) return null
+      val values = tile.mapNotNull { parseDemoHeaderBalance553(it.first) }.distinct()
+      return values.singleOrNull()?.div(100.0)
     }
 
     /**
