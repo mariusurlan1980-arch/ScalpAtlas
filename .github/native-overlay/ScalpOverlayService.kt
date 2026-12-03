@@ -2701,7 +2701,7 @@ class ScalpOverlayService : Service() {
   // OCR may insert spaces or read the dollar glyph as S.
   private fun chartPositiveBadgeAmount553(text: String): Long? {
     val normalized = text.replace(Regex("""\s+"""), "")
-    val m = Regex("""^(?:\+[$S]?|\$)(\d{1,8})[.,](\d{2})$""").matchEntire(normalized) ?: return null
+    val m = Regex("""^(?:\+[S$]?|\$)(\d{1,8})[.,](\d{2})$""").matchEntire(normalized) ?: return null
     val amount = (m.groupValues[1].toLongOrNull() ?: return null)*100L +
       (m.groupValues[2].toLongOrNull() ?: return null)
     return amount.takeIf { it > 0L }
