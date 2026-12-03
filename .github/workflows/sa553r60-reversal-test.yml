@@ -1,8 +1,8 @@
-name: SA553R60 demo balance format trial
+name: SA553R60 always-open bottom-right dock trial
 
 on:
   push:
-    branches: [test/sa553r60-demo-balance-fix]
+    branches: [test/sa553r60-fixed-open-dock]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa553r60-demo-balance-fix
+  group: sa553r60-fixed-open-dock
   cancel-in-progress: true
 
 permissions:
@@ -53,10 +53,16 @@ jobs:
           from pathlib import Path
           k=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
           assert 'compactCenter.addView(fxButton' in k
-          assert 'tapTestRow552.visibility = if (minimized) View.GONE else View.VISIBLE' in k
-          assert 'minimizeToggle.visibility = View.VISIBLE' in k
+          assert 'dockFooter553.addView(tapTestRow552' in k
+          assert 'dockFooter553.addView(probeStatus' in k
+          assert 'widthPixels * 0.74f' in k
+          assert 'else if (corner == "DOCK") right' in k
+          assert 'else if (corner == "DOCK") bottom' in k
+          assert 'minimizeToggle.setOnClickListener' not in k
+          assert 'tapTestRow552.visibility = View.VISIBLE' in k
+          assert 'minimizeToggle.visibility = View.GONE' in k
           assert 'horizontalOverlayWidth553()' in k
-          assert 'scalp_overlay_horizontal553' in k
+          assert 'scalp_overlay_open_dock553' in k
           assert 'dwell(pair, android.os.SystemClock.elapsedRealtime() + 60_000L, 12)' in k
           PYLAYOUT
       - name: Verify independent mute and gesture-triggered audio
@@ -191,7 +197,7 @@ jobs:
           grep -Fq 'val usdAccount497' .github/native-overlay/TouchTestService.kt
           grep -Fq 'balanceValues497.single() < verifiedStakeCents' .github/native-overlay/TouchTestService.kt
           grep -Fq 'private fun positionSavedCorner498()' .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq '"scalp_overlay_horizontal553"' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq '"scalp_overlay_open_dock553"' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'MotionEvent.ACTION_UP' .github/native-overlay/ScalpOverlayService.kt
           # 499: compact dimensions and easy, independent movement targets.
           grep -Fq 'fxButton.setOnTouchListener(dragListener)' .github/native-overlay/ScalpOverlayService.kt
@@ -384,7 +390,7 @@ jobs:
           assert 'if (undone552 && tradePositionGate.cancelBeforeDispatch())' in t
           assert 'autoDemoSessionConsumed = true' in t
           assert 'activeSignal' not in t and 'confirmedShock' not in t
-          assert 'tapTestRow552.visibility = if (minimized) View.GONE else View.VISIBLE' in src
+          assert 'tapTestRow552.visibility = View.VISIBLE' in src
           print('552 one-shot manual DEMO gesture and durable lock checks passed')
           PY552
 
@@ -1006,7 +1012,7 @@ jobs:
           grep -Fq 'private var autoDemoLastPreflightReason' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq '"🤖 ȘOC ADAPTIV + FITIL • "' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq '"🤖 AUTO ACTIV • VERIFICARE DEMO: " + autoDemoLastPreflightReason.take(49)' .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq 'probeStatus.visibility = if (minimized) View.GONE else View.VISIBLE' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'probeStatus.visibility = View.VISIBLE' .github/native-overlay/ScalpOverlayService.kt
 
       - name: Verify 403 independent broker instrument OCR fallback
         run: |
@@ -2472,12 +2478,12 @@ jobs:
           fi
           unzip -Z1 "$APK" | grep -q '^lib/arm64-v8a/'
           test "$(stat -c %s "$APK")" -lt 95000000
-          cp "$APK" ScalpAtlas-553R60-BALANCE-TEST-DEMO-G24.apk
+          cp "$APK" ScalpAtlas-553R60-OPEN-DOCK-TEST-DEMO-G24.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-553R60-BALANCE-TEST-DEMO-G24
-          path: ScalpAtlas-553R60-BALANCE-TEST-DEMO-G24.apk
+          name: ScalpAtlas-553R60-OPEN-DOCK-TEST-DEMO-G24
+          path: ScalpAtlas-553R60-OPEN-DOCK-TEST-DEMO-G24.apk
           if-no-files-found: error
           retention-days: 30
 
