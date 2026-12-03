@@ -761,7 +761,7 @@ jobs:
           grep -Fq 'receiptIndependentlyVerified = true' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'alpha = .65f' .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq 'duration = 5600L' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'duration = 10_000L' .github/native-overlay/ScalpOverlayService.kt
           # 516: pause 30-second FX navigation for one ACTIVE QT Demo
           # order (verified positive UI counter or fresh persisted attempt);
           # resume without pretending that a timer settles the order.
