@@ -1,8 +1,8 @@
-name: SA553R60 verified WIN visual-only trial
+name: SA553R60 chart WIN visual observer trial
 
 on:
   push:
-    branches: [test/sa553r60-win-visual-only]
+    branches: [test/sa553r60-win-chart-observer]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa553r60-win-visual-only
+  group: sa553r60-win-chart-observer
   cancel-in-progress: true
 
 permissions:
@@ -30,7 +30,10 @@ jobs:
           s=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
           assert s.count('queueVerifiedWinVisual553(')==2
           assert s.count('showMoneyBurstOnVerifiedDemoWin553(')==3
-          assert 'if (!alreadySettled && closed.netProfitCents > 0L)' in s
+          assert 'observeChartWinVisual553(result, copy, now)' in s
+          assert 'capturedAt - wall !in 299_000L..330_000L' in s
+          assert 'queueVerifiedWinVisual553("chart:" + pkg + ":" + wall, net)' in s
+          assert 'queueVerifiedWinVisual553(closed.positionId' not in s
           assert 'if (netProfitCents <= 0L || positionId.isBlank()) return' in s
           assert 'prefs.getBoolean("win:" + positionId, false)' in s
           assert 'showMoneyBurstOnVerifiedDemoVisualEvent512' not in s
@@ -40,8 +43,29 @@ jobs:
           assert 'dispatchGesture' not in block and 'performAction' not in block
           assert 'tradePositionGate' not in block and 'autoDemoSessionRequested =' not in block
           assert 'CHART_ONLY_DEMO_462 = true' in s
-          print('PASS: visual only on verified positive closed receipt; no OPEN/badge/BIP trigger')
+          print('PASS: visual only on explicit chart profit notice; no OPEN/badge/BIP trigger')
           PYWIN
+      - name: Test actual chart WIN notice parser
+        run: |
+          python3 - <<'PYCHART'
+          from pathlib import Path
+          s=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
+          a=s.index('  private fun chartWinNoticeCents553(')
+          b=s.index('  private fun observeChartWinVisual553(',a)
+          test = '''
+          fun main() {
+            val good = listOf("WIN +1.00 USD", "WIN 2.09", "Profit: 1.00", "CÂȘTIG 1,00", "Rezultat +1.00")
+            val bad = listOf("LOSS 0.00", "DRAW 1.09", "BUY 1.09", "1.00", "Profit -1.00", "Profit 2.09", "WIN 0.00", "WIN 1.09", "WIN 1.01", "Rezultat 1.00", "92%", "WIN +1.00 USD extra")
+            good.forEach { check(chartWinNoticeCents553(it,109L,92)==100L) { it } }
+            bad.forEach { check(chartWinNoticeCents553(it,109L,92)==null) { it } }
+            check(chartWinNoticeCents553("WIN 1.00",109L,91)==null)
+            println("PASS: 18 chart notification cases")
+          }
+          '''
+          Path('/tmp/ScalpChartWinTest.kt').write_text(s[a:b]+test)
+          PYCHART
+          kotlinc /tmp/ScalpChartWinTest.kt -include-runtime -d /tmp/ScalpChartWinTest.jar
+          java -jar /tmp/ScalpChartWinTest.jar
       - name: Verify exact grouped USD balance parser
         run: |
           python3 - <<'PYBAL'
@@ -2497,12 +2521,12 @@ jobs:
           fi
           unzip -Z1 "$APK" | grep -q '^lib/arm64-v8a/'
           test "$(stat -c %s "$APK")" -lt 95000000
-          cp "$APK" ScalpAtlas-553R60-WIN-VISUAL-TEST-DEMO-G24.apk
+          cp "$APK" ScalpAtlas-553R60-CHART-WIN-TEST-DEMO-G24.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-553R60-WIN-VISUAL-TEST-DEMO-G24
-          path: ScalpAtlas-553R60-WIN-VISUAL-TEST-DEMO-G24.apk
+          name: ScalpAtlas-553R60-CHART-WIN-TEST-DEMO-G24
+          path: ScalpAtlas-553R60-CHART-WIN-TEST-DEMO-G24.apk
           if-no-files-found: error
           retention-days: 30
 
