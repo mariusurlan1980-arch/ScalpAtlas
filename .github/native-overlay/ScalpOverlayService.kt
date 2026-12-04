@@ -75,6 +75,7 @@ class ScalpOverlayService : Service() {
       val applyVisibility = {
         if (hidden) {
           service.clearMoneyBurst512()
+          service.clearChannelMarker555()
           service.autoDemoArmed = false
           service.autoDemoMarket = null
           service.autoDemoExpiry = 0L
@@ -479,6 +480,7 @@ class ScalpOverlayService : Service() {
    * Only handleResult() may expire the confirmed lock after lockedUntil.
    */
   private fun resetSignalState() {
+    clearChannelMarker555()
     observedShockPercent = 0
     observedShockAt = 0L
     observedShockDurationMs = 0L
@@ -2552,6 +2554,152 @@ class ScalpOverlayService : Service() {
    * There are no legacy TF, journal or test rows in the visible overlay.
    */
   // 553: Decorative positive-settlement effect only. Never submits or unlocks orders.
+  // CHANNEL experiment: read-only geometry, never a quote, order, or WIN.
+  private class ChannelMarker555(context: Context) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val loc = IntArray(2)
+    private val density = resources.displayMetrics.density
+    private var chart = Rect()
+    private var points = FloatArray(10)
+    private var label = ""
+    fun showGeometry(rect: Rect, geometry: FloatArray, caption: String) {
+      chart = Rect(rect)
+      points = geometry.copyOf()
+      label = caption
+      invalidate()
+    }
+    override fun onDraw(canvas: Canvas) {
+      super.onDraw(canvas)
+      getLocationOnScreen(loc)
+      val left = (chart.left-loc[0]).toFloat()
+      val top = (chart.top-loc[1]).toFloat()
+      val w = chart.width().toFloat()
+      val h = chart.height().toFloat()
+      if (w <= 0f || h <= 0f) return
+      fun x(i: Int) = left+points[i]*w
+      fun y(i: Int) = top+points[i]*h
+      canvas.save()
+      canvas.clipRect(left,top,left+w,top+h)
+      // Neutral hues only: avoid feeding red/green pixels back into the optical motor.
+      paint.color = Color.WHITE
+      paint.style = Paint.Style.STROKE
+      paint.strokeWidth = 1.2f*density
+      paint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(7f*density,5f*density),0f)
+      canvas.drawLine(x(0),y(1),x(2),y(3),paint)
+      canvas.drawLine(x(4),y(5),x(6),y(7),paint)
+      paint.pathEffect = null
+      paint.strokeWidth = 2f*density
+      canvas.drawCircle(x(8),y(9),11f*density,paint)
+      paint.style = Paint.Style.FILL
+      paint.textSize = 11f*density
+      paint.textAlign = Paint.Align.RIGHT
+      canvas.drawText(label,(x(8)-14f*density).coerceAtLeast(left+90f*density),
+        (y(9)-14f*density).coerceAtLeast(top+15f*density),paint)
+      canvas.restore()
+    }
+  }
+
+  private var channelMarker555: ChannelMarker555? = null
+  private var channelMarkerExpiry555 = 0L
+  private var channelCandidateKey555 = ""
+  private var channelCandidateSince555 = 0L
+  @Volatile private var channelFrameRect555 = Rect()
+  @Volatile private var channelFrameId555 = -1L
+  private val channelWatch555 = object : Runnable {
+    override fun run() {
+      if (channelMarker555 == null) return
+      if (System.currentTimeMillis() > channelMarkerExpiry555 ||
+          !channelDisplayAllowed555()) clearChannelMarker555()
+      else mainHandler.postDelayed(this,250L)
+    }
+  }
+
+  private fun channelDisplayAllowed555(): Boolean {
+    if (shuttingDown || mediaProjection == null || historyPageVisible433 ||
+        fxRotationNavigating || realAccountSafetyStop517 || accountRecheckPending ||
+        moneyBurstView512 != null || selectedTimeframe != "M5" ||
+        overlayView?.visibility != View.VISIBLE ||
+        TouchTestService.realFxAccountVisible() ||
+        !TouchTestService.demoFxAccountInForeground()) return false
+    val pair = currentPair(System.currentTimeMillis())
+    return pair != "NEIDENTIFICAT" &&
+      TouchTestService.readVisibleDemoPair() == pair &&
+      TouchTestService.readVerifiedDemoPayoutForPair(pair) == 92
+  }
+
+  private fun clearChannelMarker555() {
+    if (Looper.myLooper() != Looper.getMainLooper()) {
+      mainHandler.post { clearChannelMarker555() }
+      return
+    }
+    mainHandler.removeCallbacks(channelWatch555)
+    channelMarker555?.let { try { windowManager.removeView(it) } catch (_: Throwable) {} }
+    channelMarker555 = null
+    channelCandidateKey555 = ""
+    channelCandidateSince555 = 0L
+  }
+
+  private fun updateChannelMarker555(result: JSONObject, now: Long) {
+    if (!channelDisplayAllowed555() ||
+        result.optLong("frameId",-1L) != channelFrameId555 ||
+        now-lastFrameAt !in 0L..2500L) {
+      clearChannelMarker555()
+      return
+    }
+    val observed = result.optJSONObject("channelObservation")
+    val lines = observed?.optJSONArray("lines")
+    val marker = observed?.optJSONObject("marker")
+    val variant = observed?.optString("variant","") ?: ""
+    val dir = observed?.optString("direction","") ?: ""
+    if (observed?.optString("status") != "OBSERVED" ||
+        observed.optString("coordinateSpace") != "NORMALIZED_CHART_PIXELS" ||
+        observed.optBoolean("quoteVerified",true) ||
+        lines == null || lines.length()!=2 || marker==null ||
+        variant !in listOf("A","B") || dir !in listOf("BUY","SELL")) {
+      clearChannelMarker555()
+      return
+    }
+    val values = ArrayList<Double>()
+    for(i in 0..1) {
+      val line = lines.optJSONObject(i) ?: return clearChannelMarker555()
+      for(key in listOf("x1","y1","x2","y2")) values.add(line.optDouble(key,Double.NaN))
+    }
+    values.add(marker.optDouble("x",Double.NaN))
+    values.add(marker.optDouble("y",Double.NaN))
+    if (values.any { !it.isFinite() || it !in 0.0..1.0 }) return clearChannelMarker555()
+    val key = currentPair(now)+":"+marketEpoch+":"+variant+":"+dir+":"+Math.round(values[8]*100)
+    if (key != channelCandidateKey555 || now-channelCandidateSince555 > 10_000L) {
+      clearChannelMarker555()
+      channelCandidateKey555 = key
+      channelCandidateSince555 = now
+      return
+    }
+    if (now-channelCandidateSince555 < 1500L) return
+    val rect = Rect(channelFrameRect555)
+    if (rect.width() <= 0 || rect.height() <= 0) return clearChannelMarker555()
+    var view = channelMarker555
+    if (view == null) {
+      val next = ChannelMarker555(this)
+      next.isClickable = false
+      next.isFocusable = false
+      next.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+      val params = WindowManager.LayoutParams(
+        WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT,
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        else WindowManager.LayoutParams.TYPE_PHONE,
+        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+          WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT
+      ).apply { gravity = Gravity.TOP or Gravity.START; alpha = .28f }
+      try { windowManager.addView(next,params) } catch (_: Throwable) { return }
+      channelMarker555 = next
+      view = next
+    }
+    channelMarkerExpiry555 = now+2500L
+    view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),"CHANNEL 555 · OBS "+variant)
+    mainHandler.removeCallbacks(channelWatch555)
+    mainHandler.postDelayed(channelWatch555,250L)
+  }
+
   private class TradeMoneyBurst512(context: Context, private val source: Rect) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val d = resources.displayMetrics.density
@@ -2926,6 +3074,7 @@ class ScalpOverlayService : Service() {
     panel.getLocationOnScreen(loc)
     val rect = Rect(loc[0], loc[1], loc[0] + panel.width, loc[1] + panel.height)
     clearMoneyBurst512()
+    clearChannelMarker555()
     val overlay = TradeMoneyBurst512(this, rect)
     val params = WindowManager.LayoutParams(
       WindowManager.LayoutParams.MATCH_PARENT,
@@ -6724,6 +6873,8 @@ class ScalpOverlayService : Service() {
       val epochAtCapture = marketEpoch
       frameMarket = pairAtCapture
       frameMarketEpoch = epochAtCapture
+      channelFrameRect555 = Rect(0,cropTop,width,cropBottom)
+      channelFrameId555 = frameId
       activeFrameId = frameId
       analysisBusy = true
       analysisStartedAt = now
@@ -6785,6 +6936,8 @@ class ScalpOverlayService : Service() {
         "Pereche sau cadru schimbat • fără bip")
       return
     }
+    try { updateChannelMarker555(result,now) }
+    catch (_: Throwable) { clearChannelMarker555() }
     // Two independent DEMO detectors: SHOCK and M5 SCALP TREND.
     // Neither may use an unconfirmed direction, color alone, or broker orders.
     // This test copy accepts ONLY reversal + two matching candles.
@@ -8114,6 +8267,7 @@ class ScalpOverlayService : Service() {
   }
 
   override fun onDestroy() {
+    clearChannelMarker555()
     robotArmedContinuously513 = false
     demoClickTestPending = false
     demoClickMonitorRunning = false
