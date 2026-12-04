@@ -237,6 +237,123 @@ export const SHOCK_NATIVE_HTML = `<!doctype html><html><head><meta name="viewpor
       trendHistoryCount:trendHistoryCount,
       opticalQuality:opticalQuality};
   }
+  // Experimental read-only geometry observer. Coordinates are normalized chart pixels, not quotes.
+function detectChannel(candles, live) {
+  // Candles must be time-ordered, closed, and equally spaced M5 observations.
+  const valid = c => c && [c.open,c.high,c.low,c.close].every(Number.isFinite) &&
+    c.low <= Math.min(c.open,c.close) && c.high >= Math.max(c.open,c.close);
+  if (!Array.isArray(candles) || candles.length < 16 || !candles.every(valid) || !valid(live)) return null;
+  const history = candles.slice(-24);
+  const n = history.length;
+  // Exclude the last two completed candles from the fit, so the pullback/trigger
+  // cannot itself manufacture the channel.
+  const fit = history.slice(0,-2);
+  const mean = a => a.reduce((s,v)=>s+v,0)/a.length;
+  const typical = mean(fit.map(c=>c.high-c.low));
+  if (typical<=0) return null;
+  const linear = (points) => {
+    const x=mean(points.map(p=>p.x)), y=mean(points.map(p=>p.y));
+    const den=points.reduce((s,p)=>s+(p.x-x)**2,0);
+    if (!den) return null;
+    const slope=points.reduce((s,p)=>s+(p.x-x)*(p.y-y),0)/den;
+    return {slope,intercept:y-slope*x};
+  };
+  const peaks=[], troughs=[];
+  for(let i=1;i<fit.length-1;i++){
+    if(fit[i].high>=fit[i-1].high && fit[i].high>fit[i+1].high) peaks.push({x:i,y:fit[i].high});
+    if(fit[i].low<=fit[i-1].low && fit[i].low<fit[i+1].low) troughs.push({x:i,y:fit[i].low});
+  }
+  if(peaks.length<2||troughs.length<2) return null;
+  const hi=linear(peaks),lo=linear(troughs);
+  if(!hi||!lo||hi.slope*lo.slope<=0) return null;
+  const slope=(hi.slope+lo.slope)/2;
+  if(Math.abs(slope)<typical*.035 || Math.abs(hi.slope-lo.slope)>Math.abs(slope)*.65) return null;
+  const top=mean(peaks.map(p=>p.y-slope*p.x)), bottom=mean(troughs.map(p=>p.y-slope*p.x));
+  const width=top-bottom;
+  if(width<typical*.8) return null;
+  const zone=(p,i)=>(p-(bottom+slope*i))/width;
+  const inside=fit.filter((c,i)=>zone(c.close,i)>=-.12&&zone(c.close,i)<=1.12).length/fit.length;
+  if(inside<.85) return null;
+  const bullish=slope>0, dir=bullish?"BUY":"SELL";
+  const progress=(p,i)=>bullish?zone(p,i):1-zone(p,i);
+  const prev=history[n-1],prev2=history[n-2];
+  const body=(c)=>bullish?c.close-c.open:c.open-c.close;
+  // Either first resumption after a pullback, or second same-direction candle.
+  const pullback=body(prev)<0?prev:body(prev2)<0&&body(prev)>0?prev2:null;
+  if(!pullback || body(live)<typical*.25) return null;
+  const pi=pullback===prev?n-1:n-2;
+  const pullZone=progress(bullish?pullback.low:pullback.high,pi);
+  const entryZone=progress(live.close,n);
+  if(pullZone<-.12||pullZone>.62||entryZone<0||entryZone>.78) return null;
+  if(progress(live.close,n)<=progress(live.open,n)) return null;
+  // A is a return from the trend-side edge with early confirmation.
+  // B is a continuation confirmed in the interior. Mutually exclusive.
+  const variant=pullZone<=.30&&entryZone<.40?"A":entryZone>=.40&&entryZone<=.65?"B":null;
+  if(!variant) return null;
+  return {variant, direction:dir, channel:{slope,bottom,top,width,fitCount:fit.length},pullZone,entryZone,entryPrice:live.close};
+}
+function readOpticalChannel(p,w,h,anchorX){
+  if(!Number.isInteger(w)||!Number.isInteger(h)||w<150||h<100||!p||p.length!==w*h*4||!Number.isFinite(anchorX))return {status:"INVALID_FRAME"};
+  const y0=Math.floor(h*.055),y1=Math.floor(h*.96),x0=Math.floor(w*.035),x1=Math.floor(w*.91);
+  const color=(x,y)=>{
+    const i=(y*w+x)*4,r=p[i],g=p[i+1],b=p[i+2];
+    return g>=78&&g>r*1.38&&g>b*1.15&&g-r>34?1:r>=95&&r>g*1.42&&r>b*1.25&&r-g>34?-1:0;
+  };
+  const groups=[];
+  let run=null;
+  for(let x=x0;x<=x1;x++){
+    let green=0,red=0;
+    if(x<x1)for(let y=y0;y<y1;y++){const c=color(x,y);if(c===1)green++;else if(c===-1)red++;}
+    const dir=green>=5&&green>2*red?1:red>=5&&red>2*green?-1:0;
+    if(run&&dir!==run.dir){groups.push(run);run=null;}
+    if(dir){if(!run)run={l:x,r:x,dir};else run.r=x;}
+  }
+  const found=[];
+  for(const g of groups){
+    const gw=g.r-g.l+1;
+    if(gw<3||gw>Math.max(18,w*.055))continue;
+    let best=0,bestStart=-1,start=-1,len=0;
+    for(let y=y0;y<y1;y++){
+      let n=0;for(let x=g.l;x<=g.r;x++)if(color(x,y)===g.dir)n++;
+      if(n>=Math.ceil(gw*.75)){if(!len)start=y;len++;if(len>best){best=len;bestStart=start;}}
+      else len=0;
+    }
+    if(best<5||best>h*.25)continue;
+    const top=bestStart,bottom=top+best-1,cx=Math.round((g.l+g.r)/2);
+    let hi=top,lo=bottom;
+    const wick=y=>color(cx,y)===g.dir||color(cx-1,y)===g.dir||color(cx+1,y)===g.dir;
+    while(hi>y0&&wick(hi-1))hi--;
+    while(lo<y1-1&&wick(lo+1))lo++;
+    if(lo-hi>h*.30)continue;
+    found.push({x:(g.l+g.r)/2,width:gw,open:g.dir===1?-bottom:-top,close:g.dir===1?-top:-bottom,high:-hi,low:-lo});
+  }
+  const end=found.findIndex(c=>Math.abs(c.x-anchorX)<=Math.max(2,c.width*.55));
+  if(end<0||end!==found.length-1)return {status:"LIVE_CANDLE_UNVERIFIED"};
+  const recent=found.slice(Math.max(0,end-24),end+1);
+  if(recent.length<17)return {status:"INSUFFICIENT_CANDLES",count:recent.length};
+  // Keep the contiguous suffix only. A gap means an unreadable candle;
+  // never create a false staircase by silently skipping it.
+  const spacings=recent.slice(1).map((c,i)=>c.x-recent[i].x);
+  const sorted=spacings.slice().sort((a,b)=>a-b),spacing=sorted[Math.floor(sorted.length/2)];
+  if(spacing<=0)return {status:"AMBIGUOUS_SPACING"};
+  let start=0;
+  for(let i=0;i<spacings.length;i++)if(Math.abs(spacings[i]-spacing)>Math.max(2,spacing*.18))start=i+1;
+  const bars=recent.slice(start);
+  if(bars.length<17)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length};
+  const live=bars[bars.length-1],past=bars.slice(0,-1);
+  const signal=detectChannel(past,live);
+  if(!signal)return {status:"NO_CHANNEL_SIGNAL",count:bars.length};
+  const c=signal.channel,n=past.length,first=bars[0].x;
+  const y=(v)=>-v/h;
+  const lines=[
+    {x1:first/w,y1:y(c.top),x2:live.x/w,y2:y(c.top+c.slope*n)},
+    {x1:first/w,y1:y(c.bottom),x2:live.x/w,y2:y(c.bottom+c.slope*n)}
+  ];
+  const marker={x:live.x/w,y:y(live.close)};
+  if(!lines.every(l=>[l.x1,l.y1,l.x2,l.y2].every(v=>Number.isFinite(v)&&v>=0&&v<=1))||
+     marker.y<0||marker.y>1)return {status:"CHANNEL_OUTSIDE_FRAME"};
+  return {status:"OBSERVED",direction:signal.direction,variant:signal.variant,count:bars.length,lines,marker,coordinateSpace:"NORMALIZED_CHART_PIXELS",quoteVerified:false};
+}
   window.ScalpAtlasAnalyze=function(url,tf,frameId,pair,epoch){
     pair=typeof pair==='string'?pair:'';
     epoch=Number.isFinite(epoch)?epoch:-1;
@@ -511,6 +628,12 @@ export const SHOCK_NATIVE_HTML = `<!doctype html><html><head><meta name="viewpor
           !Number.isFinite(candle.trendStrengthPercent)||
             candle.trendStrengthPercent<=scalpTrendThreshold?'PANTĂ ≤50%':
           'AȘTEAPTĂ RETRAGERE + REVENIRE';
+        // Separate optional observation. Failure never changes motor decisions.
+        var channelObservation={status:'M5_REQUIRED'};
+        if(tf==='M5'){
+          try { channelObservation=readOpticalChannel(p,w,h,candle.x); }
+          catch(channelError) { channelObservation={status:'OPTICAL_ERROR'}; }
+        }
         var quality=strategy!=='NONE'?75:0; // internal optical gate only
         report(frameId,tf,pair,epoch,
           confirmed?'ȘOC rapid și revenire în aceeași lumânare':
@@ -518,6 +641,7 @@ export const SHOCK_NATIVE_HTML = `<!doctype html><html><head><meta name="viewpor
           'Aștept ȘOC SIMPLU: retragere 30%, revenire 20%, fitil',
           quality,{
             strategy:strategy,signal:emittedDirection,
+            channelObservation:channelObservation,
              reversalDirection553:reversalTwoCandle553(candle,tf),
              beforePreviousCandleDirection:candle.beforePreviousCandleDirection,
              previousBodyHeight553:candle.previousBodyHeight,
