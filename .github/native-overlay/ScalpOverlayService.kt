@@ -432,6 +432,7 @@ class ScalpOverlayService : Service() {
 
   private var candidateDir: String? = null
   private var candidateStrategy: String? = null
+  private var candidateChannelKey557 = ""
   private var candidateCount = 0
   private var candidateLastAt = 0L
   private var candidateLastSeenAt = 0L
@@ -480,6 +481,7 @@ class ScalpOverlayService : Service() {
    * Only handleResult() may expire the confirmed lock after lockedUntil.
    */
   private fun resetSignalState() {
+    candidateChannelKey557 = ""
     clearChannelMarker555()
     observedShockPercent = 0
     observedShockAt = 0L
@@ -2701,7 +2703,7 @@ class ScalpOverlayService : Service() {
     }
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
-    val caption = if (isEntry) "CHANNEL 556 · OBS "+variant else "CHANNEL 556 · URMĂRIRE "+trendLabel
+    val caption = if (isEntry) "CHANNEL 557 · OBS "+variant else "CHANNEL 557 · URMĂRIRE "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
@@ -3518,7 +3520,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA • 2 LUMÂNĂRI"
+      text = "SA • SCALP CHANNEL"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -6945,12 +6947,35 @@ class ScalpOverlayService : Service() {
     }
     try { updateChannelMarker555(result,now) }
     catch (_: Throwable) { clearChannelMarker555() }
-    // Two independent DEMO detectors: SHOCK and M5 SCALP TREND.
-    // Neither may use an unconfirmed direction, color alone, or broker orders.
-    // This test copy accepts ONLY reversal + two matching candles.
-    // The historical analyzer remains intact for regression checks.
-    val rawSignal = result.optString("reversalDirection553", "NONE")
-    val rawStrategy = if (rawSignal == "BUY" || rawSignal == "SELL") "SIMPLE_TREND" else "NONE"
+    // 557: the CHANNEL candidate is the ONLY automated-entry input.
+    // Keep the previous classifier for telemetry and regression, never execution.
+    val channel557 = result.optJSONObject("channelObservation")
+    val variant557 = channel557?.optString("variant") ?: ""
+    val direction557 = channel557?.optString("direction") ?: ""
+    val channelX557 = channel557?.optJSONObject("marker")?.optDouble("x",Double.NaN) ?: Double.NaN
+    val channelY557 = channel557?.optJSONObject("marker")?.optDouble("y",Double.NaN) ?: Double.NaN
+    val lines557 = channel557?.optJSONArray("lines")
+    val channelGeometry557 = lines557 != null && lines557.length()==2 &&
+      (0..1).all { i ->
+        val line = lines557.optJSONObject(i)
+        line != null && listOf("x1","y1","x2","y2").all { name ->
+          val v = line.optDouble(name,Double.NaN)
+          v.isFinite() && v in 0.0..1.0
+        }
+      } && channelX557.isFinite() && channelX557 in 0.0..1.0 &&
+      channelY557.isFinite() && channelY557 in 0.0..1.0
+    val channelDemo557 = try { channelDisplayAllowed555() } catch (_: Throwable) { false }
+    val rawSignal = if (channel557 != null &&
+      channel557.optString("status") == "OBSERVED" &&
+      channel557.optString("coordinateSpace") == "NORMALIZED_CHART_PIXELS" &&
+      !channel557.optBoolean("quoteVerified",true) &&
+      variant557 in listOf("A","B") && direction557 in listOf("BUY","SELL") &&
+      channel557.optInt("count",0)>=17 && channelGeometry557 &&
+      channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
+      now-lastFrameAt in 0L..2500L) direction557 else "NONE"
+    val rawStrategy = if (rawSignal == "BUY" || rawSignal == "SELL") "CHANNEL_"+variant557 else "NONE"
+    val channelKey557 = if (rawSignal != "NONE") currentPair(now)+":"+marketEpoch+":"+
+      (now / 300_000L)+":"+variant557+":"+rawSignal+":"+Math.round(channelX557*100) else ""
     val score = 0 // no unvalidated probability displayed
     val quality = result.optInt("quality", 0)
     // Optical recognition is NOT a BUY/SELL signal. Show it in the miniature.
@@ -7094,12 +7119,13 @@ class ScalpOverlayService : Service() {
         (if (rawSignal == "BUY") "SELL" else "BUY") &&
       result.optInt("observedBodyHeightPx", 0) >= 5 &&
       result.optInt("previousBodyHeight553", 0) > result.optInt("observedBodyHeightPx", 0)
-    val confirmedSignal =
-      if (confirmedShock || confirmedScalp547 || confirmedSimple553) rawSignal else "NONE"
+    val confirmedChannel557 = rawStrategy in listOf("CHANNEL_A","CHANNEL_B") &&
+      rawDirectionValid && sameOpticalDirection && timeframe == "M5" &&
+      detected && opticalQuality >= 75 && channelGeometry557 && channelDemo557 &&
+      result.optInt("observedBodyHeightPx",0)>=5
+    val confirmedSignal = if (confirmedChannel557) rawSignal else "NONE"
     val confirmedStrategy = when {
-      confirmedShock -> "SHOCK"
-      confirmedScalp547 -> "SCALP_TREND"
-      confirmedSimple553 -> "SIMPLE_TREND"
+      confirmedChannel557 -> rawStrategy
       else -> "NONE"
     }
     // 549: A raw 81% body retreat is not a validated SHOCK. Persist why the
@@ -7116,13 +7142,14 @@ class ScalpOverlayService : Service() {
       "ȘOC • AȘTEPT DOUĂ LUMÂNĂRI DE ACEEAȘI CULOARE"
       else if (wickRejected) shockBlocker
       else if (rawStrategy == "SCALP_TREND") "TREND: " + scalpBlocker
-      else "AȘTEPT ÎNTOARCERE + 2 LUMÂNĂRI"
+      else if (channel557?.optString("status") == "WATCH") "CHANNEL • URMĂRESC IMPULSUL"
+      else "CHANNEL • AȘTEPT CANAL + IMPULS"
     val expiry = 5 // five-minute DEMO alert timer, not an automatic broker order
     val directionMax = result.optInt("directionMax", 0)
     val pattern = when {
       confirmedShock -> "ȘOC • A DOUA LUMÂNARE"
       confirmedScalp547 -> "SCALP TREND • M5"
-      confirmedSimple553 -> "ÎNTOARCERE + 2 LUMÂNĂRI • M5 • DEMO"
+      confirmedChannel557 -> "SCALP CHANNEL "+variant557+" • M5 • DEMO"
       else -> "AȘTEAPTĂ SEMNAL"
     }
     val reason = result.optString("reason", "")
@@ -7186,7 +7213,7 @@ class ScalpOverlayService : Service() {
 
     if (confirmedSignal != "BUY" && confirmedSignal != "SELL") {
       val candidateStillFresh =
-        rawDirectionValid && !wickRejected && candidateDir != null &&
+        confirmedChannel557 && rawDirectionValid && !wickRejected && candidateDir != null &&
         candidateCount > 0 &&
         candidateLastSeenAt > 0L &&
         now - candidateLastSeenAt <= CANDIDATE_EVIDENCE_GRACE_MS &&
@@ -7224,7 +7251,8 @@ class ScalpOverlayService : Service() {
       candidateStartedAt <= 0L ||
       now - candidateStartedAt > CANDIDATE_MAX_AGE_MS
     if (candidateDir != confirmedSignal ||
-        candidateStrategy != confirmedStrategy || candidateEvidenceExpired) {
+        candidateStrategy != confirmedStrategy || candidateChannelKey557 != channelKey557 || candidateEvidenceExpired) {
+      candidateChannelKey557 = channelKey557
       candidateDir = confirmedSignal
       candidateStrategy = confirmedStrategy
       candidateCount = 1
@@ -7557,11 +7585,9 @@ class ScalpOverlayService : Service() {
       // payout exact 92%, visible-pair and unique BUY/SELL checks as the former button.
       // If Android/WebView cannot prove them, NO ORDER is sent.
       val eligibleSignal547 =
-        (activeStrategy == "SHOCK" &&
-          lastConfirmedShockPercent > SHOCK_MIN_DEPTH) ||
-        (activeStrategy == "SCALP_TREND" &&
-          lastConfirmedScalpPercent in 21..50) ||
-        (activeStrategy == "SIMPLE_TREND" && lastConfirmedSimple553)
+        activeStrategy in listOf("CHANNEL_A","CHANNEL_B") &&
+        selectedTimeframe == "M5" &&
+        try { channelDisplayAllowed555() } catch (_: Throwable) { false }
       val freshShockForPreflight = entryFrameId > 0L && entryFrameId == frameCount &&
         now - lastFrameAt in 0L..MAX_ALERT_ANALYSIS_AGE_MS &&
         activeSignal != "NONE" && eligibleSignal547 &&
@@ -7636,7 +7662,7 @@ class ScalpOverlayService : Service() {
             autoDemoLockedAt = if (freshJustConfirmedShock453)
               lockedAt - 1L else lockedAt
             autoDemoExpiry = autoDemoSessionEndAt
-            touchProbeStatus?.text = "🤖 DEMO AUTO • MIZĂ VERIFICATĂ • ȘOC/TREND"
+            touchProbeStatus?.text = "🤖 DEMO AUTO • MIZĂ VERIFICATĂ • CHANNEL"
           } else {
             if (freshShockForPreflight) {
               lastShockOrderStatus = "FĂRĂ ORDIN • " + diagnostic.take(90)
@@ -7671,6 +7697,7 @@ class ScalpOverlayService : Service() {
             .startsWith("QT DEMO • INDICATOR ")
         val readyForDemo = !fxRotationNavigating &&
           !realAccountSafetyStop517 && !accountRecheckPending &&
+          eligibleSignal547 &&
           expectedPair != null && TouchTestService.isPreferredFxPair517(expectedPair) &&
           !fxRotationTradePaused516 && !brokerOpenTradeHint516 && brokerConnected &&
           !autoDemoSessionConsumed && !previousDemoUnresolved453 &&
@@ -7750,6 +7777,8 @@ class ScalpOverlayService : Service() {
             demoRecoveryLedger.quote(payout429).stakeCents == stake429
           val latestPreflight = try {
             when {
+              !eligibleSignal547 || !channelDisplayAllowed555() || payout429 != 92 ->
+                "BLOCAT: CHANNEL / QT DEMO / PAYOUT 92% NECONFIRMAT"
               CHART_ONLY_DEMO_462 && (manualOrder == null || package429 == null) ->
                 "BLOCAT: MIZĂ / PAYOUT / BROKER NECONFIRMATE"
               CHART_ONLY_DEMO_462 &&
@@ -7901,8 +7930,8 @@ class ScalpOverlayService : Service() {
       compactStatusText?.text = when {
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
-          activeSignal + " • 2 LUMÂNĂRI"
-        else -> "SA • 2 LUMÂNĂRI"
+          activeSignal + " • CHANNEL " + activeStrategy.removePrefix("CHANNEL_")
+        else -> "SA • SCALP CHANNEL"
       }
       compactStatusText?.setTextColor(when (activeSignal) {
         "BUY" -> Color.rgb(13, 119, 69)

@@ -1,4 +1,4 @@
-name: SA556 SCALP CHANNEL 5-minute observation trial
+name: SA557 SCALP CHANNEL exclusive DEMO entry trial
 
 on:
   push:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa556-channel-5min-observer
+  group: sa557-channel-demo-entry
   cancel-in-progress: true
 
 permissions:
@@ -32,13 +32,14 @@ jobs:
           node experiments/scalp-channel/optical.test.mjs
           node experiments/scalp-channel/capture.test.mjs
           node experiments/scalp-channel/watch.test.mjs
+          node experiments/scalp-channel/entry557.test.mjs
           python3 - <<'PYCHANNEL'
           from pathlib import Path
           s=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
           block=s.split('private class ChannelMarker555',1)[1].split('private class TradeMoneyBurst512',1)[0]
           for forbidden in ('dispatchGesture','performAction','tradePositionGate','autoDemoArmed =','pressAuto'):
               assert forbidden not in block
-          for required in ('FLAG_NOT_TOUCHABLE','FLAG_NOT_FOCUSABLE','realFxAccountVisible()','demoFxAccountInForeground()','readVerifiedDemoPayoutForPair(pair) == 92','moneyBurstView512 != null','alpha = .28f','CHANNEL 556'):
+          for required in ('FLAG_NOT_TOUCHABLE','FLAG_NOT_FOCUSABLE','realFxAccountVisible()','demoFxAccountInForeground()','readVerifiedDemoPayoutForPair(pair) == 92','moneyBurstView512 != null','alpha = .28f','CHANNEL 557'):
               assert required in block
           print('PASS: passive CHANNEL display safety guards')
           PYCHANNEL
@@ -207,10 +208,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.2.89'
+          expo['version']='3.2.90'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=556
+          expo['android']['versionCode']=557
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -429,7 +430,7 @@ jobs:
           grep -Fq "onClose" scalp-atlas-new/TouchPracticePanel.tsx
           grep -Fq "Doar demonstrație locală" scalp-atlas-new/TouchPracticePanel.tsx
 
-      - name: Verify 553 optically confirmed M5 trend auto uses proven DEMO gesture
+      - name: Verify CHANNEL exclusively uses the existing guarded DEMO gesture
         run: |
           python3 - <<'PY553'
           from pathlib import Path
@@ -441,14 +442,20 @@ jobs:
           assert "simpleOpticalVerified553:simpleTrend553" in e
           assert 'val confirmedSimple553 = rawStrategy == "SIMPLE_TREND"' in k
           assert 'observedTrendDirection == rawSignal' in k
-          assert 'confirmedSimple553 -> "SIMPLE_TREND"' in k
-          assert 'activeStrategy == "SIMPLE_TREND" && lastConfirmedSimple553' in k
+          assert 'confirmedChannel557 -> rawStrategy' in k
+          assert 'activeStrategy in listOf("CHANNEL_A","CHANNEL_B")' in k
+          assert 'val confirmedSignal = if (confirmedChannel557) rawSignal else "NONE"' in k
+          assert 'candidateChannelKey557 != channelKey557' in k
+          assert 'channel557.optString("status") == "OBSERVED"' in k
+          assert '!eligibleSignal547 || !channelDisplayAllowed555() || payout429 != 92' in k
+          assert 'activeSignal + " • 2 LUMÂNĂRI"' not in k
+          assert 'val rawSignal = result.optString("reversalDirection553", "NONE")' not in k
           assert 'candidateCount < REQUIRED_CONFIRMATIONS' in k
           assert 'private const val REQUIRED_CONFIRMATIONS = 2' in k
           assert 'tradePositionGate.beginAttempt()' in k
           assert 'TouchTestService.pressVerifiedDemoStakeOnce429(' in k
           assert 'realAccountSafetyStop517' in k
-          print('553: simple M5 trend enters existing safeguarded DEMO gesture')
+          print('557: CHANNEL A/B is the exclusive automated DEMO entry source')
           PY553
 
       - name: Verify 552 opt-in one-shot physical DEMO test preserves all order locks
@@ -1318,7 +1325,7 @@ jobs:
           grep -Fq 'private const val SHOCK_MIN_DEPTH = 20' "$O"
           grep -Fq 'private const val SHOCK_MIN_RECOVERY = 20' "$O"
           grep -Fq 'private const val SHOCK_MIN_TREND = 25' "$O"
-          grep -Fq 'if (confirmedShock || confirmedScalp547 || confirmedSimple553) rawSignal' "$O"
+          grep -Fq 'val confirmedSignal = if (confirmedChannel557) rawSignal else "NONE"' "$O"
           grep -Fq '!independentlyOppositeTrend' "$O"
           grep -Fq 'val sameOpticalDirection = rawDirectionValid && detected' "$O"
           grep -Fq '!autoDemoSessionRequested && !autoDemoSessionConsumed' "$O"
@@ -1836,7 +1843,7 @@ jobs:
           grep -Fq "candle.trendMeasured && candle.trendDirection!=='NONE'" "$E"
           grep -Fq 'val independentlyOppositeTrend' "$O"
           grep -Fq 'val sameShockDirection = sameOpticalDirection &&' "$O"
-          grep -Fq 'if (confirmedShock || confirmedScalp547 || confirmedSimple553) rawSignal' "$O"
+          grep -Fq 'val confirmedSignal = if (confirmedChannel557) rawSignal else "NONE"' "$O"
           grep -Fq 'TouchTestService.pressAutoOneDollarDemoOrderOnce(' "$O"
           grep -Fq 'val savedOldSell = !oldSellAttempt' "$O"
           grep -Fq 'oldShockAttempt && !savedReconciled437 -> false' "$O"
@@ -2540,7 +2547,7 @@ jobs:
           grep -q 'observedTrendStrengthPercent > SHOCK_MIN_TREND' "$SERVICE"
           grep -q 'PANTĂ ≤25%' "$SERVICE"
           grep -Fq 'val confirmedStrategy = when {' "$SERVICE"
-          grep -Fq 'confirmedSimple553 -> "SIMPLE_TREND"' "$SERVICE"
+          grep -Fq 'confirmedChannel557 -> rawStrategy' "$SERVICE"
           grep -q 'val confirmedShock = sameCandleColors && rawStrategy == "SHOCK"' "$SERVICE"
           grep -q 'candidateStrategy != confirmedStrategy' "$SERVICE"
           grep -q 'activeStrategy == "SCALP_TREND"' "$SERVICE"
@@ -2601,17 +2608,17 @@ jobs:
               assert dex, "No Android DEX in APK"
               assert any(b'GALACTIC_WIN_554_RENDERER' in d for d in dex), "Missing Galactic renderer in actual APK"
               assert any(b'GALACTIC WIN' in d for d in dex), "Missing visual edition label"
-              assert any(b'CHANNEL 556' in d for d in dex), "Missing CHANNEL display in APK"
+              assert any(b'CHANNEL 557' in d for d in dex), "Missing CHANNEL display in APK"
           print("PASS: compiled APK contains Galactic WIN 554 renderer")
           PYGALACTIC
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "versionCode='556'" | grep -F "versionName='3.2.89'"
-          cp "$APK" ScalpAtlas-556-CHANNEL-5MIN-DEMO-G24.apk
+          "$AAPT" dump badging "$APK" | grep -F "versionCode='557'" | grep -F "versionName='3.2.90'"
+          cp "$APK" ScalpAtlas-557-CHANNEL-AUTO-DEMO-G24.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-556-CHANNEL-5MIN-DEMO-G24
-          path: ScalpAtlas-556-CHANNEL-5MIN-DEMO-G24.apk
+          name: ScalpAtlas-557-CHANNEL-AUTO-DEMO-G24
+          path: ScalpAtlas-557-CHANNEL-AUTO-DEMO-G24.apk
           if-no-files-found: error
           retention-days: 30
 
