@@ -18,5 +18,5 @@ assert.ok(exec.includes('!eligibleSignal547 || !channelDisplayAllowed555() || pa
 assert.ok(exec.includes('!TouchTestService.confirmedFiveMinuteDemoExpiry465()'));
 assert.ok(exec.indexOf('tradePositionGate.beginAttempt()') < exec.indexOf('TouchTestService.pressVerifiedDemoStakeOnce429('));
 assert.ok(exec.indexOf('.putBoolean("attempted", true)') < exec.indexOf('TouchTestService.pressVerifiedDemoStakeOnce429('));
-assert.ok(k.includes('dwell(pair, android.os.SystemClock.elapsedRealtime() + 300_000L, 12)'));
+assert.ok(k.includes('dwell(pair, channelScanDeadline558, 12)'));
 console.log('PASS 16 source-level CHANNEL entry guard checks (not device execution)');

@@ -49,8 +49,9 @@ function readOpticalChannel(p,w,h,anchorX){
   const bars=recent.slice(start);
   if(bars.length<17)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length};
   const live=bars[bars.length-1],past=bars.slice(0,-1);
-  const entry=detectChannel(past,live);
-  const signal=entry||detectChannel(past,live,true);
+  const structure=detectChannel(past,live,true);
+  const entry=structure?detectChannel(past,live):null;
+  const signal=entry||structure;
   if(!signal)return {status:"NO_CHANNEL_SIGNAL",count:bars.length};
   const c=signal.channel,n=past.length,first=bars[0].x;
   const y=(v)=>-v/h;

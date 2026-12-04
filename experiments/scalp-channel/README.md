@@ -32,3 +32,6 @@ Tests: `node experiments/scalp-channel/optical.test.mjs` (12 synthetic raster ch
 
 ## V4 / build 556: pair watch and 5-minute rotation
 Five-minute dwell starts on each verified 92% pair, retaining existing account/trade guards and visited-pair selection. WATCH flags a geometrically valid unbroken trend channel without requiring an A/B entry impulse; it draws neutral dashed boundaries, with no circle until an entry candidate passes the existing two-frame confirmation. This is an experimental geometric filter, not an expected-return ranking. Every eligible pair is observed for five minutes; no early skip or watch extension is introduced. Existing motor order policy is unchanged. No CHANNEL auto-orders added. 7 new deterministic structure checks. Actual display and timer require device validation.
+
+## 558 smart scan
+Ten-second screening after pair/payout verification; two fresh structure observations separated by 1500ms, same verified pair/epoch/direction. If confirmed, start five-minute watch; otherwise move on, including unreadable frames. No automatic entry during scan. A/B entry and all prior DEMO guards still apply during watch. Structure filter requires two countertrend swings of at least 30% of channel width and limits per-bar slope to 30% of width; experimental heuristics, not win probability. No device or market validation yet.

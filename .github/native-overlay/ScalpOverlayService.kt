@@ -179,6 +179,44 @@ class ScalpOverlayService : Service() {
   // 549: Read-only per-pair evidence. Never used by a trade/order gate.
   private var chartDwellStartedAt549 = 0L
   private var currentDwellPair549 = ""
+  private var channelScanDeadline558 = 0L
+  private var channelWatchUntil558 = 0L
+  private var channelScanKey558 = ""
+  private var channelScanFirst558 = 0L
+  private var channelScanLast558 = 0L
+  private var channelScanFrame558 = -1L
+  private var channelScanQualified558 = false
+  private fun resetChannelScan558() {
+    channelScanKey558 = ""
+    channelScanFirst558 = 0L
+    channelScanLast558 = 0L
+    channelScanFrame558 = -1L
+    channelScanQualified558 = false
+  }
+  private fun clearChannelPhase558() {
+    resetChannelScan558()
+    channelScanDeadline558 = 0L
+    channelWatchUntil558 = 0L
+  }
+  private fun channelWatchActive558(): Boolean {
+    val elapsed = android.os.SystemClock.elapsedRealtime()
+    return !fxRotationNavigating && channelWatchUntil558 > elapsed &&
+      currentDwellPair549 == currentPair(System.currentTimeMillis())
+  }
+  private fun recordChannelScan558(key: String, frame: Long, elapsed: Long) {
+    if (channelScanDeadline558 <= 0L || elapsed > channelScanDeadline558 ||
+        channelWatchUntil558 > 0L) return
+    if (key.isEmpty()) { resetChannelScan558(); return }
+    if (frame == channelScanFrame558) return
+    if (key != channelScanKey558 || elapsed-channelScanLast558 > 3_000L) {
+      resetChannelScan558()
+      channelScanKey558 = key
+      channelScanFirst558 = elapsed
+    }
+    channelScanFrame558 = frame
+    channelScanLast558 = elapsed
+    if (elapsed-channelScanFirst558 >= 1500L) channelScanQualified558 = true
+  }
   private var pairAnalysisFrames549 = 0
   private var lastShockReject549 = "AȘTEAPTĂ DATE"
   private var lastTrendReject549 = "AȘTEAPTĂ DATE"
@@ -481,6 +519,7 @@ class ScalpOverlayService : Service() {
    * Only handleResult() may expire the confirmed lock after lockedUntil.
    */
   private fun resetSignalState() {
+    resetChannelScan558()
     candidateChannelKey557 = ""
     clearChannelMarker555()
     observedShockPercent = 0
@@ -2703,7 +2742,7 @@ class ScalpOverlayService : Service() {
     }
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
-    val caption = if (isEntry) "CHANNEL 557 · OBS "+variant else "CHANNEL 557 · URMĂRIRE "+trendLabel
+    val caption = if (isEntry) "CHANNEL 558 · OBS "+variant else "CHANNEL 558 · URMĂRIRE "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
@@ -4030,7 +4069,7 @@ class ScalpOverlayService : Service() {
     // 1 USD, adequate demo balance, and a unique clickable trade button exist.
     // Verify account and exactly 1 USD without starting a transaction.
     // The current fail-closed error is shown verbatim to diagnose WebView nodes.
-    val fxButton = localButton("ROTAȚIE • 5 MIN", Color.rgb(71, 88, 118))
+    val fxButton = localButton("SCAN 10 S • CHANNEL 5 MIN", Color.rgb(71, 88, 118))
     fxRotationStatusButton513 = fxButton
     // 502: the robot is continuous; the large draggable status bar must NOT
     // silently turn FX rotation off on an accidental tap or tiny drag.
@@ -4194,6 +4233,7 @@ class ScalpOverlayService : Service() {
       }
 
       fun stop(message: String) {
+        clearChannelPhase558()
         running = false
         fxRotationNavigating = false
         fxRotationTradePaused516 = false
@@ -4308,6 +4348,7 @@ class ScalpOverlayService : Service() {
       }
 
       fun beginNavigation() {
+        clearChannelPhase558()
         // 505: rejected or already-scanned pairs remain excluded across EVERY
         // chart switch; reset them only after a proven full selector sweep.
         pendingSearch506 = null
@@ -4401,9 +4442,10 @@ class ScalpOverlayService : Service() {
         lastTrendReject549 = "AȘTEAPTĂ DATE"
         visited.add(pair)
         scannedEligiblePairs.add(pair)
-        // CHANNEL 556: observe each verified pair for five minutes; retain existing trade-pause and account guards.
-        // This is a rotation timer, NOT a relaxation of SHOCK rules.
-        dwell(pair, android.os.SystemClock.elapsedRealtime() + 300_000L, 12)
+        // 558: start with a bounded 10s structure-only scan; no trade during scan.
+        clearChannelPhase558()
+        channelScanDeadline558 = android.os.SystemClock.elapsedRealtime()+10_000L
+        dwell(pair, channelScanDeadline558, 12)
       }
 
       fun dwell(pair: String, deadline: Long, retries: Int) {
@@ -4413,8 +4455,29 @@ class ScalpOverlayService : Service() {
         // rescheduling this same chart forever. Trading remains blocked by
         // persisted attempt markers and TradePositionGate independently.
         val remaining = deadline - android.os.SystemClock.elapsedRealtime()
+        if (channelWatchUntil558 == 0L) {
+          val elapsed = android.os.SystemClock.elapsedRealtime()
+          if (channelScanQualified558 && elapsed <= channelScanDeadline558+250L &&
+              elapsed-channelScanLast558 in 0L..2500L &&
+              currentDwellPair549 == pair && currentPair(System.currentTimeMillis()) == pair &&
+              channelDisplayAllowed555()) {
+            channelWatchUntil558 = elapsed+300_000L
+            resetChannelScan558()
+            dwell(pair, channelWatchUntil558, retries)
+            return
+          }
+          if (remaining > 0L) {
+            fxButton.text = "$pair • SCAN ${(remaining+999L)/1000L} S • ${scannedEligiblePairs.size}/10"
+            after(minOf(remaining,250L)) { dwell(pair,deadline,retries) }
+            return
+          }
+          // No confirmed structure, including missing/ambiguous frames: skip.
+          beginNavigation()
+          openList(pair,false)
+          return
+        }
         if (remaining > 0L) {
-          fxButton.text = "$pair • ${(remaining + 999L) / 1000L} S • ${scannedEligiblePairs.size}/10"
+          fxButton.text = "$pair • URMĂRIRE ${(remaining + 999L) / 1000L} S • ${scannedEligiblePairs.size}/10"
           after(minOf(remaining, 1_000L)) { dwell(pair, deadline, retries) }
           return
         }
@@ -6965,7 +7028,19 @@ class ScalpOverlayService : Service() {
       } && channelX557.isFinite() && channelX557 in 0.0..1.0 &&
       channelY557.isFinite() && channelY557 in 0.0..1.0
     val channelDemo557 = try { channelDisplayAllowed555() } catch (_: Throwable) { false }
-    val rawSignal = if (channel557 != null &&
+    val scanStatus558 = channel557?.optString("status") ?: ""
+    val scanValid558 = channel557 != null &&
+      (scanStatus558 == "WATCH" || scanStatus558 == "OBSERVED") &&
+      channel557.optString("coordinateSpace") == "NORMALIZED_CHART_PIXELS" &&
+      !channel557.optBoolean("quoteVerified",true) &&
+      direction557 in listOf("BUY","SELL") && channelGeometry557 &&
+      channel557.optInt("count",0)>=17 && channelDemo557 &&
+      result.optLong("frameId",-1L)==channelFrameId555 &&
+      now-lastFrameAt in 0L..2500L
+    recordChannelScan558(
+      if (scanValid558) currentPair(now)+":"+marketEpoch+":"+direction557 else "",
+      result.optLong("frameId",-1L),android.os.SystemClock.elapsedRealtime())
+    val rawSignal = if (channelWatchActive558() && channel557 != null &&
       channel557.optString("status") == "OBSERVED" &&
       channel557.optString("coordinateSpace") == "NORMALIZED_CHART_PIXELS" &&
       !channel557.optBoolean("quoteVerified",true) &&
@@ -7586,7 +7661,7 @@ class ScalpOverlayService : Service() {
       // If Android/WebView cannot prove them, NO ORDER is sent.
       val eligibleSignal547 =
         activeStrategy in listOf("CHANNEL_A","CHANNEL_B") &&
-        selectedTimeframe == "M5" &&
+        channelWatchActive558() && selectedTimeframe == "M5" &&
         try { channelDisplayAllowed555() } catch (_: Throwable) { false }
       val freshShockForPreflight = entryFrameId > 0L && entryFrameId == frameCount &&
         now - lastFrameAt in 0L..MAX_ALERT_ANALYSIS_AGE_MS &&

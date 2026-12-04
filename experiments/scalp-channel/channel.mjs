@@ -37,6 +37,19 @@ function detectChannel(candles, live, structureOnly=false) {
   if(inside<.85) return null;
   const bullish=slope>0, dir=bullish?"BUY":"SELL";
   if(structureOnly){
+    // A staircase needs repeated meaningful counter-trend swings, not a
+    // nearly vertical run with isolated tiny opposing candles.
+    const turns=(bullish?peaks:troughs).map(p=>p.x);
+    const opposite=bullish?troughs:peaks;
+    let pullbacks=0,lastEnd=-1;
+    for(const i of turns){
+      if(i<=lastEnd)continue;
+      const next=opposite.find(p=>p.x>i&&p.x-i<=6);
+      if(!next)continue;
+      const depth=bullish?fit[i].high-next.y:next.y-fit[i].low;
+      if(depth>=width*.30){pullbacks++;lastEnd=next.x;}
+    }
+    if(pullbacks<2||Math.abs(slope)>width*.30)return null;
     // WATCH is independent of entry color. Reject already broken channels.
     const recent=[history[n-2],history[n-1],live];
     if(recent.some((c,j)=>zone(c.close,n-2+j)<-.12||zone(c.close,n-2+j)>1.12))return null;
