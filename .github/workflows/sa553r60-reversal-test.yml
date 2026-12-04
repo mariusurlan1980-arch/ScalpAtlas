@@ -188,10 +188,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.2.86'
+          expo['version']='3.2.87'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=553
+          expo['android']['versionCode']=554
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -2574,12 +2574,24 @@ jobs:
           fi
           unzip -Z1 "$APK" | grep -q '^lib/arm64-v8a/'
           test "$(stat -c %s "$APK")" -lt 95000000
-          cp "$APK" ScalpAtlas-553R60-CHART-WIN-TEST-DEMO-G24.apk
+          # Verify the actual packaged DEX, not merely the Kotlin source.
+          python3 - "$APK" <<'PYGALACTIC'
+          import sys, zipfile, re
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              dex = [apk.read(n) for n in apk.namelist() if re.fullmatch(r'classes\d*\.dex', n)]
+              assert dex, "No Android DEX in APK"
+              assert any(b'GALACTIC_WIN_554_RENDERER' in d for d in dex), "Missing Galactic renderer in actual APK"
+              assert any(b'GALACTIC WIN' in d for d in dex), "Missing visual edition label"
+          print("PASS: compiled APK contains Galactic WIN 554 renderer")
+          PYGALACTIC
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          "$AAPT" dump badging "$APK" | grep -F "versionCode='554'" | grep -F "versionName='3.2.87'"
+          cp "$APK" ScalpAtlas-554-GALACTIC-WIN-DEMO-G24.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-553R60-CHART-WIN-TEST-DEMO-G24
-          path: ScalpAtlas-553R60-CHART-WIN-TEST-DEMO-G24.apk
+          name: ScalpAtlas-554-GALACTIC-WIN-DEMO-G24
+          path: ScalpAtlas-554-GALACTIC-WIN-DEMO-G24.apk
           if-no-files-found: error
           retention-days: 30
 

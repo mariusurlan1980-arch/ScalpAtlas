@@ -2565,6 +2565,7 @@ class ScalpOverlayService : Service() {
       isClickable = false
       isFocusable = false
       importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+      android.util.Log.i("ScalpAtlasWIN", "GALACTIC_WIN_554_RENDERER")
     }
 
     private fun tint(color: Int, alpha: Int) =
@@ -2730,6 +2731,12 @@ class ScalpOverlayService : Service() {
       }
       paint.shader = null
       paint.style = Paint.Style.FILL
+      // Distinct visual edition marker, displayed only during the approved effect.
+      paint.textAlign = Paint.Align.CENTER
+      paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
+      paint.textSize = 12f*d
+      paint.color = tint(Color.rgb(205,245,255),(255f*fade).toInt())
+      canvas.drawText("GALACTIC WIN",originX,originY-10f*d,paint)
     }
   }
 
