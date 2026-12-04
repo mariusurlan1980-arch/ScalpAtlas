@@ -809,7 +809,7 @@ jobs:
           grep -Fq 'ARMAT · TRADE ACTIV' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'showMoneyBurstOnVerifiedDemoWin553(' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'verifyNewVisualDemoBadge512(tradePair429, attemptedWall512, badgeBefore512)' .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq 'for (i in 0 until 12)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'for(i in 0 until 14)' .github/native-overlay/ScalpOverlayService.kt
           # 514: an old trade or bottom-nav badge may block trading,
           # but never schedule the same chart forever instead of FX rotation.
           grep -Fq 'fun dwell(pair: String, deadline: Long, retries: Int)' .github/native-overlay/ScalpOverlayService.kt
