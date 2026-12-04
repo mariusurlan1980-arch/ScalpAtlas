@@ -2555,6 +2555,10 @@ class ScalpOverlayService : Service() {
   private class TradeMoneyBurst512(context: Context, private val source: Rect) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val d = resources.displayMetrics.density
+    private val screen = IntArray(2)
+    private val cyan = Color.rgb(65, 224, 255)
+    private val violet = Color.rgb(221, 88, 255)
+    private val gold = Color.rgb(255, 202, 63)
     var progress: Float = 0f
       set(value) { field = value; invalidate() }
     init {
@@ -2562,63 +2566,170 @@ class ScalpOverlayService : Service() {
       isFocusable = false
       importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
+
+    private fun tint(color: Int, alpha: Int) =
+      Color.argb(alpha.coerceIn(0,255),Color.red(color),Color.green(color),Color.blue(color))
+
+    private fun glow(canvas: Canvas, x: Float, y: Float, radius: Float, color: Int, opacity: Int) {
+      if (radius <= 0f || opacity <= 0) return
+      paint.style = Paint.Style.FILL
+      paint.color = Color.WHITE
+      paint.shader = android.graphics.RadialGradient(x,y,radius,
+        intArrayOf(tint(color,opacity),tint(color,opacity/3),tint(color,0)),
+        floatArrayOf(0f,.42f,1f),android.graphics.Shader.TileMode.CLAMP)
+      canvas.drawCircle(x,y,radius,paint)
+      paint.shader = null
+    }
+
+    private fun star(canvas: Canvas, x: Float, y: Float, r: Float, color: Int, opacity: Int) {
+      paint.style = Paint.Style.FILL
+      paint.color = tint(color,opacity)
+      val path = android.graphics.Path()
+      path.moveTo(x,y-r)
+      path.lineTo(x+r*.16f,y-r*.16f)
+      path.lineTo(x+r*.72f,y)
+      path.lineTo(x+r*.16f,y+r*.16f)
+      path.lineTo(x,y+r)
+      path.lineTo(x-r*.16f,y+r*.16f)
+      path.lineTo(x-r*.72f,y)
+      path.lineTo(x-r*.16f,y-r*.16f)
+      path.close()
+      canvas.drawPath(path,paint)
+    }
+
+    private fun note(canvas: Canvas, size: Float, euro: Boolean, opacity: Int) {
+      val w = size*1.72f
+      val h = size*.86f
+      val edge = if(euro) Color.rgb(255,188,47) else Color.rgb(71,255,158)
+      val dark = if(euro) Color.rgb(116,51,3) else Color.rgb(4,77,43)
+      val light = if(euro) Color.rgb(255,241,175) else Color.rgb(207,255,219)
+      glow(canvas,0f,0f,w*.82f,edge,opacity/2)
+      paint.style = Paint.Style.FILL
+      paint.shader = android.graphics.LinearGradient(-w/2,-h/2,w/2,h/2,
+        intArrayOf(tint(light,opacity),tint(edge,opacity),tint(light,opacity)),
+        floatArrayOf(0f,.55f,1f),android.graphics.Shader.TileMode.CLAMP)
+      canvas.drawRoundRect(-w/2,-h/2,w/2,h/2,h*.10f,h*.10f,paint)
+      paint.shader = null
+      paint.style = Paint.Style.STROKE
+      paint.strokeWidth = maxOf(1f, h*.035f)
+      paint.color = tint(dark,opacity)
+      canvas.drawRoundRect(-w*.44f,-h*.39f,w*.44f,h*.39f,h*.07f,h*.07f,paint)
+      paint.color = tint(light,opacity)
+      canvas.drawRoundRect(-w*.48f,-h*.47f,w*.48f,h*.47f,h*.08f,h*.08f,paint)
+      paint.style = Paint.Style.FILL
+      paint.color = tint(dark,opacity)
+      canvas.drawCircle(-w*.35f,0f,h*.07f,paint)
+      canvas.drawCircle(w*.35f,0f,h*.07f,paint)
+      paint.textAlign = Paint.Align.CENTER
+      paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
+      paint.textSize = h*.80f
+      canvas.drawText(if(euro) "€" else "$",0f,h*.28f,paint)
+    }
+
+    private fun coin(canvas: Canvas, size: Float, symbol: String, opacity: Int) {
+      val r = size*.48f
+      glow(canvas,0f,0f,r*2.15f,gold,opacity/2)
+      paint.style = Paint.Style.FILL
+      paint.color = tint(Color.rgb(149,79,6),opacity)
+      canvas.drawCircle(0f,0f,r,paint)
+      paint.shader = android.graphics.LinearGradient(-r,-r,r,r,
+        intArrayOf(tint(Color.rgb(255,250,184),opacity),tint(gold,opacity),
+          tint(Color.rgb(199,109,8),opacity),tint(Color.rgb(255,234,119),opacity)),
+        floatArrayOf(0f,.35f,.72f,1f),android.graphics.Shader.TileMode.CLAMP)
+      canvas.drawCircle(0f,0f,r*.91f,paint)
+      paint.shader = null
+      paint.style = Paint.Style.STROKE
+      paint.strokeWidth = maxOf(1f,r*.055f)
+      paint.color = tint(Color.rgb(255,250,183),opacity)
+      canvas.drawCircle(0f,0f,r*.83f,paint)
+      paint.color = tint(Color.rgb(143,76,8),opacity)
+      canvas.drawCircle(0f,0f,r*.72f,paint)
+      paint.style = Paint.Style.FILL
+      paint.textAlign = Paint.Align.CENTER
+      paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
+      paint.textSize = r*1.15f
+      canvas.drawText(symbol,0f,r*.40f,paint)
+      star(canvas,-r*.62f,-r*.62f,r*.30f,Color.WHITE,opacity)
+    }
+
     override fun onDraw(canvas: Canvas) {
       super.onDraw(canvas)
-      val screen = IntArray(2)
+      if (progress <= 0f || progress >= 1f || width <= 0 || height <= 0) return
       getLocationOnScreen(screen)
-      val originX = source.exactCenterX() - screen[0]
-      val originY = (source.top - screen[1]).toFloat()
-      val travel = (originY - 18f * d).coerceAtLeast(1f)
-      // Stagger a few distinct objects; no branch lines or broker screenshot.
-      for (i in 0 until 12) {
-        val delay = i * .035f
-        val p = (progress - delay) / .60f
-        if (p <= 0f || p >= 1f) continue
-        val opacity = (255f * minOf(1f, p / .12f, (1f - p) / .24f)).toInt()
-        val spread = ((i % 5) - 2) * width * .095f
-        val x = (originX + spread * p + kotlin.math.sin(p * 4f + i) * 9f * d * p)
-          .coerceIn(18f * d, (width - 18f * d).coerceAtLeast(18f * d))
-        val y = originY - travel * p
-        val size = (7f + 32f * p) * d
+      val originX = source.exactCenterX()-screen[0]
+      val originY = (source.top-screen[1]).toFloat()
+      val top = maxOf(24f*d,height*.075f)
+      val travel = (originY-top).coerceAtLeast(1f)
+      val fade = minOf(1f,progress/.10f,(1f-progress)/.17f)
+      val amplitude = width*.19f
+
+      // Thin, translucent two-colour galaxy ribbons, no opaque background.
+      // Keep Android's window opacity and touch-through flags unchanged.
+      for (strand in 0..1) {
+        val color = if(strand==0) cyan else violet
+        val path = android.graphics.Path()
+        val limit = minOf(1f,progress*3.1f)
+        for (j in 0..48) {
+          val p = limit*j/48f
+          val phase = p*12.56637f + strand*3.141593f + progress*2.3f
+          val x = originX + kotlin.math.sin(phase)*amplitude*p
+          val y = originY-travel*p
+          if(j==0) path.moveTo(x,y) else path.lineTo(x,y)
+        }
+        paint.style = Paint.Style.STROKE
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeWidth = 6f*d
+        paint.color = tint(color,(35*fade).toInt())
+        canvas.drawPath(path,paint)
+        paint.strokeWidth = 1.5f*d
+        paint.color = tint(color,(135*fade).toInt())
+        canvas.drawPath(path,paint)
+      }
+      paint.style = Paint.Style.FILL
+      glow(canvas,originX,originY,width*.17f,gold,(100*fade).toInt())
+      glow(canvas,originX,originY,width*.09f,violet,(110*fade).toInt())
+
+      // Small moving star-dust particles; deterministic motion, no flashing.
+      for(i in 0 until 36) {
+        val p = (progress*1.5f + i*.061f)%1f
+        val angle = p*12.56637f+i*2.399963f
+        val spread = amplitude*(.25f+p*.75f)
+        val x = originX + kotlin.math.sin(angle)*spread
+        val y = originY-travel*p
+        val opacity = (190f*fade*minOf(1f,p/.12f,(1f-p)/.18f)).toInt()
+        val color = when(i%3) { 0 -> cyan; 1 -> violet; else -> gold }
+        if(i%4==0) star(canvas,x,y,(2f+p*3f)*d,color,opacity)
+        else {
+          paint.color = tint(color,opacity)
+          canvas.drawCircle(x,y,(.7f+p*1.2f)*d,paint)
+        }
+      }
+
+      // Each currency rises from the panel, grows gradually, then fades.
+      for(i in 0 until 14) {
+        val delay = i*.024f
+        val p = (progress-delay)/.68f
+        if(p<=0f || p>=1f) continue
+        val opacity = (255f*minOf(1f,p/.07f,(1f-p)/.15f,fade)).toInt()
+        val phase = p*9.424778f+i*1.9f
+        val x = (originX + kotlin.math.sin(phase)*amplitude*p)
+          .coerceIn(28f*d,(width-28f*d).coerceAtLeast(28f*d))
+        val y = originY-travel*p
+        val size = (9f+38f*p)*d
         canvas.save()
-        canvas.translate(x, y)
-        canvas.rotate(((i % 5) - 2) * 11f + kotlin.math.sin(p * 5f + i) * 15f)
-        paint.style = Paint.Style.FILL
-        paint.textAlign = Paint.Align.CENTER
-        paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
-        if (i % 4 < 2) {
-          val w = size * 1.65f
-          val h = size * .82f
-          val euro = i % 4 == 1
-          paint.color = if (euro) Color.argb(opacity, 247, 185, 108) else Color.argb(opacity, 190, 232, 175)
-          canvas.drawRoundRect(-w/2, -h/2, w/2, h/2, 2f*d, 2f*d, paint)
-          paint.color = if (euro) Color.argb(opacity, 149, 74, 31) else Color.argb(opacity, 26, 101, 63)
-          paint.style = Paint.Style.STROKE
-          paint.strokeWidth = 1.2f*d
-          canvas.drawRoundRect(-w*.44f, -h*.39f, w*.44f, h*.39f, d, d, paint)
-          paint.style = Paint.Style.FILL
-          paint.textSize = h*.69f
-          canvas.drawText(if (euro) "€" else "$", 0f, h*.24f, paint)
-        } else {
-          val r = size*.46f
-          paint.color = Color.argb(opacity, 182, 111, 21)
-          canvas.drawCircle(0f, 0f, r, paint)
-          paint.color = Color.argb(opacity, 255, 213, 82)
-          canvas.drawCircle(0f, 0f, r*.86f, paint)
-          paint.style = Paint.Style.STROKE
-          paint.strokeWidth = 1.2f*d
-          paint.color = Color.argb(opacity, 255, 243, 163)
-          canvas.drawCircle(0f, 0f, r*.74f, paint)
-          paint.style = Paint.Style.FILL
-          paint.color = Color.argb(opacity, 135, 80, 14)
-          paint.textSize = r*1.12f
-          canvas.drawText(if (i % 4 == 2) "₿" else "$", 0f, r*.39f, paint)
+        canvas.translate(x,y)
+        canvas.rotate(kotlin.math.sin(phase)*19f)
+        when(i%5) {
+          0 -> note(canvas,size,false,opacity)
+          1 -> note(canvas,size,true,opacity)
+          2 -> coin(canvas,size,"₿",opacity)
+          3 -> coin(canvas,size,"$",opacity)
+          else -> coin(canvas,size,"€",opacity)
         }
         canvas.restore()
-        // A small soft gold accent, not a drawn trajectory.
-        paint.color = Color.argb(opacity / 2, 255, 213, 94)
-        canvas.drawCircle(x - size*.55f, y + size*.65f, 1.6f*d, paint)
       }
+      paint.shader = null
+      paint.style = Paint.Style.FILL
     }
   }
 
