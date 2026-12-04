@@ -1,0 +1,43 @@
+import {readOpticalChannel} from './optical.mjs';
+function syntheticFixture(variant="A",down=false){
+ const make=(i,o,c,h,l)=>({open:100+i*.2+o,close:100+i*.2+c,high:100+i*.2+h,low:100+i*.2+l});
+ const pat=[[.65,1.15,1.3,.5],[1.15,1.7,1.9,1],[1.7,.95,1.8,.85],[.95,.25,1.05,.05]];
+ const candles=Array.from({length:18},(_,i)=>make(i,...pat[i%4]));
+ candles[16]=make(16,1.5,.9,1.65,.8);
+ candles[17]=make(17,.9,.25,1.05,.05);
+ const live=variant==="A"?make(18,.22,.59,.65,.1):make(18,.23,1.05,1.15,.1);
+ const flip=c=>({open:300-c.open,close:300-c.close,high:300-c.low,low:300-c.high});
+ return down?{candles:candles.map(flip),live:flip(live)}:{candles,live};
+}
+
+function testOptical(){
+ const checks=[],check=(name,ok)=>{if(!ok)throw Error(name);checks.push(name)};
+ const draw=(f,remove=-1,shift=0)=>{
+  const w=520,h=600,rgba=new Uint8ClampedArray(w*h*4);
+  for(let i=0;i<rgba.length;i+=4){rgba[i]=24;rgba[i+1]=30;rgba[i+2]=44;rgba[i+3]=255;}
+  const bars=[...f.candles,f.live],hi=Math.max(...bars.map(c=>c.high)),lo=Math.min(...bars.map(c=>c.low));
+  const map=v=>Math.round(75+(hi-v)/(hi-lo)*420);
+  function rect(l,t,r,b,col){for(let y=t;y<=b;y++)for(let x=l;x<=r;x++){const i=(y*w+x)*4;rgba[i]=col[0];rgba[i+1]=col[1];rgba[i+2]=col[2];}}
+  bars.forEach((c,i)=>{
+    if(i===remove)return;
+    const x=45+i*19+(i===bars.length-1?shift:0),col=c.close>=c.open?[40,190,75]:[210,65,35];
+    rect(x,map(c.high),x,map(c.low),col);
+    rect(x-3,Math.min(map(c.open),map(c.close)),x+3,Math.max(map(c.open),map(c.close)),col);
+  });
+  return {rgba,w,h,anchor:45+(bars.length-1)*19+shift};
+ };
+ for(const v of ["A","B"])for(const down of [false,true]){
+   const f=draw(syntheticFixture(v,down)),r=readOpticalChannel(f.rgba,f.w,f.h,f.anchor);
+   check(v+" "+(down?"SELL":"BUY"),r.status==="OBSERVED"&&r.variant===v&&r.direction===(down?"SELL":"BUY"));
+   check("geometry "+v+down,r.lines.length===2&&r.quoteVerified===false&&r.marker.x>0);
+ }
+ const f=draw(syntheticFixture());
+ check("wrong live anchor",readOpticalChannel(f.rgba,f.w,f.h,f.anchor-19).status==="LIVE_CANDLE_UNVERIFIED");
+ const gap=draw(syntheticFixture(),9);
+ check("gap rejected",readOpticalChannel(gap.rgba,gap.w,gap.h,gap.anchor).status==="INSUFFICIENT_CONTIGUOUS_CANDLES");
+ const blank=new Uint8ClampedArray(f.rgba.length);
+ check("blank rejected",readOpticalChannel(blank,f.w,f.h,f.anchor).status==="LIVE_CANDLE_UNVERIFIED");
+ check("invalid pixels rejected",readOpticalChannel([],f.w,f.h,f.anchor).status==="INVALID_FRAME");
+ return checks;
+}
+console.log(testOptical());
