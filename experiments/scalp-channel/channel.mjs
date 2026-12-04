@@ -1,9 +1,9 @@
 // SCALP CHANNEL — offline experimental signal detector only.
-function detectChannel(candles, live, structureOnly=false) {
+function detectChannel(candles, live, structureOnly=false, minHistory=16) {
   // Candles must be time-ordered, closed, and equally spaced M5 observations.
   const valid = c => c && [c.open,c.high,c.low,c.close].every(Number.isFinite) &&
     c.low <= Math.min(c.open,c.close) && c.high >= Math.max(c.open,c.close);
-  if (!Array.isArray(candles) || candles.length < 16 || !candles.every(valid) || !valid(live)) return null;
+  if (!Array.isArray(candles) || candles.length < Math.max(12,minHistory) || !candles.every(valid) || !valid(live)) return null;
   const history = candles.slice(-24);
   const n = history.length;
   // Exclude the last two completed candles from the fit, so the pullback/trigger

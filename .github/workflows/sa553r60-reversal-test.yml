@@ -1,4 +1,4 @@
-name: SA561 SCALP CHANNEL scan diagnostics trial
+name: SA562 SCALP CHANNEL edge-only DEMO trial
 
 on:
   push:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa561-channel-diag
+  group: sa562-channel-edge
   cancel-in-progress: true
 
 permissions:
@@ -37,13 +37,14 @@ jobs:
           node experiments/scalp-channel/payout559.test.mjs
           node experiments/scalp-channel/ocr560.test.mjs
           node experiments/scalp-channel/diag561.test.mjs
+          node experiments/scalp-channel/edge562.test.mjs
           python3 - <<'PYCHANNEL'
           from pathlib import Path
           s=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
           block=s.split('private class ChannelMarker555',1)[1].split('private class TradeMoneyBurst512',1)[0]
           for forbidden in ('dispatchGesture','performAction','tradePositionGate','autoDemoArmed =','pressAuto'):
               assert forbidden not in block
-          for required in ('FLAG_NOT_TOUCHABLE','FLAG_NOT_FOCUSABLE','realFxAccountVisible()','demoFxAccountInForeground()','readVerifiedDemoPayoutForPair(pair) == 92','moneyBurstView512 != null','alpha = .28f','CHANNEL 561'):
+          for required in ('FLAG_NOT_TOUCHABLE','FLAG_NOT_FOCUSABLE','realFxAccountVisible()','demoFxAccountInForeground()','readVerifiedDemoPayoutForPair(pair) == 92','moneyBurstView512 != null','alpha = .28f','CHANNEL 562'):
               assert required in block
           print('PASS: passive CHANNEL display safety guards')
           PYCHANNEL
@@ -212,10 +213,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.2.94'
+          expo['version']='3.2.95'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=561
+          expo['android']['versionCode']=562
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -447,7 +448,7 @@ jobs:
           assert 'val confirmedSimple553 = rawStrategy == "SIMPLE_TREND"' in k
           assert 'observedTrendDirection == rawSignal' in k
           assert 'confirmedChannel557 -> rawStrategy' in k
-          assert 'activeStrategy in listOf("CHANNEL_A","CHANNEL_B")' in k
+          assert 'activeStrategy == "CHANNEL_A"' in k
           assert 'val confirmedSignal = if (confirmedChannel557) rawSignal else "NONE"' in k
           assert 'candidateChannelKey557 != channelKey557' in k
           assert 'channel557.optString("status") == "OBSERVED"' in k
@@ -566,7 +567,7 @@ jobs:
           grep -Fq 'TouchTestService.priorDemoGestureCooldownComplete()' "$O"
           grep -Fq 'tradePositionGate.brokerVerifiedEmptyDemoReview(true)' "$O"
           grep -Fq 'TouchTestService.pressAutoOneDollarDemoOrderOnce(' "$O"
-          grep -Fq 'activeStrategy in listOf("CHANNEL_A","CHANNEL_B")' "$O"
+          grep -Fq 'activeStrategy == "CHANNEL_A"' "$O"
           grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
 
       - name: Verify 420 safe automatic read-only history navigation before rearming
@@ -585,7 +586,7 @@ jobs:
           grep -Fq 'demoEmptyReviewReads >= 2' "$O"
           grep -Fq 'TouchTestService.priorDemoGestureCooldownComplete()' "$O"
           grep -Fq 'tradePositionGate.brokerVerifiedEmptyDemoReview(true)' "$O"
-          grep -Fq 'activeStrategy in listOf("CHANNEL_A","CHANNEL_B")' "$O"
+          grep -Fq 'activeStrategy == "CHANNEL_A"' "$O"
           grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
 
       - name: Verify 420 five-minute wait, two positive zero-open reads and one SHOCK-only DEMO attempt
@@ -602,7 +603,7 @@ jobs:
           grep -Fq 'tick - demoEmptyReviewFirstAt > 20_000L' "$O"
           grep -Fq 'tradePositionGate.brokerVerifiedEmptyDemoReview(true)' "$O"
           grep -Fq 'val newShock = activeSignal != "NONE" &&' "$O"
-          grep -Fq 'activeStrategy in listOf("CHANNEL_A","CHANNEL_B")' "$O"
+          grep -Fq 'activeStrategy == "CHANNEL_A"' "$O"
           grep -Fq 'tradePositionGate.beginAttempt()' "$O"
           grep -Fq 'autoDemoSessionConsumed = true // only a persisted attempt consumes session' "$O"
           grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
@@ -616,8 +617,8 @@ jobs:
           ! grep -Fq 'brokerConnected && bellEnabled' "$O"
           ! grep -Fq 'uiClosed || !TouchTestService.ready() || !bellEnabled' "$O"
           grep -Fq 'val newShock = activeSignal != "NONE" &&' "$O"
-          grep -Fq 'activeStrategy in listOf("CHANNEL_A","CHANNEL_B")' "$O"
-          grep -Fq 'activeStrategy in listOf("CHANNEL_A","CHANNEL_B")' "$O"
+          grep -Fq 'activeStrategy == "CHANNEL_A"' "$O"
+          grep -Fq 'activeStrategy == "CHANNEL_A"' "$O"
           grep -Fq 'tradePositionGate.beginAttempt()' "$O"
           grep -Fq 'TouchTestService.preflightOneDollarDemoOrder(pair)' "$O"
           grep -Fq 'TouchTestService.pressAutoOneDollarDemoOrderOnce(' "$O"
@@ -675,7 +676,7 @@ jobs:
           grep -Fq 'eligibleSignal547 &&' "$O"
           grep -Fq 'ȘOC VALID • ORDIN BLOCAT: ISTORIC' "$O"
           grep -Fq '0 POZIȚII 1/2 • AȘTEPT A DOUA CITIRE' "$O"
-          grep -Fq 'activeStrategy in listOf("CHANNEL_A","CHANNEL_B")' "$O"
+          grep -Fq 'activeStrategy == "CHANNEL_A"' "$O"
           grep -Fq 'tradePositionGate.beginAttempt()' "$O"
           grep -Fq 'autoDemoSessionConsumed = true // only a persisted attempt consumes session' "$O"
           grep -Fq 'Nu există tranzacții deschise' "$T"
@@ -695,7 +696,7 @@ jobs:
           grep -Fq 'flagRetrieveInteractiveWindows' "$X"
           grep -Fq 'val root = svc.rootInActiveWindow ?: return DemoOrderCheck' "$T"
           grep -Fq 'if (!BrokerAdapterRegistry.hasDemoExecutor(pkg))' "$T"
-          grep -Fq 'activeStrategy in listOf("CHANNEL_A","CHANNEL_B")' "$S"
+          grep -Fq 'activeStrategy == "CHANNEL_A"' "$S"
           grep -Fq 'tradePositionGate.beginAttempt()' "$S"
           grep -Fq 'autoDemoSessionConsumed = true // only a persisted attempt consumes session' "$S"
           grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
@@ -1086,7 +1087,7 @@ jobs:
           grep -Fq 'putBoolean("attempted", true).commit()' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'tradePositionGate.beginAttempt()' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'activeStrategy == "SHOCK"' .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq 'activeStrategy in listOf("CHANNEL_A","CHANNEL_B")' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'activeStrategy == "CHANNEL_A"' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'pressAnyPairDemoBuyOnce { callback ->' .github/native-overlay/TouchTestService.kt
           grep -Fq 'pressAnyPairDemoSellOnce { callback ->' .github/native-overlay/TouchTestService.kt
           grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
@@ -2612,17 +2613,17 @@ jobs:
               assert dex, "No Android DEX in APK"
               assert any(b'GALACTIC_WIN_554_RENDERER' in d for d in dex), "Missing Galactic renderer in actual APK"
               assert any(b'GALACTIC WIN' in d for d in dex), "Missing visual edition label"
-              assert any(b'CHANNEL 561' in d for d in dex), "Missing CHANNEL display in APK"
+              assert any(b'CHANNEL 562' in d for d in dex), "Missing CHANNEL display in APK"
           print("PASS: compiled APK contains Galactic WIN 554 renderer")
           PYGALACTIC
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "versionCode='561'" | grep -F "versionName='3.2.94'"
-          cp "$APK" ScalpAtlas-561-CHANNEL-DIAG-DEMO-G24.apk
+          "$AAPT" dump badging "$APK" | grep -F "versionCode='562'" | grep -F "versionName='3.2.95'"
+          cp "$APK" ScalpAtlas-562-CHANNEL-EDGE-DEMO-G24.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-561-CHANNEL-DIAG-DEMO-G24
-          path: ScalpAtlas-561-CHANNEL-DIAG-DEMO-G24.apk
+          name: ScalpAtlas-562-CHANNEL-EDGE-DEMO-G24
+          path: ScalpAtlas-562-CHANNEL-EDGE-DEMO-G24.apk
           if-no-files-found: error
           retention-days: 30
 

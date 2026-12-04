@@ -187,7 +187,7 @@ class ScalpOverlayService : Service() {
   private var channelWatchDirection561 = ""
   private fun channelReason561(status: String, count: Int): String = when(status) {
     "WATCH","OBSERVED" -> "STRUCTURĂ • CONFIRM"
-    "INSUFFICIENT_CANDLES","INSUFFICIENT_CONTIGUOUS_CANDLES" -> "LUMÂNĂRI $count/17"
+    "INSUFFICIENT_CANDLES","INSUFFICIENT_CONTIGUOUS_CANDLES" -> "LUMÂNĂRI $count/13"
     "LIVE_CANDLE_UNVERIFIED" -> "LUMÂNARE ACTIVĂ NECITITĂ"
     "NO_CHANNEL_SIGNAL" -> "FĂRĂ SCĂRIȚĂ"
     "CHANNEL_OUTSIDE_FRAME" -> "CANAL ÎN AFARA CADRULUI"
@@ -2711,12 +2711,12 @@ class ScalpOverlayService : Service() {
     val variant = observed?.optString("variant","") ?: ""
     val dir = observed?.optString("direction","") ?: ""
     val status = observed?.optString("status") ?: ""
-    val isEntry = status == "OBSERVED"
+    val isEntry = status == "OBSERVED" && variant == "A"
     if (observed == null || status !in listOf("OBSERVED","WATCH") ||
         observed.optString("coordinateSpace") != "NORMALIZED_CHART_PIXELS" ||
         observed.optBoolean("quoteVerified",true) ||
         lines == null || lines.length()!=2 || marker==null ||
-        (if (isEntry) variant !in listOf("A","B") else variant != "WATCH") ||
+        (if (status == "OBSERVED") variant !in listOf("A","B") else variant != "WATCH") ||
         dir !in listOf("BUY","SELL")) {
       clearChannelMarker555()
       return
@@ -2758,7 +2758,7 @@ class ScalpOverlayService : Service() {
     }
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
-    val caption = if (isEntry) "CHANNEL 561 · OBS "+variant else "CHANNEL 561 · URMĂRIRE "+trendLabel
+    val caption = if (isEntry) "CHANNEL 562 · OBS "+variant else "CHANNEL 562 · URMĂRIRE "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
@@ -7165,7 +7165,7 @@ class ScalpOverlayService : Service() {
       channel557.optString("coordinateSpace") == "NORMALIZED_CHART_PIXELS" &&
       !channel557.optBoolean("quoteVerified",true) &&
       direction557 in listOf("BUY","SELL") && channelGeometry557 &&
-      channel557.optInt("count",0)>=17 && channelDemo557 &&
+      channel557.optInt("count",0)>=13 && channelDemo557 &&
       result.optLong("frameId",-1L)==channelFrameId555 &&
       now-lastFrameAt in 0L..2500L
     if (!fxRotationNavigating && channelScanDeadline558 > 0L && channelWatchUntil558 == 0L && currentDwellPair549 == currentPair(now)) {
@@ -7183,8 +7183,8 @@ class ScalpOverlayService : Service() {
       channel557.optString("status") == "OBSERVED" &&
       channel557.optString("coordinateSpace") == "NORMALIZED_CHART_PIXELS" &&
       !channel557.optBoolean("quoteVerified",true) &&
-      variant557 in listOf("A","B") && direction557 in listOf("BUY","SELL") &&
-      channel557.optInt("count",0)>=17 && channelGeometry557 &&
+      variant557 == "A" && direction557 in listOf("BUY","SELL") &&
+      channel557.optInt("count",0)>=13 && channelGeometry557 &&
       channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
       now-lastFrameAt in 0L..2500L) direction557 else "NONE"
     val rawStrategy = if (rawSignal == "BUY" || rawSignal == "SELL") "CHANNEL_"+variant557 else "NONE"
@@ -7333,7 +7333,7 @@ class ScalpOverlayService : Service() {
         (if (rawSignal == "BUY") "SELL" else "BUY") &&
       result.optInt("observedBodyHeightPx", 0) >= 5 &&
       result.optInt("previousBodyHeight553", 0) > result.optInt("observedBodyHeightPx", 0)
-    val confirmedChannel557 = rawStrategy in listOf("CHANNEL_A","CHANNEL_B") &&
+    val confirmedChannel557 = rawStrategy == "CHANNEL_A" &&
       rawDirectionValid && sameOpticalDirection && timeframe == "M5" &&
       detected && opticalQuality >= 75 && channelGeometry557 && channelDemo557 &&
       result.optInt("observedBodyHeightPx",0)>=5
@@ -7799,7 +7799,7 @@ class ScalpOverlayService : Service() {
       // payout exact 92%, visible-pair and unique BUY/SELL checks as the former button.
       // If Android/WebView cannot prove them, NO ORDER is sent.
       val eligibleSignal547 =
-        activeStrategy in listOf("CHANNEL_A","CHANNEL_B") &&
+        activeStrategy == "CHANNEL_A" &&
         channelWatchActive558() && selectedTimeframe == "M5" &&
         try { channelDisplayAllowed555() } catch (_: Throwable) { false }
       val freshShockForPreflight = entryFrameId > 0L && entryFrameId == frameCount &&

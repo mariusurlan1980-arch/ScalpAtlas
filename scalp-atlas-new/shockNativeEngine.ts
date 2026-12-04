@@ -238,11 +238,11 @@ export const SHOCK_NATIVE_HTML = `<!doctype html><html><head><meta name="viewpor
       opticalQuality:opticalQuality};
   }
   // Experimental read-only geometry observer. Coordinates are normalized chart pixels, not quotes.
-function detectChannel(candles, live, structureOnly=false) {
+function detectChannel(candles, live, structureOnly=false, minHistory=16) {
   // Candles must be time-ordered, closed, and equally spaced M5 observations.
   const valid = c => c && [c.open,c.high,c.low,c.close].every(Number.isFinite) &&
     c.low <= Math.min(c.open,c.close) && c.high >= Math.max(c.open,c.close);
-  if (!Array.isArray(candles) || candles.length < 16 || !candles.every(valid) || !valid(live)) return null;
+  if (!Array.isArray(candles) || candles.length < Math.max(12,minHistory) || !candles.every(valid) || !valid(live)) return null;
   const history = candles.slice(-24);
   const n = history.length;
   // Exclude the last two completed candles from the fit, so the pullback/trigger
@@ -337,7 +337,7 @@ function readOpticalChannel(p,w,h,anchorX){
       if(n>=Math.ceil(gw*.75)){if(!len)start=y;len++;if(len>best){best=len;bestStart=start;}}
       else len=0;
     }
-    if(best<5||best>h*.25)continue;
+    if(best<2||best>h*.25)continue;
     const top=bestStart,bottom=top+best-1,cx=Math.round((g.l+g.r)/2);
     let hi=top,lo=bottom;
     const wick=y=>color(cx,y)===g.dir||color(cx-1,y)===g.dir||color(cx+1,y)===g.dir;
@@ -349,7 +349,7 @@ function readOpticalChannel(p,w,h,anchorX){
   const end=found.findIndex(c=>Math.abs(c.x-anchorX)<=Math.max(2,c.width*.55));
   if(end<0||end!==found.length-1)return {status:"LIVE_CANDLE_UNVERIFIED"};
   const recent=found.slice(Math.max(0,end-24),end+1);
-  if(recent.length<17)return {status:"INSUFFICIENT_CANDLES",count:recent.length};
+  if(recent.length<13)return {status:"INSUFFICIENT_CANDLES",count:recent.length};
   // Keep the contiguous suffix only. A gap means an unreadable candle;
   // never create a false staircase by silently skipping it.
   const spacings=recent.slice(1).map((c,i)=>c.x-recent[i].x);
@@ -357,11 +357,16 @@ function readOpticalChannel(p,w,h,anchorX){
   if(spacing<=0)return {status:"AMBIGUOUS_SPACING"};
   let start=0;
   for(let i=0;i<spacings.length;i++)if(Math.abs(spacings[i]-spacing)>Math.max(2,spacing*.18))start=i+1;
-  const bars=recent.slice(start);
-  if(bars.length<17)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length};
+  let bars=recent.slice(start);
+  if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length};
+  // Prefer a long structure, then a recent 16/12-bar structure; never bridge missing bars.
+  let structure=null,entry=null;
+  for(const size of [...new Set([bars.length,17,13])].filter(n=>n<=bars.length&&n>=13)){
+    const candidate=bars.slice(-size),live=candidate[candidate.length-1],past=candidate.slice(0,-1);
+    structure=detectChannel(past,live,true,12);
+    if(structure){bars=candidate;entry=detectChannel(past,live,false,12);break;}
+  }
   const live=bars[bars.length-1],past=bars.slice(0,-1);
-  const structure=detectChannel(past,live,true);
-  const entry=structure?detectChannel(past,live):null;
   const signal=entry||structure;
   if(!signal)return {status:"NO_CHANNEL_SIGNAL",count:bars.length};
   const c=signal.channel,n=past.length,first=bars[0].x;

@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const k=readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
-assert.ok(k.includes('LUMÂNĂRI $count/17'));
+assert.ok(k.includes('LUMÂNĂRI $count/13'));
 assert.ok(k.includes('channelScanFrames561 += 1'));
 assert.ok(k.includes('channelLastScan561 = "$pair • $channelScanReason561 • F$channelScanFrames561"'));
 assert.ok(k.includes('channelWatchUntil558 = elapsed+300_000L'));
