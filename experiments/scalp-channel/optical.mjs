@@ -1,0 +1,66 @@
+import {detectChannel} from './channel.mjs';
+
+function readOpticalChannel(p,w,h,anchorX){
+  if(!Number.isInteger(w)||!Number.isInteger(h)||w<150||h<100||!p||p.length!==w*h*4||!Number.isFinite(anchorX))return {status:"INVALID_FRAME"};
+  const y0=Math.floor(h*.055),y1=Math.floor(h*.96),x0=Math.floor(w*.035),x1=Math.floor(w*.91);
+  const color=(x,y)=>{
+    const i=(y*w+x)*4,r=p[i],g=p[i+1],b=p[i+2];
+    return g>=78&&g>r*1.38&&g>b*1.15&&g-r>34?1:r>=95&&r>g*1.42&&r>b*1.25&&r-g>34?-1:0;
+  };
+  const groups=[];
+  let run=null;
+  for(let x=x0;x<=x1;x++){
+    let green=0,red=0;
+    if(x<x1)for(let y=y0;y<y1;y++){const c=color(x,y);if(c===1)green++;else if(c===-1)red++;}
+    const dir=green>=5&&green>2*red?1:red>=5&&red>2*green?-1:0;
+    if(run&&dir!==run.dir){groups.push(run);run=null;}
+    if(dir){if(!run)run={l:x,r:x,dir};else run.r=x;}
+  }
+  const found=[];
+  for(const g of groups){
+    const gw=g.r-g.l+1;
+    if(gw<3||gw>Math.max(18,w*.055))continue;
+    let best=0,bestStart=-1,start=-1,len=0;
+    for(let y=y0;y<y1;y++){
+      let n=0;for(let x=g.l;x<=g.r;x++)if(color(x,y)===g.dir)n++;
+      if(n>=Math.ceil(gw*.75)){if(!len)start=y;len++;if(len>best){best=len;bestStart=start;}}
+      else len=0;
+    }
+    if(best<5||best>h*.25)continue;
+    const top=bestStart,bottom=top+best-1,cx=Math.round((g.l+g.r)/2);
+    let hi=top,lo=bottom;
+    const wick=y=>color(cx,y)===g.dir||color(cx-1,y)===g.dir||color(cx+1,y)===g.dir;
+    while(hi>y0&&wick(hi-1))hi--;
+    while(lo<y1-1&&wick(lo+1))lo++;
+    if(lo-hi>h*.30)continue;
+    found.push({x:(g.l+g.r)/2,width:gw,open:g.dir===1?-bottom:-top,close:g.dir===1?-top:-bottom,high:-hi,low:-lo});
+  }
+  const end=found.findIndex(c=>Math.abs(c.x-anchorX)<=Math.max(2,c.width*.55));
+  if(end<0||end!==found.length-1)return {status:"LIVE_CANDLE_UNVERIFIED"};
+  const recent=found.slice(Math.max(0,end-24),end+1);
+  if(recent.length<17)return {status:"INSUFFICIENT_CANDLES",count:recent.length};
+  // Keep the contiguous suffix only. A gap means an unreadable candle;
+  // never create a false staircase by silently skipping it.
+  const spacings=recent.slice(1).map((c,i)=>c.x-recent[i].x);
+  const sorted=spacings.slice().sort((a,b)=>a-b),spacing=sorted[Math.floor(sorted.length/2)];
+  if(spacing<=0)return {status:"AMBIGUOUS_SPACING"};
+  let start=0;
+  for(let i=0;i<spacings.length;i++)if(Math.abs(spacings[i]-spacing)>Math.max(2,spacing*.18))start=i+1;
+  const bars=recent.slice(start);
+  if(bars.length<17)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length};
+  const live=bars[bars.length-1],past=bars.slice(0,-1);
+  const signal=detectChannel(past,live);
+  if(!signal)return {status:"NO_CHANNEL_SIGNAL",count:bars.length};
+  const c=signal.channel,n=past.length,first=bars[0].x;
+  const y=(v)=>-v/h;
+  const lines=[
+    {x1:first/w,y1:y(c.top),x2:live.x/w,y2:y(c.top+c.slope*n)},
+    {x1:first/w,y1:y(c.bottom),x2:live.x/w,y2:y(c.bottom+c.slope*n)}
+  ];
+  const marker={x:live.x/w,y:y(live.close)};
+  if(!lines.every(l=>[l.x1,l.y1,l.x2,l.y2].every(v=>Number.isFinite(v)&&v>=0&&v<=1))||
+     marker.y<0||marker.y>1)return {status:"CHANNEL_OUTSIDE_FRAME"};
+  return {status:"OBSERVED",direction:signal.direction,variant:signal.variant,count:bars.length,lines,marker,coordinateSpace:"NORMALIZED_CHART_PIXELS",quoteVerified:false};
+}
+
+export {readOpticalChannel};
