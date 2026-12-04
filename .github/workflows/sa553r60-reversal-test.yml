@@ -1,4 +1,4 @@
-name: SA559 SCALP CHANNEL strict 92 payout trial
+name: SA560 SCALP CHANNEL OCR synchronization trial
 
 on:
   push:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa559-channel-strict92
+  group: sa560-channel-ocr
   cancel-in-progress: true
 
 permissions:
@@ -35,13 +35,14 @@ jobs:
           node experiments/scalp-channel/entry557.test.mjs
           node experiments/scalp-channel/scan558.test.mjs
           node experiments/scalp-channel/payout559.test.mjs
+          node experiments/scalp-channel/ocr560.test.mjs
           python3 - <<'PYCHANNEL'
           from pathlib import Path
           s=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
           block=s.split('private class ChannelMarker555',1)[1].split('private class TradeMoneyBurst512',1)[0]
           for forbidden in ('dispatchGesture','performAction','tradePositionGate','autoDemoArmed =','pressAuto'):
               assert forbidden not in block
-          for required in ('FLAG_NOT_TOUCHABLE','FLAG_NOT_FOCUSABLE','realFxAccountVisible()','demoFxAccountInForeground()','readVerifiedDemoPayoutForPair(pair) == 92','moneyBurstView512 != null','alpha = .28f','CHANNEL 559'):
+          for required in ('FLAG_NOT_TOUCHABLE','FLAG_NOT_FOCUSABLE','realFxAccountVisible()','demoFxAccountInForeground()','readVerifiedDemoPayoutForPair(pair) == 92','moneyBurstView512 != null','alpha = .28f','CHANNEL 560'):
               assert required in block
           print('PASS: passive CHANNEL display safety guards')
           PYCHANNEL
@@ -210,10 +211,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.2.92'
+          expo['version']='3.2.93'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=559
+          expo['android']['versionCode']=560
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -2610,17 +2611,17 @@ jobs:
               assert dex, "No Android DEX in APK"
               assert any(b'GALACTIC_WIN_554_RENDERER' in d for d in dex), "Missing Galactic renderer in actual APK"
               assert any(b'GALACTIC WIN' in d for d in dex), "Missing visual edition label"
-              assert any(b'CHANNEL 559' in d for d in dex), "Missing CHANNEL display in APK"
+              assert any(b'CHANNEL 560' in d for d in dex), "Missing CHANNEL display in APK"
           print("PASS: compiled APK contains Galactic WIN 554 renderer")
           PYGALACTIC
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "versionCode='559'" | grep -F "versionName='3.2.92'"
-          cp "$APK" ScalpAtlas-559-CHANNEL-STRICT92-DEMO-G24.apk
+          "$AAPT" dump badging "$APK" | grep -F "versionCode='560'" | grep -F "versionName='3.2.93'"
+          cp "$APK" ScalpAtlas-560-CHANNEL-OCR-DEMO-G24.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-559-CHANNEL-STRICT92-DEMO-G24
-          path: ScalpAtlas-559-CHANNEL-STRICT92-DEMO-G24.apk
+          name: ScalpAtlas-560-CHANNEL-OCR-DEMO-G24
+          path: ScalpAtlas-560-CHANNEL-OCR-DEMO-G24.apk
           if-no-files-found: error
           retention-days: 30
 

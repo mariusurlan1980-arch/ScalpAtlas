@@ -180,6 +180,7 @@ class ScalpOverlayService : Service() {
   private var chartDwellStartedAt549 = 0L
   private var currentDwellPair549 = ""
   private var channelScanDeadline558 = 0L
+  private var chartIdentityGeneration560 = 0L
   private var channelWatchUntil558 = 0L
   private var channelScanKey558 = ""
   private var channelScanFirst558 = 0L
@@ -2742,7 +2743,7 @@ class ScalpOverlayService : Service() {
     }
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
-    val caption = if (isEntry) "CHANNEL 559 · OBS "+variant else "CHANNEL 559 · URMĂRIRE "+trendLabel
+    val caption = if (isEntry) "CHANNEL 560 · OBS "+variant else "CHANNEL 560 · URMĂRIRE "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
@@ -4350,6 +4351,7 @@ class ScalpOverlayService : Service() {
       }
 
       fun beginNavigation() {
+        chartIdentityGeneration560 += 1L
         clearChannelPhase558()
         // 505: rejected or already-scanned pairs remain excluded across EVERY
         // chart switch; reset them only after a proven full selector sweep.
@@ -4451,12 +4453,44 @@ class ScalpOverlayService : Service() {
         lastTrendReject549 = "AȘTEAPTĂ DATE"
         visited.add(pair)
         scannedEligiblePairs.add(pair)
-        // 558: start with a bounded 10s structure-only scan; no trade during scan.
+        // 560: separate identity stabilization from the ten seconds of analysis.
         payoutCheckAt559 = 0L
         payoutMissingSince559 = 0L
         clearChannelPhase558()
-        channelScanDeadline558 = android.os.SystemClock.elapsedRealtime()+10_000L
-        dwell(pair, channelScanDeadline558, 12)
+        chartIdentityGeneration560 += 1L
+        waitForScanIdentity560(pair,android.os.SystemClock.elapsedRealtime()+12_000L)
+      }
+
+      fun waitForScanIdentity560(pair: String, identityDeadline: Long) {
+        if (stopOnReal517() || pauseForTrade516()) return
+        val now = System.currentTimeMillis()
+        val elapsed = android.os.SystemClock.elapsedRealtime()
+        val visiblePair = TouchTestService.readVisibleFxPair(false)
+        val payout = if (visiblePair == pair) TouchTestService.readFxChartPayout(pair,false) else null
+        val demo = TouchTestService.demoFxAccountInForeground() &&
+          !TouchTestService.realFxAccountVisible() && !TouchTestService.fxListVisible(false)
+        if (!demo || (visiblePair != null && visiblePair != pair) ||
+            (payout != null && payout != 92) || elapsed >= identityDeadline) {
+          rejectedPairs.add(pair)
+          visited.add(pair)
+          autoDemoArmed = false
+          beginNavigation()
+          fxButton.text = "$pair • OCR/PAYOUT NECONFIRMAT • SAR"
+          openList(visiblePair ?: pair,false)
+          return
+        }
+        val tfReady560 = selectedTimeframe == "M5" && !manualTfConflict &&
+          (!tfAutomatic || (tfVerified && now-confirmedTfAt in 0L..TF_STALE_MS))
+        if (visiblePair == pair && payout == 92 && pairReady(now) &&
+            currentPair(now) == pair && tfReady560) {
+          // Keep the existing safety gate and full 10-second structure scan.
+          chartDwellStartedAt549 = elapsed
+          channelScanDeadline558 = android.os.SystemClock.elapsedRealtime()+10_000L
+          dwell(pair, channelScanDeadline558, 12)
+          return
+        }
+        fxButton.text = "$pair • CONFIRM OCR ${(identityDeadline-elapsed+999L)/1000L} S"
+        after(500L) { waitForScanIdentity560(pair,identityDeadline) }
       }
 
       fun dwell(pair: String, deadline: Long, retries: Int) {
@@ -4980,6 +5014,8 @@ class ScalpOverlayService : Service() {
     var demoTapArmedPair552: String? = null
     var demoTapArmedStake552: Long? = null
     var demoTapArmedAt552 = 0L
+    var manualWaitPair560: String? = null
+    var manualWaitToken560 = 0L
     fun clearDemoTapArm552() {
       demoTapArmedPair552 = null
       demoTapArmedStake552 = null
@@ -4998,6 +5034,7 @@ class ScalpOverlayService : Service() {
         val now552 = System.currentTimeMillis()
         val tick552 = android.os.SystemClock.elapsedRealtime()
         val pair552 = currentPair(now552)
+        val visiblePair560 = TouchTestService.readVisibleDemoPair()
         val previousAttempt552 =
           getSharedPreferences(autoShockAttemptPrefs, Context.MODE_PRIVATE)
             .getBoolean("attempted", false) ||
@@ -5013,9 +5050,11 @@ class ScalpOverlayService : Service() {
             "BLOCAT: QT DEMO NU ESTE ÎN PRIM-PLAN"
           previousAttempt552 || tradePositionGate.state() != TradePositionGate.State.READY ||
             closedHistoryInspectionInProgress -> "BLOCAT: ORDIN VECHI NEVERIFICAT"
-          fxRotationNavigating || !pairReady(now552) || pair552 == "NEIDENTIFICAT" ->
-            "BLOCAT: PERECHE / OCR NECONFIRMAT"
-          !TouchTestService.isPreferredFxPair517(pair552) ->
+          TouchTestService.fxListVisible(false) || visiblePair560 == null ->
+            "BLOCAT: AȘTEAPTĂ GRAFICUL PERECHII"
+          TouchTestService.readFxChartPayout(visiblePair560,false) != 92 ->
+            "BLOCAT: PAYOUT DIFERIT / NECONFIRMAT 92%"
+          !TouchTestService.isPreferredFxPair517(visiblePair560) ->
             "BLOCAT: NU ESTE PERECHE VALUTARĂ CONFIRMATĂ"
           else -> null
         }
@@ -5026,13 +5065,38 @@ class ScalpOverlayService : Service() {
           probeStatus.text = rejection552
           return@setOnClickListener
         }
-        // Pause rotation only for this user-authorized diagnostic. The
-        // rotation code is otherwise unchanged and can be restarted on bar.
-        fxRotation.stop("ROTAȚIE PAUZĂ • TEST DEMO")
-        manualDemoDiagnosticActive552 = true
-        autoDemoArmed = false
-        autoDemoMarket = null
-        autoDemoExpiry = 0L
+        // Pause only after an exact live DEMO pair and 92% are verified.
+        // Never submit just because OCR becomes ready: a deliberate tap remains required.
+        if (!manualDemoDiagnosticActive552 || manualWaitPair560 != visiblePair560) {
+          clearDemoTapArm552()
+          fxRotation.stop("ROTAȚIE PAUZĂ • TEST DEMO")
+          manualWaitPair560 = visiblePair560
+          manualDemoDiagnosticActive552 = true
+          autoDemoArmed = false
+          autoDemoMarket = null
+          autoDemoExpiry = 0L
+        }
+        val waitToken560 = ++manualWaitToken560
+        mainHandler.postDelayed({
+          if (manualWaitToken560 == waitToken560 && manualDemoDiagnosticActive552 &&
+              overlayView === root && !shuttingDown) {
+            clearDemoTapArm552()
+            manualWaitPair560 = null
+            manualDemoDiagnosticActive552 = false
+            manualDemoTapStatus552 = null
+            tapTestRow552.getChildAt(0).let { (it as? TextView)?.text = "TEST BUY DEMO" }
+            // Restart invokes the original account/position checks.
+            // A persisted uncertain/active order is NEVER cleared here.
+            if (!fxRotation.running) fxRotation.start()
+          }
+        }, 20_000L)
+        if (!pairReady(now552) || pair552 != visiblePair560 || pair552 == "NEIDENTIFICAT") {
+          clearDemoTapArm552()
+          text = "VERIFIC OCR • REAPASĂ"
+          manualDemoTapStatus552 = "ROTAȚIE PAUZĂ • AȘTEPT OCR • FĂRĂ ORDIN"
+          probeStatus.text = manualDemoTapStatus552
+          return@setOnClickListener
+        }
         val quote552 = try {
           TouchTestService.readBrokerDemoOrder476(pair552)
         } catch (_: Exception) { null }
@@ -5851,6 +5915,7 @@ class ScalpOverlayService : Service() {
     if (pairCropBusy || now - lastPairCropAttemptAt < OCR_INTERVAL_MS) return
     if (frame.width < 240 || frame.height < 450) return
     lastPairCropAttemptAt = now
+    val identityGeneration560 = chartIdentityGeneration560
     val left = (frame.width * 0.035f).toInt()
     val right = (frame.width * 0.57f).toInt()
     val top = (frame.height * 0.125f).toInt()
@@ -5867,7 +5932,8 @@ class ScalpOverlayService : Service() {
     pairCropBusy = true
     pairCropOcrRecognizer.process(InputImage.fromBitmap(enlarged, 0))
       .addOnSuccessListener { textResult ->
-        if (historyPageVisible433) return@addOnSuccessListener
+        if (historyPageVisible433 || fxRotationNavigating ||
+            identityGeneration560 != chartIdentityGeneration560) return@addOnSuccessListener
         val labels = textResult.textBlocks.flatMap { it.lines }
           .sortedWith(compareBy({ it.boundingBox?.centerY() ?: 0 },
                               { it.boundingBox?.left ?: 0 }))
@@ -6498,6 +6564,7 @@ class ScalpOverlayService : Service() {
     if (ocrBusy || now - lastOcrAttemptAt < OCR_INTERVAL_MS) return
     ocrBusy = true
     lastOcrAttemptAt = now
+    val identityGeneration560 = chartIdentityGeneration560
 
     val targetWidth = minOf(840, frame.width)
     val targetHeight = max(1, (frame.height * targetWidth.toFloat() / frame.width).roundToInt())
@@ -6538,7 +6605,8 @@ class ScalpOverlayService : Service() {
         // 433: On history, M5 and the active FX selector do not exist.
         // Continue the independent OPEN/CLOSED evidence checker above,
         // but NEVER parse past trade rows as live chart identity.
-        if (historyPageVisible433) return@addOnSuccessListener
+        if (historyPageVisible433 || fxRotationNavigating ||
+            identityGeneration560 != chartIdentityGeneration560) return@addOnSuccessListener
          // Read an explicit FX pair only when visible on the captured broker screen.
         // If OCR cannot find one, never guess which asset was selected.
         // OTC and ordinary charts using the same currency symbols must NOT
