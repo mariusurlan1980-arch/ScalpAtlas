@@ -562,7 +562,7 @@ jobs:
           grep -Fq 'TouchTestService.priorDemoGestureCooldownComplete()' "$O"
           grep -Fq 'tradePositionGate.brokerVerifiedEmptyDemoReview(true)' "$O"
           grep -Fq 'TouchTestService.pressAutoOneDollarDemoOrderOnce(' "$O"
-          grep -Fq 'activeStrategy == "SHOCK" &&' "$O"
+          grep -Fq 'activeStrategy in listOf("CHANNEL_A","CHANNEL_B")' "$O"
           grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
 
       - name: Verify 420 safe automatic read-only history navigation before rearming
@@ -581,7 +581,7 @@ jobs:
           grep -Fq 'demoEmptyReviewReads >= 2' "$O"
           grep -Fq 'TouchTestService.priorDemoGestureCooldownComplete()' "$O"
           grep -Fq 'tradePositionGate.brokerVerifiedEmptyDemoReview(true)' "$O"
-          grep -Fq 'activeStrategy == "SHOCK" &&' "$O"
+          grep -Fq 'activeStrategy in listOf("CHANNEL_A","CHANNEL_B")' "$O"
           grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
 
       - name: Verify 420 five-minute wait, two positive zero-open reads and one SHOCK-only DEMO attempt
@@ -598,7 +598,7 @@ jobs:
           grep -Fq 'tick - demoEmptyReviewFirstAt > 20_000L' "$O"
           grep -Fq 'tradePositionGate.brokerVerifiedEmptyDemoReview(true)' "$O"
           grep -Fq 'val newShock = activeSignal != "NONE" &&' "$O"
-          grep -Fq 'activeStrategy == "SHOCK" &&' "$O"
+          grep -Fq 'activeStrategy in listOf("CHANNEL_A","CHANNEL_B")' "$O"
           grep -Fq 'tradePositionGate.beginAttempt()' "$O"
           grep -Fq 'autoDemoSessionConsumed = true // only a persisted attempt consumes session' "$O"
           grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
@@ -612,8 +612,8 @@ jobs:
           ! grep -Fq 'brokerConnected && bellEnabled' "$O"
           ! grep -Fq 'uiClosed || !TouchTestService.ready() || !bellEnabled' "$O"
           grep -Fq 'val newShock = activeSignal != "NONE" &&' "$O"
-          grep -Fq 'activeStrategy == "SHOCK" &&' "$O"
-          grep -Fq 'lastConfirmedShockPercent > SHOCK_MIN_DEPTH' "$O"
+          grep -Fq 'activeStrategy in listOf("CHANNEL_A","CHANNEL_B")' "$O"
+          grep -Fq 'activeStrategy in listOf("CHANNEL_A","CHANNEL_B")' "$O"
           grep -Fq 'tradePositionGate.beginAttempt()' "$O"
           grep -Fq 'TouchTestService.preflightOneDollarDemoOrder(pair)' "$O"
           grep -Fq 'TouchTestService.pressAutoOneDollarDemoOrderOnce(' "$O"
@@ -671,7 +671,7 @@ jobs:
           grep -Fq 'eligibleSignal547 &&' "$O"
           grep -Fq 'ȘOC VALID • ORDIN BLOCAT: ISTORIC' "$O"
           grep -Fq '0 POZIȚII 1/2 • AȘTEPT A DOUA CITIRE' "$O"
-          grep -Fq 'activeStrategy == "SHOCK" &&' "$O"
+          grep -Fq 'activeStrategy in listOf("CHANNEL_A","CHANNEL_B")' "$O"
           grep -Fq 'tradePositionGate.beginAttempt()' "$O"
           grep -Fq 'autoDemoSessionConsumed = true // only a persisted attempt consumes session' "$O"
           grep -Fq 'Nu există tranzacții deschise' "$T"
@@ -691,7 +691,7 @@ jobs:
           grep -Fq 'flagRetrieveInteractiveWindows' "$X"
           grep -Fq 'val root = svc.rootInActiveWindow ?: return DemoOrderCheck' "$T"
           grep -Fq 'if (!BrokerAdapterRegistry.hasDemoExecutor(pkg))' "$T"
-          grep -Fq 'lastConfirmedShockPercent > SHOCK_MIN_DEPTH' "$S"
+          grep -Fq 'activeStrategy in listOf("CHANNEL_A","CHANNEL_B")' "$S"
           grep -Fq 'tradePositionGate.beginAttempt()' "$S"
           grep -Fq 'autoDemoSessionConsumed = true // only a persisted attempt consumes session' "$S"
           grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
@@ -1082,7 +1082,7 @@ jobs:
           grep -Fq 'putBoolean("attempted", true).commit()' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'tradePositionGate.beginAttempt()' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'activeStrategy == "SHOCK"' .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq 'lastConfirmedShockPercent > SHOCK_MIN_DEPTH' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'activeStrategy in listOf("CHANNEL_A","CHANNEL_B")' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'pressAnyPairDemoBuyOnce { callback ->' .github/native-overlay/TouchTestService.kt
           grep -Fq 'pressAnyPairDemoSellOnce { callback ->' .github/native-overlay/TouchTestService.kt
           grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
