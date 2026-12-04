@@ -2562,10 +2562,12 @@ class ScalpOverlayService : Service() {
     private var chart = Rect()
     private var points = FloatArray(10)
     private var label = ""
-    fun showGeometry(rect: Rect, geometry: FloatArray, caption: String) {
+    private var entryMarker = false
+    fun showGeometry(rect: Rect, geometry: FloatArray, caption: String, isEntry: Boolean) {
       chart = Rect(rect)
       points = geometry.copyOf()
       label = caption
+      entryMarker = isEntry
       invalidate()
     }
     override fun onDraw(canvas: Canvas) {
@@ -2589,7 +2591,7 @@ class ScalpOverlayService : Service() {
       canvas.drawLine(x(4),y(5),x(6),y(7),paint)
       paint.pathEffect = null
       paint.strokeWidth = 2f*density
-      canvas.drawCircle(x(8),y(9),11f*density,paint)
+      if (entryMarker) canvas.drawCircle(x(8),y(9),11f*density,paint)
       paint.style = Paint.Style.FILL
       paint.textSize = 11f*density
       paint.textAlign = Paint.Align.RIGHT
@@ -2651,11 +2653,14 @@ class ScalpOverlayService : Service() {
     val marker = observed?.optJSONObject("marker")
     val variant = observed?.optString("variant","") ?: ""
     val dir = observed?.optString("direction","") ?: ""
-    if (observed?.optString("status") != "OBSERVED" ||
+    val status = observed?.optString("status") ?: ""
+    val isEntry = status == "OBSERVED"
+    if (observed == null || status !in listOf("OBSERVED","WATCH") ||
         observed.optString("coordinateSpace") != "NORMALIZED_CHART_PIXELS" ||
         observed.optBoolean("quoteVerified",true) ||
         lines == null || lines.length()!=2 || marker==null ||
-        variant !in listOf("A","B") || dir !in listOf("BUY","SELL")) {
+        (if (isEntry) variant !in listOf("A","B") else variant != "WATCH") ||
+        dir !in listOf("BUY","SELL")) {
       clearChannelMarker555()
       return
     }
@@ -2695,7 +2700,9 @@ class ScalpOverlayService : Service() {
       view = next
     }
     channelMarkerExpiry555 = now+2500L
-    view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),"CHANNEL 555 · OBS "+variant)
+    val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
+    val caption = if (isEntry) "CHANNEL 556 · OBS "+variant else "CHANNEL 556 · URMĂRIRE "+trendLabel
+    view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
   }
@@ -4021,7 +4028,7 @@ class ScalpOverlayService : Service() {
     // 1 USD, adequate demo balance, and a unique clickable trade button exist.
     // Verify account and exactly 1 USD without starting a transaction.
     // The current fail-closed error is shown verbatim to diagnose WebView nodes.
-    val fxButton = localButton("ROTAȚIE • 60 S", Color.rgb(71, 88, 118))
+    val fxButton = localButton("ROTAȚIE • 5 MIN", Color.rgb(71, 88, 118))
     fxRotationStatusButton513 = fxButton
     // 502: the robot is continuous; the large draggable status bar must NOT
     // silently turn FX rotation off on an accidental tap or tiny drag.
@@ -4392,9 +4399,9 @@ class ScalpOverlayService : Service() {
         lastTrendReject549 = "AȘTEAPTĂ DATE"
         visited.add(pair)
         scannedEligiblePairs.add(pair)
-        // 553R60: observe each verified pair for 60 seconds; retain existing trade-pause and account guards.
+        // CHANNEL 556: observe each verified pair for five minutes; retain existing trade-pause and account guards.
         // This is a rotation timer, NOT a relaxation of SHOCK rules.
-        dwell(pair, android.os.SystemClock.elapsedRealtime() + 60_000L, 12)
+        dwell(pair, android.os.SystemClock.elapsedRealtime() + 300_000L, 12)
       }
 
       fun dwell(pair: String, deadline: Long, retries: Int) {
@@ -4409,7 +4416,7 @@ class ScalpOverlayService : Service() {
           after(minOf(remaining, 1_000L)) { dwell(pair, deadline, retries) }
           return
         }
-        // 503: no extra five-minute observation after 30 seconds.
+        // 556: no unbounded extension after the five-minute observation.
         // Allow a few seconds ONLY if an already confirmed fresh SHOCK or
         // candidate is being verified, to avoid aborting order preflight.
         val now = System.currentTimeMillis()

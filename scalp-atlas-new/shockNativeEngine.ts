@@ -238,7 +238,7 @@ export const SHOCK_NATIVE_HTML = `<!doctype html><html><head><meta name="viewpor
       opticalQuality:opticalQuality};
   }
   // Experimental read-only geometry observer. Coordinates are normalized chart pixels, not quotes.
-function detectChannel(candles, live) {
+function detectChannel(candles, live, structureOnly=false) {
   // Candles must be time-ordered, closed, and equally spaced M5 observations.
   const valid = c => c && [c.open,c.high,c.low,c.close].every(Number.isFinite) &&
     c.low <= Math.min(c.open,c.close) && c.high >= Math.max(c.open,c.close);
@@ -275,6 +275,12 @@ function detectChannel(candles, live) {
   const inside=fit.filter((c,i)=>zone(c.close,i)>=-.12&&zone(c.close,i)<=1.12).length/fit.length;
   if(inside<.85) return null;
   const bullish=slope>0, dir=bullish?"BUY":"SELL";
+  if(structureOnly){
+    // WATCH is independent of entry color. Reject already broken channels.
+    const recent=[history[n-2],history[n-1],live];
+    if(recent.some((c,j)=>zone(c.close,n-2+j)<-.12||zone(c.close,n-2+j)>1.12))return null;
+    return {variant:"WATCH",direction:dir,channel:{slope,bottom,top,width,fitCount:fit.length},inside};
+  }
   const progress=(p,i)=>bullish?zone(p,i):1-zone(p,i);
   const prev=history[n-1],prev2=history[n-2];
   const body=(c)=>bullish?c.close-c.open:c.open-c.close;
@@ -341,7 +347,8 @@ function readOpticalChannel(p,w,h,anchorX){
   const bars=recent.slice(start);
   if(bars.length<17)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length};
   const live=bars[bars.length-1],past=bars.slice(0,-1);
-  const signal=detectChannel(past,live);
+  const entry=detectChannel(past,live);
+  const signal=entry||detectChannel(past,live,true);
   if(!signal)return {status:"NO_CHANNEL_SIGNAL",count:bars.length};
   const c=signal.channel,n=past.length,first=bars[0].x;
   const y=(v)=>-v/h;
@@ -352,7 +359,7 @@ function readOpticalChannel(p,w,h,anchorX){
   const marker={x:live.x/w,y:y(live.close)};
   if(!lines.every(l=>[l.x1,l.y1,l.x2,l.y2].every(v=>Number.isFinite(v)&&v>=0&&v<=1))||
      marker.y<0||marker.y>1)return {status:"CHANNEL_OUTSIDE_FRAME"};
-  return {status:"OBSERVED",direction:signal.direction,variant:signal.variant,count:bars.length,lines,marker,coordinateSpace:"NORMALIZED_CHART_PIXELS",quoteVerified:false};
+  return {status:entry?"OBSERVED":"WATCH",direction:signal.direction,variant:signal.variant,count:bars.length,lines,marker,coordinateSpace:"NORMALIZED_CHART_PIXELS",quoteVerified:false};
 }
   window.ScalpAtlasAnalyze=function(url,tf,frameId,pair,epoch){
     pair=typeof pair==='string'?pair:'';

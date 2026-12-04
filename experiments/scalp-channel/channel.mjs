@@ -1,5 +1,5 @@
 // SCALP CHANNEL — offline experimental signal detector only.
-function detectChannel(candles, live) {
+function detectChannel(candles, live, structureOnly=false) {
   // Candles must be time-ordered, closed, and equally spaced M5 observations.
   const valid = c => c && [c.open,c.high,c.low,c.close].every(Number.isFinite) &&
     c.low <= Math.min(c.open,c.close) && c.high >= Math.max(c.open,c.close);
@@ -36,6 +36,12 @@ function detectChannel(candles, live) {
   const inside=fit.filter((c,i)=>zone(c.close,i)>=-.12&&zone(c.close,i)<=1.12).length/fit.length;
   if(inside<.85) return null;
   const bullish=slope>0, dir=bullish?"BUY":"SELL";
+  if(structureOnly){
+    // WATCH is independent of entry color. Reject already broken channels.
+    const recent=[history[n-2],history[n-1],live];
+    if(recent.some((c,j)=>zone(c.close,n-2+j)<-.12||zone(c.close,n-2+j)>1.12))return null;
+    return {variant:"WATCH",direction:dir,channel:{slope,bottom,top,width,fitCount:fit.length},inside};
+  }
   const progress=(p,i)=>bullish?zone(p,i):1-zone(p,i);
   const prev=history[n-1],prev2=history[n-2];
   const body=(c)=>bullish?c.close-c.open:c.open-c.close;

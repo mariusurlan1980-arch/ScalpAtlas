@@ -49,7 +49,8 @@ function readOpticalChannel(p,w,h,anchorX){
   const bars=recent.slice(start);
   if(bars.length<17)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length};
   const live=bars[bars.length-1],past=bars.slice(0,-1);
-  const signal=detectChannel(past,live);
+  const entry=detectChannel(past,live);
+  const signal=entry||detectChannel(past,live,true);
   if(!signal)return {status:"NO_CHANNEL_SIGNAL",count:bars.length};
   const c=signal.channel,n=past.length,first=bars[0].x;
   const y=(v)=>-v/h;
@@ -60,7 +61,7 @@ function readOpticalChannel(p,w,h,anchorX){
   const marker={x:live.x/w,y:y(live.close)};
   if(!lines.every(l=>[l.x1,l.y1,l.x2,l.y2].every(v=>Number.isFinite(v)&&v>=0&&v<=1))||
      marker.y<0||marker.y>1)return {status:"CHANNEL_OUTSIDE_FRAME"};
-  return {status:"OBSERVED",direction:signal.direction,variant:signal.variant,count:bars.length,lines,marker,coordinateSpace:"NORMALIZED_CHART_PIXELS",quoteVerified:false};
+  return {status:entry?"OBSERVED":"WATCH",direction:signal.direction,variant:signal.variant,count:bars.length,lines,marker,coordinateSpace:"NORMALIZED_CHART_PIXELS",quoteVerified:false};
 }
 
 export {readOpticalChannel};
