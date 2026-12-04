@@ -2742,7 +2742,7 @@ class ScalpOverlayService : Service() {
     }
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
-    val caption = if (isEntry) "CHANNEL 558 · OBS "+variant else "CHANNEL 558 · URMĂRIRE "+trendLabel
+    val caption = if (isEntry) "CHANNEL 559 · OBS "+variant else "CHANNEL 559 · URMĂRIRE "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
@@ -4105,6 +4105,8 @@ class ScalpOverlayService : Service() {
       var tradeBadgePositiveReads516 = 0
       var tradeBadgeMissingReads516 = 0
       var tradeBadgeBurstShown516 = false
+      var payoutCheckAt559 = 0L
+      var payoutMissingSince559 = 0L
 
       // 516: The 30-second FX rotation pauses while a QT Demo trade is
       // visibly active (small bottom-nav counter) or a newly dispatched
@@ -4450,6 +4452,8 @@ class ScalpOverlayService : Service() {
         visited.add(pair)
         scannedEligiblePairs.add(pair)
         // 558: start with a bounded 10s structure-only scan; no trade during scan.
+        payoutCheckAt559 = 0L
+        payoutMissingSince559 = 0L
         clearChannelPhase558()
         channelScanDeadline558 = android.os.SystemClock.elapsedRealtime()+10_000L
         dwell(pair, channelScanDeadline558, 12)
@@ -4457,11 +4461,40 @@ class ScalpOverlayService : Service() {
 
       fun dwell(pair: String, deadline: Long, retries: Int) {
         if (stopOnReal517() || pauseForTrade516()) return
+        // 559: eligibility is dynamic, not a promise from the selector.
+        // Never interrupt an active trade; that guard runs above this check.
+        val payoutClock559 = android.os.SystemClock.elapsedRealtime()
+        if (payoutCheckAt559 == 0L || payoutClock559-payoutCheckAt559 >= 1_000L) {
+          payoutCheckAt559 = payoutClock559
+          val livePair559 = TouchTestService.readVisibleFxPair(false)
+          val livePayout559 = if (livePair559 == pair)
+            TouchTestService.readFxChartPayout(pair,false) else null
+          if (livePayout559 == 92) payoutMissingSince559 = 0L
+          else {
+            autoDemoArmed = false
+            resetSignalState()
+            if (payoutMissingSince559 == 0L) payoutMissingSince559 = payoutClock559
+            if (livePayout559 != null || payoutClock559-payoutMissingSince559 >= 3_000L) {
+              rejectedPairs.add(pair)
+              visited.add(pair)
+              beginNavigation()
+              fxButton.text = "$pair • PAYOUT ${livePayout559?.toString()?.plus("%") ?: "NECONFIRMAT"} • SAR"
+              // Recovery can only use the independently verified DEMO selector.
+              openList(livePair559 ?: pair,false)
+              return
+            }
+          }
+        }
         // 514: the little "Tranzacții" badge can remain nonzero for a
         // past order and is NOT proof of an active position. Do not keep
         // rescheduling this same chart forever. Trading remains blocked by
         // persisted attempt markers and TradePositionGate independently.
         val remaining = deadline - android.os.SystemClock.elapsedRealtime()
+        if (payoutMissingSince559 != 0L && remaining > 0L) {
+          fxButton.text = "$pair • VERIFIC PAYOUT 92%"
+          after(minOf(remaining,1_000L)) { dwell(pair,deadline,retries) }
+          return
+        }
         if (channelWatchUntil558 == 0L) {
           val elapsed = android.os.SystemClock.elapsedRealtime()
           if (channelScanQualified558 && elapsed <= channelScanDeadline558+250L &&

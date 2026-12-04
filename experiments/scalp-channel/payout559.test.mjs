@@ -1,0 +1,16 @@
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const k=readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
+const dwell=k.split('fun dwell(pair: String, deadline: Long, retries: Int) {')[1].split('fun recoverNavigation')[0];
+assert.ok(dwell.indexOf('if (stopOnReal517() || pauseForTrade516()) return')<dwell.indexOf('val livePayout559'));
+assert.ok(dwell.includes('if (livePayout559 == 92) payoutMissingSince559 = 0L'));
+assert.ok(dwell.includes('autoDemoArmed = false'));
+assert.ok(dwell.includes('resetSignalState()'));
+assert.ok(dwell.includes('livePayout559 != null || payoutClock559-payoutMissingSince559 >= 3_000L'));
+assert.ok(dwell.includes('rejectedPairs.add(pair)'));
+assert.ok(dwell.includes('openList(livePair559 ?: pair,false)'));
+assert.ok(k.includes('readVerifiedDemoPayoutForPair(pair) == 92'));
+assert.ok(k.includes('!eligibleSignal547 || !channelDisplayAllowed555() || payout429 != 92'));
+assert.ok(k.includes('channelScanDeadline558 = android.os.SystemClock.elapsedRealtime()+10_000L'));
+assert.ok(k.includes('channelWatchUntil558 = elapsed+300_000L'));
+console.log('PASS 11 source-level strict payout and existing trade pause checks');
