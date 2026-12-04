@@ -1,0 +1,66 @@
+// SCALP CHANNEL — offline experimental signal detector only.
+function detectChannel(candles, live) {
+  // Candles must be time-ordered, closed, and equally spaced M5 observations.
+  const valid = c => c && [c.open,c.high,c.low,c.close].every(Number.isFinite) &&
+    c.low <= Math.min(c.open,c.close) && c.high >= Math.max(c.open,c.close);
+  if (!Array.isArray(candles) || candles.length < 16 || !candles.every(valid) || !valid(live)) return null;
+  const history = candles.slice(-24);
+  const n = history.length;
+  // Exclude the last two completed candles from the fit, so the pullback/trigger
+  // cannot itself manufacture the channel.
+  const fit = history.slice(0,-2);
+  const mean = a => a.reduce((s,v)=>s+v,0)/a.length;
+  const typical = mean(fit.map(c=>c.high-c.low));
+  if (typical<=0) return null;
+  const linear = (points) => {
+    const x=mean(points.map(p=>p.x)), y=mean(points.map(p=>p.y));
+    const den=points.reduce((s,p)=>s+(p.x-x)**2,0);
+    if (!den) return null;
+    const slope=points.reduce((s,p)=>s+(p.x-x)*(p.y-y),0)/den;
+    return {slope,intercept:y-slope*x};
+  };
+  const peaks=[], troughs=[];
+  for(let i=1;i<fit.length-1;i++){
+    if(fit[i].high>=fit[i-1].high && fit[i].high>fit[i+1].high) peaks.push({x:i,y:fit[i].high});
+    if(fit[i].low<=fit[i-1].low && fit[i].low<fit[i+1].low) troughs.push({x:i,y:fit[i].low});
+  }
+  if(peaks.length<2||troughs.length<2) return null;
+  const hi=linear(peaks),lo=linear(troughs);
+  if(!hi||!lo||hi.slope*lo.slope<=0) return null;
+  const slope=(hi.slope+lo.slope)/2;
+  if(Math.abs(slope)<typical*.035 || Math.abs(hi.slope-lo.slope)>Math.abs(slope)*.65) return null;
+  const top=mean(peaks.map(p=>p.y-slope*p.x)), bottom=mean(troughs.map(p=>p.y-slope*p.x));
+  const width=top-bottom;
+  if(width<typical*.8) return null;
+  const zone=(p,i)=>(p-(bottom+slope*i))/width;
+  const inside=fit.filter((c,i)=>zone(c.close,i)>=-.12&&zone(c.close,i)<=1.12).length/fit.length;
+  if(inside<.85) return null;
+  const bullish=slope>0, dir=bullish?"BUY":"SELL";
+  const progress=(p,i)=>bullish?zone(p,i):1-zone(p,i);
+  const prev=history[n-1],prev2=history[n-2];
+  const body=(c)=>bullish?c.close-c.open:c.open-c.close;
+  // Either first resumption after a pullback, or second same-direction candle.
+  const pullback=body(prev)<0?prev:body(prev2)<0&&body(prev)>0?prev2:null;
+  if(!pullback || body(live)<typical*.25) return null;
+  const pi=pullback===prev?n-1:n-2;
+  const pullZone=progress(bullish?pullback.low:pullback.high,pi);
+  const entryZone=progress(live.close,n);
+  if(pullZone<-.12||pullZone>.62||entryZone<0||entryZone>.78) return null;
+  if(progress(live.close,n)<=progress(live.open,n)) return null;
+  // A is a return from the trend-side edge with early confirmation.
+  // B is a continuation confirmed in the interior. Mutually exclusive.
+  const variant=pullZone<=.30&&entryZone<.40?"A":entryZone>=.40&&entryZone<=.65?"B":null;
+  if(!variant) return null;
+  return {variant, direction:dir, channel:{slope,bottom,top,width,fitCount:fit.length},pullZone,entryZone,entryPrice:live.close};
+}
+
+function settleSimulation(signal, entryTime, observation, stake=1) {
+  if(!signal||!["BUY","SELL"].includes(signal.direction)||!Number.isFinite(signal.entryPrice)||
+     !Number.isFinite(entryTime)||!observation||!Number.isFinite(observation.price)||
+     observation.time!==entryTime+300000||!Number.isFinite(stake)||stake<=0)return null;
+  const delta=(observation.price-signal.entryPrice)*(signal.direction==="BUY"?1:-1);
+  const outcome=delta>0?"WIN":delta<0?"LOSS":"DRAW";
+  return {variant:signal.variant,outcome,pnl:outcome==="WIN"?stake*.92:outcome==="LOSS"?-stake:0};
+}
+
+export {detectChannel, settleSimulation};
