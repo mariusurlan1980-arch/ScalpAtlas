@@ -14,3 +14,11 @@ Base restore point: stable/554-galactic-win-2026-12-04, commit 6aa68c5d16e537aac
 - Run locally: node experiments/scalp-channel/channel.test.mjs
 
 The existing Android APK, detector WIN, Galactic renderer and trading motor are unchanged.
+## V2: offline replay journal
+Run `node experiments/scalp-channel/replay.test.mjs` (25 additional deterministic checks), or `node experiments/scalp-channel/run.mjs input.json report.json`.
+
+Input is a chronological JSON array. For entry observations provide account="QT Demo", timeframe="M5", pair (exact instrument including OTC if applicable), payout=92, time (Unix milliseconds), price (equal to live.close), candles (16–24 fully closed OHLC bars with start timestamps at 300000ms intervals), live (forming OHLC bar with start timestamp). A quote-only expiry observation needs account, timeframe, pair, time and price. All timestamps must be chronological; the forming candle must contain the observation time. No broker connection or account authentication is implemented; the metadata is supplied by the recording source.
+
+V2 requires two consistent signal observations at least 1500 ms apart within 10 seconds, as an experimental confirmation rule. One virtual position at a time; no repeated entries on the same pair/candle. The expiry quote must be exactly 300000 ms after the confirmation; missing, interrupted or pending observations are excluded from resolved statistics and reported separately. The replay runner records each simulated signal and computes A/B statistics with a target of 100 resolved outcomes per variant. Draws are reported separately and excluded from WIN rate denominator; assumed unit stake and 92% payout. No fabricated market quotes, real trade activity, Android screen integration, rotation control or broker button presses. The 60-second rotation and visual marker are intended Android features, not yet implemented.
+
+Both test suites exercise synthetic data only. The new confirmation interval is a design choice and not empirically optimized. Real QT Demo observations are required to evaluate the strategy.
