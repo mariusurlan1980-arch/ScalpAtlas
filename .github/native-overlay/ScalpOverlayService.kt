@@ -4315,7 +4315,7 @@ class ScalpOverlayService : Service() {
           after(if (dockForSelector()) 350L else 0L) { select(current) }
         } else {
           fxButton.text = "ROTAȚIE • VERIFIC M5"
-          verifyChart(checkNotNull(pair), 24)
+          verifyChart(checkNotNull(pair), 12)
         }
       }
 
@@ -4384,15 +4384,6 @@ class ScalpOverlayService : Service() {
           return
         }
         val now = System.currentTimeMillis()
-        val payout = TouchTestService.readFxChartPayout(pair, realAccount)
-        if (!TouchTestService.isPreferredFxPair517(pair) ||
-            (payout != null && payout != 92)) {
-          visited.add(pair)
-          beginNavigation()
-          fxButton.text = "$pair • $payout% • SAR PERECHEA"
-          openList(pair, false)
-          return
-        }
         val chartPair548 = TouchTestService.readVisibleFxPair(false)
         if (chartPair548 != pair) {
           lastFxRotationMismatch548 = if (chartPair548 == null)
@@ -4402,10 +4393,26 @@ class ScalpOverlayService : Service() {
           else recoverNavigation(pair, "PERECHE NECONFIRMATĂ")
           return
         }
+        // Rotation eligibility is independent of permission to leave a chart.
+        val payout = TouchTestService.readFxChartPayout(pair, false)
+        if (!TouchTestService.isPreferredFxPair517(pair) ||
+            (payout != null && payout != 92)) {
+          visited.add(pair)
+          rejectedPairs.add(pair)
+          beginNavigation()
+          fxButton.text = "$pair • ${payout?.let { "$it%" } ?: "NEELIGIBIL"} • SAR PERECHEA"
+          openList(pair, false)
+          return
+        }
         if (payout == null) {
           lastFxRotationMismatch548 = "PAYOUT 92% NECITIT PE " + pair.take(24)
           if (checks > 0) after(750L) { verifyChart(pair, checks - 1) }
-          else recoverNavigation(pair, "PAYOUT NECONFIRMAT")
+          else {
+            visited.add(pair)
+            rejectedPairs.add(pair)
+            beginNavigation()
+            openList(pair, false)
+          }
           return
         }
         lastFxRotationMismatch548 = "PERECHE + PAYOUT 92% CONFIRMATE"
@@ -4520,8 +4527,8 @@ class ScalpOverlayService : Service() {
         fxRotationNavigating = true
         val delay = when (recoveryAttempts) {
           0 -> 3_000L
-          1 -> 10_000L
-          else -> 30_000L
+          1 -> 5_000L
+          else -> 10_000L
         }
         recoveryAttempts = (recoveryAttempts + 1).coerceAtMost(2)
         fxButton.text = "REÎNCERC ÎN ${delay / 1000} S • $reason"
@@ -4529,6 +4536,7 @@ class ScalpOverlayService : Service() {
           // 514: navigation recovery is safe read-only/list-only even when
           // a previous order is pending. Unknown trade state MUST prevent
           // execution, never permanently trap the FX scanner.
+          if (stopOnReal517() || pauseForTrade516()) return@after
           if (TouchTestService.fxListVisible(realAccount)) {
             scrollHistory.clear()
             reversed = false
@@ -4539,11 +4547,11 @@ class ScalpOverlayService : Service() {
             recoverNavigation(previous, "VERIFIC GRAFICUL QT")
           } else {
             val current = TouchTestService.readVisibleFxPair(realAccount)
-            if (current == null || TouchTestService.readFxChartPayout(current, realAccount) == null) {
-              recoverNavigation(previous, "AȘTEPT GRAFICUL QT")
-            } else if (current != previous && current != lastChartPair) {
+            if (current == null || !TouchTestService.demoFxAccountInForeground()) {
+              recoverNavigation(previous, "QT DEMO / PERECHE NECONFIRMATĂ")
+            } else if (current != previous && current != lastChartPair && current !in visited) {
               restoreOverlay()
-              verifyChart(current, 24)
+              verifyChart(current, 12)
             } else {
               visited.add(current)
               beginNavigation()
@@ -4567,8 +4575,10 @@ class ScalpOverlayService : Service() {
           return
         }
         val visiblePair = TouchTestService.readVisibleFxPair(realAccount)
-        val chartVisible = visiblePair != null &&
-          TouchTestService.readFxChartPayout(visiblePair, realAccount) != null
+        // A readable payout is required to study or trade, not to exit.
+        // reopenFxList independently checks the exact pair and Demo foreground.
+        val chartVisible = visiblePair == pair && !realAccount &&
+          TouchTestService.demoFxAccountInForeground()
         if (!chartVisible) {
           val freshHistory = historyPageVisible433 &&
             System.currentTimeMillis() - historyPageLastSeen433 in 0L..5_000L
@@ -4655,7 +4665,7 @@ class ScalpOverlayService : Service() {
         if (stopOnReal517() || pauseForTrade516()) return
         if (!TouchTestService.fxListVisible(realAccount)) {
           restoreOverlay()
-          verifyChart(pair, 24)
+          verifyChart(pair, 12)
           return
         }
         val retry = if (retryTap) TouchTestService.navigateOpenFxList(
@@ -4706,10 +4716,9 @@ class ScalpOverlayService : Service() {
         // QT Demo, selector and order-gate proof in seekChart/openList.
         // Gradual backoff avoids endlessly hammering a broken WebView.
         val delay = when (selectorRecovery507) {
-          0 -> 15_000L
-          1 -> 30_000L
-          2 -> 60_000L
-          else -> 120_000L
+          0 -> 3_000L
+          1 -> 5_000L
+          else -> 10_000L
         }
         selectorRecovery507 = (selectorRecovery507 + 1).coerceAtMost(3)
         searchTried506.clear()
