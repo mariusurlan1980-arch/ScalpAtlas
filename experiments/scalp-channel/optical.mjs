@@ -55,6 +55,14 @@ function readOpticalChannel(p,w,h,anchorX){
     structure=detectChannel(past,live,true,12);
     if(structure){bars=candidate;entry=detectChannel(past,live,false,12);break;}
   }
+  // Relaxed geometries authorize observation only. Strict search above is unchanged.
+  if(!structure){
+    for(const size of [...new Set([bars.length,17,13])].filter(n=>n<=bars.length&&n>=13)){
+      const candidate=bars.slice(-size),live=candidate[candidate.length-1],past=candidate.slice(0,-1);
+      structure=detectChannel(past,live,true,12,true);
+      if(structure){bars=candidate;break;}
+    }
+  }
   const live=bars[bars.length-1],past=bars.slice(0,-1);
   const signal=entry||structure;
   if(!signal)return {status:"NO_CHANNEL_SIGNAL",count:bars.length};

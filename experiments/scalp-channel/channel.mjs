@@ -1,9 +1,10 @@
 // SCALP CHANNEL — offline experimental signal detector only.
-function detectChannel(candles, live, structureOnly=false, minHistory=16) {
+function detectChannel(candles, live, structureOnly=false, minHistory=16, relaxedWatch=false) {
   // Candles must be time-ordered, closed, and equally spaced M5 observations.
   const valid = c => c && [c.open,c.high,c.low,c.close].every(Number.isFinite) &&
     c.low <= Math.min(c.open,c.close) && c.high >= Math.max(c.open,c.close);
   if (!Array.isArray(candles) || candles.length < Math.max(12,minHistory) || !candles.every(valid) || !valid(live)) return null;
+  const relaxed=structureOnly && relaxedWatch;
   const history = candles.slice(-24);
   const n = history.length;
   // Exclude the last two completed candles from the fit, so the pullback/trigger
@@ -28,13 +29,13 @@ function detectChannel(candles, live, structureOnly=false, minHistory=16) {
   const hi=linear(peaks),lo=linear(troughs);
   if(!hi||!lo||hi.slope*lo.slope<=0) return null;
   const slope=(hi.slope+lo.slope)/2;
-  if(Math.abs(slope)<typical*.035 || Math.abs(hi.slope-lo.slope)>Math.abs(slope)*.65) return null;
+  if(Math.abs(slope)<typical*.035 || Math.abs(hi.slope-lo.slope)>Math.abs(slope)*(relaxed?1.0:.65)) return null;
   const top=mean(peaks.map(p=>p.y-slope*p.x)), bottom=mean(troughs.map(p=>p.y-slope*p.x));
   const width=top-bottom;
   if(width<typical*.8) return null;
   const zone=(p,i)=>(p-(bottom+slope*i))/width;
   const inside=fit.filter((c,i)=>zone(c.close,i)>=-.12&&zone(c.close,i)<=1.12).length/fit.length;
-  if(inside<.85) return null;
+  if(inside<(relaxed?.65:.85)) return null;
   const bullish=slope>0, dir=bullish?"BUY":"SELL";
   if(structureOnly){
     // A staircase needs repeated meaningful counter-trend swings, not a
@@ -52,7 +53,7 @@ function detectChannel(candles, live, structureOnly=false, minHistory=16) {
     if(pullbacks<2||Math.abs(slope)>width*.30)return null;
     // WATCH is independent of entry color. Reject already broken channels.
     const recent=[history[n-2],history[n-1],live];
-    if(recent.some((c,j)=>zone(c.close,n-2+j)<-.12||zone(c.close,n-2+j)>1.12))return null;
+    if(recent.some((c,j)=>zone(c.close,n-2+j)<(relaxed?-.30:-.12)||zone(c.close,n-2+j)>(relaxed?1.30:1.12)))return null;
     return {variant:"WATCH",direction:dir,channel:{slope,bottom,top,width,fitCount:fit.length},inside};
   }
   const progress=(p,i)=>bullish?zone(p,i):1-zone(p,i);
