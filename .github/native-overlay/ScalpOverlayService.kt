@@ -181,6 +181,21 @@ class ScalpOverlayService : Service() {
   private var currentDwellPair549 = ""
   private var channelScanDeadline558 = 0L
   private var chartIdentityGeneration560 = 0L
+  private var channelScanReason561 = "AȘTEPT CADRE"
+  private var channelScanFrames561 = 0
+  private var channelLastScan561 = ""
+  private var channelWatchDirection561 = ""
+  private fun channelReason561(status: String, count: Int): String = when(status) {
+    "WATCH","OBSERVED" -> "STRUCTURĂ • CONFIRM"
+    "INSUFFICIENT_CANDLES","INSUFFICIENT_CONTIGUOUS_CANDLES" -> "LUMÂNĂRI $count/17"
+    "LIVE_CANDLE_UNVERIFIED" -> "LUMÂNARE ACTIVĂ NECITITĂ"
+    "NO_CHANNEL_SIGNAL" -> "FĂRĂ SCĂRIȚĂ"
+    "CHANNEL_OUTSIDE_FRAME" -> "CANAL ÎN AFARA CADRULUI"
+    "AMBIGUOUS_SPACING" -> "DISTANȚE NECONFIRMATE"
+    "M5_REQUIRED" -> "M5 NECONFIRMAT"
+    "INVALID_FRAME","OPTICAL_ERROR" -> "CADRU NECITIBIL"
+    else -> "FĂRĂ CADRU CHANNEL"
+  }
   private var channelWatchUntil558 = 0L
   private var channelScanKey558 = ""
   private var channelScanFirst558 = 0L
@@ -2743,7 +2758,7 @@ class ScalpOverlayService : Service() {
     }
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
-    val caption = if (isEntry) "CHANNEL 560 · OBS "+variant else "CHANNEL 560 · URMĂRIRE "+trendLabel
+    val caption = if (isEntry) "CHANNEL 561 · OBS "+variant else "CHANNEL 561 · URMĂRIRE "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
@@ -4485,6 +4500,9 @@ class ScalpOverlayService : Service() {
             currentPair(now) == pair && tfReady560) {
           // Keep the existing safety gate and full 10-second structure scan.
           chartDwellStartedAt549 = elapsed
+          channelScanReason561 = "AȘTEPT CADRE"
+          channelScanFrames561 = 0
+          channelWatchDirection561 = ""
           channelScanDeadline558 = android.os.SystemClock.elapsedRealtime()+10_000L
           dwell(pair, channelScanDeadline558, 12)
           return
@@ -4536,22 +4554,25 @@ class ScalpOverlayService : Service() {
               currentDwellPair549 == pair && currentPair(System.currentTimeMillis()) == pair &&
               channelDisplayAllowed555()) {
             channelWatchUntil558 = elapsed+300_000L
+            channelWatchDirection561 = if (channelScanKey558.endsWith(":BUY")) "ASC" else "DESC"
+            channelLastScan561 = "$pair • CANAL $channelWatchDirection561"
             resetChannelScan558()
             dwell(pair, channelWatchUntil558, retries)
             return
           }
           if (remaining > 0L) {
-            fxButton.text = "$pair • SCAN ${(remaining+999L)/1000L} S • ${scannedEligiblePairs.size}/10"
+            fxButton.text = "SCAN ${(remaining+999L)/1000L}S • $channelScanReason561"
             after(minOf(remaining,250L)) { dwell(pair,deadline,retries) }
             return
           }
           // No confirmed structure, including missing/ambiguous frames: skip.
+          channelLastScan561 = "$pair • $channelScanReason561 • F$channelScanFrames561"
           beginNavigation()
           openList(pair,false)
           return
         }
         if (remaining > 0L) {
-          fxButton.text = "$pair • URMĂRIRE ${(remaining + 999L) / 1000L} S • ${scannedEligiblePairs.size}/10"
+          fxButton.text = "$pair • $channelWatchDirection561 • URMĂRIRE ${(remaining + 999L) / 1000L} S"
           after(minOf(remaining, 1_000L)) { dwell(pair, deadline, retries) }
           return
         }
@@ -7147,6 +7168,14 @@ class ScalpOverlayService : Service() {
       channel557.optInt("count",0)>=17 && channelDemo557 &&
       result.optLong("frameId",-1L)==channelFrameId555 &&
       now-lastFrameAt in 0L..2500L
+    if (!fxRotationNavigating && channelScanDeadline558 > 0L && channelWatchUntil558 == 0L && currentDwellPair549 == currentPair(now)) {
+      channelScanFrames561 += 1
+      channelScanReason561 = when {
+        !channelDemo557 -> "DEMO/PAYOUT NECONFIRMAT"
+        scanStatus558 in listOf("WATCH","OBSERVED") && !scanValid558 -> "CADRU/CANAL NECONFIRMAT"
+        else -> channelReason561(scanStatus558,channel557?.optInt("count",0) ?: 0)
+      }
+    }
     recordChannelScan558(
       if (scanValid558) currentPair(now)+":"+marketEpoch+":"+direction557 else "",
       result.optLong("frameId",-1L),android.os.SystemClock.elapsedRealtime())
@@ -8116,6 +8145,8 @@ class ScalpOverlayService : Service() {
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
           activeSignal + " • CHANNEL " + activeStrategy.removePrefix("CHANNEL_")
+        channelWatchActive558() -> "SA • CANAL " + channelWatchDirection561
+        channelScanDeadline558 > android.os.SystemClock.elapsedRealtime() -> "SA • SCAN " + currentDwellPair549.take(17)
         else -> "SA • SCALP CHANNEL"
       }
       compactStatusText?.setTextColor(when (activeSignal) {
@@ -8442,7 +8473,8 @@ class ScalpOverlayService : Service() {
           manualDemoTapStatus552 != null ->
             manualDemoTapStatus552!!.take(75)
           fxRotationNavigating ->
-            if (lastCompletedPair549 != "FĂRĂ PERECHE ANALIZATĂ")
+            if (channelLastScan561.isNotEmpty()) "ULTIMA: " + channelLastScan561.take(61)
+            else if (lastCompletedPair549 != "FĂRĂ PERECHE ANALIZATĂ")
               "ULTIMA: " + lastCompletedPair549.take(61)
             else "ROTAȚIE: " + lastFxRotationMismatch548.take(72)
           autoDemoSessionConsumed ->
