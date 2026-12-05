@@ -17,7 +17,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 
 /** A user-invoked read-only broker-label probe and isolated test gestures. No broker orders. */
-class TouchTestService : AccessibilityService() {
+open class TouchTestService : AccessibilityService() {
   companion object {
     @Volatile private var connected: TouchTestService? = null
     fun ready(): Boolean = connected != null
@@ -139,7 +139,7 @@ class TouchTestService : AccessibilityService() {
         ).any { info ->
           val serviceInfo = info.resolveInfo?.serviceInfo
           serviceInfo?.packageName == context.packageName &&
-            serviceInfo.name == TouchTestService::class.java.name
+            serviceInfo.name == TouchTestService567::class.java.name
         }
         // Some OEMs omit a stopped or failed accessibility binding from
         // the active feedback list even though the user enabled it. Read the
@@ -149,7 +149,7 @@ class TouchTestService : AccessibilityService() {
         ).orEmpty().split(':').any { flat ->
           val component = ComponentName.unflattenFromString(flat.trim())
           component?.packageName == context.packageName &&
-            component?.className == TouchTestService::class.java.name
+            component?.className == TouchTestService567::class.java.name
         }
         if (enabled || enabledSetting)
           "ACCES DEJA PERMIS • SERVICIUL ANDROID NU ESTE CONECTAT"
@@ -3319,6 +3319,7 @@ class TouchTestService : AccessibilityService() {
   override fun onServiceConnected() {
     super.onServiceConnected()
     connected = this
+    android.util.Log.i("ScalpAtlasAccess", "Android accessibility service connected")
   }
   override fun onUnbind(intent: android.content.Intent?): Boolean {
     if (connected === this) connected = null
@@ -3329,3 +3330,7 @@ class TouchTestService : AccessibilityService() {
     super.onDestroy()
   }
 }
+
+// 567 recovery: one new explicitly user-authorized Android service component.
+// Same implementation and safety gates; no automatic enable, no permission bypass.
+class TouchTestService567 : TouchTestService()

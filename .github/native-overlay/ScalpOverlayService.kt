@@ -2819,7 +2819,7 @@ class ScalpOverlayService : Service() {
     }
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
-    val caption = if (isEntry) "CHANNEL 566 · OBS "+variant else "CHANNEL 566 · URMĂRIRE "+trendLabel
+    val caption = if (isEntry) "CHANNEL 567 · OBS "+variant else "CHANNEL 567 · URMĂRIRE "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
@@ -8374,7 +8374,9 @@ class ScalpOverlayService : Service() {
         realAccountIdentified -> "🤖 OPRIT • QT REAL • ORDINE BLOCATE"
         realAccountSafetyStop517 -> "🤖 OPRIT • PORNEȘTE LIVE PE QT DEMO"
         accountRecheckPending -> "🤖 CONT ÎN VERIFICARE • ORDINE ÎN PAUZĂ"
-        !TouchTestService.ready() -> "🤖 AȘTEPT ACCESIBILITATEA"
+        !TouchTestService.ready() -> if (TouchTestService.accessDiagnostic(this).startsWith("ACCES DEJA PERMIS"))
+          "ACCES PERMIS • ANDROID NECONECTAT"
+        else "ACTIVEAZĂ SCALP ATLAS 567 ÎN ACCESIBILITATE"
         !demoAccountIdentified -> "🤖 CONT NECONFIRMAT • ORDINE ÎN PAUZĂ"
         fxRotationTradePaused516 ->
           "ARMAT · TRADE ACTIV"

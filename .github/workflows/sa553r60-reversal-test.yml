@@ -1,4 +1,4 @@
-name: SA566 REC diagnostic existing LIVE capture
+name: SA567 accessibility recovery and REC
 
 on:
   push:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa566-rec-diagnostic
+  group: sa567-access-recovery
   cancel-in-progress: true
 
 permissions:
@@ -42,13 +42,14 @@ jobs:
           node experiments/scalp-channel/payout564.test.mjs
           node experiments/scalp-channel/flex565.test.mjs
           node experiments/scalp-channel/rec566.test.mjs
+          node experiments/scalp-channel/access567.test.mjs
           python3 - <<'PYCHANNEL'
           from pathlib import Path
           s=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
           block=s.split('private class ChannelMarker555',1)[1].split('private class TradeMoneyBurst512',1)[0]
           for forbidden in ('dispatchGesture','performAction','tradePositionGate','autoDemoArmed =','pressAuto'):
               assert forbidden not in block
-          for required in ('FLAG_NOT_TOUCHABLE','FLAG_NOT_FOCUSABLE','realFxAccountVisible()','demoFxAccountInForeground()','readFxChartPayout(pair, false)','moneyBurstView512 != null','alpha = .28f','CHANNEL 566'):
+          for required in ('FLAG_NOT_TOUCHABLE','FLAG_NOT_FOCUSABLE','realFxAccountVisible()','demoFxAccountInForeground()','readFxChartPayout(pair, false)','moneyBurstView512 != null','alpha = .28f','CHANNEL 567'):
               assert required in block
           print('PASS: passive CHANNEL display safety guards')
           PYCHANNEL
@@ -217,10 +218,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.2.99'
+          expo['version']='3.3.0'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=566
+          expo['android']['versionCode']=567
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -1418,16 +1419,21 @@ jobs:
           if test_activity not in s:
               s=s.replace('</application>', '    '+test_activity+'\n  </application>', 1)
           test_service=(
-              '<service android:name=".TouchTestService" '
-              'android:label="Scalp Atlas Test Atingere" '
+              '<service android:name=".TouchTestService567" '
+              'android:label="Scalp Atlas 567" '
               'android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" '
               'android:exported="true">'
               '<intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>'
               '<meta-data android:name="android.accessibilityservice" android:resource="@xml/scalp_touch_test_accessibility" />'
               '</service>'
           )
-          if 'android:name=".TouchTestService"' not in s:
+          # Remove a legacy declaration if prebuild ever retained one.
+          import re
+          s=re.sub(r'<service\b[^>]*android:name="\.TouchTestService"[^>]*(?:/>|>.*?</service>)', '', s, flags=re.S)
+          if 'android:name=".TouchTestService567"' not in s:
               s=s.replace('</application>', '    '+test_service+'\n  </application>', 1)
+          assert 'android:name=".TouchTestService"' not in s
+          assert s.count('android:name=".TouchTestService567"') == 1
           journal_provider=(
               '<provider android:name="androidx.core.content.FileProvider" '
               'android:authorities="${applicationId}.journalfiles" '
@@ -2617,17 +2623,17 @@ jobs:
               assert dex, "No Android DEX in APK"
               assert any(b'GALACTIC_WIN_554_RENDERER' in d for d in dex), "Missing Galactic renderer in actual APK"
               assert any(b'GALACTIC WIN' in d for d in dex), "Missing visual edition label"
-              assert any(b'CHANNEL 566' in d for d in dex), "Missing CHANNEL display in APK"
+              assert any(b'CHANNEL 567' in d for d in dex), "Missing CHANNEL display in APK"
           print("PASS: compiled APK contains Galactic WIN 554 renderer")
           PYGALACTIC
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "versionCode='566'" | grep -F "versionName='3.2.99'"
-          cp "$APK" ScalpAtlas-566-REC-DIAGNOSTIC-DEMO-G24.apk
+          "$AAPT" dump badging "$APK" | grep -F "versionCode='567'" | grep -F "versionName='3.3.0'"
+          cp "$APK" ScalpAtlas-567-ACCESS-REC-DEMO-G24.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-566-REC-DIAGNOSTIC-DEMO-G24
-          path: ScalpAtlas-566-REC-DIAGNOSTIC-DEMO-G24.apk
+          name: ScalpAtlas-567-ACCESS-REC-DEMO-G24
+          path: ScalpAtlas-567-ACCESS-REC-DEMO-G24.apk
           if-no-files-found: error
           retention-days: 30
 
