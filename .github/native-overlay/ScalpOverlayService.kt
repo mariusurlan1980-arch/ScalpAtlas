@@ -2819,7 +2819,7 @@ class ScalpOverlayService : Service() {
     }
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
-    val caption = if (isEntry) "CHANNEL 567 · OBS "+variant else "CHANNEL 567 · URMĂRIRE "+trendLabel
+    val caption = if (isEntry) "CHANNEL 568 · OBS "+variant else "CHANNEL 568 · URMĂRIRE "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
@@ -7128,13 +7128,14 @@ class ScalpOverlayService : Service() {
       }
 
       // STREAM FIX v1.0.17: smaller payload + direct JS entrypoint.
-      val targetWidth = minOf(520, width)
+      // 568: preserve native G24 candle detail; bounded width to limit WebView payload.
+      val targetWidth = minOf(720, width)
       val targetHeight = max(1, (chartHeight * (targetWidth.toFloat() / width)).roundToInt())
       val scaled = if (targetWidth != width) Bitmap.createScaledBitmap(chartFrame, targetWidth, targetHeight, true) else chartFrame
       if (scaled !== chartFrame) chartFrame.recycle()
 
       val stream = ByteArrayOutputStream()
-      scaled.compress(Bitmap.CompressFormat.JPEG, 52, stream)
+      scaled.compress(Bitmap.CompressFormat.JPEG, 88, stream)
       scaled.recycle()
 
       val capturedJpeg = stream.toByteArray()

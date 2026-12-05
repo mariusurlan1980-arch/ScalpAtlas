@@ -1,6 +1,14 @@
 import {detectChannel} from './channel.mjs';
 
 function readOpticalChannel(p,w,h,anchorX){
+  const strict=readOpticalChannelPass568(p,w,h,anchorX,false);
+  // A denser historical read may rescue the five-minute WATCH, never an entry.
+  // The existing live anchor and strict execution geometry are unchanged.
+  if(!["INSUFFICIENT_CANDLES","INSUFFICIENT_CONTIGUOUS_CANDLES","NO_CHANNEL_SIGNAL"].includes(strict.status))return strict;
+  const thin=readOpticalChannelPass568(p,w,h,anchorX,true);
+  return thin.status==="WATCH"?thin:strict;
+}
+function readOpticalChannelPass568(p,w,h,anchorX,thinHistory){
   if(!Number.isInteger(w)||!Number.isInteger(h)||w<150||h<100||!p||p.length!==w*h*4||!Number.isFinite(anchorX))return {status:"INVALID_FRAME"};
   const y0=Math.floor(h*.055),y1=Math.floor(h*.96),x0=Math.floor(w*.035),x1=Math.floor(w*.91);
   const color=(x,y)=>{
@@ -12,21 +20,22 @@ function readOpticalChannel(p,w,h,anchorX){
   for(let x=x0;x<=x1;x++){
     let green=0,red=0;
     if(x<x1)for(let y=y0;y<y1;y++){const c=color(x,y);if(c===1)green++;else if(c===-1)red++;}
-    const dir=green>=5&&green>2*red?1:red>=5&&red>2*green?-1:0;
+    const minColumn=thinHistory?3:5;
+    const dir=green>=minColumn&&green>2*red?1:red>=minColumn&&red>2*green?-1:0;
     if(run&&dir!==run.dir){groups.push(run);run=null;}
     if(dir){if(!run)run={l:x,r:x,dir};else run.r=x;}
   }
   const found=[];
   for(const g of groups){
     const gw=g.r-g.l+1;
-    if(gw<3||gw>Math.max(18,w*.055))continue;
+    if(gw<(thinHistory?2:3)||gw>Math.max(18,w*.055))continue;
     let best=0,bestStart=-1,start=-1,len=0;
     for(let y=y0;y<y1;y++){
       let n=0;for(let x=g.l;x<=g.r;x++)if(color(x,y)===g.dir)n++;
       if(n>=Math.ceil(gw*.75)){if(!len)start=y;len++;if(len>best){best=len;bestStart=start;}}
       else len=0;
     }
-    if(best<2||best>h*.25)continue;
+    if(best<(thinHistory&&gw===2?3:2)||best>h*.25)continue;
     const top=bestStart,bottom=top+best-1,cx=Math.round((g.l+g.r)/2);
     let hi=top,lo=bottom;
     const wick=y=>color(cx,y)===g.dir||color(cx-1,y)===g.dir||color(cx+1,y)===g.dir;
@@ -36,7 +45,7 @@ function readOpticalChannel(p,w,h,anchorX){
     found.push({x:(g.l+g.r)/2,width:gw,open:g.dir===1?-bottom:-top,close:g.dir===1?-top:-bottom,high:-hi,low:-lo});
   }
   const end=found.findIndex(c=>Math.abs(c.x-anchorX)<=Math.max(2,c.width*.55));
-  if(end<0||end!==found.length-1)return {status:"LIVE_CANDLE_UNVERIFIED"};
+  if(end<0||end!==found.length-1||found[end].width<3)return {status:"LIVE_CANDLE_UNVERIFIED"};
   const recent=found.slice(Math.max(0,end-24),end+1);
   if(recent.length<13)return {status:"INSUFFICIENT_CANDLES",count:recent.length};
   // Keep the contiguous suffix only. A gap means an unreadable candle;
@@ -53,7 +62,7 @@ function readOpticalChannel(p,w,h,anchorX){
   for(const size of [...new Set([bars.length,17,13])].filter(n=>n<=bars.length&&n>=13)){
     const candidate=bars.slice(-size),live=candidate[candidate.length-1],past=candidate.slice(0,-1);
     structure=detectChannel(past,live,true,12,false,true);
-    if(structure){bars=candidate;entry=detectChannel(past,live,false,12,false,true);break;}
+    if(structure){bars=candidate;if(!thinHistory)entry=detectChannel(past,live,false,12,false,true);break;}
   }
   // Relaxed geometries authorize observation only. Strict search above is unchanged.
   if(!structure){
