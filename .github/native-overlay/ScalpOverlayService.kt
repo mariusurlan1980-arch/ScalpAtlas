@@ -2690,18 +2690,18 @@ class ScalpOverlayService : Service() {
       // Neutral hues only: avoid feeding red/green pixels back into the optical motor.
       paint.color = Color.WHITE
       paint.style = Paint.Style.STROKE
-      paint.strokeWidth = 1.2f*density
-      paint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(7f*density,5f*density),0f)
+      paint.strokeWidth = 2.6f*density
+      paint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(12f*density,6f*density),0f)
       canvas.drawLine(x(0),y(1),x(2),y(3),paint)
       canvas.drawLine(x(4),y(5),x(6),y(7),paint)
       paint.pathEffect = null
-      paint.strokeWidth = 2f*density
-      if (entryMarker) canvas.drawCircle(x(8),y(9),11f*density,paint)
+      paint.strokeWidth = 3.2f*density
+      if (entryMarker) canvas.drawCircle(x(8),y(9),15f*density,paint)
       paint.style = Paint.Style.FILL
-      paint.textSize = 11f*density
+      paint.textSize = 13f*density
       paint.textAlign = Paint.Align.RIGHT
-      canvas.drawText(label,(x(8)-14f*density).coerceAtLeast(left+90f*density),
-        (y(9)-14f*density).coerceAtLeast(top+15f*density),paint)
+      canvas.drawText(label,(x(8)-19f*density).coerceAtLeast(left+110f*density),
+        (y(9)-19f*density).coerceAtLeast(top+18f*density),paint)
       canvas.restore()
     }
   }
@@ -2821,7 +2821,7 @@ class ScalpOverlayService : Service() {
     }
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
-    val caption = if (isEntry) "CHANNEL 570 · OBS "+variant else "CHANNEL 570 · GHID "+trendLabel
+    val caption = if (isEntry) "CHANNEL 571 · OBS "+variant else "CHANNEL 571 · GHID "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
