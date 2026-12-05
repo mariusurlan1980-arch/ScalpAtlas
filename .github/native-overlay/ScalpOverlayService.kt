@@ -23,6 +23,15 @@ import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.ImageReader
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
+import android.media.MediaMuxer
+import android.content.ContentValues
+import android.provider.MediaStore
+import android.os.Environment
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import android.media.MediaPlayer
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
@@ -76,6 +85,7 @@ class ScalpOverlayService : Service() {
         if (hidden) {
           service.clearMoneyBurst512()
           service.clearChannelMarker555()
+          service.stopDiagnosticRec566()
           service.autoDemoArmed = false
           service.autoDemoMarket = null
           service.autoDemoExpiry = 0L
@@ -125,6 +135,44 @@ class ScalpOverlayService : Service() {
   private lateinit var windowManager: WindowManager
   private var rotatingBrainAnimator467: android.animation.ObjectAnimator? = null
   private var overlayView: View? = null
+  @Volatile private var diagnosticRec566: DiagnosticRec566? = null
+  private var diagnosticRecButton566: TextView? = null
+  private fun stopDiagnosticRec566() {
+    val rec = diagnosticRec566 ?: return
+    diagnosticRecButton566?.apply { text = "SALV"; isEnabled = false }
+    rec.stop()
+  }
+  private fun toggleDiagnosticRec566() {
+    if (diagnosticRec566 != null) { stopDiagnosticRec566(); return }
+    if (Build.VERSION.SDK_INT < 29 || mediaProjection == null ||
+        !TouchTestService.demoFxAccountInForeground() ||
+        TouchTestService.realFxAccountVisible()) {
+      Toast.makeText(this, "REC: pornește LIVE pe QT Demo", Toast.LENGTH_SHORT).show()
+      return
+    }
+    val rec = DiagnosticRec566(applicationContext) { ok, message ->
+      mainHandler.post {
+        diagnosticRec566 = null
+        diagnosticRecButton566?.apply {
+          text = "REC"; isEnabled = true
+          setTextColor(Color.rgb(185, 35, 45))
+        }
+        Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
+      }
+    }
+    diagnosticRec566 = rec
+    diagnosticRecButton566?.setTextColor(Color.rgb(205, 30, 45))
+    val started = android.os.SystemClock.elapsedRealtime()
+    mainHandler.post(object : Runnable {
+      override fun run() {
+        if (diagnosticRec566 !== rec || !rec.isAccepting()) return
+        val left = (90_000L - (android.os.SystemClock.elapsedRealtime()-started)).coerceAtLeast(0L)
+        if (left == 0L) { stopDiagnosticRec566(); return }
+        diagnosticRecButton566?.text = "●"+((left+999L)/1000L)
+        mainHandler.postDelayed(this, 1000L)
+      }
+    })
+  }
   @Volatile private var overlayWindowParams: WindowManager.LayoutParams? = null
   private var compactStatusText: TextView? = null
   private var signalText: TextView? = null
@@ -2771,7 +2819,7 @@ class ScalpOverlayService : Service() {
     }
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
-    val caption = if (isEntry) "CHANNEL 565 · OBS "+variant else "CHANNEL 565 · URMĂRIRE "+trendLabel
+    val caption = if (isEntry) "CHANNEL 566 · OBS "+variant else "CHANNEL 566 · URMĂRIRE "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
@@ -3689,6 +3737,16 @@ class ScalpOverlayService : Service() {
     header.addView(touchProbeToggle, LinearLayout.LayoutParams(dp(42), dp(28)))
     header.addView(testBipControl, LinearLayout.LayoutParams(dp(55), dp(28)))
     bellControl?.visibility = View.VISIBLE // Audio only; never arms or disarms orders.
+    diagnosticRecButton566 = TextView(this).apply {
+      text = "REC"
+      textSize = 10f
+      gravity = Gravity.CENTER
+      setTextColor(Color.rgb(185,35,45))
+      setTypeface(typeface, android.graphics.Typeface.BOLD)
+      contentDescription = "Înregistrează diagnostic LIVE 90 secunde. Atinge din nou pentru salvare."
+      setOnClickListener { toggleDiagnosticRec566() }
+    }
+    header.addView(diagnosticRecButton566, LinearLayout.LayoutParams(dp(37), dp(28)))
     header.addView(bellControl, LinearLayout.LayoutParams(dp(34), dp(28)))
     val minimizeToggle = TextView(this).apply {
       text = "+"
@@ -6751,6 +6809,7 @@ class ScalpOverlayService : Service() {
         // so the user knows WHY LIVE vanished, but never auto-resume capture
         // or attempt trades without a new explicit user consent.
         if (shuttingDown) return
+        stopDiagnosticRec566()
         robotArmedContinuously513 = false
         mainHandler.post { clearMoneyBurst512() }
         demoClickTestPending = false
@@ -6966,6 +7025,13 @@ class ScalpOverlayService : Service() {
 
       var fullFrame = Bitmap.createBitmap(raw, 0, 0, width, height)
       if (fullFrame !== raw) raw.recycle()
+      // REC taps the existing full frame before the analyzer masks its own UI.
+      // Best-effort: a failure, busy encoder or unverified account drops only REC.
+      try {
+        diagnosticRec566?.offer(fullFrame) {
+          TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible()
+        }
+      } catch (_: Throwable) { /* recording never interrupts analysis */ }
       // MediaProjection captures the floating panel as well as the broker.
       // Never let our BUY/SELL colors/text contaminate OCR or candle evidence.
       fullFrame = maskSelfOverlay(fullFrame, width, 0)
@@ -8535,6 +8601,7 @@ class ScalpOverlayService : Service() {
   }
 
   override fun onDestroy() {
+    stopDiagnosticRec566()
     clearChannelMarker555()
     robotArmedContinuously513 = false
     demoClickTestPending = false
@@ -8612,5 +8679,206 @@ class ScalpOverlayService : Service() {
     }
 
     super.onDestroy()
+  }
+}
+
+
+/**
+ * REC 566: local silent diagnostic MP4 from the EXISTING captured bitmap.
+ * Never creates a MediaProjection, VirtualDisplay, broker gesture or order.
+ * One in-flight scaled frame at most, at most one sample per second.
+ * The encoder and disk operations run on a dedicated worker.
+ */
+private class DiagnosticRec566(
+  private val context: Context,
+  private val finished: (Boolean,String)->Unit
+) {
+  private val worker = HandlerThread("ScalpAtlasRec566").apply { start() }
+  private val handler = Handler(worker.looper)
+  private val started = android.os.SystemClock.elapsedRealtime()
+  private val pending = AtomicBoolean(false)
+  @Volatile private var accepting = true
+  private var lastSample = -1000L
+  private var encoder: MediaCodec? = null
+  private var muxer: MediaMuxer? = null
+  private var temp: File? = null
+  private var track = -1
+  private var muxStarted = false
+  private var width = 0
+  private var height = 0
+  private var submitted = 0
+  private var written = 0
+  private var lastPts = -1L
+  private var failure: String? = null
+  private var pixels = IntArray(0)
+  private val info = MediaCodec.BufferInfo()
+  fun isAccepting() = accepting
+
+  @Synchronized fun offer(source: Bitmap, verifiedDemo: ()->Boolean) {
+    if (!accepting) return
+    val elapsed = android.os.SystemClock.elapsedRealtime()-started
+    if (elapsed >= 90_000L) { stop(); return }
+    if (elapsed-lastSample < 1000L || !pending.compareAndSet(false,true)) return
+    lastSample = elapsed
+    // Do not sample other apps, settings or a non-demo broker.
+    if (!try { verifiedDemo() } catch (_: Throwable) { false }) {
+      pending.set(false)
+      return
+    }
+    val copy = try {
+      val w = minOf(480,source.width).coerceAtLeast(2) and -2
+      val h = ((source.height.toLong()*w/source.width).toInt().coerceAtLeast(2)) and -2
+      val scaled = Bitmap.createScaledBitmap(source,w,h,true)
+      if (scaled === source) source.copy(Bitmap.Config.ARGB_8888,false) else scaled
+    } catch (_: Throwable) { pending.set(false); return }
+    if (copy == null) { pending.set(false); return }
+    if (!handler.post {
+      try {
+        if (failure == null) encode(copy,elapsed*1000L)
+      } catch (e: Throwable) {
+        failure = e.javaClass.simpleName
+        stop()
+      } finally {
+        copy.recycle()
+        pending.set(false)
+      }
+    }) { copy.recycle(); pending.set(false) }
+  }
+
+  private fun setup(frame: Bitmap) {
+    width=frame.width; height=frame.height
+    pixels=IntArray(width*height)
+    val file=File.createTempFile("sa566_",".mp4",context.cacheDir)
+    temp=file
+    val c=MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+    encoder=c
+    val format=MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC,width,height).apply {
+      setInteger(MediaFormat.KEY_COLOR_FORMAT,MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
+      setInteger(MediaFormat.KEY_BIT_RATE,650_000)
+      setInteger(MediaFormat.KEY_FRAME_RATE,1)
+      setInteger(MediaFormat.KEY_I_FRAME_INTERVAL,1)
+    }
+    c.configure(format,null,null,MediaCodec.CONFIGURE_FLAG_ENCODE)
+    c.start()
+    muxer=MediaMuxer(file.absolutePath,MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+  }
+
+  private fun encode(frame: Bitmap, pts: Long) {
+    if (encoder == null) setup(frame)
+    if (frame.width != width || frame.height != height) return
+    val c=encoder ?: return
+    drain(false)
+    val input=c.dequeueInputBuffer(0)
+    if (input < 0) return
+    val image=c.getInputImage(input) ?: error("YUV indisponibil")
+    val planes=image.planes
+    if (planes.size != 3) error("YUV invalid")
+    frame.getPixels(pixels,0,width,0,0,width,height)
+    fun put(plane: android.media.Image.Plane,x:Int,y:Int,v:Int) {
+      val buffer=plane.buffer
+      val index=y*plane.rowStride+x*plane.pixelStride
+      buffer.put(index,v.coerceIn(0,255).toByte())
+    }
+    // BT.601 limited-range YUV420, chroma averaged across the 2x2 block.
+    for (y in 0 until height step 2) for (x in 0 until width step 2) {
+      var rs=0; var gs=0; var bs=0
+      for (dy in 0..1) for (dx in 0..1) {
+        val p=pixels[(y+dy)*width+x+dx]
+        val r=p shr 16 and 255; val g=p shr 8 and 255; val b=p and 255
+        put(planes[0],x+dx,y+dy,((66*r+129*g+25*b+128) shr 8)+16)
+        rs+=r;gs+=g;bs+=b
+      }
+      val r=rs/4;val g=gs/4;val b=bs/4
+      put(planes[1],x/2,y/2,((-38*r-74*g+112*b+128) shr 8)+128)
+      put(planes[2],x/2,y/2,((112*r-94*g-18*b+128) shr 8)+128)
+    }
+    val timestamp=maxOf(pts,lastPts+1)
+    c.queueInputBuffer(input,0,width*height*3/2,timestamp,0)
+    lastPts=timestamp
+    submitted++
+    drain(false)
+  }
+
+  private fun drain(finishing: Boolean): Boolean {
+    val c=encoder ?: return false
+    val m=muxer ?: return false
+    val deadline=android.os.SystemClock.elapsedRealtime()+if(finishing) 2000L else 30L
+    do {
+      val out=c.dequeueOutputBuffer(info,if(finishing) 10_000L else 0L)
+      when {
+        out==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+          if(muxStarted) error("Format schimbat")
+          track=m.addTrack(c.outputFormat)
+          m.start();muxStarted=true
+        }
+        out>=0 -> {
+          val eos=info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+          try {
+            val b=c.getOutputBuffer(out)
+            if (muxStarted && b!=null && info.size>0 &&
+                info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG==0) {
+              b.position(info.offset);b.limit(info.offset+info.size)
+              m.writeSampleData(track,b,info);written++
+            }
+          } finally { c.releaseOutputBuffer(out,false) }
+          if(eos)return true
+        }
+        out==MediaCodec.INFO_TRY_AGAIN_LATER && !finishing -> return false
+      }
+    } while (android.os.SystemClock.elapsedRealtime()<deadline)
+    return false
+  }
+
+  @Synchronized fun stop() {
+    if (!accepting) return
+    accepting=false
+    handler.post { finish() }
+  }
+
+  private fun finish() {
+    var published=false
+    try {
+      if(failure==null && submitted>0) {
+        val c=encoder ?: error("Encoder absent")
+        drain(false)
+        val input=c.dequeueInputBuffer(100_000L)
+        if(input<0) error("EOS indisponibil")
+        c.queueInputBuffer(input,0,0,maxOf(lastPts+1,0L),MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+        if(!drain(true)) error("Finalizare video incompletă")
+        if(!muxStarted || written<2) error("Prea puține cadre")
+        muxer?.stop();muxStarted=false
+        muxer?.release();muxer=null
+        val file=temp ?: error("Fișier absent")
+        val name="ScalpAtlas_REC_"+java.text.SimpleDateFormat("yyyyMMdd_HHmmss",java.util.Locale.US)
+          .format(java.util.Date())+".mp4"
+        val values=ContentValues().apply {
+          put(MediaStore.Video.Media.DISPLAY_NAME,name)
+          put(MediaStore.Video.Media.MIME_TYPE,"video/mp4")
+          put(MediaStore.Video.Media.RELATIVE_PATH,Environment.DIRECTORY_MOVIES+"/ScalpAtlas")
+          put(MediaStore.Video.Media.IS_PENDING,1)
+        }
+        val resolver=context.contentResolver
+        val uri=resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI,values)
+          ?: error("Galerie indisponibilă")
+        try {
+          resolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
+            ?: error("Scriere indisponibilă")
+          val complete=ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING,0) }
+          if(resolver.update(uri,complete,null,null)<=0) error("Publicare eșuată")
+          published=true
+        } catch(e:Throwable) { resolver.delete(uri,null,null);throw e }
+      }
+    } catch(e:Throwable) {
+      failure=e.javaClass.simpleName
+    } finally {
+      try { encoder?.stop() } catch (_:Throwable) {}
+      try { encoder?.release() } catch (_:Throwable) {}
+      try { if(muxStarted) muxer?.stop() } catch (_:Throwable) {}
+      try { muxer?.release() } catch (_:Throwable) {}
+      temp?.delete()
+      worker.quitSafely()
+      finished(published,if(published) "REC salvat în Galerie • ScalpAtlas" else
+        "REC nesalvat • "+(failure ?: "cadre insuficiente"))
+    }
   }
 }
