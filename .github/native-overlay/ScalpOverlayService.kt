@@ -2771,7 +2771,7 @@ class ScalpOverlayService : Service() {
     }
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
-    val caption = if (isEntry) "CHANNEL 564 · OBS "+variant else "CHANNEL 564 · URMĂRIRE "+trendLabel
+    val caption = if (isEntry) "CHANNEL 565 · OBS "+variant else "CHANNEL 565 · URMĂRIRE "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)

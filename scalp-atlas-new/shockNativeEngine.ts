@@ -238,7 +238,7 @@ export const SHOCK_NATIVE_HTML = `<!doctype html><html><head><meta name="viewpor
       opticalQuality:opticalQuality};
   }
   // Experimental read-only geometry observer. Coordinates are normalized chart pixels, not quotes.
-function detectChannel(candles, live, structureOnly=false, minHistory=16, relaxedWatch=false) {
+function detectChannel(candles, live, structureOnly=false, minHistory=16, relaxedWatch=false, pilotEdge=false) {
   // Candles must be time-ordered, closed, and equally spaced M5 observations.
   const valid = c => c && [c.open,c.high,c.low,c.close].every(Number.isFinite) &&
     c.low <= Math.min(c.open,c.close) && c.high >= Math.max(c.open,c.close);
@@ -289,7 +289,7 @@ function detectChannel(candles, live, structureOnly=false, minHistory=16, relaxe
       const depth=bullish?fit[i].high-next.y:next.y-fit[i].low;
       if(depth>=width*.30){pullbacks++;lastEnd=next.x;}
     }
-    if(pullbacks<2||Math.abs(slope)>width*.30)return null;
+    if(pullbacks<(pilotEdge&&!relaxed?1:2)||Math.abs(slope)>width*.30)return null;
     // WATCH is independent of entry color. Reject already broken channels.
     const recent=[history[n-2],history[n-1],live];
     if(recent.some((c,j)=>zone(c.close,n-2+j)<(relaxed?-.30:-.12)||zone(c.close,n-2+j)>(relaxed?1.30:1.12)))return null;
@@ -300,7 +300,7 @@ function detectChannel(candles, live, structureOnly=false, minHistory=16, relaxe
   const body=(c)=>bullish?c.close-c.open:c.open-c.close;
   // Either first resumption after a pullback, or second same-direction candle.
   const pullback=body(prev)<0?prev:body(prev2)<0&&body(prev)>0?prev2:null;
-  if(!pullback || body(live)<typical*.25) return null;
+  if(!pullback || body(live)<typical*(pilotEdge?.20:.25)) return null;
   const pi=pullback===prev?n-1:n-2;
   const pullZone=progress(bullish?pullback.low:pullback.high,pi);
   const entryZone=progress(live.close,n);
@@ -308,7 +308,10 @@ function detectChannel(candles, live, structureOnly=false, minHistory=16, relaxe
   if(progress(live.close,n)<=progress(live.open,n)) return null;
   // A is a return from the trend-side edge with early confirmation.
   // B is a continuation confirmed in the interior. Mutually exclusive.
-  const variant=pullZone<=.30&&entryZone<.40?"A":entryZone>=.40&&entryZone<=.65?"B":null;
+  // 565: modest DEMO pilot relaxation, still no middle-channel A entry.
+  const early= !pilotEdge || (entryZone-pullZone<=.45 && body(live)<=width*.45 &&
+    (pullback===prev || body(prev)+body(live)<=width*.45));
+  const variant=pullZone<=(pilotEdge?.36:.30)&&entryZone<.40&&early?"A":entryZone>=.40&&entryZone<=.65?"B":null;
   if(!variant) return null;
   return {variant, direction:dir, channel:{slope,bottom,top,width,fitCount:fit.length},pullZone,entryZone,entryPrice:live.close};
 }
@@ -364,8 +367,8 @@ function readOpticalChannel(p,w,h,anchorX){
   let structure=null,entry=null;
   for(const size of [...new Set([bars.length,17,13])].filter(n=>n<=bars.length&&n>=13)){
     const candidate=bars.slice(-size),live=candidate[candidate.length-1],past=candidate.slice(0,-1);
-    structure=detectChannel(past,live,true,12);
-    if(structure){bars=candidate;entry=detectChannel(past,live,false,12);break;}
+    structure=detectChannel(past,live,true,12,false,true);
+    if(structure){bars=candidate;entry=detectChannel(past,live,false,12,false,true);break;}
   }
   // Relaxed geometries authorize observation only. Strict search above is unchanged.
   if(!structure){
