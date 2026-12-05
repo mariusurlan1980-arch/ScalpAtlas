@@ -2819,7 +2819,7 @@ class ScalpOverlayService : Service() {
     }
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
-    val caption = if (isEntry) "CHANNEL 568 · OBS "+variant else "CHANNEL 568 · URMĂRIRE "+trendLabel
+    val caption = if (isEntry) "CHANNEL 569 · OBS "+variant else "CHANNEL 569 · URMĂRIRE "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
@@ -4598,11 +4598,19 @@ class ScalpOverlayService : Service() {
             autoDemoArmed = false
             resetSignalState()
             if (payoutMissingSince559 == 0L) payoutMissingSince559 = payoutClock559
-            if (livePayout559 != null || payoutClock559-payoutMissingSince559 >= 3_000L) {
+            // 569: a transient unreadable payout must not immediately abandon an
+            // established WATCH. No entry is permitted while evidence is missing.
+            val sameWatch569 = channelWatchUntil558 > payoutClock559 &&
+              currentDwellPair549 == pair && !fxRotationNavigating
+            val missingGrace569 = if (sameWatch569) 10_000L else 3_000L
+            val knownMismatch569 = livePair559 != null && livePair559 != pair
+            if (knownMismatch569 || livePayout559 != null ||
+                payoutClock559-payoutMissingSince559 >= missingGrace569) {
               rejectedPairs.add(pair)
               visited.add(pair)
               beginNavigation()
-              fxButton.text = "$pair • PAYOUT ${livePayout559?.toString()?.plus("%") ?: "NECONFIRMAT"} • SAR"
+              fxButton.text = if (knownMismatch569) "$pair • PERECHE SCHIMBATĂ • SAR"
+              else "$pair • PAYOUT ${livePayout559?.toString()?.plus("%") ?: "NECONFIRMAT"} • SAR"
               // Recovery can only use the independently verified DEMO selector.
               openList(livePair559 ?: pair,false)
               return
@@ -4615,7 +4623,9 @@ class ScalpOverlayService : Service() {
         // persisted attempt markers and TradePositionGate independently.
         val remaining = deadline - android.os.SystemClock.elapsedRealtime()
         if (payoutMissingSince559 != 0L && remaining > 0L) {
-          fxButton.text = "$pair • VERIFIC PAYOUT 92%"
+          fxButton.text = if (channelWatchUntil558 > payoutClock559)
+            "PAYOUT? • PAUZĂ ORDINE • ${(remaining+999L)/1000L} S"
+            else "$pair • VERIFIC PAYOUT 92%"
           after(minOf(remaining,1_000L)) { dwell(pair,deadline,retries) }
           return
         }
@@ -4644,7 +4654,8 @@ class ScalpOverlayService : Service() {
           return
         }
         if (remaining > 0L) {
-          fxButton.text = "$pair • $channelWatchDirection561 • URMĂRIRE ${(remaining + 999L) / 1000L} S"
+          val watchSeconds569 = (remaining + 999L) / 1000L
+          fxButton.text = "WATCH $channelWatchDirection561 • ${watchSeconds569 / 60}:${(watchSeconds569 % 60).toString().padStart(2,'0')} • $pair"
           after(minOf(remaining, 1_000L)) { dwell(pair, deadline, retries) }
           return
         }
@@ -8227,7 +8238,7 @@ class ScalpOverlayService : Service() {
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
           activeSignal + " • CHANNEL " + activeStrategy.removePrefix("CHANNEL_")
-        channelWatchActive558() -> "SA • CANAL " + channelWatchDirection561
+        channelWatchActive558() -> "SA • WATCH " + channelWatchDirection561
         channelScanDeadline558 > android.os.SystemClock.elapsedRealtime() -> "SA • SCAN " + currentDwellPair549.take(17)
         else -> "SA • SCALP CHANNEL"
       }
