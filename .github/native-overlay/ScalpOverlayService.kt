@@ -2673,18 +2673,31 @@ class ScalpOverlayService : Service() {
     }
   }
 
-  private fun channelDisplayAllowed555(): Boolean {
-    if (shuttingDown || mediaProjection == null || historyPageVisible433 ||
-        fxRotationNavigating || realAccountSafetyStop517 || accountRecheckPending ||
-        moneyBurstView512 != null || selectedTimeframe != "M5" ||
-        overlayView?.visibility != View.VISIBLE ||
+  // 564: chart observation uses the same read-only, two-button payout
+  // reader as rotation. The legacy stake-editor inspection also required
+  // an editable amount widget and parseable balance; neither is necessary
+  // to observe a chart. Order execution still uses the full broker preflight.
+  private fun channelChartReject564(): String? {
+    if (shuttingDown || mediaProjection == null) return "CAPTURĂ INACTIVĂ"
+    if (historyPageVisible433 || fxRotationNavigating) return "GRAFIC ÎN SCHIMBARE"
+    if (realAccountSafetyStop517 || accountRecheckPending ||
         TouchTestService.realFxAccountVisible() ||
-        !TouchTestService.demoFxAccountInForeground()) return false
-    val pair = currentPair(System.currentTimeMillis())
-    return pair != "NEIDENTIFICAT" &&
-      TouchTestService.readVisibleDemoPair() == pair &&
-      TouchTestService.readVerifiedDemoPayoutForPair(pair) == 92
+        !TouchTestService.demoFxAccountInForeground()) return "CONT DEMO NECONFIRMAT"
+    if (moneyBurstView512 != null) return "ANIMAȚIE WIN"
+    if (selectedTimeframe != "M5") return "M5 NECONFIRMAT"
+    if (overlayView?.visibility != View.VISIBLE) return "MACHETĂ ASCUNSĂ"
+    val now = System.currentTimeMillis()
+    val pair = currentPair(now)
+    if (!pairReady(now) || pair == "NEIDENTIFICAT" ||
+        TouchTestService.readVisibleDemoPair() != pair) return "PERECHE OCR NECONFIRMATĂ"
+    val payout = TouchTestService.readFxChartPayout(pair, false)
+    if (payout == null) return "PAYOUT NECITIT"
+    if (payout != 92) return "PAYOUT $payout% • RESPINS"
+    return null
   }
+
+  private fun channelDisplayAllowed555(): Boolean =
+    channelChartReject564() == null
 
   private fun clearChannelMarker555() {
     if (Looper.myLooper() != Looper.getMainLooper()) {
@@ -2758,7 +2771,7 @@ class ScalpOverlayService : Service() {
     }
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
-    val caption = if (isEntry) "CHANNEL 563 · OBS "+variant else "CHANNEL 563 · URMĂRIRE "+trendLabel
+    val caption = if (isEntry) "CHANNEL 564 · OBS "+variant else "CHANNEL 564 · URMĂRIRE "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
@@ -4388,6 +4401,7 @@ class ScalpOverlayService : Service() {
         autoDemoMarket = null
         autoDemoExpiry = 0L
         autoDemoLastPreflightAt = 0L
+        autoDemoLastPreflightReason = "AȘTEPT PERECHEA NOUĂ"
         clearOnInstrumentChange()
       }
 
@@ -7158,7 +7172,8 @@ class ScalpOverlayService : Service() {
         }
       } && channelX557.isFinite() && channelX557 in 0.0..1.0 &&
       channelY557.isFinite() && channelY557 in 0.0..1.0
-    val channelDemo557 = try { channelDisplayAllowed555() } catch (_: Throwable) { false }
+    val channelReject564 = try { channelChartReject564() } catch (_: Throwable) { "CITIRE ANDROID NECONFIRMATĂ" }
+    val channelDemo557 = channelReject564 == null
     val scanStatus558 = channel557?.optString("status") ?: ""
     val scanValid558 = channel557 != null &&
       (scanStatus558 == "WATCH" || scanStatus558 == "OBSERVED") &&
@@ -7171,7 +7186,7 @@ class ScalpOverlayService : Service() {
     if (!fxRotationNavigating && channelScanDeadline558 > 0L && channelWatchUntil558 == 0L && currentDwellPair549 == currentPair(now)) {
       channelScanFrames561 += 1
       channelScanReason561 = when {
-        !channelDemo557 -> "DEMO/PAYOUT NECONFIRMAT"
+        !channelDemo557 -> channelReject564 ?: "DEMO/PAYOUT NECONFIRMAT"
         scanStatus558 in listOf("WATCH","OBSERVED") && !scanValid558 -> "CADRU/CANAL NECONFIRMAT"
         else -> channelReason561(scanStatus558,channel557?.optInt("count",0) ?: 0)
       }
