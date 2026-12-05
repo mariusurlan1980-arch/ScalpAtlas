@@ -1,4 +1,4 @@
-import {readOpticalChannel} from './optical.mjs';
+import {readOpticalChannel, visualWatchLines570} from './optical.mjs';
 function syntheticFixture(variant="A",down=false){
  const make=(i,o,c,h,l)=>({open:100+i*.2+o,close:100+i*.2+c,high:100+i*.2+h,low:100+i*.2+l});
  const pat=[[.65,1.15,1.3,.5],[1.15,1.7,1.9,1],[1.7,.95,1.8,.85],[.95,.25,1.05,.05]];
@@ -49,4 +49,20 @@ function testOptical(){
  check("invalid pixels rejected",readOpticalChannel([],f.w,f.h,f.anchor).status==="INVALID_FRAME");
  return checks;
 }
-console.log(testOptical());
+const checks=testOptical();
+// Approximate wick coordinates measured in the supplied AUD/CAD frame at 44s.
+// Screen pixels, not actual market quotes or a trade-performance test.
+const rows=[[228,532,573,569,548],[235,524,549,548,544],[241,528,571,543,568],[247,558,587,569,566],[254,526,583,567,527],[260,508,535,527,517],[266,498,527,517,514],[272,501,527,514,527],[279,494,535,517,500],[285,464,524,501,468],[291,464,531,469,510],[298,462,537,510,469],[304,440,487,469,444]];
+const bars=rows.map(([x,hi,lo,o,c])=>({x,high:-hi,low:-lo,open:-o,close:-c}));
+const check=(name,ok)=>{if(!ok)throw Error(name);checks.push(name);};
+const guide=visualWatchLines570(bars,480,960,"BUY");
+check("AUD/CAD frame visual guide",Array.isArray(guide)&&guide.length===2);
+check("upper line near observed highs at live X",guide[0].y2*960>=420&&guide[0].y2*960<=465);
+check("parallel actual X slopes",Math.abs((guide[0].y2-guide[0].y1)-(guide[1].y2-guide[1].y1))<1e-10);
+const flipped=bars.map(c=>({...c,open:-960-c.open,close:-960-c.close,high:-960-c.low,low:-960-c.high}));
+const down=visualWatchLines570(flipped,480,960,"SELL");
+check("mirror descending guide",down&&Math.abs(down[0].y2-(1-guide[1].y2))<1e-10);
+check("reject direction mismatch",visualWatchLines570(bars,480,960,"SELL")===null);
+check("reject insufficient history",visualWatchLines570(bars.slice(-10),480,960,"BUY")===null);
+check("reject broken live close",visualWatchLines570([...bars.slice(0,-1),{...bars.at(-1),close:-800}],480,960,"BUY")===null);
+console.log(checks);

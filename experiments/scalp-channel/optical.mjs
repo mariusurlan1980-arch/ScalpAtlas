@@ -1,5 +1,32 @@
 import {detectChannel} from './channel.mjs';
 
+// Visual WATCH guide only. Fit recent closed bars in actual pixel X,
+// using a median of separated slopes and robust wick boundaries.
+// Never replace the geometry or thresholds used for execution.
+function visualWatchLines570(bars,w,h,direction){
+  const closed=bars.slice(0,-1).slice(-12),live=bars[bars.length-1];
+  if(closed.length<12||!live)return null;
+  const median=a=>{const s=a.slice().sort((x,y)=>x-y),i=Math.floor(s.length/2);return s.length%2?s[i]:(s[i-1]+s[i])/2;};
+  const slopes=[];
+  for(let i=0;i<closed.length;i++)for(let j=i+3;j<closed.length;j++){
+    const dx=closed[j].x-closed[i].x;
+    if(dx>0)slopes.push(((closed[j].high+closed[j].low)-(closed[i].high+closed[i].low))/(2*dx));
+  }
+  if(!slopes.length)return null;
+  const slope=median(slopes);
+  if(!Number.isFinite(slope)||(direction==="BUY"?slope<=0:direction==="SELL"?slope>=0:true))return null;
+  const quantile=(a,q)=>{const s=a.slice().sort((x,y)=>x-y),i=(s.length-1)*q,j=Math.floor(i);return s[j]+(s[Math.min(j+1,s.length-1)]-s[j])*(i-j);};
+  const top=quantile(closed.map(c=>c.high-slope*c.x),.90)+1;
+  const bottom=quantile(closed.map(c=>c.low-slope*c.x),.10)-1;
+  const width=top-bottom;
+  if(!Number.isFinite(width)||width<3)return null;
+  const zone=c=>(c.close-(bottom+slope*c.x))/width;
+  if(closed.filter(c=>zone(c)>=-.10&&zone(c)<=1.10).length<10||zone(live)<-.25||zone(live)>1.25)return null;
+  const x1=closed[0].x,x2=live.x;
+  const line=b=>({x1:x1/w,y1:-(b+slope*x1)/h,x2:x2/w,y2:-(b+slope*x2)/h});
+  const result=[line(top),line(bottom)];
+  return result.every(l=>[l.x1,l.y1,l.x2,l.y2].every(v=>Number.isFinite(v)&&v>=0&&v<=1))?result:null;
+}
 function readOpticalChannel(p,w,h,anchorX){
   const strict=readOpticalChannelPass568(p,w,h,anchorX,false);
   // A denser historical read may rescue the five-minute WATCH, never an entry.
@@ -84,7 +111,7 @@ function readOpticalChannelPass568(p,w,h,anchorX,thinHistory){
   const marker={x:live.x/w,y:y(live.close)};
   if(!lines.every(l=>[l.x1,l.y1,l.x2,l.y2].every(v=>Number.isFinite(v)&&v>=0&&v<=1))||
      marker.y<0||marker.y>1)return {status:"CHANNEL_OUTSIDE_FRAME"};
-  return {status:entry?"OBSERVED":"WATCH",direction:signal.direction,variant:signal.variant,count:bars.length,lines,marker,coordinateSpace:"NORMALIZED_CHART_PIXELS",quoteVerified:false};
+  return {status:entry?"OBSERVED":"WATCH",direction:signal.direction,variant:signal.variant,count:bars.length,lines,marker,coordinateSpace:"NORMALIZED_CHART_PIXELS",quoteVerified:false,...(!entry?{displayLines:visualWatchLines570(bars,w,h,signal.direction)}:{})};
 }
 
-export {readOpticalChannel};
+export {readOpticalChannel, visualWatchLines570};

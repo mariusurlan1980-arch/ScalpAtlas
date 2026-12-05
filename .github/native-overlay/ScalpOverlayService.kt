@@ -2767,7 +2767,9 @@ class ScalpOverlayService : Service() {
       return
     }
     val observed = result.optJSONObject("channelObservation")
-    val lines = observed?.optJSONArray("lines")
+    // The guide is display-only for WATCH; observed entries retain model lines.
+    val lines = if (observed?.optString("status") == "WATCH")
+      observed.optJSONArray("displayLines") else observed?.optJSONArray("lines")
     val marker = observed?.optJSONObject("marker")
     val variant = observed?.optString("variant","") ?: ""
     val dir = observed?.optString("direction","") ?: ""
@@ -2819,7 +2821,7 @@ class ScalpOverlayService : Service() {
     }
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
-    val caption = if (isEntry) "CHANNEL 569 · OBS "+variant else "CHANNEL 569 · URMĂRIRE "+trendLabel
+    val caption = if (isEntry) "CHANNEL 570 · OBS "+variant else "CHANNEL 570 · GHID "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
