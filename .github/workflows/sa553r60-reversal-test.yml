@@ -2679,3 +2679,5 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+
+# Rebuild identical SA582 APK after artifact deletion; no source changes.
