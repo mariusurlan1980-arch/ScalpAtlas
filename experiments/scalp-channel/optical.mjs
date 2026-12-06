@@ -1,5 +1,14 @@
 import {detectChannel} from './channel.mjs';
 
+// 578: use the strict contiguous suffix, not a skipped or thin-history bar.
+function twoCandleEvidence578(bars,stair){
+  if(!Array.isArray(bars)||bars.length<13)return null;
+  const prev=bars[bars.length-2],live=bars[bars.length-1];
+  if(![prev,live].every(c=>c&&[c.open,c.close,c.x,c.width].every(Number.isFinite)&&c.width>=3&&Math.abs(c.close-c.open)>=5)||live.x<=prev.x)return null;
+  const dir=c=>c.close>c.open?"BUY":"SELL";
+  const previous=dir(prev),current=dir(live);
+  return {previous,current,matched:previous===current,stairAligned:!!stair&&stair.observationOnly===true&&stair.direction===current};
+}
 // 574: independent observation, not an order or channel authorization.
 function detectStaircase574(bars,w=0,h=0){
   if(!Array.isArray(bars)||bars.length<13)return null;
@@ -150,7 +159,8 @@ function readOpticalChannelPass568(p,w,h,anchorX,thinHistory){
   let bars=recent.slice(start);
   if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length};
   const stair574=thinHistory?null:detectStaircase574(bars,w,h);
-  const stairField574=stair574?{staircase:stair574}:{};
+  const colors578=thinHistory?null:twoCandleEvidence578(bars,stair574);
+  const stairField574={...(stair574?{staircase:stair574}:{}),...(colors578?{twoCandle578:colors578}:{})};
   // Prefer a long structure, then a recent 16/12-bar structure; never bridge missing bars.
   let structure=null,entry=null;
   for(const size of [...new Set([bars.length,17,13])].filter(n=>n<=bars.length&&n>=13)){
@@ -181,4 +191,4 @@ function readOpticalChannelPass568(p,w,h,anchorX,thinHistory){
   return {status:entry?"OBSERVED":"WATCH",direction:signal.direction,variant:signal.variant,count:bars.length,lines,marker,coordinateSpace:"NORMALIZED_CHART_PIXELS",quoteVerified:false,...stairField574,...(!entry?{displayLines:visualWatchLines570(bars,w,h,signal.direction)}:entry.entryMode?{entryMode:entry.entryMode}:{})};
 }
 
-export {readOpticalChannel, visualWatchLines570, detectStaircase574};
+export {readOpticalChannel, visualWatchLines570, detectStaircase574, twoCandleEvidence578};

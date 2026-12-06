@@ -607,6 +607,7 @@ class ScalpOverlayService : Service() {
    * Only handleResult() may expire the confirmed lock after lockedUntil.
    */
   private fun resetSignalState() {
+    clearEntryColor578()
     clearStaircase574()
     resetChannelScan558()
     candidateChannelKey557 = ""
@@ -2884,9 +2885,9 @@ class ScalpOverlayService : Service() {
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
     val early573 = observed?.optString("entryMode") == "EARLY_RESUME_573"
-    val caption = if (useStairs) "SCĂRIȚĂ 577 · "+(if(dir=="BUY") "ASC" else "DESC")+
+    val caption = if (useStairs) "SCĂRIȚĂ 578 · "+(if(dir=="BUY") "ASC" else "DESC")+
       (if(stairState=="RESUMPTION") " · RELUARE OBS" else " · OBS")
-      else if (isEntry) "CHANNEL 577 · OBS "+variant+(if (early573) " EARLY" else "") else "CHANNEL 577 · GHID "+trendLabel
+      else if (isEntry) "CHANNEL 578 · OBS "+variant+(if (early573) " EARLY" else "") else "CHANNEL 578 · GHID "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry,stairGeometry575)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
@@ -7209,7 +7210,27 @@ class ScalpOverlayService : Service() {
     }
   }
 
+  // 578: a fresh same-color, stair-aligned result is required at dispatch.
+  private var entryColorFrame578 = -1L
+  private var entryColorDirection578 = ""
+  private var entryColorEpoch578 = -1L
+  private var entryColorPair578 = ""
+  private fun clearEntryColor578() {
+    entryColorFrame578 = -1L
+    entryColorDirection578 = ""
+    entryColorEpoch578 = -1L
+    entryColorPair578 = ""
+  }
+  private fun freshEntryColor578(frame: Long, direction: String): Boolean {
+    val now = System.currentTimeMillis()
+    return frame > 0L && frame == entryColorFrame578 && frame == frameCount &&
+      frame == channelFrameId555 && direction in listOf("BUY","SELL") &&
+      direction == entryColorDirection578 && entryColorEpoch578 == marketEpoch &&
+      entryColorPair578 == currentPair(now) && now-lastFrameAt in 0L..2500L &&
+      selectedTimeframe == "M5" && !fxRotationNavigating
+  }
   private fun handleResult(result: JSONObject) {
+    clearEntryColor578()
     val now = System.currentTimeMillis()
     if (result.optString("timeframe", "") != selectedTimeframe) return
     val analysisAgeMs = now - lastFrameAt
@@ -7457,10 +7478,24 @@ class ScalpOverlayService : Service() {
         (if (rawSignal == "BUY") "SELL" else "BUY") &&
       result.optInt("observedBodyHeightPx", 0) >= 5 &&
       result.optInt("previousBodyHeight553", 0) > result.optInt("observedBodyHeightPx", 0)
+    val colors578 = channel557?.optJSONObject("twoCandle578")
+    val twoColors578 = colors578 != null && colors578.optBoolean("matched",false) &&
+      colors578.optString("previous") == rawSignal && colors578.optString("current") == rawSignal &&
+      sameCandleColors
+    val alignedStair578 = colors578?.optBoolean("stairAligned",false) == true &&
+      stair574?.optBoolean("observationOnly",false) == true && stairDirection574 == rawSignal &&
+      stairState574 in listOf("STRUCTURE","RESUMPTION")
     val confirmedChannel557 = rawStrategy == "CHANNEL_A" &&
       rawDirectionValid && sameOpticalDirection && timeframe == "M5" &&
       detected && opticalQuality >= 75 && channelGeometry557 && channelDemo557 &&
+      twoColors578 && alignedStair578 &&
       result.optInt("observedBodyHeightPx",0)>=5
+    if (confirmedChannel557) {
+      entryColorFrame578 = result.optLong("frameId",-1L)
+      entryColorDirection578 = rawSignal
+      entryColorEpoch578 = marketEpoch
+      entryColorPair578 = currentPair(now)
+    }
     val confirmedSignal = if (confirmedChannel557) rawSignal else "NONE"
     val confirmedStrategy = when {
       confirmedChannel557 -> rawStrategy
@@ -7476,7 +7511,11 @@ class ScalpOverlayService : Service() {
       lastTrendReject549 = if (confirmedScalp547) "CONFIRMAT"
         else scalpBlocker.take(75)
     }
-    val rejectionText = if (rawStrategy == "SHOCK" && rawDirectionValid && !sameCandleColors)
+    val rejectionText = if (rawStrategy == "CHANNEL_A" && !twoColors578)
+      "CHANNEL • AȘTEPT 2 LUMÂNĂRI ACEEAȘI CULOARE"
+      else if (rawStrategy == "CHANNEL_A" && !alignedStair578)
+      "CHANNEL • SCĂRIȚĂ ALINIATĂ NECONFIRMATĂ"
+      else if (rawStrategy == "SHOCK" && rawDirectionValid && !sameCandleColors)
       "ȘOC • AȘTEPT DOUĂ LUMÂNĂRI DE ACEEAȘI CULOARE"
       else if (wickRejected) shockBlocker
       else if (rawStrategy == "SCALP_TREND") "TREND: " + scalpBlocker
@@ -7918,6 +7957,7 @@ class ScalpOverlayService : Service() {
       val freshShockForPreflight = entryFrameId > 0L && entryFrameId == frameCount &&
         now - lastFrameAt in 0L..MAX_ALERT_ANALYSIS_AGE_MS &&
         activeSignal != "NONE" && eligibleSignal547 &&
+        freshEntryColor578(entryFrameId,activeSignal) &&
         lockedAt > autoDemoEntryCycleStartedAt && lockedAt != autoDemoLockedAt &&
         now - lockedAt in 0L..4_000L
       if (!manualDemoDiagnosticActive552 &&
@@ -8041,7 +8081,7 @@ class ScalpOverlayService : Service() {
         val entryFrameCurrent = entryFrameId > 0L && entryFrameId == frameCount &&
           now - lastFrameAt in 0L..MAX_ALERT_ANALYSIS_AGE_MS
         val newShock = activeSignal != "NONE" && entryFrameCurrent &&
-          eligibleSignal547 &&
+          freshEntryColor578(entryFrameId,activeSignal) && eligibleSignal547 &&
           lockedAt > 0L && now - lockedAt in 0L..5000L &&
           lockedAt != autoDemoLockedAt
         // A transient OCR/capture gap must not cancel the whole arm.
@@ -8104,6 +8144,8 @@ class ScalpOverlayService : Service() {
             demoRecoveryLedger.quote(payout429).stakeCents == stake429
           val latestPreflight = try {
             when {
+              !freshEntryColor578(entryFrameId,activeSignal) ->
+                "BLOCAT: CULOARE/CADRU EXPIRAT • FĂRĂ ORDIN"
               !eligibleSignal547 || !channelDisplayAllowed555() || payout429 != 92 ->
                 "BLOCAT: CHANNEL / QT DEMO / PAYOUT 92% NECONFIRMAT"
               CHART_ONLY_DEMO_462 && (manualOrder == null || package429 == null) ->
@@ -8170,7 +8212,9 @@ class ScalpOverlayService : Service() {
                 // This is a helper invocation count, not a broker-order count.
                 demoDiagGestureChecks546 += 1
                 demoDiagLastGesture546 = "VERIFICARE ANDROID ÎN CURS"
-                val result = if (CHART_ONLY_DEMO_462 && stake429 != 100L)
+                val result = if (!freshEntryColor578(entryFrameId,activeSignal))
+                  "PRECHECK_NO_GESTURE: CULOARE/CADRU EXPIRAT"
+                else if (CHART_ONLY_DEMO_462 && stake429 != 100L)
                   TouchTestService.pressVerifiedDemoStakeOnce429(
                     activeSignal, tradePair429, stake429!!, payout429!!
                   )

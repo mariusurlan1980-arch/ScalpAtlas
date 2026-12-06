@@ -1,4 +1,4 @@
-import {readOpticalChannel, visualWatchLines570, detectStaircase574} from './optical.mjs';
+import {readOpticalChannel, visualWatchLines570, detectStaircase574, twoCandleEvidence578} from './optical.mjs';
 import {detectChannel} from './channel.mjs';
 function syntheticFixture(variant="A",down=false){
  const make=(i,o,c,h,l)=>({open:100+i*.2+o,close:100+i*.2+c,high:100+i*.2+h,low:100+i*.2+l});
@@ -110,6 +110,27 @@ function testOptical(){
  check("574 flat",detectStaircase574(Array.from({length:18},()=>({open:100,close:100,high:101,low:99})))===null);
  check("574 insufficient",detectStaircase574(stairBars.slice(-10))===null);
  check("574 invalid bar",detectStaircase574([...stairBars.slice(0,-1),{...stairBars.at(-1),high:NaN}])===null);
+
+ // 578 strict color evidence on actual raster and synthetic bars.
+ for(const down of [false,true]){
+   const flip=c=>down?{...c,open:300-c.open,close:300-c.close,high:300-c.low,low:300-c.high}:c;
+   const bb=stairBars.map(flip),f=draw({candles:bb.slice(0,-1),live:bb.at(-1)});
+   const ro=readOpticalChannel(f.rgba,f.w,f.h,f.anchor),dir=down?"SELL":"BUY";
+   check("578 first resumption opposite colors "+down,ro.twoCandle578?.current===dir&&ro.twoCandle578?.previous!==dir&&ro.twoCandle578?.matched===false);
+   const p=stairBars.slice(0,-1).map(c=>({...c})),last=p.at(-1);
+   p[p.length-1]={...last,open:109.8,close:110,low:109.65,high:110.15};
+   const next={open:110,close:111,low:109.9,high:111.15};
+   const d=draw({candles:p.map(flip),live:flip(next)});
+   const obs=readOpticalChannel(d.rgba,d.w,d.h,d.anchor);
+   check("578 two same-color optical "+down,obs.twoCandle578?.matched===true&&obs.twoCandle578?.current===dir&&obs.twoCandle578?.previous===dir);
+   const no=draw({candles:p.map(flip),live:flip(next)},-1,0,true);
+   check("578 thin fallback no color permission "+down,!readOpticalChannel(no.rgba,no.w,no.h,no.anchor).twoCandle578);
+   const q=Array.from({length:13},(_,i)=>({x:i*8,width:5,open:100,close:106})).map(flip);
+   check("578 aligned evidence "+down,twoCandleEvidence578(q,{direction:dir,observationOnly:true})?.stairAligned===true);
+   check("578 no stair "+down,twoCandleEvidence578(q,null)?.stairAligned===false);
+   check("578 wrong stair "+down,twoCandleEvidence578(q,{direction:down?"BUY":"SELL",observationOnly:true})?.stairAligned===false);
+   check("578 doji rejected "+down,twoCandleEvidence578([...q.slice(0,-1),{...q.at(-1),close:q.at(-1).open}],{direction:dir,observationOnly:true})===null);
+ }
  return checks;
 }
 const checks=testOptical();

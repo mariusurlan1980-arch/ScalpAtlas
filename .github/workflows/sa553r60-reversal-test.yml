@@ -1,4 +1,4 @@
-name: SA577 full width bottom dock
+name: SA578 same color staircase confirmation demo
 
 on:
   push:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa577-full-width-dock
+  group: sa578-two-candle
   cancel-in-progress: true
 
 permissions:
@@ -46,7 +46,13 @@ jobs:
           assert 'compactCenter.addView(staircaseScoreView576, LinearLayout.LayoutParams(-1, dp(15)))' in s
           assert 'mainHandler.postDelayed(expireStaircaseScore576' in s
           assert 'score576' not in order and 'score576' not in scan
-          print('PASS: staircase diagnostic, visual and score isolated from trade and rotation gates')
+          assert 'twoColors578 && alignedStair578' in s
+          assert 'sameCandleColors' in s.split('val twoColors578 =',1)[1].split('val alignedStair578',1)[0]
+          assert 'freshEntryColor578(entryFrameId,activeSignal)' in s
+          assert 'PRECHECK_NO_GESTURE: CULOARE/CADRU EXPIRAT' in s
+          assert 'frame == entryColorFrame578 && frame == frameCount' in s
+          assert 'clearEntryColor578()' in s.split('private fun handleResult(result: JSONObject)',1)[1].split('val now',1)[0]
+          print('PASS: staircase diagnostic isolated from rotation and raw candidate gates; same-color confirmation and dispatch gate required')
           PY574
           node experiments/scalp-channel/capture.test.mjs
           node experiments/scalp-channel/watch.test.mjs
@@ -67,7 +73,7 @@ jobs:
           block=s.split('private class ChannelMarker555',1)[1].split('private class TradeMoneyBurst512',1)[0]
           for forbidden in ('dispatchGesture','performAction','tradePositionGate','autoDemoArmed =','pressAuto'):
               assert forbidden not in block
-          for required in ('FLAG_NOT_TOUCHABLE','FLAG_NOT_FOCUSABLE','realFxAccountVisible()','demoFxAccountInForeground()','readFxChartPayout(pair, false)','moneyBurstView512 != null','alpha = .28f','CHANNEL 577'):
+          for required in ('FLAG_NOT_TOUCHABLE','FLAG_NOT_FOCUSABLE','realFxAccountVisible()','demoFxAccountInForeground()','readFxChartPayout(pair, false)','moneyBurstView512 != null','alpha = .28f','CHANNEL 578'):
               assert required in block
           for required in ('paint.color = Color.rgb(255, 48, 190)','paint.color = Color.WHITE','paint.strokeWidth = 2.6f*density','floatArrayOf(12f*density,6f*density)','paint.strokeWidth = 3.2f*density','canvas.drawCircle(x(8),y(9),15f*density,paint)','paint.textSize = 13f*density'):
               assert required in block
@@ -255,7 +261,7 @@ jobs:
           expo['version']='3.3.0'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=577
+          expo['android']['versionCode']=578
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -2651,17 +2657,17 @@ jobs:
               assert dex, "No Android DEX in APK"
               assert any(b'GALACTIC_WIN_554_RENDERER' in d for d in dex), "Missing Galactic renderer in actual APK"
               assert any(b'GALACTIC WIN' in d for d in dex), "Missing visual edition label"
-              assert any(b'CHANNEL 577' in d for d in dex), "Missing CHANNEL display in APK"
+              assert any(b'CHANNEL 578' in d for d in dex), "Missing CHANNEL display in APK"
           print("PASS: compiled APK contains Galactic WIN 554 renderer")
           PYGALACTIC
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "versionCode='577'" | grep -F "versionName='3.3.0'"
-          cp "$APK" ScalpAtlas-577-FULL-WIDTH-DOCK-DEMO-G24.apk
+          "$AAPT" dump badging "$APK" | grep -F "versionCode='578'" | grep -F "versionName='3.3.0'"
+          cp "$APK" ScalpAtlas-578-TWO-CANDLE-DEMO-G24.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-577-FULL-WIDTH-DOCK-DEMO-G24
-          path: ScalpAtlas-577-FULL-WIDTH-DOCK-DEMO-G24.apk
+          name: ScalpAtlas-578-TWO-CANDLE-DEMO-G24
+          path: ScalpAtlas-578-TWO-CANDLE-DEMO-G24.apk
           if-no-files-found: error
           retention-days: 30
 
