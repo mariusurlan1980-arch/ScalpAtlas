@@ -2684,11 +2684,13 @@ class ScalpOverlayService : Service() {
     private var points = FloatArray(10)
     private var label = ""
     private var entryMarker = false
-    fun showGeometry(rect: Rect, geometry: FloatArray, caption: String, isEntry: Boolean) {
+    private var stairPoints575: FloatArray? = null
+    fun showGeometry(rect: Rect, geometry: FloatArray, caption: String, isEntry: Boolean, stairs: FloatArray? = null) {
       chart = Rect(rect)
       points = geometry.copyOf()
       label = caption
       entryMarker = isEntry
+      stairPoints575 = stairs?.copyOf()
       invalidate()
     }
     override fun onDraw(canvas: Canvas) {
@@ -2709,8 +2711,19 @@ class ScalpOverlayService : Service() {
       paint.style = Paint.Style.STROKE
       paint.strokeWidth = 2.6f*density
       paint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(12f*density,6f*density),0f)
-      canvas.drawLine(x(0),y(1),x(2),y(3),paint)
-      canvas.drawLine(x(4),y(5),x(6),y(7),paint)
+      val stairs = stairPoints575
+      if (stairs != null && stairs.size == 16) {
+        for (offset in listOf(0,8)) {
+          val path = android.graphics.Path()
+          path.moveTo(left+stairs[offset]*w,top+stairs[offset+1]*h)
+          for (i in 2..6 step 2)
+            path.lineTo(left+stairs[offset+i]*w,top+stairs[offset+i+1]*h)
+          canvas.drawPath(path,paint)
+        }
+      } else {
+        canvas.drawLine(x(0),y(1),x(2),y(3),paint)
+        canvas.drawLine(x(4),y(5),x(6),y(7),paint)
+      }
       paint.pathEffect = null
       paint.strokeWidth = 3.2f*density
       if (entryMarker) canvas.drawCircle(x(8),y(9),15f*density,paint)
@@ -2785,32 +2798,54 @@ class ScalpOverlayService : Service() {
       return
     }
     val observed = result.optJSONObject("channelObservation")
-    // The guide is display-only for WATCH; observed entries retain model lines.
-    val lines = if (observed?.optString("status") == "WATCH")
-      observed.optJSONArray("displayLines") else observed?.optJSONArray("lines")
-    val marker = observed?.optJSONObject("marker")
-    val variant = observed?.optString("variant","") ?: ""
-    val dir = observed?.optString("direction","") ?: ""
     val status = observed?.optString("status") ?: ""
+    val variant = observed?.optString("variant","") ?: ""
+    val channelDir = observed?.optString("direction","") ?: ""
     val isEntry = status == "OBSERVED" && variant == "A"
-    if (observed == null || status !in listOf("OBSERVED","WATCH") ||
-        observed.optString("coordinateSpace") != "NORMALIZED_CHART_PIXELS" ||
-        observed.optBoolean("quoteVerified",true) ||
-        lines == null || lines.length()!=2 || marker==null ||
-        (if (status == "OBSERVED") variant !in listOf("A","B") else variant != "WATCH") ||
-        dir !in listOf("BUY","SELL")) {
-      clearChannelMarker555()
-      return
-    }
+    val stairs = observed?.optJSONObject("staircase")
+    val stairDir = stairs?.optString("direction") ?: ""
+    val stairState = stairs?.optString("status") ?: ""
+    val stairArray = stairs?.optJSONArray("displaySteps")
+    val stairMarker = stairs?.optJSONObject("marker")
+    // Confirmed CHANNEL A keeps its own geometry. Otherwise show the independent
+    // observed staircase, if its actual normalized pivot coordinates are valid.
+    val useStairs = !isEntry && stairs != null &&
+      stairs.optBoolean("observationOnly",false) &&
+      stairs.optString("coordinateSpace") == "NORMALIZED_CHART_PIXELS" &&
+      stairState in listOf("STRUCTURE","RESUMPTION") &&
+      stairDir in listOf("BUY","SELL") && stairArray != null &&
+      stairArray.length()==16 && stairMarker != null
     val values = ArrayList<Double>()
-    for(i in 0..1) {
-      val line = lines.optJSONObject(i) ?: return clearChannelMarker555()
-      for(key in listOf("x1","y1","x2","y2")) values.add(line.optDouble(key,Double.NaN))
+    var stairGeometry575: FloatArray? = null
+    val dir = if (useStairs) stairDir else channelDir
+    if (useStairs) {
+      val coords = (0 until 16).map { stairArray!!.optDouble(it,Double.NaN) }
+      if (coords.any { !it.isFinite() || it !in 0.0..1.0 }) return clearChannelMarker555()
+      stairGeometry575 = coords.map { it.toFloat() }.toFloatArray()
+      repeat(8) { values.add(0.0) }
+      values.add(stairMarker!!.optDouble("x",Double.NaN))
+      values.add(stairMarker.optDouble("y",Double.NaN))
+    } else {
+      val lines = if (status == "WATCH") observed?.optJSONArray("displayLines") else observed?.optJSONArray("lines")
+      val marker = observed?.optJSONObject("marker")
+      if (observed == null || status !in listOf("OBSERVED","WATCH") ||
+          observed.optString("coordinateSpace") != "NORMALIZED_CHART_PIXELS" ||
+          observed.optBoolean("quoteVerified",true) ||
+          lines == null || lines.length()!=2 || marker==null ||
+          (if (status == "OBSERVED") variant !in listOf("A","B") else variant != "WATCH") ||
+          dir !in listOf("BUY","SELL")) {
+        clearChannelMarker555()
+        return
+      }
+      for(i in 0..1) {
+        val line = lines.optJSONObject(i) ?: return clearChannelMarker555()
+        for(key in listOf("x1","y1","x2","y2")) values.add(line.optDouble(key,Double.NaN))
+      }
+      values.add(marker.optDouble("x",Double.NaN))
+      values.add(marker.optDouble("y",Double.NaN))
     }
-    values.add(marker.optDouble("x",Double.NaN))
-    values.add(marker.optDouble("y",Double.NaN))
     if (values.any { !it.isFinite() || it !in 0.0..1.0 }) return clearChannelMarker555()
-    val key = currentPair(now)+":"+marketEpoch+":"+variant+":"+dir+":"+Math.round(values[8]*100)
+    val key = currentPair(now)+":"+marketEpoch+":"+(if(useStairs) "STAIRS" else variant)+":"+dir+":"+Math.round(values[8]*100)
     if (key != channelCandidateKey555 || now-channelCandidateSince555 > 10_000L) {
       clearChannelMarker555()
       channelCandidateKey555 = key
@@ -2839,9 +2874,11 @@ class ScalpOverlayService : Service() {
     }
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
-    val early573 = observed.optString("entryMode") == "EARLY_RESUME_573"
-    val caption = if (isEntry) "CHANNEL 574 · OBS "+variant+(if (early573) " EARLY" else "") else "CHANNEL 574 · GHID "+trendLabel
-    view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry)
+    val early573 = observed?.optString("entryMode") == "EARLY_RESUME_573"
+    val caption = if (useStairs) "SCĂRIȚĂ 575 · "+(if(dir=="BUY") "ASC" else "DESC")+
+      (if(stairState=="RESUMPTION") " · RELUARE OBS" else " · OBS")
+      else if (isEntry) "CHANNEL 575 · OBS "+variant+(if (early573) " EARLY" else "") else "CHANNEL 575 · GHID "+trendLabel
+    view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry,stairGeometry575)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
   }

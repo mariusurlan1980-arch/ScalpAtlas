@@ -88,6 +88,13 @@ function testOptical(){
    const raster=draw({candles:bb.slice(0,-1),live:bb.at(-1)});
    const ro=readOpticalChannel(raster.rgba,raster.w,raster.h,raster.anchor);
    check("574 independent optical result "+down,ro.staircase?.status==="RESUMPTION"&&ro.staircase.observationOnly===true);
+   const p=ro.staircase.displaySteps;
+   check("575 bounded steps "+down,p?.length===16&&p.every(v=>Number.isFinite(v)&&v>=0&&v<=1));
+   for(const i of [0,8]){
+     check("575 horizontal vertical geometry "+down+" "+i,p[i+1]===p[i+3]&&p[i+2]===p[i+4]&&p[i+5]===p[i+7]&&p[i]<p[i+2]&&p[i+4]<p[i+6]);
+     check("575 actual direction "+down+" "+i,down?p[i+5]>p[i+1]:p[i+5]<p[i+1]);
+   }
+   check("575 observation marker "+down,ro.staircase.coordinateSpace==="NORMALIZED_CHART_PIXELS"&&ro.staircase.marker.x===raster.anchor/raster.w);
    const missing=draw({candles:bb.slice(0,-1),live:bb.at(-1)},bb.length-4);
    check("574 optical gap not bridged "+down,!readOpticalChannel(missing.rgba,missing.w,missing.h,missing.anchor).staircase);
    const thin=draw({candles:bb.slice(0,-1),live:bb.at(-1)},-1,0,true);

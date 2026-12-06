@@ -1,7 +1,7 @@
 import {detectChannel} from './channel.mjs';
 
 // 574: independent observation, not an order or channel authorization.
-function detectStaircase574(bars){
+function detectStaircase574(bars,w=0,h=0){
   if(!Array.isArray(bars)||bars.length<13)return null;
   const closed=bars.slice(-25,-1),live=bars[bars.length-1];
   if(![...closed,live].every(c=>c&&[c.open,c.close,c.high,c.low].every(Number.isFinite)&&c.high>=Math.max(c.open,c.close)&&c.low<=Math.min(c.open,c.close)))return null;
@@ -35,7 +35,17 @@ function detectStaircase574(bars){
     (up?live.close>prev.close:live.close<prev.close)&&
     (up?live.low>=recentLow-typical*.15:live.high<=recentHigh+typical*.15)&&
     (up?live.close<=recentHigh+typical*.15:live.close>=recentLow-typical*.15);
-  return {status:resumed?"RESUMPTION":"STRUCTURE",direction,steps:2,observationOnly:true};
+  // 575: render two actual confirmed pivot levels as step paths.
+  // Never extrapolate the last level beyond the current candle.
+  const path=ps=>{
+    const a=ps[0],b=ps[1],x1=closed[a.i].x/w,x2=closed[b.i].x/w,x3=live.x/w,y1=-a.value/h,y2=-b.value/h;
+    return [x1,y1,x2,y1,x2,y2,x3,y2];
+  };
+  const display=w>0&&h>0?[...path(highs),...path(lows)]:null;
+  const marker={x:live.x/w,y:-live.close/h};
+  const geometry=display&&display.every(v=>Number.isFinite(v)&&v>=0&&v<=1)&&
+    [marker.x,marker.y].every(v=>Number.isFinite(v)&&v>=0&&v<=1)?{displaySteps:display,marker,coordinateSpace:"NORMALIZED_CHART_PIXELS"}:{};
+  return {status:resumed?"RESUMPTION":"STRUCTURE",direction,steps:2,observationOnly:true,...geometry};
 }
 // Visual WATCH guide only. Fit recent closed bars in actual pixel X,
 // using a median of separated slopes and robust wick boundaries.
@@ -121,7 +131,7 @@ function readOpticalChannelPass568(p,w,h,anchorX,thinHistory){
   for(let i=0;i<spacings.length;i++)if(Math.abs(spacings[i]-spacing)>Math.max(2,spacing*.18))start=i+1;
   let bars=recent.slice(start);
   if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length};
-  const stair574=thinHistory?null:detectStaircase574(bars);
+  const stair574=thinHistory?null:detectStaircase574(bars,w,h);
   const stairField574=stair574?{staircase:stair574}:{};
   // Prefer a long structure, then a recent 16/12-bar structure; never bridge missing bars.
   let structure=null,entry=null;
