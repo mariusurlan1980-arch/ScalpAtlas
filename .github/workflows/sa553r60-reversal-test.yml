@@ -301,7 +301,8 @@ jobs:
       - name: Verify Android overlay source
         run: |
           test -s .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq 'dp(144)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'WindowManager.LayoutParams.MATCH_PARENT' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'val gravity577 = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'fun applyCompactMode()' .github/native-overlay/ScalpOverlayService.kt
           grep -q 'Închide suprapunerea și oprește LIVE' .github/native-overlay/ScalpOverlayService.kt
           ! grep -q 'text = "Scalp Atlas 3.2.7"' .github/native-overlay/ScalpOverlayService.kt
@@ -417,7 +418,7 @@ jobs:
           ! grep -Fq 'observedShockPercent >= 15 && observedShockAt' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'if (tradeBusy())' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'fun dockForSelector(): Boolean' .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq 'val bottom = (metrics.heightPixels - cardH - margin)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'params.y = inset577' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'fxRotationNavigating' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'return "497 • " + preflight.take(84)' .github/native-overlay/ScalpOverlayService.kt
 
@@ -2567,7 +2568,9 @@ jobs:
           # Fail the build if the native overlay still exposes legacy controls.
           SERVICE="scalp-atlas-new/android/app/src/main/java/com/scalpatlas/livealerts/ScalpOverlayService.kt"
           ! grep -q 'text = "Scalp Atlas 3.2.7"' "$SERVICE"
-          grep -Fq 'dp(144)' "$SERVICE"
+          grep -Fq 'WindowManager.LayoutParams.MATCH_PARENT' "$SERVICE"
+          grep -Fq 'val gravity577 = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL' "$SERVICE"
+          grep -Fq 'header.addView(compactCenter, LinearLayout.LayoutParams(0, dp(49), 1f))' "$SERVICE"
           grep -Fq 'fun applyCompactMode()' "$SERVICE"
           grep -Fq 'compactStatusText?.text' "$SERVICE"
           grep -q 'override fun onTaskRemoved' "$SERVICE"
