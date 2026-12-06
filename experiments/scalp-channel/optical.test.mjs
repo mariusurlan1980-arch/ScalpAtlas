@@ -1,4 +1,4 @@
-import {readOpticalChannel, visualWatchLines570} from './optical.mjs';
+import {readOpticalChannel, visualWatchLines570, detectStaircase574} from './optical.mjs';
 import {detectChannel} from './channel.mjs';
 function syntheticFixture(variant="A",down=false){
  const make=(i,o,c,h,l)=>({open:100+i*.2+o,close:100+i*.2+c,high:100+i*.2+h,low:100+i*.2+l});
@@ -74,6 +74,28 @@ function testOptical(){
    const passive=readOpticalChannel(thin.rgba,thin.w,thin.h,thin.anchor);
    check("573 thin read cannot authorize "+down,passive.status!=="OBSERVED"&&passive.entryMode===undefined);
  }
+
+ const stairPrices=[100,102,105,103,101,104,108,106,104,107,112,109,107,110,114,112,110,111];
+ const stairBars=stairPrices.map((p,i)=>({open:i?stairPrices[i-1]:p-.4,close:p,high:Math.max(p,i?stairPrices[i-1]:p-.4)+.15,low:Math.min(p,i?stairPrices[i-1]:p-.4)-.15}));
+ for(const down of [false,true]){
+   const flip=c=>down?{open:300-c.open,close:300-c.close,high:300-c.low,low:300-c.high}:c;
+   const bb=stairBars.map(flip),result=detectStaircase574(bb);
+   check("574 staircase resume "+down,result?.status==="RESUMPTION"&&result.direction===(down?"SELL":"BUY")&&result.observationOnly===true);
+   const still=[...stairBars.slice(0,-1),{open:110,close:109.8,high:110.15,low:109.65}].map(flip);
+   check("574 no premature resume "+down,detectStaircase574(still)?.status==="STRUCTURE");
+   const broken=[...stairBars.slice(0,-1),{open:110,close:99,high:110.15,low:98.85}].map(flip);
+   check("574 broken staircase "+down,detectStaircase574(broken)===null);
+   const raster=draw({candles:bb.slice(0,-1),live:bb.at(-1)});
+   const ro=readOpticalChannel(raster.rgba,raster.w,raster.h,raster.anchor);
+   check("574 independent optical result "+down,ro.staircase?.status==="RESUMPTION"&&ro.staircase.observationOnly===true);
+   const missing=draw({candles:bb.slice(0,-1),live:bb.at(-1)},bb.length-4);
+   check("574 optical gap not bridged "+down,!readOpticalChannel(missing.rgba,missing.w,missing.h,missing.anchor).staircase);
+   const thin=draw({candles:bb.slice(0,-1),live:bb.at(-1)},-1,0,true);
+   check("574 thin history no staircase "+down,!readOpticalChannel(thin.rgba,thin.w,thin.h,thin.anchor).staircase);
+ }
+ check("574 flat",detectStaircase574(Array.from({length:18},()=>({open:100,close:100,high:101,low:99})))===null);
+ check("574 insufficient",detectStaircase574(stairBars.slice(-10))===null);
+ check("574 invalid bar",detectStaircase574([...stairBars.slice(0,-1),{...stairBars.at(-1),high:NaN}])===null);
  return checks;
 }
 const checks=testOptical();

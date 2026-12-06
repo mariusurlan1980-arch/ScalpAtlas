@@ -328,6 +328,43 @@ function detectChannel(candles, live, structureOnly=false, minHistory=16, relaxe
   if(!variant) return null;
   return {variant, direction:dir, channel:{slope,bottom,top,width,fitCount:fit.length},pullZone,entryZone,entryPrice:live.close,...(weakFirst?{entryMode:"EARLY_RESUME_573"}:{})};
 }
+// 574: independent observation, not an order or channel authorization.
+function detectStaircase574(bars){
+  if(!Array.isArray(bars)||bars.length<13)return null;
+  const closed=bars.slice(-25,-1),live=bars[bars.length-1];
+  if(![...closed,live].every(c=>c&&[c.open,c.close,c.high,c.low].every(Number.isFinite)&&c.high>=Math.max(c.open,c.close)&&c.low<=Math.min(c.open,c.close)))return null;
+  const ranges=closed.map(c=>c.high-c.low).sort((a,b)=>a-b);
+  const typical=ranges[Math.floor(ranges.length/2)];
+  if(!(typical>0))return null;
+  const minStep=typical*.20,minSwing=typical*.45;
+  const pivots=[];
+  for(let i=1;i<closed.length-1;i++){
+    const c=closed[i],p=closed[i-1],n=closed[i+1];
+    const peak=c.high>p.high&&c.high>=n.high,trough=c.low<p.low&&c.low<=n.low;
+    if(peak===trough)continue;
+    const type=peak?"H":"L",value=peak?c.high:c.low,prev=pivots[pivots.length-1];
+    if(prev&&prev.type===type){
+      if(type==="H"?value>prev.value:value<prev.value)pivots[pivots.length-1]={i,type,value};
+    }else pivots.push({i,type,value});
+  }
+  const last=pivots.slice(-4);
+  if(last.length<4||last[last.length-1].i<closed.length-5)return null;
+  const highs=last.filter(p=>p.type==="H"),lows=last.filter(p=>p.type==="L");
+  if(highs.length!==2||lows.length!==2)return null;
+  if(last.slice(1).some((p,i)=>Math.abs(p.value-last[i].value)<minSwing))return null;
+  const up=highs[1].value-highs[0].value>=minStep&&lows[1].value-lows[0].value>=minStep;
+  const down=highs[0].value-highs[1].value>=minStep&&lows[0].value-lows[1].value>=minStep;
+  if(!up&&!down)return null;
+  const direction=up?"BUY":"SELL";
+  const recentLow=lows[1].value,recentHigh=highs[1].value;
+  if(up?live.close<recentLow-typical*.15:live.close>recentHigh+typical*.15)return null;
+  const prev=closed[closed.length-1],body=c=>up?c.close-c.open:c.open-c.close;
+  const resumed=body(prev)<=-typical*.10&&body(live)>=typical*.15&&
+    (up?live.close>prev.close:live.close<prev.close)&&
+    (up?live.low>=recentLow-typical*.15:live.high<=recentHigh+typical*.15)&&
+    (up?live.close<=recentHigh+typical*.15:live.close>=recentLow-typical*.15);
+  return {status:resumed?"RESUMPTION":"STRUCTURE",direction,steps:2,observationOnly:true};
+}
 // Visual WATCH guide only. Fit recent closed bars in actual pixel X,
 // using a median of separated slopes and robust wick boundaries.
 // Never replace the geometry or thresholds used for execution.
@@ -361,7 +398,7 @@ function readOpticalChannel(p,w,h,anchorX){
   // The existing live anchor and strict execution geometry are unchanged.
   if(!["INSUFFICIENT_CANDLES","INSUFFICIENT_CONTIGUOUS_CANDLES","NO_CHANNEL_SIGNAL"].includes(strict.status))return strict;
   const thin=readOpticalChannelPass568(p,w,h,anchorX,true);
-  return thin.status==="WATCH"?thin:strict;
+  return thin.status==="WATCH"?{...thin,...(strict.staircase?{staircase:strict.staircase}:{})}:strict;
 }
 function readOpticalChannelPass568(p,w,h,anchorX,thinHistory){
   if(!Number.isInteger(w)||!Number.isInteger(h)||w<150||h<100||!p||p.length!==w*h*4||!Number.isFinite(anchorX))return {status:"INVALID_FRAME"};
@@ -412,6 +449,8 @@ function readOpticalChannelPass568(p,w,h,anchorX,thinHistory){
   for(let i=0;i<spacings.length;i++)if(Math.abs(spacings[i]-spacing)>Math.max(2,spacing*.18))start=i+1;
   let bars=recent.slice(start);
   if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length};
+  const stair574=thinHistory?null:detectStaircase574(bars);
+  const stairField574=stair574?{staircase:stair574}:{};
   // Prefer a long structure, then a recent 16/12-bar structure; never bridge missing bars.
   let structure=null,entry=null;
   for(const size of [...new Set([bars.length,17,13])].filter(n=>n<=bars.length&&n>=13)){
@@ -429,7 +468,7 @@ function readOpticalChannelPass568(p,w,h,anchorX,thinHistory){
   }
   const live=bars[bars.length-1],past=bars.slice(0,-1);
   const signal=entry||structure;
-  if(!signal)return {status:"NO_CHANNEL_SIGNAL",count:bars.length};
+  if(!signal)return {status:"NO_CHANNEL_SIGNAL",count:bars.length,...stairField574};
   const c=signal.channel,n=past.length,first=bars[0].x;
   const y=(v)=>-v/h;
   const lines=[
@@ -438,8 +477,8 @@ function readOpticalChannelPass568(p,w,h,anchorX,thinHistory){
   ];
   const marker={x:live.x/w,y:y(live.close)};
   if(!lines.every(l=>[l.x1,l.y1,l.x2,l.y2].every(v=>Number.isFinite(v)&&v>=0&&v<=1))||
-     marker.y<0||marker.y>1)return {status:"CHANNEL_OUTSIDE_FRAME"};
-  return {status:entry?"OBSERVED":"WATCH",direction:signal.direction,variant:signal.variant,count:bars.length,lines,marker,coordinateSpace:"NORMALIZED_CHART_PIXELS",quoteVerified:false,...(!entry?{displayLines:visualWatchLines570(bars,w,h,signal.direction)}:entry.entryMode?{entryMode:entry.entryMode}:{})};
+     marker.y<0||marker.y>1)return {status:"CHANNEL_OUTSIDE_FRAME",...stairField574};
+  return {status:entry?"OBSERVED":"WATCH",direction:signal.direction,variant:signal.variant,count:bars.length,lines,marker,coordinateSpace:"NORMALIZED_CHART_PIXELS",quoteVerified:false,...stairField574,...(!entry?{displayLines:visualWatchLines570(bars,w,h,signal.direction)}:entry.entryMode?{entryMode:entry.entryMode}:{})};
 }
   window.ScalpAtlasAnalyze=function(url,tf,frameId,pair,epoch){
     pair=typeof pair==='string'?pair:'';

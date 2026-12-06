@@ -230,6 +230,20 @@ class ScalpOverlayService : Service() {
   private var channelScanDeadline558 = 0L
   private var chartIdentityGeneration560 = 0L
   private var channelScanReason561 = "AȘTEPT CADRE"
+  private var staircaseLabel574 = ""
+  private var staircaseAt574 = 0L
+  private var staircasePair574 = ""
+  private var staircaseEpoch574 = -1L
+  private fun clearStaircase574() {
+    staircaseLabel574 = ""
+    staircaseAt574 = 0L
+    staircasePair574 = ""
+    staircaseEpoch574 = -1L
+  }
+  private fun freshStaircase574(now: Long): Boolean = staircaseLabel574.isNotBlank() &&
+    now-staircaseAt574 in 0L..2500L && staircaseEpoch574 == marketEpoch &&
+    staircasePair574 == currentPair(now) && !fxRotationNavigating &&
+    (try { channelDisplayAllowed555() } catch (_: Throwable) { false })
   private var channelScanFrames561 = 0
   private var channelLastScan561 = ""
   private var channelWatchDirection561 = ""
@@ -258,6 +272,7 @@ class ScalpOverlayService : Service() {
     channelScanQualified558 = false
   }
   private fun clearChannelPhase558() {
+    clearStaircase574()
     resetChannelScan558()
     channelScanDeadline558 = 0L
     channelWatchUntil558 = 0L
@@ -583,6 +598,7 @@ class ScalpOverlayService : Service() {
    * Only handleResult() may expire the confirmed lock after lockedUntil.
    */
   private fun resetSignalState() {
+    clearStaircase574()
     resetChannelScan558()
     candidateChannelKey557 = ""
     clearChannelMarker555()
@@ -2824,7 +2840,7 @@ class ScalpOverlayService : Service() {
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
     val early573 = observed.optString("entryMode") == "EARLY_RESUME_573"
-    val caption = if (isEntry) "CHANNEL 573 · OBS "+variant+(if (early573) " EARLY" else "") else "CHANNEL 573 · GHID "+trendLabel
+    val caption = if (isEntry) "CHANNEL 574 · OBS "+variant+(if (early573) " EARLY" else "") else "CHANNEL 574 · GHID "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
@@ -7257,6 +7273,21 @@ class ScalpOverlayService : Service() {
       channelY557.isFinite() && channelY557 in 0.0..1.0
     val channelReject564 = try { channelChartReject564() } catch (_: Throwable) { "CITIRE ANDROID NECONFIRMATĂ" }
     val channelDemo557 = channelReject564 == null
+    // 574: independent diagnostic only; not consumed by order or rotation gates.
+    val stair574 = channel557?.optJSONObject("staircase")
+    val stairDirection574 = stair574?.optString("direction") ?: ""
+    val stairState574 = stair574?.optString("status") ?: ""
+    if (channelDemo557 && stair574 != null && stair574.optBoolean("observationOnly",false) &&
+        stair574.optInt("steps",0) >= 2 && stairDirection574 in listOf("BUY","SELL") &&
+        stairState574 in listOf("STRUCTURE","RESUMPTION") &&
+        result.optLong("frameId",-1L)==channelFrameId555 && now-lastFrameAt in 0L..2500L) {
+      val orientation574 = if (stairDirection574 == "BUY") "ASC" else "DESC"
+      staircaseLabel574 = "SCĂRIȚĂ $orientation574" +
+        if (stairState574 == "RESUMPTION") " • RELUARE OBS" else " • OBS"
+      staircaseAt574 = now
+      staircasePair574 = currentPair(now)
+      staircaseEpoch574 = marketEpoch
+    } else clearStaircase574()
     val scanStatus558 = channel557?.optString("status") ?: ""
     val scanValid558 = channel557 != null &&
       (scanStatus558 == "WATCH" || scanStatus558 == "OBSERVED") &&
@@ -8243,6 +8274,7 @@ class ScalpOverlayService : Service() {
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
           activeSignal + " • CHANNEL " + activeStrategy.removePrefix("CHANNEL_")
+        freshStaircase574(now) -> staircaseLabel574
         channelWatchActive558() -> "SA • WATCH " + channelWatchDirection561
         channelScanDeadline558 > android.os.SystemClock.elapsedRealtime() -> "SA • SCAN " + currentDwellPair549.take(17)
         else -> "SA • SCALP CHANNEL"
