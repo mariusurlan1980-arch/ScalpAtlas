@@ -1,4 +1,4 @@
-name: SA576 staircase quality score demo
+name: SA577 full width bottom dock
 
 on:
   push:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa576-staircase-score
+  group: sa577-full-width-dock
   cancel-in-progress: true
 
 permissions:
@@ -67,7 +67,7 @@ jobs:
           block=s.split('private class ChannelMarker555',1)[1].split('private class TradeMoneyBurst512',1)[0]
           for forbidden in ('dispatchGesture','performAction','tradePositionGate','autoDemoArmed =','pressAuto'):
               assert forbidden not in block
-          for required in ('FLAG_NOT_TOUCHABLE','FLAG_NOT_FOCUSABLE','realFxAccountVisible()','demoFxAccountInForeground()','readFxChartPayout(pair, false)','moneyBurstView512 != null','alpha = .28f','CHANNEL 576'):
+          for required in ('FLAG_NOT_TOUCHABLE','FLAG_NOT_FOCUSABLE','realFxAccountVisible()','demoFxAccountInForeground()','readFxChartPayout(pair, false)','moneyBurstView512 != null','alpha = .28f','CHANNEL 577'):
               assert required in block
           for required in ('paint.color = Color.rgb(255, 48, 190)','paint.color = Color.WHITE','paint.strokeWidth = 2.6f*density','floatArrayOf(12f*density,6f*density)','paint.strokeWidth = 3.2f*density','canvas.drawCircle(x(8),y(9),15f*density,paint)','paint.textSize = 13f*density'):
               assert required in block
@@ -178,14 +178,19 @@ jobs:
           assert 'compactCenter.addView(fxButton' in k
           assert 'dockFooter553.addView(tapTestRow552' in k
           assert 'dockFooter553.addView(probeStatus' in k
-          assert 'widthPixels * 0.74f' in k
-          assert 'else if (corner == "DOCK") right' in k
-          assert 'else if (corner == "DOCK") bottom' in k
+          assert 'private fun horizontalOverlayWidth553(): Int =\n    WindowManager.LayoutParams.MATCH_PARENT' in k
+          assert 'gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL' in k
+          assert 'header.addView(compactCenter, LinearLayout.LayoutParams(0, dp(49), 1f))' in k
+          assert 'compactCenter.addView(compactStatus, LinearLayout.LayoutParams(-1, dp(16)))' in k
+          assert 'compactCenter.addView(staircaseScoreView576, LinearLayout.LayoutParams(-1, dp(15)))' in k
+          assert 'compactCenter.addView(fxButton, LinearLayout.LayoutParams(-1, dp(18)))' in k
+          assert 16+15+18 == 49
+          assert 'prefs.getInt("freeY500", top)' not in k
           assert 'minimizeToggle.setOnClickListener' not in k
           assert 'tapTestRow552.visibility = View.VISIBLE' in k
           assert 'minimizeToggle.visibility = View.GONE' in k
           assert 'horizontalOverlayWidth553()' in k
-          assert 'scalp_overlay_open_dock553' in k
+          assert 'params.gravity = gravity577' in k
           assert 'dwell(pair, channelScanDeadline558, 12)' in k
           PYLAYOUT
       - name: Verify independent mute and gesture-triggered audio
@@ -250,7 +255,7 @@ jobs:
           expo['version']='3.3.0'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=576
+          expo['android']['versionCode']=577
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -320,19 +325,18 @@ jobs:
           grep -Fq 'val usdAccount497' .github/native-overlay/TouchTestService.kt
           grep -Fq 'balanceValues497.single() < verifiedStakeCents' .github/native-overlay/TouchTestService.kt
           grep -Fq 'private fun positionSavedCorner498()' .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq '"scalp_overlay_open_dock553"' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'val gravity577 = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'MotionEvent.ACTION_UP' .github/native-overlay/ScalpOverlayService.kt
           # 499: compact dimensions and easy, independent movement targets.
           grep -Fq 'fxButton.setOnTouchListener(dragListener)' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'brainEclipse.setOnTouchListener(dragListener)' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'probeStatus.setOnTouchListener(dragListener)' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'if (minimized || CHART_ONLY_DEMO_462) View.GONE' .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq 'val next499 = when' .github/native-overlay/ScalpOverlayService.kt
-          # 500: use true screen edges and remember the exact manual position.
-          grep -Fq 'putBoolean("freePosition500", true)' .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq 'prefs.getInt("freeY500", top)' .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq 'val maxY = (metrics.heightPixels - cardH - margin)' .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq 'putBoolean("freePosition500", false)' .github/native-overlay/ScalpOverlayService.kt
+          # 577: fixed full-width bottom dock replaces manual corner movement.
+          grep -Fq 'params.width = width577' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'params.x = 0' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'params.y = inset577' .github/native-overlay/ScalpOverlayService.kt
+          ! grep -Fq 'putBoolean("freePosition500", true)' .github/native-overlay/ScalpOverlayService.kt
           # 503: use a strict 30s normal rotation, with no 501 adaptive
           # 5-minute observation. Keep independent order/receipt protections.
           grep -Fq 'dwell(pair, channelScanDeadline558, 12)' .github/native-overlay/ScalpOverlayService.kt
@@ -973,7 +977,7 @@ jobs:
           grep -Fq 'hiddenBody?.visibility' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'MAI MULT ▸' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'body.visibility = if (minimized || probeModeActive)' .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq '.putInt("freeX500", safeX).putInt("freeY500", safeY).apply()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'val inset577 = dp(2)' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'PREGĂTEȘTE DEMO 1$' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'QT DEMO NECONFIRMAT' .github/native-overlay/TouchTestService.kt
           grep -Fq 'QT REAL PE ECRAN' .github/native-overlay/TouchTestService.kt
@@ -1902,7 +1906,7 @@ jobs:
           grep -Fq 'historyPageVisible433 = true' "$O"
           grep -Fq 'dockOverlayForBrokerHistory447()' "$O"
           grep -Fq 'private fun positionSavedCorner498()' "$O"
-          grep -Fq 'val right = (metrics.widthPixels - cardW - margin)' "$O"
+          grep -Fq 'val gravity577 = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL' "$O"
           grep -Fq 'positionSavedCorner498()' "$O"
           grep -Fq 'if (autoDemoSessionConsumed && brokerNow435 != null)' "$O"
           grep -Fq 'TouchTestService.brokerWindowDiagnostic446() + " • FĂRĂ ORDIN"' "$O"
@@ -1914,27 +1918,19 @@ jobs:
           grep -Fq 'realOrderAdapterAvailable = false' .github/native-overlay/BrokerAdapterRegistry.kt
           node - <<'NODE'
           const assert=require('node:assert/strict');
-          const screen={w:688,h:1536},pill={w:290,h:114},margin=14;
-          const top=margin;
-          const bottom=screen.h-pill.h-margin;
-          const corners=[
-            {name:'top-left',x:margin,y:top},
-            {name:'top-right',x:screen.w-pill.w-margin,y:top},
-            {name:'bottom-left',x:margin,y:bottom},
-            {name:'bottom-right',x:screen.w-pill.w-margin,y:bottom}
-          ];
-          // 500: full screen range is intentional; manually obstructing a
-          // broker account/control must NOT bypass its independent preflight.
-          for(const c of corners) {
-            assert(c.x>=margin&&c.x+pill.w<=screen.w-margin);
-            assert(c.y>=margin&&c.y+pill.h<=screen.h-margin);
+          // Representative portrait viewport: actual device insets are handled by Android.
+          const header=49,footer=26,padding=7,bottomInset=2;
+          assert.equal(header,16+15+18);
+          for(const density of [1,1.5,2,2.625,3]) {
+            const screen={w:Math.round(360*density),h:Math.round(760*density)};
+            const height=Math.round((header+footer+padding)*density);
+            const y=screen.h-height-Math.round(bottomInset*density);
+            const dock={x:0,y,w:screen.w,h:height};
+            assert.equal(dock.x+dock.w,screen.w);
+            assert(dock.y>screen.h*.85);
+            assert(dock.y+dock.h<=screen.h);
           }
-          assert(top<screen.h*.1&&bottom>screen.h*.8);
-          const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-          assert.equal(clamp(450,margin,screen.w-pill.w-margin),384);
-          assert.equal(clamp(910,margin,screen.h-pill.h-margin),910);
-          assert.equal(new Set(corners.map(x=>x.x+','+x.y)).size,4);
-          console.log('500: saved manual locations and true screen-edge corners stay within Android window');
+          console.log('577: fixed bottom full width and three independent header rows');
           NODE
 
       - name: Verify 446 split OCR row pairing and ambiguity rejection
@@ -2652,17 +2648,17 @@ jobs:
               assert dex, "No Android DEX in APK"
               assert any(b'GALACTIC_WIN_554_RENDERER' in d for d in dex), "Missing Galactic renderer in actual APK"
               assert any(b'GALACTIC WIN' in d for d in dex), "Missing visual edition label"
-              assert any(b'CHANNEL 576' in d for d in dex), "Missing CHANNEL display in APK"
+              assert any(b'CHANNEL 577' in d for d in dex), "Missing CHANNEL display in APK"
           print("PASS: compiled APK contains Galactic WIN 554 renderer")
           PYGALACTIC
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "versionCode='576'" | grep -F "versionName='3.3.0'"
-          cp "$APK" ScalpAtlas-576-STAIRCASE-SCORE-DEMO-G24.apk
+          "$AAPT" dump badging "$APK" | grep -F "versionCode='577'" | grep -F "versionName='3.3.0'"
+          cp "$APK" ScalpAtlas-577-FULL-WIDTH-DOCK-DEMO-G24.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-576-STAIRCASE-SCORE-DEMO-G24
-          path: ScalpAtlas-576-STAIRCASE-SCORE-DEMO-G24.apk
+          name: ScalpAtlas-577-FULL-WIDTH-DOCK-DEMO-G24
+          path: ScalpAtlas-577-FULL-WIDTH-DOCK-DEMO-G24.apk
           if-no-files-found: error
           retention-days: 30
 

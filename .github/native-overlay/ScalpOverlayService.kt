@@ -2884,9 +2884,9 @@ class ScalpOverlayService : Service() {
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
     val early573 = observed?.optString("entryMode") == "EARLY_RESUME_573"
-    val caption = if (useStairs) "SCĂRIȚĂ 576 · "+(if(dir=="BUY") "ASC" else "DESC")+
+    val caption = if (useStairs) "SCĂRIȚĂ 577 · "+(if(dir=="BUY") "ASC" else "DESC")+
       (if(stairState=="RESUMPTION") " · RELUARE OBS" else " · OBS")
-      else if (isEntry) "CHANNEL 576 · OBS "+variant+(if (early573) " EARLY" else "") else "CHANNEL 576 · GHID "+trendLabel
+      else if (isEntry) "CHANNEL 577 · OBS "+variant+(if (early573) " EARLY" else "") else "CHANNEL 577 · GHID "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry,stairGeometry575)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
@@ -3689,7 +3689,7 @@ class ScalpOverlayService : Service() {
     header.addView(brainEclipse, LinearLayout.LayoutParams(dp(35), dp(28)))
     // 499: the brain can also be tapped to cycle corners, or dragged.
     brainEclipse.isClickable = true
-    brainEclipse.contentDescription = "Atinge creierul pentru alt colț, sau trage panoul"
+    brainEclipse.contentDescription = "Creier Scalp Atlas. Panou fix jos."
     rotatingBrainAnimator467?.cancel()
     rotatingBrainAnimator467 = android.animation.ObjectAnimator.ofFloat(
       rotatingBrain467, "rotationY", 0f, 360f
@@ -3709,7 +3709,7 @@ class ScalpOverlayService : Service() {
       setTextColor(Color.rgb(74, 93, 106))
       setTypeface(typeface, android.graphics.Typeface.BOLD)
       maxLines = 1
-      contentDescription = "Stare ȘOC live. Ține apăsat și mută suprapunerea."
+      contentDescription = "Stare ȘOC live. Panou fix jos."
     }
     compactStatusText = compactStatus
     val compactCenter = LinearLayout(this).apply {
@@ -3729,7 +3729,7 @@ class ScalpOverlayService : Service() {
     }
     staircaseScoreText576 = staircaseScoreView576
     compactCenter.addView(staircaseScoreView576, LinearLayout.LayoutParams(-1, dp(15)))
-    header.addView(compactCenter, LinearLayout.LayoutParams(0, dp(34), 1f))
+    header.addView(compactCenter, LinearLayout.LayoutParams(0, dp(49), 1f))
     bellControl = TextView(this).apply {
       text = if (bellEnabled) "🔔" else "🔕"
       textSize = 23f
@@ -5560,8 +5560,6 @@ class ScalpOverlayService : Service() {
       val window = overlayWindowParams ?: return
       window.width = horizontalOverlayWidth553()
       try { windowManager.updateViewLayout(root, window) } catch (_: Throwable) {}
-      val metrics = resources.displayMetrics
-      window.x = window.x.coerceIn(0, (metrics.widthPixels - window.width).coerceAtLeast(0))
       root.post { positionSavedCorner498() }
     }
     applyCompactMode()
@@ -5576,93 +5574,28 @@ class ScalpOverlayService : Service() {
         WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
       PixelFormat.TRANSLUCENT
     ).apply {
-      gravity = Gravity.TOP or Gravity.START
-      x = (resources.displayMetrics.widthPixels - width - dp(4)).coerceAtLeast(0)
-      y = (resources.displayMetrics.heightPixels - dp(71)).coerceAtLeast(0)
-      // Bottom right dock; first quarter remains clear for Transactions.
+      // 577: bottom of the Android available window, above system navigation.
+      gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+      x = 0
+      y = dp(2)
     }
 
-    // 500: drag freely to any screen edge, including far up or far down.
-    // Releasing the panel SAVES the exact coordinates, not an artificial
-    // middle-chart corner. Tap the brain to cycle four TRUE screen corners.
-    // The X stays independent and always stops LIVE.
-    var startX = 0
-    var startY = 0
-    var touchX = 0f
-    var touchY = 0f
-    var moved498 = false
+    // 577: fixed full-width dock. Keep the existing rotation click,
+    // manual test, REC, bell and close listeners. No drag or corner cycling.
     val dragListener = View.OnTouchListener { hitView499, event ->
       when (event.actionMasked) {
-        MotionEvent.ACTION_DOWN -> {
-          startX = params.x
-          startY = params.y
-          touchX = event.rawX
-          touchY = event.rawY
-          moved498 = false
-          true
-        }
-        MotionEvent.ACTION_MOVE -> {
-          val dx = (event.rawX - touchX).toInt()
-          val dy = (event.rawY - touchY).toInt()
-          if (kotlin.math.abs(dx) > dp(3) || kotlin.math.abs(dy) > dp(3))
-            moved498 = true
-          if (moved498) {
-            val metrics = resources.displayMetrics
-            val cardW = root.width.takeIf { it > 0 } ?: dp(144)
-            val cardH = root.height.takeIf { it > 0 } ?: dp(115)
-            // 500: the previous .205f-.69f band prevented reaching the
-            // actual top and bottom. Respect the OS content window instead.
-            val margin = dp(4)
-            val minY = margin
-            val maxY = (metrics.heightPixels - cardH - margin).coerceAtLeast(minY)
-            params.x = (startX + dx).coerceIn(
-              margin, (metrics.widthPixels - cardW - margin).coerceAtLeast(margin)
-            )
-            params.y = (startY + dy).coerceIn(minY, maxY)
-            try { windowManager.updateViewLayout(root, params) } catch (_: Throwable) {}
-          }
-          true
-        }
+        MotionEvent.ACTION_DOWN -> true
+        MotionEvent.ACTION_MOVE -> true
         MotionEvent.ACTION_UP -> {
-          if (moved498) {
-            // 500: the exact manually dragged location persists across
-            // pair rotation, visual updates, and application restarts.
-            val metrics = resources.displayMetrics
-            val margin = dp(4)
-            val cardW = root.width.takeIf { it > 0 } ?: dp(144)
-            val cardH = root.height.takeIf { it > 0 } ?: dp(115)
-            val safeX = params.x.coerceIn(
-              margin, (metrics.widthPixels - cardW - margin).coerceAtLeast(margin))
-            val safeY = params.y.coerceIn(
-              margin, (metrics.heightPixels - cardH - margin).coerceAtLeast(margin))
-            getSharedPreferences("scalp_overlay_open_dock553", Context.MODE_PRIVATE)
-              .edit().putBoolean("freePosition500", true)
-              .putInt("freeX500", safeX).putInt("freeY500", safeY).apply()
-            positionSavedCorner498()
-          } else if (hitView499 === brainEclipse) {
-            // No broker input or arm change: just cycle the remembered corner.
-            val saved499 = getSharedPreferences(
-              "scalp_overlay_open_dock553", Context.MODE_PRIVATE
-            )
-            val next499 = when (saved499.getString("corner", "TR")) {
-              "TR" -> "BR"
-              "BR" -> "BL"
-              "BL" -> "TL"
-              else -> "TR"
-            }
-            saved499.edit().putString("corner", next499)
-              .putBoolean("freePosition500", false).apply()
-            positionSavedCorner498()
-          } else if (hitView499 === fxButton) {
-            // A genuine tap must retain the original ROTATION toggle.
-            fxButton.performClick()
+          if (hitView499 === fxButton) {
+            val inside = event.x >= 0f && event.x < fxButton.width &&
+              event.y >= 0f && event.y < fxButton.height
+            if (inside) fxButton.performClick()
           }
-          true
-        }
-        MotionEvent.ACTION_CANCEL -> {
           positionSavedCorner498()
           true
         }
+        MotionEvent.ACTION_CANCEL -> true
         else -> false
       }
     }
@@ -7795,34 +7728,23 @@ class ScalpOverlayService : Service() {
    * fail the independent DEMO/amount/payout/gesture preflight.
    */
   private fun horizontalOverlayWidth553(): Int =
-    minOf(dp(360), (resources.displayMetrics.widthPixels * 0.74f).toInt())
-      .coerceAtLeast(dp(144))
+    WindowManager.LayoutParams.MATCH_PARENT
 
   private fun positionSavedCorner498(): Boolean {
     val view = overlayView ?: return false
     val params = overlayWindowParams ?: return false
     if (shuttingDown) return false
-    val metrics = resources.displayMetrics
-    val cardW = view.width.takeIf { it > 0 } ?: dp(144)
-    val cardH = view.height.takeIf { it > 0 } ?: dp(115)
-    val margin = dp(4)
-    val left = margin
-    val right = (metrics.widthPixels - cardW - margin).coerceAtLeast(margin)
-    val top = margin
-    val bottom = (metrics.heightPixels - cardH - margin).coerceAtLeast(top)
-    val prefs = getSharedPreferences("scalp_overlay_open_dock553", Context.MODE_PRIVATE)
-    val corner = prefs.getString("corner", "DOCK") ?: "DOCK"
-    val newX = if (prefs.getBoolean("freePosition500", false))
-      prefs.getInt("freeX500", left).coerceIn(left, right)
-    else if (corner == "DOCK") right
-    else if (corner.endsWith("R")) right else left
-    val newY = if (prefs.getBoolean("freePosition500", false))
-      prefs.getInt("freeY500", top).coerceIn(top, bottom)
-    else if (corner == "DOCK") bottom
-    else if (corner.startsWith("B")) bottom else top
-    if (params.x == newX && params.y == newY) return false
-    params.x = newX
-    params.y = newY
+    // 577: ignore historic drag/corner preferences; Android's available
+    // window defines the bottom, not raw display height or saved Y.
+    val gravity577 = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+    val width577 = horizontalOverlayWidth553()
+    val inset577 = dp(2)
+    if (params.gravity == gravity577 && params.width == width577 &&
+        params.x == 0 && params.y == inset577) return false
+    params.gravity = gravity577
+    params.width = width577
+    params.x = 0
+    params.y = inset577
     return try {
       windowManager.updateViewLayout(view, params)
       true
