@@ -238,7 +238,7 @@ export const SHOCK_NATIVE_HTML = `<!doctype html><html><head><meta name="viewpor
       opticalQuality:opticalQuality};
   }
   // Experimental read-only geometry observer. Coordinates are normalized chart pixels, not quotes.
-function detectChannel(candles, live, structureOnly=false, minHistory=16, relaxedWatch=false, pilotEdge=false) {
+function detectChannel(candles, live, structureOnly=false, minHistory=16, relaxedWatch=false, pilotEdge=false, earlyResume573=false) {
   // Candles must be time-ordered, closed, and equally spaced M5 observations.
   const valid = c => c && [c.open,c.high,c.low,c.close].every(Number.isFinite) &&
     c.low <= Math.min(c.open,c.close) && c.high >= Math.max(c.open,c.close);
@@ -300,12 +300,25 @@ function detectChannel(candles, live, structureOnly=false, minHistory=16, relaxe
   const body=(c)=>bullish?c.close-c.open:c.open-c.close;
   // Either first resumption after a pullback, or second same-direction candle.
   const pullback=body(prev)<0?prev:body(prev2)<0&&body(prev)>0?prev2:null;
-  if(!pullback || body(live)<typical*(pilotEdge?.20:.25)) return null;
+  if(!pullback) return null;
+  // 573: opt-in early first resumption only, not a second trend candle.
+  // Normal A and B behavior and the strict fitted channel stay unchanged.
+  const weakFirst=pilotEdge && earlyResume573 && !relaxedWatch && pullback===prev &&
+    body(live)<typical*.20 && body(live)>=typical*.15 &&
+    body(live)>=Math.max(width*.04,-body(prev)*.10);
+  if(body(live)<typical*(pilotEdge?.20:.25) && !weakFirst) return null;
   const pi=pullback===prev?n-1:n-2;
   const pullZone=progress(bullish?pullback.low:pullback.high,pi);
   const entryZone=progress(live.close,n);
   if(pullZone<-.12||pullZone>.62||entryZone<0||entryZone>.78) return null;
   if(progress(live.close,n)<=progress(live.open,n)) return null;
+  if(weakFirst){
+    const liveEdge=progress(bullish?live.low:live.high,n);
+    const openGap=Math.abs(live.open-prev.close);
+    if(pullZone>.30 || entryZone<.03 || entryZone>=.32 ||
+       liveEdge<-.12 || liveEdge>.30 || openGap>typical*.12 ||
+       (bullish?live.close-prev.close:prev.close-live.close)<typical*.10) return null;
+  }
   // A is a return from the trend-side edge with early confirmation.
   // B is a continuation confirmed in the interior. Mutually exclusive.
   // 565: modest DEMO pilot relaxation, still no middle-channel A entry.
@@ -313,7 +326,7 @@ function detectChannel(candles, live, structureOnly=false, minHistory=16, relaxe
     (pullback===prev || body(prev)+body(live)<=width*.45));
   const variant=pullZone<=(pilotEdge?.36:.30)&&entryZone<.40&&early?"A":entryZone>=.40&&entryZone<=.65?"B":null;
   if(!variant) return null;
-  return {variant, direction:dir, channel:{slope,bottom,top,width,fitCount:fit.length},pullZone,entryZone,entryPrice:live.close};
+  return {variant, direction:dir, channel:{slope,bottom,top,width,fitCount:fit.length},pullZone,entryZone,entryPrice:live.close,...(weakFirst?{entryMode:"EARLY_RESUME_573"}:{})};
 }
 // Visual WATCH guide only. Fit recent closed bars in actual pixel X,
 // using a median of separated slopes and robust wick boundaries.
@@ -404,7 +417,7 @@ function readOpticalChannelPass568(p,w,h,anchorX,thinHistory){
   for(const size of [...new Set([bars.length,17,13])].filter(n=>n<=bars.length&&n>=13)){
     const candidate=bars.slice(-size),live=candidate[candidate.length-1],past=candidate.slice(0,-1);
     structure=detectChannel(past,live,true,12,false,true);
-    if(structure){bars=candidate;if(!thinHistory)entry=detectChannel(past,live,false,12,false,true);break;}
+    if(structure){bars=candidate;if(!thinHistory)entry=detectChannel(past,live,false,12,false,true,true);break;}
   }
   // Relaxed geometries authorize observation only. Strict search above is unchanged.
   if(!structure){
@@ -426,7 +439,7 @@ function readOpticalChannelPass568(p,w,h,anchorX,thinHistory){
   const marker={x:live.x/w,y:y(live.close)};
   if(!lines.every(l=>[l.x1,l.y1,l.x2,l.y2].every(v=>Number.isFinite(v)&&v>=0&&v<=1))||
      marker.y<0||marker.y>1)return {status:"CHANNEL_OUTSIDE_FRAME"};
-  return {status:entry?"OBSERVED":"WATCH",direction:signal.direction,variant:signal.variant,count:bars.length,lines,marker,coordinateSpace:"NORMALIZED_CHART_PIXELS",quoteVerified:false,...(!entry?{displayLines:visualWatchLines570(bars,w,h,signal.direction)}:{})};
+  return {status:entry?"OBSERVED":"WATCH",direction:signal.direction,variant:signal.variant,count:bars.length,lines,marker,coordinateSpace:"NORMALIZED_CHART_PIXELS",quoteVerified:false,...(!entry?{displayLines:visualWatchLines570(bars,w,h,signal.direction)}:entry.entryMode?{entryMode:entry.entryMode}:{})};
 }
   window.ScalpAtlasAnalyze=function(url,tf,frameId,pair,epoch){
     pair=typeof pair==='string'?pair:'';

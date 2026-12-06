@@ -1,4 +1,5 @@
 import {readOpticalChannel, visualWatchLines570} from './optical.mjs';
+import {detectChannel} from './channel.mjs';
 function syntheticFixture(variant="A",down=false){
  const make=(i,o,c,h,l)=>({open:100+i*.2+o,close:100+i*.2+c,high:100+i*.2+h,low:100+i*.2+l});
  const pat=[[.65,1.15,1.3,.5],[1.15,1.7,1.9,1],[1.7,.95,1.8,.85],[.95,.25,1.05,.05]];
@@ -47,6 +48,32 @@ function testOptical(){
  const blank=new Uint8ClampedArray(f.rgba.length);
  check("blank rejected",readOpticalChannel(blank,f.w,f.h,f.anchor).status==="LIVE_CANDLE_UNVERIFIED");
  check("invalid pixels rejected",readOpticalChannel([],f.w,f.h,f.anchor).status==="INVALID_FRAME");
+
+ // 573: early first resumption; strict channel and edge unchanged.
+ for(const down of [false,true]){
+   const f=syntheticFixture("A"),h=f.candles,n=h.length,p=h[n-1];
+   const typical=h.slice(0,-2).reduce((a,c)=>a+c.high-c.low,0)/(n-2);
+   const live={open:p.close,close:p.close+typical*.175,high:p.close+typical*.175+.025,low:p.close-.025};
+   const flip=c=>down?{open:300-c.open,close:300-c.close,high:300-c.low,low:300-c.high}:c;
+   const hh=h.map(flip),ll=flip(live);
+   check("573 early original rejects "+down,detectChannel(hh,ll,false,12,false,true)===null);
+   const signal=detectChannel(hh,ll,false,12,false,true,true);
+   check("573 early opt in "+down,signal?.variant==="A"&&signal.entryMode==="EARLY_RESUME_573"&&signal.direction===(down?"SELL":"BUY"));
+   const tiny={...live,close:p.close+typical*.08,high:p.close+typical*.08+.025};
+   check("573 rejects tiny "+down,detectChannel(hh,flip(tiny),false,12,false,true,true)===null);
+   const wrong={...live,close:p.close-typical*.175,high:p.close+.025,low:p.close-typical*.175-.025};
+   check("573 rejects wrong color "+down,detectChannel(hh,flip(wrong),false,12,false,true,true)===null);
+   const broken={...live,low:live.low-1};
+   check("573 rejects broken edge "+down,detectChannel(hh,flip(broken),false,12,false,true,true)===null);
+   const gap={open:live.open+.3,close:live.close+.3,high:live.high+.3,low:live.low+.3};
+   check("573 rejects gap "+down,detectChannel(hh,flip(gap),false,12,false,true,true)===null);
+   const raster=draw({candles:hh,live:ll});
+   const observed=readOpticalChannel(raster.rgba,raster.w,raster.h,raster.anchor);
+   check("573 optical early "+down,observed.status==="OBSERVED"&&observed.variant==="A"&&observed.entryMode==="EARLY_RESUME_573"&&observed.direction===(down?"SELL":"BUY"));
+   const thin=draw({candles:hh,live:ll},-1,0,true);
+   const passive=readOpticalChannel(thin.rgba,thin.w,thin.h,thin.anchor);
+   check("573 thin read cannot authorize "+down,passive.status!=="OBSERVED"&&passive.entryMode===undefined);
+ }
  return checks;
 }
 const checks=testOptical();

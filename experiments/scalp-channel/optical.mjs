@@ -89,7 +89,7 @@ function readOpticalChannelPass568(p,w,h,anchorX,thinHistory){
   for(const size of [...new Set([bars.length,17,13])].filter(n=>n<=bars.length&&n>=13)){
     const candidate=bars.slice(-size),live=candidate[candidate.length-1],past=candidate.slice(0,-1);
     structure=detectChannel(past,live,true,12,false,true);
-    if(structure){bars=candidate;if(!thinHistory)entry=detectChannel(past,live,false,12,false,true);break;}
+    if(structure){bars=candidate;if(!thinHistory)entry=detectChannel(past,live,false,12,false,true,true);break;}
   }
   // Relaxed geometries authorize observation only. Strict search above is unchanged.
   if(!structure){
@@ -111,7 +111,7 @@ function readOpticalChannelPass568(p,w,h,anchorX,thinHistory){
   const marker={x:live.x/w,y:y(live.close)};
   if(!lines.every(l=>[l.x1,l.y1,l.x2,l.y2].every(v=>Number.isFinite(v)&&v>=0&&v<=1))||
      marker.y<0||marker.y>1)return {status:"CHANNEL_OUTSIDE_FRAME"};
-  return {status:entry?"OBSERVED":"WATCH",direction:signal.direction,variant:signal.variant,count:bars.length,lines,marker,coordinateSpace:"NORMALIZED_CHART_PIXELS",quoteVerified:false,...(!entry?{displayLines:visualWatchLines570(bars,w,h,signal.direction)}:{})};
+  return {status:entry?"OBSERVED":"WATCH",direction:signal.direction,variant:signal.variant,count:bars.length,lines,marker,coordinateSpace:"NORMALIZED_CHART_PIXELS",quoteVerified:false,...(!entry?{displayLines:visualWatchLines570(bars,w,h,signal.direction)}:entry.entryMode?{entryMode:entry.entryMode}:{})};
 }
 
 export {readOpticalChannel, visualWatchLines570};
