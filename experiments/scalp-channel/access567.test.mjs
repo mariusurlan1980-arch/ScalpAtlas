@@ -13,7 +13,7 @@ assert.ok(w.includes('android:permission="android.permission.BIND_ACCESSIBILITY_
 assert.ok(w.includes('assert s.count(\'android:name=".TouchTestService567"\') == 1'));
 assert.ok(k.includes('ACCES PERMIS • ANDROID NECONECTAT'));
 assert.ok(k.includes('diagnosticRec566?.offer(fullFrame)'));
-assert.ok(k.includes('variant557 == "A"'));
+assert.ok(k.includes('variant557 in listOf("A","B")'));
 assert.ok(k.includes('payout429 != 92'));
 assert.ok(k.includes('tradePositionGate.state() == TradePositionGate.State.READY'));
 console.log('PASS 13 source checks: explicit new service identity, actual binding required, REC and trade guards preserved');

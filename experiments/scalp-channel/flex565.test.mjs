@@ -33,7 +33,7 @@ for(const down of [false,true]){
  assert.equal(detectChannel(flat,flat[0],true,12,false,true),null);
 }
 const k=readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
-assert.ok(k.includes('variant557 == "A"'));
+assert.ok(k.includes('variant557 in listOf("A","B")'));
 assert.ok(k.includes('payout429 != 92'));
 assert.ok(k.includes('tradePositionGate.state() == TradePositionGate.State.READY'));
 console.log('PASS 14 synthetic checks and 3 execution guard source checks');
