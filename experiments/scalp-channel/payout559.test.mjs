@@ -12,7 +12,7 @@ assert.ok(dwell.includes('if (knownMismatch569 || livePayout559 != null ||'));
 assert.ok(dwell.includes('payoutClock559-payoutMissingSince559 >= missingGrace569'));
 assert.ok(dwell.indexOf('autoDemoArmed = false')<dwell.indexOf('val missingGrace569'));
 assert.ok(dwell.includes('PAYOUT? • PAUZĂ ORDINE'));
-assert.ok(k.includes('variant557 in listOf("A","B")'));
+assert.ok(k.includes('validStaircase582(stair574)'));
 assert.ok(dwell.includes('rejectedPairs.add(pair)'));
 assert.ok(dwell.includes('openList(livePair559 ?: pair,false)'));
 assert.ok(k.includes('val payout = TouchTestService.readFxChartPayout(pair, false)'));

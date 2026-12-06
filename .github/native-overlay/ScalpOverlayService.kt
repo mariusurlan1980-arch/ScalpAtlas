@@ -2800,6 +2800,24 @@ class ScalpOverlayService : Service() {
     channelCandidateSince555 = 0L
   }
 
+  // 582: only a strictly read contiguous staircase with real pivot geometry.
+  private fun validStaircase582(stair: JSONObject?): Boolean {
+    if (stair == null || !stair.optBoolean("observationOnly",false) ||
+        stair.optInt("strictCount582",0) < 13 || stair.optInt("steps",0) < 2 ||
+        stair.optString("coordinateSpace") != "NORMALIZED_CHART_PIXELS" ||
+        stair.optString("status") !in listOf("STRUCTURE","RESUMPTION") ||
+        stair.optString("direction") !in listOf("BUY","SELL")) return false
+    val coords = stair.optJSONArray("displaySteps") ?: return false
+    val marker = stair.optJSONObject("marker") ?: return false
+    return coords.length()==16 && (0 until 16).all { i ->
+      val v=coords.optDouble(i,Double.NaN)
+      v.isFinite() && v in 0.0..1.0
+    } && listOf("x","y").all { name ->
+      val v=marker.optDouble(name,Double.NaN)
+      v.isFinite() && v in 0.0..1.0
+    }
+  }
+
   private fun updateChannelMarker555(result: JSONObject, now: Long) {
     if (!channelDisplayAllowed555() ||
         result.optLong("frameId",-1L) != channelFrameId555 ||
@@ -2811,20 +2829,24 @@ class ScalpOverlayService : Service() {
     val status = observed?.optString("status") ?: ""
     val variant = observed?.optString("variant","") ?: ""
     val channelDir = observed?.optString("direction","") ?: ""
-    val isEntry = status == "OBSERVED" && variant in listOf("A","B")
     val stairs = observed?.optJSONObject("staircase")
     val stairDir = stairs?.optString("direction") ?: ""
     val stairState = stairs?.optString("status") ?: ""
     val stairArray = stairs?.optJSONArray("displaySteps")
     val stairMarker = stairs?.optJSONObject("marker")
-    // Confirmed CHANNEL A keeps its own geometry. Otherwise show the independent
-    // observed staircase, if its actual normalized pivot coordinates are valid.
-    val useStairs = !isEntry && stairs != null &&
-      stairs.optBoolean("observationOnly",false) &&
-      stairs.optString("coordinateSpace") == "NORMALIZED_CHART_PIXELS" &&
-      stairState in listOf("STRUCTURE","RESUMPTION") &&
-      stairDir in listOf("BUY","SELL") && stairArray != null &&
-      stairArray.length()==16 && stairMarker != null
+    // Staircase is the primary guide. The ring is a candidate, not an order.
+    val useStairs = validStaircase582(stairs)
+    val colorEvidence582 = observed?.optJSONObject("twoCandle578")
+    val isEntry = useStairs && channelWatchActive558() &&
+      colorEvidence582?.optBoolean("matched",false) == true &&
+      colorEvidence582?.optBoolean("stairAligned",false) == true &&
+      colorEvidence582?.optString("previous") == stairDir &&
+      colorEvidence582?.optString("current") == stairDir &&
+      result.optBoolean("candleDetected",false) &&
+      result.optInt("opticalQuality",0)>=75 &&
+      result.optInt("observedBodyHeightPx",0)>=5 &&
+      result.optString("observedCandleDirection") == stairDir &&
+      result.optString("previousCandleDirection") == stairDir
     val values = ArrayList<Double>()
     var stairGeometry575: FloatArray? = null
     val dir = if (useStairs) stairDir else channelDir
@@ -2884,10 +2906,9 @@ class ScalpOverlayService : Service() {
     }
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
-    val early573 = observed?.optString("entryMode") == "EARLY_RESUME_573"
-    val caption = if (useStairs) "SCĂRIȚĂ 581 · "+(if(dir=="BUY") "ASC" else "DESC")+
-      (if(stairState=="RESUMPTION") " · RELUARE OBS" else " · OBS")
-      else if (isEntry) "CHANNEL 581 · OBS "+variant+(if (early573) " EARLY" else "") else "CHANNEL 581 · GHID "+trendLabel
+    val caption = if (useStairs) "SCĂRIȚĂ 582 · "+(if(dir=="BUY") "ASC" else "DESC")+
+      (if(isEntry) " · CANDIDAT" else if(stairState=="RESUMPTION") " · RELUARE OBS" else " · OBS")
+      else "CHANNEL 582 · GHID "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry,stairGeometry575)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
@@ -3704,7 +3725,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA • SCALP CHANNEL"
+      text = "SA • SCĂRIȚĂ"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -4717,7 +4738,7 @@ class ScalpOverlayService : Service() {
               channelDisplayAllowed555()) {
             channelWatchUntil558 = elapsed+300_000L
             channelWatchDirection561 = if (channelScanKey558.endsWith(":BUY")) "ASC" else "DESC"
-            channelLastScan561 = "$pair • CANAL $channelWatchDirection561"
+            channelLastScan561 = "$pair • SCĂRIȚĂ $channelWatchDirection561"
             resetChannelScan558()
             dwell(pair, channelWatchUntil558, retries)
             return
@@ -7275,33 +7296,20 @@ class ScalpOverlayService : Service() {
     }
     try { updateChannelMarker555(result,now) }
     catch (_: Throwable) { clearChannelMarker555() }
-    // 557: the CHANNEL candidate is the ONLY automated-entry input.
-    // Keep the previous classifier for telemetry and regression, never execution.
+    // 582: strict independent staircase is the only automated-entry structure.
+    // Parallel channel A/B remains diagnostic only.
     val channel557 = result.optJSONObject("channelObservation")
-    val variant557 = channel557?.optString("variant") ?: ""
-    val direction557 = channel557?.optString("direction") ?: ""
-    val channelX557 = channel557?.optJSONObject("marker")?.optDouble("x",Double.NaN) ?: Double.NaN
-    val channelY557 = channel557?.optJSONObject("marker")?.optDouble("y",Double.NaN) ?: Double.NaN
-    val lines557 = channel557?.optJSONArray("lines")
-    val channelGeometry557 = lines557 != null && lines557.length()==2 &&
-      (0..1).all { i ->
-        val line = lines557.optJSONObject(i)
-        line != null && listOf("x1","y1","x2","y2").all { name ->
-          val v = line.optDouble(name,Double.NaN)
-          v.isFinite() && v in 0.0..1.0
-        }
-      } && channelX557.isFinite() && channelX557 in 0.0..1.0 &&
-      channelY557.isFinite() && channelY557 in 0.0..1.0
     val channelReject564 = try { channelChartReject564() } catch (_: Throwable) { "CITIRE ANDROID NECONFIRMATĂ" }
     val channelDemo557 = channelReject564 == null
-    // 574: independent diagnostic only; not consumed by order or rotation gates.
+    // 582: share the same strict staircase evidence for display, scan and entry.
     val stair574 = channel557?.optJSONObject("staircase")
     val stairDirection574 = stair574?.optString("direction") ?: ""
     val stairState574 = stair574?.optString("status") ?: ""
-    if (channelDemo557 && stair574 != null && stair574.optBoolean("observationOnly",false) &&
-        stair574.optInt("steps",0) >= 2 && stairDirection574 in listOf("BUY","SELL") &&
-        stairState574 in listOf("STRUCTURE","RESUMPTION") &&
-        result.optLong("frameId",-1L)==channelFrameId555 && now-lastFrameAt in 0L..2500L) {
+    val stairGeometry582 = validStaircase582(stair574)
+    val scanValid558 = stairGeometry582 &&
+      channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
+      result.optLong("frameId",-1L)==frameCount && now-lastFrameAt in 0L..2500L
+    if (scanValid558 && stair574 != null) {
       val orientation574 = if (stairDirection574 == "BUY") "ASC" else "DESC"
       staircaseLabel574 = "SCĂRIȚĂ $orientation574" +
         if (stairState574 == "RESUMPTION") " • RELUARE OBS" else " • OBS"
@@ -7314,36 +7322,24 @@ class ScalpOverlayService : Service() {
       staircaseEpoch574 = marketEpoch
     } else clearStaircase574()
     val scanStatus558 = channel557?.optString("status") ?: ""
-    val scanValid558 = channel557 != null &&
-      (scanStatus558 == "WATCH" || scanStatus558 == "OBSERVED") &&
-      channel557.optString("coordinateSpace") == "NORMALIZED_CHART_PIXELS" &&
-      !channel557.optBoolean("quoteVerified",true) &&
-      direction557 in listOf("BUY","SELL") && channelGeometry557 &&
-      channel557.optInt("count",0)>=13 && channelDemo557 &&
-      result.optLong("frameId",-1L)==channelFrameId555 &&
-      now-lastFrameAt in 0L..2500L
     if (!fxRotationNavigating && channelScanDeadline558 > 0L && channelWatchUntil558 == 0L && currentDwellPair549 == currentPair(now)) {
       channelScanFrames561 += 1
       channelScanReason561 = when {
         !channelDemo557 -> channelReject564 ?: "DEMO/PAYOUT NECONFIRMAT"
-        scanStatus558 in listOf("WATCH","OBSERVED") && !scanValid558 -> "CADRU/CANAL NECONFIRMAT"
+        scanValid558 -> "SCĂRIȚĂ • CONFIRM"
+        stairGeometry582 -> "CADRU SCĂRIȚĂ NECONFIRMAT"
+        scanStatus558 in listOf("WATCH","OBSERVED","NO_CHANNEL_SIGNAL","CHANNEL_OUTSIDE_FRAME") -> "FĂRĂ SCĂRIȚĂ"
         else -> channelReason561(scanStatus558,channel557?.optInt("count",0) ?: 0)
       }
     }
     recordChannelScan558(
-      if (scanValid558) currentPair(now)+":"+marketEpoch+":"+direction557 else "",
+      if (scanValid558) currentPair(now)+":"+marketEpoch+":"+stairDirection574 else "",
       result.optLong("frameId",-1L),android.os.SystemClock.elapsedRealtime())
-    val rawSignal = if (channelWatchActive558() && channel557 != null &&
-      channel557.optString("status") == "OBSERVED" &&
-      channel557.optString("coordinateSpace") == "NORMALIZED_CHART_PIXELS" &&
-      !channel557.optBoolean("quoteVerified",true) &&
-      variant557 in listOf("A","B") && direction557 in listOf("BUY","SELL") &&
-      channel557.optInt("count",0)>=13 && channelGeometry557 &&
-      channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
-      now-lastFrameAt in 0L..2500L) direction557 else "NONE"
-    val rawStrategy = if (rawSignal == "BUY" || rawSignal == "SELL") "CHANNEL_"+variant557 else "NONE"
+    val rawSignal = if (channelWatchActive558() && scanValid558) stairDirection574 else "NONE"
+    val rawStrategy = if (rawSignal == "BUY" || rawSignal == "SELL") "STAIRCASE" else "NONE"
+    val stairX582 = stair574?.optJSONObject("marker")?.optDouble("x",Double.NaN) ?: Double.NaN
     val channelKey557 = if (rawSignal != "NONE") currentPair(now)+":"+marketEpoch+":"+
-      (now / 300_000L)+":"+variant557+":"+rawSignal+":"+Math.round(channelX557*100) else ""
+      (now / 300_000L)+":STAIRCASE:"+rawSignal+":"+Math.round(stairX582*100) else ""
     val score = 0 // no unvalidated probability displayed
     val quality = result.optInt("quality", 0)
     // Optical recognition is NOT a BUY/SELL signal. Show it in the miniature.
@@ -7492,11 +7488,11 @@ class ScalpOverlayService : Service() {
       colors578.optString("previous") == rawSignal && colors578.optString("current") == rawSignal &&
       sameCandleColors
     val alignedStair578 = colors578?.optBoolean("stairAligned",false) == true &&
-      stair574?.optBoolean("observationOnly",false) == true && stairDirection574 == rawSignal &&
+      stairGeometry582 && stair574?.optBoolean("observationOnly",false) == true && stairDirection574 == rawSignal &&
       stairState574 in listOf("STRUCTURE","RESUMPTION")
-    val confirmedChannel557 = rawStrategy in listOf("CHANNEL_A","CHANNEL_B") &&
+    val confirmedChannel557 = rawStrategy == "STAIRCASE" &&
       rawDirectionValid && sameOpticalDirection && timeframe == "M5" &&
-      detected && opticalQuality >= 75 && channelGeometry557 && channelDemo557 &&
+      detected && opticalQuality >= 75 && scanValid558 && channelDemo557 &&
       twoColors578 && alignedStair578 &&
       result.optInt("observedBodyHeightPx",0)>=5
     if (confirmedChannel557) {
@@ -7507,16 +7503,15 @@ class ScalpOverlayService : Service() {
     }
     entryReason580 = when {
       !channelDemo557 -> (channelReject564 ?: "DEMO/PAYOUT NECONFIRMAT").take(40)
-      !channelWatchActive558() -> "SCAN • AȘTEPT WATCH"
-      scanStatus558 == "WATCH" -> "WATCH • AȘTEPT IMPULS A/B"
-      scanStatus558 != "OBSERVED" -> channelReason561(scanStatus558,channel557?.optInt("count",0) ?: 0)
-      !scanValid558 -> "CADRU/CANAL NECONFIRMAT"
-      variant557 !in listOf("A","B") -> "ZONĂ A/B NECONFIRMATĂ"
+      !stairGeometry582 -> if (scanStatus558 in listOf("WATCH","OBSERVED","NO_CHANNEL_SIGNAL","CHANNEL_OUTSIDE_FRAME"))
+        "FĂRĂ SCĂRIȚĂ CONFIRMATĂ" else channelReason561(scanStatus558,channel557?.optInt("count",0) ?: 0)
+      !scanValid558 -> "CADRU SCĂRIȚĂ NECONFIRMAT"
+      !channelWatchActive558() -> "SCAN • CONFIRM SCĂRIȚĂ"
       !twoColors578 -> "AȘTEPT 2 LUMÂNĂRI IDENTICE"
-      !alignedStair578 -> "SCĂRIȚĂ NECONFIRMATĂ"
+      !alignedStair578 -> "CULORI CONTRA SCĂRIȚEI"
       !sameOpticalDirection || !detected || opticalQuality < 75 ||
         result.optInt("observedBodyHeightPx",0)<5 -> "CULOARE/CORP NECONFIRMAT"
-      confirmedChannel557 -> "CHANNEL $variant557 • CONFIRMARE"
+      confirmedChannel557 -> "SCĂRIȚĂ • CONFIRMARE"
       else -> "AȘTEPT CADRU VALID"
     }
     entryReasonFrame580 = result.optLong("frameId",-1L)
@@ -7537,22 +7532,13 @@ class ScalpOverlayService : Service() {
       lastTrendReject549 = if (confirmedScalp547) "CONFIRMAT"
         else scalpBlocker.take(75)
     }
-    val rejectionText = if (rawStrategy in listOf("CHANNEL_A","CHANNEL_B") && !twoColors578)
-      "CHANNEL • AȘTEPT 2 LUMÂNĂRI ACEEAȘI CULOARE"
-      else if (rawStrategy in listOf("CHANNEL_A","CHANNEL_B") && !alignedStair578)
-      "CHANNEL • SCĂRIȚĂ ALINIATĂ NECONFIRMATĂ"
-      else if (rawStrategy == "SHOCK" && rawDirectionValid && !sameCandleColors)
-      "ȘOC • AȘTEPT DOUĂ LUMÂNĂRI DE ACEEAȘI CULOARE"
-      else if (wickRejected) shockBlocker
-      else if (rawStrategy == "SCALP_TREND") "TREND: " + scalpBlocker
-      else if (channel557?.optString("status") == "WATCH") "CHANNEL • URMĂRESC IMPULSUL"
-      else "CHANNEL • AȘTEPT CANAL + IMPULS"
+    val rejectionText = entryReason580
     val expiry = 5 // five-minute DEMO alert timer, not an automatic broker order
     val directionMax = result.optInt("directionMax", 0)
     val pattern = when {
       confirmedShock -> "ȘOC • A DOUA LUMÂNARE"
       confirmedScalp547 -> "SCALP TREND • M5"
-      confirmedChannel557 -> "SCALP CHANNEL "+variant557+" • M5 • DEMO"
+      confirmedChannel557 -> "SCĂRIȚĂ • 2 LUMÂNĂRI • M5 • DEMO"
       else -> "AȘTEAPTĂ SEMNAL"
     }
     val reason = result.optString("reason", "")
@@ -7977,7 +7963,7 @@ class ScalpOverlayService : Service() {
       // payout exact 92%, visible-pair and unique BUY/SELL checks as the former button.
       // If Android/WebView cannot prove them, NO ORDER is sent.
       val eligibleSignal547 =
-        activeStrategy in listOf("CHANNEL_A","CHANNEL_B") &&
+        activeStrategy == "STAIRCASE" &&
         channelWatchActive558() && selectedTimeframe == "M5" &&
         try { channelDisplayAllowed555() } catch (_: Throwable) { false }
       val freshShockForPreflight = entryFrameId > 0L && entryFrameId == frameCount &&
@@ -8327,11 +8313,11 @@ class ScalpOverlayService : Service() {
       compactStatusText?.text = when {
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
-          activeSignal + " • CHANNEL " + activeStrategy.removePrefix("CHANNEL_")
+          activeSignal + " • SCĂRIȚĂ"
         freshStaircase574(now) -> staircaseLabel574
         channelWatchActive558() -> "SA • WATCH " + channelWatchDirection561
         channelScanDeadline558 > android.os.SystemClock.elapsedRealtime() -> "SA • SCAN " + currentDwellPair549.take(17)
-        else -> "SA • SCALP CHANNEL"
+        else -> "SA • SCĂRIȚĂ"
       }
       staircaseScoreText576?.text = if (freshStaircase574(now) && staircaseScore576 in 0..100)
         "SCĂRIȚĂ ${staircaseScore576}/100" else "SCĂRIȚĂ —/100"

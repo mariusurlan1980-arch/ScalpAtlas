@@ -107,7 +107,8 @@ function readOpticalChannel(p,w,h,anchorX){
   // The existing live anchor and strict execution geometry are unchanged.
   if(!["INSUFFICIENT_CANDLES","INSUFFICIENT_CONTIGUOUS_CANDLES","NO_CHANNEL_SIGNAL"].includes(strict.status))return strict;
   const thin=readOpticalChannelPass568(p,w,h,anchorX,true);
-  return thin.status==="WATCH"?{...thin,...(strict.staircase?{staircase:strict.staircase}:{})}:strict;
+  // 582: keep all strict staircase evidence together; thin history cannot create it.
+  return thin.status==="WATCH"?{...thin,...(strict.staircase?{staircase:strict.staircase,...(strict.twoCandle578?{twoCandle578:strict.twoCandle578}:{})}:{})}:strict;
 }
 function readOpticalChannelPass568(p,w,h,anchorX,thinHistory){
   if(!Number.isInteger(w)||!Number.isInteger(h)||w<150||h<100||!p||p.length!==w*h*4||!Number.isFinite(anchorX))return {status:"INVALID_FRAME"};
@@ -158,7 +159,8 @@ function readOpticalChannelPass568(p,w,h,anchorX,thinHistory){
   for(let i=0;i<spacings.length;i++)if(Math.abs(spacings[i]-spacing)>Math.max(2,spacing*.18))start=i+1;
   let bars=recent.slice(start);
   if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length};
-  const stair574=thinHistory?null:detectStaircase574(bars,w,h);
+  const detectedStair582=thinHistory?null:detectStaircase574(bars,w,h);
+  const stair574=detectedStair582?{...detectedStair582,strictCount582:bars.length}:null;
   const colors578=thinHistory?null:twoCandleEvidence578(bars,stair574);
   const stairField574={...(stair574?{staircase:stair574}:{}),...(colors578?{twoCandle578:colors578}:{})};
   // Prefer a long structure, then a recent 16/12-bar structure; never bridge missing bars.

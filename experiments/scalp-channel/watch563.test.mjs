@@ -23,6 +23,6 @@ const fallback=optical.split('if(!structure){')[1].split('const signal=entry||st
 assert.ok(fallback.includes('detectChannel(past,live,true,12,true)'));
 assert.ok(!fallback.includes('entry='));
 const k=readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
-assert.ok(k.includes('variant557 in listOf("A","B")'));
+assert.ok(k.includes('validStaircase582(stair574)'));
 assert.ok(k.includes('payout429 != 92'));
 console.log('PASS 10 geometry checks and 4 static safety checks');

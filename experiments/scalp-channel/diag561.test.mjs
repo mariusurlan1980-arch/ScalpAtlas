@@ -6,7 +6,7 @@ assert.ok(k.includes('channelScanFrames561 += 1'));
 assert.ok(k.includes('channelLastScan561 = "$pair • $channelScanReason561 • F$channelScanFrames561"'));
 assert.ok(k.includes('channelWatchUntil558 = elapsed+300_000L'));
 assert.ok(k.includes('channelScanDeadline558 = android.os.SystemClock.elapsedRealtime()+10_000L'));
-assert.ok(k.includes('channel557.optString("status") == "OBSERVED"'));
+assert.ok(k.includes('val rawSignal = if (channelWatchActive558() && scanValid558) stairDirection574 else "NONE"'));
 assert.ok(k.includes('!eligibleSignal547 || !channelDisplayAllowed555() || payout429 != 92'));
 assert.ok(k.includes('return "464 • POZIȚIE POSIBIL DESCHISĂ • FĂRĂ ORDIN"'));
 console.log('PASS 8 diagnostic and unchanged safety source checks');

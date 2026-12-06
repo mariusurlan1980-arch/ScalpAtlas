@@ -131,6 +131,23 @@ function testOptical(){
    check("578 wrong stair "+down,twoCandleEvidence578(q,{direction:down?"BUY":"SELL",observationOnly:true})?.stairAligned===false);
    check("578 doji rejected "+down,twoCandleEvidence578([...q.slice(0,-1),{...q.at(-1),close:q.at(-1).open}],{direction:dir,observationOnly:true})===null);
  }
+
+ // 582: strict independent staircase evidence, regardless of parallel-channel status.
+ for(const down of [false,true]){
+   const flip=c=>down?{...c,open:300-c.open,close:300-c.close,high:300-c.low,low:300-c.high}:c;
+   const bb=stairBars.map(flip),f=draw({candles:bb.slice(0,-1),live:bb.at(-1)});
+   const ro=readOpticalChannel(f.rgba,f.w,f.h,f.anchor);
+   check("582 strict stair count "+down,ro.staircase?.strictCount582>=13);
+   check("582 real stair geometry "+down,ro.staircase?.displaySteps?.length===16&&ro.staircase?.coordinateSpace==="NORMALIZED_CHART_PIXELS");
+   const p=stairBars.slice(0,-1).map(c=>({...c})),last=p.at(-1);
+   p[p.length-1]={...last,open:109.8,close:110,low:109.65,high:110.15};
+   const next={open:110,close:111,low:109.9,high:111.15};
+   const dd=draw({candles:p.map(flip),live:flip(next)}),q=readOpticalChannel(dd.rgba,dd.w,dd.h,dd.anchor);
+   check("582 strict same-color evidence "+down,q.staircase?.strictCount582>=13&&q.twoCandle578?.matched===true&&q.twoCandle578?.stairAligned===true);
+   const thin=draw({candles:p.map(flip),live:flip(next)},-1,0,true);
+   const th=readOpticalChannel(thin.rgba,thin.w,thin.h,thin.anchor);
+   check("582 thin cannot authorize "+down,!th.staircase?.strictCount582&&!th.twoCandle578);
+ }
  return checks;
 }
 const checks=testOptical();

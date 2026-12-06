@@ -18,6 +18,6 @@ assert.ok(k.includes('TouchTestService.readBrokerDemoOrder476(tradePair429)'));
 assert.ok(k.includes('TouchTestService.inspectBrokerDemoOrder488(tradePair429, currentOverlayBounds488())'));
 assert.ok(k.includes('!eligibleSignal547 || !channelDisplayAllowed555() || payout429 != 92'));
 assert.ok(k.includes('tradePositionGate.state() == TradePositionGate.State.READY'));
-assert.ok(k.includes('variant557 in listOf("A","B")'));
+assert.ok(k.includes('validStaircase582(stair574)'));
 assert.ok(k.includes('!TouchTestService.confirmedFiveMinuteDemoExpiry465()'));
 console.log('PASS 16 source-level checks for chart payout and unchanged execution preflight');

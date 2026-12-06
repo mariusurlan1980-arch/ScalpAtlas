@@ -14,7 +14,7 @@ assert.ok(!rec.includes('getMediaProjection('));
 assert.ok(!rec.includes('dispatchGesture('));
 assert.ok(k.indexOf('diagnosticRec566?.offer(fullFrame)')<k.indexOf('fullFrame = maskSelfOverlay(fullFrame, width, 0)'));
 assert.ok(k.includes('stopDiagnosticRec566()'));
-assert.ok(k.includes('variant557 in listOf("A","B")'));
+assert.ok(k.includes('validStaircase582(stair574)'));
 assert.ok(k.includes('payout429 != 92'));
 assert.ok(k.includes('tradePositionGate.state() == TradePositionGate.State.READY'));
 console.log('PASS 15 source-level REC isolation and safety checks; Android encoder/device unverified');

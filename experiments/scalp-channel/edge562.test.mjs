@@ -36,9 +36,9 @@ for(const down of [false,true]){
  assert.ok(["WATCH","OBSERVED"].includes(readOpticalChannel(dt.rgba,dt.w,dt.h,dt.anchor).status));
 }
 const k=readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
-assert.ok(k.includes('variant557 in listOf("A","B")'));
-assert.ok(k.includes('val confirmedChannel557 = rawStrategy in listOf("CHANNEL_A","CHANNEL_B")'));
-assert.ok(k.includes('activeStrategy in listOf("CHANNEL_A","CHANNEL_B") &&'));
-assert.ok(k.includes('channel557.optInt("count",0)>=13'));
+assert.ok(k.includes('validStaircase582(stair574)'));
+assert.ok(k.includes('val confirmedChannel557 = rawStrategy == "STAIRCASE"'));
+assert.ok(k.includes('activeStrategy == "STAIRCASE" &&'));
+assert.ok(k.includes('stair.optInt("strictCount582",0) < 13'));
 assert.ok(k.includes('payout429 != 92'));
-console.log('PASS 4 optical scenarios and 5 source checks: edge-only execution');
+console.log('PASS 4 optical scenarios and 5 source checks: strict staircase execution, legacy optical regression');
