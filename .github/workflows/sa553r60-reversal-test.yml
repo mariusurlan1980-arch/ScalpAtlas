@@ -1,4 +1,4 @@
-name: SA580 FLEX ENTRY A and B demo
+name: SA581 accessibility recovery demo
 
 on:
   push:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa580-flex-entry
+  group: sa581-accessibility-recovery
   cancel-in-progress: true
 
 permissions:
@@ -73,7 +73,7 @@ jobs:
           block=s.split('private class ChannelMarker555',1)[1].split('private class TradeMoneyBurst512',1)[0]
           for forbidden in ('dispatchGesture','performAction','tradePositionGate','autoDemoArmed =','pressAuto'):
               assert forbidden not in block
-          for required in ('FLAG_NOT_TOUCHABLE','FLAG_NOT_FOCUSABLE','realFxAccountVisible()','demoFxAccountInForeground()','readFxChartPayout(pair, false)','moneyBurstView512 != null','alpha = .60f','CHANNEL 580'):
+          for required in ('FLAG_NOT_TOUCHABLE','FLAG_NOT_FOCUSABLE','realFxAccountVisible()','demoFxAccountInForeground()','readFxChartPayout(pair, false)','moneyBurstView512 != null','alpha = .60f','CHANNEL 581'):
               assert required in block
           for required in ('paint.color = Color.WHITE','paint.strokeWidth = 3.0f*density','floatArrayOf(12f*density,6f*density)','paint.strokeWidth = 3.2f*density','canvas.drawCircle(x(8),y(9),15f*density,paint)','paint.textSize = 13f*density'):
               assert required in block
@@ -265,7 +265,7 @@ jobs:
           expo['version']='3.3.0'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=580
+          expo['android']['versionCode']=581
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -1463,8 +1463,8 @@ jobs:
           if test_activity not in s:
               s=s.replace('</application>', '    '+test_activity+'\n  </application>', 1)
           test_service=(
-              '<service android:name=".TouchTestService567" '
-              'android:label="Scalp Atlas 567" '
+              '<service android:name=".TouchTestService581" '
+              'android:label="Scalp Atlas 581" '
               'android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" '
               'android:exported="true">'
               '<intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>'
@@ -1473,11 +1473,12 @@ jobs:
           )
           # Remove a legacy declaration if prebuild ever retained one.
           import re
-          s=re.sub(r'<service\b[^>]*android:name="\.TouchTestService"[^>]*(?:/>|>.*?</service>)', '', s, flags=re.S)
-          if 'android:name=".TouchTestService567"' not in s:
+          s=re.sub(r'<service\b[^>]*android:name="\.TouchTestService(?:567)?"[^>]*(?:/>|>.*?</service>)', '', s, flags=re.S)
+          if 'android:name=".TouchTestService581"' not in s:
               s=s.replace('</application>', '    '+test_service+'\n  </application>', 1)
           assert 'android:name=".TouchTestService"' not in s
-          assert s.count('android:name=".TouchTestService567"') == 1
+          assert 'android:name=".TouchTestService567"' not in s
+          assert s.count('android:name=".TouchTestService581"') == 1
           journal_provider=(
               '<provider android:name="androidx.core.content.FileProvider" '
               'android:authorities="${applicationId}.journalfiles" '
@@ -1504,7 +1505,7 @@ jobs:
           cat > scalp-atlas-new/android/app/src/main/res/values/scalp_touch_test_strings.xml <<'XML'
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
-            <string name="touch_test_accessibility_description">Poate citi contul QT Demo și perechea selectată din Pocket Option și, numai după două apăsări explicite, poate trimite un singur clic BUY/SELL DEMO de 1 USD. Nu execută ordine pe contul Real.</string>
+            <string name="touch_test_accessibility_description">Citește graficul și informațiile vizibile din Pocket Option pentru verificarea contului QT Demo. Cu LIVE pornit de utilizator, poate selecta perechi și apăsa automat BUY/SELL numai pe QT Demo, după confirmarea semnalului și a protecțiilor. Nu execută ordine pe contul Real.</string>
           </resources>
           XML
           grep -Fq 'TouchTestService' scalp-atlas-new/android/app/src/main/AndroidManifest.xml
@@ -2661,17 +2662,17 @@ jobs:
               assert dex, "No Android DEX in APK"
               assert any(b'GALACTIC_WIN_554_RENDERER' in d for d in dex), "Missing Galactic renderer in actual APK"
               assert any(b'GALACTIC WIN' in d for d in dex), "Missing visual edition label"
-              assert any(b'CHANNEL 580' in d for d in dex), "Missing CHANNEL display in APK"
+              assert any(b'CHANNEL 581' in d for d in dex), "Missing CHANNEL display in APK"
           print("PASS: compiled APK contains Galactic WIN 554 renderer")
           PYGALACTIC
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "versionCode='580'" | grep -F "versionName='3.3.0'"
-          cp "$APK" ScalpAtlas-580-FLEX-ENTRY-DEMO-G24.apk
+          "$AAPT" dump badging "$APK" | grep -F "versionCode='581'" | grep -F "versionName='3.3.0'"
+          cp "$APK" ScalpAtlas-581-ACCESS-RECOVERY-DEMO-G24.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-580-FLEX-ENTRY-DEMO-G24
-          path: ScalpAtlas-580-FLEX-ENTRY-DEMO-G24.apk
+          name: ScalpAtlas-581-ACCESS-RECOVERY-DEMO-G24
+          path: ScalpAtlas-581-ACCESS-RECOVERY-DEMO-G24.apk
           if-no-files-found: error
           retention-days: 30
 
