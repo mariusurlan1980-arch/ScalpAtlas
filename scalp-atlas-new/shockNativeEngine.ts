@@ -373,7 +373,25 @@ function detectStaircase574(bars,w=0,h=0){
   const marker={x:live.x/w,y:-live.close/h};
   const geometry=display&&display.every(v=>Number.isFinite(v)&&v>=0&&v<=1)&&
     [marker.x,marker.y].every(v=>Number.isFinite(v)&&v>=0&&v<=1)?{displaySteps:display,marker,coordinateSpace:"NORMALIZED_CHART_PIXELS"}:{};
-  return {status:resumed?"RESUMPTION":"STRUCTURE",direction,steps:2,observationOnly:true,...geometry};
+  // 576: descriptive optical structure score, never a probability or order input.
+  const clamp=v=>Math.max(0,Math.min(1,v));
+  const highStep=Math.abs(highs[1].value-highs[0].value),lowStep=Math.abs(lows[1].value-lows[0].value);
+  const recentSwing=Math.abs(last[3].value-last[2].value);
+  const priorSwing=Math.abs(last[2].value-last[1].value);
+  const swingRatio=priorSwing>0?recentSwing/priorSwing:0;
+  const retracement=clamp(swingRatio/.35)*clamp(1.25/Math.max(swingRatio,.01));
+  const elapsedHigh=highs[1].i-highs[0].i,elapsedLow=lows[1].i-lows[0].i;
+  const regularity=(Math.min(highStep,lowStep)/Math.max(highStep,lowStep)+
+    Math.min(elapsedHigh,elapsedLow)/Math.max(elapsedHigh,elapsedLow))/2;
+  const scoreParts={
+    highs:Math.round(25*clamp(highStep/(typical*.8))),
+    lows:Math.round(25*clamp(lowStep/(typical*.8))),
+    pullback:Math.round(20*retracement),
+    resumption:resumed?Math.round(10+10*clamp(body(live)/(typical*.45))):0,
+    regularity:Math.round(10*clamp(regularity))
+  };
+  const qualityScore=Object.values(scoreParts).reduce((a,b)=>a+b,0);
+  return {status:resumed?"RESUMPTION":"STRUCTURE",direction,steps:2,observationOnly:true,...geometry,qualityScore,scoreParts};
 }
 // Visual WATCH guide only. Fit recent closed bars in actual pixel X,
 // using a median of separated slopes and robust wick boundaries.

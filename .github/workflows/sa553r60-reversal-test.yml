@@ -1,4 +1,4 @@
-name: SA575 staircase visual steps demo
+name: SA576 staircase quality score demo
 
 on:
   push:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa575-staircase-visual
+  group: sa576-staircase-score
   cancel-in-progress: true
 
 permissions:
@@ -42,7 +42,11 @@ jobs:
           assert 'canvas.drawPath(path,paint)' in s
           assert 'val useStairs = !isEntry' in s
           assert 'view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry,stairGeometry575)' in s
-          print('PASS: staircase diagnostic isolated from trade and rotation gates; staircase visual connected')
+          assert 'stair574.optInt("qualityScore",-1)' in s
+          assert 'compactCenter.addView(staircaseScoreView576, LinearLayout.LayoutParams(-1, dp(15)))' in s
+          assert 'mainHandler.postDelayed(expireStaircaseScore576' in s
+          assert 'score576' not in order and 'score576' not in scan
+          print('PASS: staircase diagnostic, visual and score isolated from trade and rotation gates')
           PY574
           node experiments/scalp-channel/capture.test.mjs
           node experiments/scalp-channel/watch.test.mjs
@@ -63,7 +67,7 @@ jobs:
           block=s.split('private class ChannelMarker555',1)[1].split('private class TradeMoneyBurst512',1)[0]
           for forbidden in ('dispatchGesture','performAction','tradePositionGate','autoDemoArmed =','pressAuto'):
               assert forbidden not in block
-          for required in ('FLAG_NOT_TOUCHABLE','FLAG_NOT_FOCUSABLE','realFxAccountVisible()','demoFxAccountInForeground()','readFxChartPayout(pair, false)','moneyBurstView512 != null','alpha = .28f','CHANNEL 575'):
+          for required in ('FLAG_NOT_TOUCHABLE','FLAG_NOT_FOCUSABLE','realFxAccountVisible()','demoFxAccountInForeground()','readFxChartPayout(pair, false)','moneyBurstView512 != null','alpha = .28f','CHANNEL 576'):
               assert required in block
           for required in ('paint.color = Color.rgb(255, 48, 190)','paint.color = Color.WHITE','paint.strokeWidth = 2.6f*density','floatArrayOf(12f*density,6f*density)','paint.strokeWidth = 3.2f*density','canvas.drawCircle(x(8),y(9),15f*density,paint)','paint.textSize = 13f*density'):
               assert required in block
@@ -246,7 +250,7 @@ jobs:
           expo['version']='3.3.0'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=575
+          expo['android']['versionCode']=576
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -2648,17 +2652,17 @@ jobs:
               assert dex, "No Android DEX in APK"
               assert any(b'GALACTIC_WIN_554_RENDERER' in d for d in dex), "Missing Galactic renderer in actual APK"
               assert any(b'GALACTIC WIN' in d for d in dex), "Missing visual edition label"
-              assert any(b'CHANNEL 575' in d for d in dex), "Missing CHANNEL display in APK"
+              assert any(b'CHANNEL 576' in d for d in dex), "Missing CHANNEL display in APK"
           print("PASS: compiled APK contains Galactic WIN 554 renderer")
           PYGALACTIC
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "versionCode='575'" | grep -F "versionName='3.3.0'"
-          cp "$APK" ScalpAtlas-575-STAIRCASE-VISUAL-DEMO-G24.apk
+          "$AAPT" dump badging "$APK" | grep -F "versionCode='576'" | grep -F "versionName='3.3.0'"
+          cp "$APK" ScalpAtlas-576-STAIRCASE-SCORE-DEMO-G24.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-575-STAIRCASE-VISUAL-DEMO-G24
-          path: ScalpAtlas-575-STAIRCASE-VISUAL-DEMO-G24.apk
+          name: ScalpAtlas-576-STAIRCASE-SCORE-DEMO-G24
+          path: ScalpAtlas-576-STAIRCASE-SCORE-DEMO-G24.apk
           if-no-files-found: error
           retention-days: 30
 

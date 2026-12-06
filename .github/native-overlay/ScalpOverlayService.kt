@@ -231,10 +231,19 @@ class ScalpOverlayService : Service() {
   private var chartIdentityGeneration560 = 0L
   private var channelScanReason561 = "AȘTEPT CADRE"
   private var staircaseLabel574 = ""
+  private var staircaseScoreText576: TextView? = null
+  private var staircaseScore576 = -1
+  private val expireStaircaseScore576 = Runnable {
+    staircaseScore576 = -1
+    staircaseScoreText576?.text = "SCĂRIȚĂ —/100"
+  }
   private var staircaseAt574 = 0L
   private var staircasePair574 = ""
   private var staircaseEpoch574 = -1L
   private fun clearStaircase574() {
+    mainHandler.removeCallbacks(expireStaircaseScore576)
+    staircaseScore576 = -1
+    staircaseScoreText576?.text = "SCĂRIȚĂ —/100"
     staircaseLabel574 = ""
     staircaseAt574 = 0L
     staircasePair574 = ""
@@ -2875,9 +2884,9 @@ class ScalpOverlayService : Service() {
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
     val early573 = observed?.optString("entryMode") == "EARLY_RESUME_573"
-    val caption = if (useStairs) "SCĂRIȚĂ 575 · "+(if(dir=="BUY") "ASC" else "DESC")+
+    val caption = if (useStairs) "SCĂRIȚĂ 576 · "+(if(dir=="BUY") "ASC" else "DESC")+
       (if(stairState=="RESUMPTION") " · RELUARE OBS" else " · OBS")
-      else if (isEntry) "CHANNEL 575 · OBS "+variant+(if (early573) " EARLY" else "") else "CHANNEL 575 · GHID "+trendLabel
+      else if (isEntry) "CHANNEL 576 · OBS "+variant+(if (early573) " EARLY" else "") else "CHANNEL 576 · GHID "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry,stairGeometry575)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
@@ -3708,6 +3717,18 @@ class ScalpOverlayService : Service() {
       gravity = Gravity.CENTER
     }
     compactCenter.addView(compactStatus, LinearLayout.LayoutParams(-1, dp(16)))
+    val staircaseScoreView576 = TextView(this).apply {
+      text = "SCĂRIȚĂ —/100"
+      textSize = 10f
+      gravity = Gravity.CENTER
+      setTextColor(Color.rgb(74, 93, 106))
+      setTypeface(typeface, android.graphics.Typeface.BOLD)
+      maxLines = 1
+      contentDescription = "Scor experimental al structurii scăriței, nu probabilitate de câștig"
+      importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    staircaseScoreText576 = staircaseScoreView576
+    compactCenter.addView(staircaseScoreView576, LinearLayout.LayoutParams(-1, dp(15)))
     header.addView(compactCenter, LinearLayout.LayoutParams(0, dp(34), 1f))
     bellControl = TextView(this).apply {
       text = if (bellEnabled) "🔔" else "🔕"
@@ -7322,6 +7343,10 @@ class ScalpOverlayService : Service() {
       staircaseLabel574 = "SCĂRIȚĂ $orientation574" +
         if (stairState574 == "RESUMPTION") " • RELUARE OBS" else " • OBS"
       staircaseAt574 = now
+      val score576 = stair574.optInt("qualityScore",-1)
+      staircaseScore576 = if (score576 in 0..100) score576 else -1
+      mainHandler.removeCallbacks(expireStaircaseScore576)
+      mainHandler.postDelayed(expireStaircaseScore576, (2500L-(now-lastFrameAt)).coerceAtLeast(0L))
       staircasePair574 = currentPair(now)
       staircaseEpoch574 = marketEpoch
     } else clearStaircase574()
@@ -8316,6 +8341,8 @@ class ScalpOverlayService : Service() {
         channelScanDeadline558 > android.os.SystemClock.elapsedRealtime() -> "SA • SCAN " + currentDwellPair549.take(17)
         else -> "SA • SCALP CHANNEL"
       }
+      staircaseScoreText576?.text = if (freshStaircase574(now) && staircaseScore576 in 0..100)
+        "SCĂRIȚĂ ${staircaseScore576}/100" else "SCĂRIȚĂ —/100"
       compactStatusText?.setTextColor(when (activeSignal) {
         "BUY" -> Color.rgb(13, 119, 69)
         "SELL" -> Color.rgb(174, 50, 65)

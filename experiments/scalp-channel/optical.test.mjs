@@ -81,8 +81,14 @@ function testOptical(){
    const flip=c=>down?{open:300-c.open,close:300-c.close,high:300-c.low,low:300-c.high}:c;
    const bb=stairBars.map(flip),result=detectStaircase574(bb);
    check("574 staircase resume "+down,result?.status==="RESUMPTION"&&result.direction===(down?"SELL":"BUY")&&result.observationOnly===true);
+   const max576={highs:25,lows:25,pullback:20,resumption:20,regularity:10};
+   check("576 score bound "+down,Number.isInteger(result.qualityScore)&&result.qualityScore>=0&&result.qualityScore<=100);
+   check("576 score component bounds "+down,Object.keys(max576).every(key=>Number.isInteger(result.scoreParts[key])&&result.scoreParts[key]>=0&&result.scoreParts[key]<=max576[key]));
+   check("576 sum "+down,Object.values(result.scoreParts).reduce((a,b)=>a+b,0)===result.qualityScore);
+   check("576 mirror "+down,result.qualityScore===detectStaircase574(stairBars).qualityScore);
    const still=[...stairBars.slice(0,-1),{open:110,close:109.8,high:110.15,low:109.65}].map(flip);
    check("574 no premature resume "+down,detectStaircase574(still)?.status==="STRUCTURE");
+   check("576 no resumption points "+down,detectStaircase574(still)?.scoreParts.resumption===0&&detectStaircase574(still).qualityScore<result.qualityScore);
    const broken=[...stairBars.slice(0,-1),{open:110,close:99,high:110.15,low:98.85}].map(flip);
    check("574 broken staircase "+down,detectStaircase574(broken)===null);
    const raster=draw({candles:bb.slice(0,-1),live:bb.at(-1)});
@@ -90,6 +96,7 @@ function testOptical(){
    check("574 independent optical result "+down,ro.staircase?.status==="RESUMPTION"&&ro.staircase.observationOnly===true);
    const p=ro.staircase.displaySteps;
    check("575 bounded steps "+down,p?.length===16&&p.every(v=>Number.isFinite(v)&&v>=0&&v<=1));
+   check("576 optical score "+down,Number.isInteger(ro.staircase.qualityScore)&&ro.staircase.qualityScore>=0&&ro.staircase.qualityScore<=100);
    for(const i of [0,8]){
      check("575 horizontal vertical geometry "+down+" "+i,p[i+1]===p[i+3]&&p[i+2]===p[i+4]&&p[i+5]===p[i+7]&&p[i]<p[i+2]&&p[i+4]<p[i+6]);
      check("575 actual direction "+down+" "+i,down?p[i+5]>p[i+1]:p[i+5]<p[i+1]);
