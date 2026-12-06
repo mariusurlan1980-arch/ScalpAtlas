@@ -2687,8 +2687,9 @@ class ScalpOverlayService : Service() {
       fun y(i: Int) = top+points[i]*h
       canvas.save()
       canvas.clipRect(left,top,left+w,top+h)
-      // Neutral hues only: avoid feeding red/green pixels back into the optical motor.
-      paint.color = Color.WHITE
+      // 572: saturated red-pink guide, with bounded existing window opacity.
+      // Synthetic checks reject candle-classification collisions on dark neutral pixels.
+      paint.color = Color.rgb(255, 48, 190)
       paint.style = Paint.Style.STROKE
       paint.strokeWidth = 2.6f*density
       paint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(12f*density,6f*density),0f)
@@ -2697,6 +2698,7 @@ class ScalpOverlayService : Service() {
       paint.pathEffect = null
       paint.strokeWidth = 3.2f*density
       if (entryMarker) canvas.drawCircle(x(8),y(9),15f*density,paint)
+      paint.color = Color.WHITE
       paint.style = Paint.Style.FILL
       paint.textSize = 13f*density
       paint.textAlign = Paint.Align.RIGHT
@@ -2821,7 +2823,7 @@ class ScalpOverlayService : Service() {
     }
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
-    val caption = if (isEntry) "CHANNEL 571 · OBS "+variant else "CHANNEL 571 · GHID "+trendLabel
+    val caption = if (isEntry) "CHANNEL 572 · OBS "+variant else "CHANNEL 572 · GHID "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
