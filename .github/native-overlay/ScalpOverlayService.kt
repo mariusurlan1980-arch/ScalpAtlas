@@ -2715,11 +2715,11 @@ class ScalpOverlayService : Service() {
       fun y(i: Int) = top+points[i]*h
       canvas.save()
       canvas.clipRect(left,top,left+w,top+h)
-      // 572: saturated red-pink guide, with bounded existing window opacity.
-      // Synthetic checks reject candle-classification collisions on dark neutral pixels.
-      paint.color = Color.rgb(255, 48, 190)
+      // 579: bright neutral white guide. Window alpha remains below the
+      // Android obscured-touch limit; white can still mask overlapping candles.
+      paint.color = Color.WHITE
       paint.style = Paint.Style.STROKE
-      paint.strokeWidth = 2.6f*density
+      paint.strokeWidth = 3.0f*density
       paint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(12f*density,6f*density),0f)
       val stairs = stairPoints575
       if (stairs != null && stairs.size == 16) {
@@ -2877,7 +2877,7 @@ class ScalpOverlayService : Service() {
         else WindowManager.LayoutParams.TYPE_PHONE,
         WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
           WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT
-      ).apply { gravity = Gravity.TOP or Gravity.START; alpha = .28f }
+      ).apply { gravity = Gravity.TOP or Gravity.START; alpha = .60f }
       try { windowManager.addView(next,params) } catch (_: Throwable) { return }
       channelMarker555 = next
       view = next
@@ -2885,9 +2885,9 @@ class ScalpOverlayService : Service() {
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
     val early573 = observed?.optString("entryMode") == "EARLY_RESUME_573"
-    val caption = if (useStairs) "SCĂRIȚĂ 578 · "+(if(dir=="BUY") "ASC" else "DESC")+
+    val caption = if (useStairs) "SCĂRIȚĂ 579 · "+(if(dir=="BUY") "ASC" else "DESC")+
       (if(stairState=="RESUMPTION") " · RELUARE OBS" else " · OBS")
-      else if (isEntry) "CHANNEL 578 · OBS "+variant+(if (early573) " EARLY" else "") else "CHANNEL 578 · GHID "+trendLabel
+      else if (isEntry) "CHANNEL 579 · OBS "+variant+(if (early573) " EARLY" else "") else "CHANNEL 579 · GHID "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry,stairGeometry575)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)

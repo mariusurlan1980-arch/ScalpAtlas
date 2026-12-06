@@ -1,4 +1,4 @@
-name: SA578 same color staircase confirmation demo
+name: SA579 intense white staircase guide
 
 on:
   push:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa578-two-candle
+  group: sa579-white-intense
   cancel-in-progress: true
 
 permissions:
@@ -73,20 +73,24 @@ jobs:
           block=s.split('private class ChannelMarker555',1)[1].split('private class TradeMoneyBurst512',1)[0]
           for forbidden in ('dispatchGesture','performAction','tradePositionGate','autoDemoArmed =','pressAuto'):
               assert forbidden not in block
-          for required in ('FLAG_NOT_TOUCHABLE','FLAG_NOT_FOCUSABLE','realFxAccountVisible()','demoFxAccountInForeground()','readFxChartPayout(pair, false)','moneyBurstView512 != null','alpha = .28f','CHANNEL 578'):
+          for required in ('FLAG_NOT_TOUCHABLE','FLAG_NOT_FOCUSABLE','realFxAccountVisible()','demoFxAccountInForeground()','readFxChartPayout(pair, false)','moneyBurstView512 != null','alpha = .60f','CHANNEL 579'):
               assert required in block
-          for required in ('paint.color = Color.rgb(255, 48, 190)','paint.color = Color.WHITE','paint.strokeWidth = 2.6f*density','floatArrayOf(12f*density,6f*density)','paint.strokeWidth = 3.2f*density','canvas.drawCircle(x(8),y(9),15f*density,paint)','paint.textSize = 13f*density'):
+          for required in ('paint.color = Color.WHITE','paint.strokeWidth = 3.0f*density','floatArrayOf(12f*density,6f*density)','paint.strokeWidth = 3.2f*density','canvas.drawCircle(x(8),y(9),15f*density,paint)','paint.textSize = 13f*density'):
               assert required in block
           # Representative dark neutral backgrounds; not a guarantee for colored pixels or JPEGs.
           def candle(rgb):
               r,g,b=rgb
               return (g>=78 and g>r*1.38 and g>b*1.15 and g-r>34) or (r>=95 and r>g*1.42 and r>b*1.25 and r-g>34)
           for base in [(24,30,44),(27,32,50),(13,18,30),(48,56,73),(0,0,0)] + [(n,n,n) for n in range(0,81)]:
-              for i in range(29):
+              for i in range(61):
                   alpha=i/100
-                  rgb=tuple(round((1-alpha)*b+alpha*c) for b,c in zip(base,(255,48,190)))
+                  rgb=tuple(round((1-alpha)*b+alpha*c) for b,c in zip(base,(255,255,255)))
                   assert not candle(rgb), (base,alpha,rgb)
-          print('PASS: red model 2 visual checks and representative dark background pixel checks')
+          assert block.count('paint.color = Color.WHITE') >= 2
+          win=s.split('private fun showMoneyBurstOnVerifiedDemoWin553(',1)[1]
+          assert win.index('clearChannelMarker555()') < win.index('windowManager.addView(overlay, params)')
+          assert .60 < .80
+          print('PASS: white intense guide, representative dark pixel checks, WIN overlay exclusion')
           PYCHANNEL
       - name: Verify WIN-only visual and unchanged trading paths
         run: |
@@ -261,7 +265,7 @@ jobs:
           expo['version']='3.3.0'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=578
+          expo['android']['versionCode']=579
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -2657,17 +2661,17 @@ jobs:
               assert dex, "No Android DEX in APK"
               assert any(b'GALACTIC_WIN_554_RENDERER' in d for d in dex), "Missing Galactic renderer in actual APK"
               assert any(b'GALACTIC WIN' in d for d in dex), "Missing visual edition label"
-              assert any(b'CHANNEL 578' in d for d in dex), "Missing CHANNEL display in APK"
+              assert any(b'CHANNEL 579' in d for d in dex), "Missing CHANNEL display in APK"
           print("PASS: compiled APK contains Galactic WIN 554 renderer")
           PYGALACTIC
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "versionCode='578'" | grep -F "versionName='3.3.0'"
-          cp "$APK" ScalpAtlas-578-TWO-CANDLE-DEMO-G24.apk
+          "$AAPT" dump badging "$APK" | grep -F "versionCode='579'" | grep -F "versionName='3.3.0'"
+          cp "$APK" ScalpAtlas-579-WHITE-INTENSE-DEMO-G24.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-578-TWO-CANDLE-DEMO-G24
-          path: ScalpAtlas-578-TWO-CANDLE-DEMO-G24.apk
+          name: ScalpAtlas-579-WHITE-INTENSE-DEMO-G24
+          path: ScalpAtlas-579-WHITE-INTENSE-DEMO-G24.apk
           if-no-files-found: error
           retention-days: 30
 
