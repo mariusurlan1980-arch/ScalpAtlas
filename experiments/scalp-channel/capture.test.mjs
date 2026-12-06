@@ -40,3 +40,26 @@ function runEngine(source,frame,tf="M5"){
 }
 const checks=[];for(const v of ["A","B"])for(const down of [false,true]){const f=makeRaster(syntheticFixture(v,down)),before=runEngine(old,f),after=runEngine(current,f);const {channelObservation,...rest}=after;if(JSON.stringify(before)!==JSON.stringify(rest)||channelObservation?.status!=="OBSERVED"||channelObservation?.variant!==v||channelObservation?.direction!==(down?"SELL":"BUY"))throw Error("Regression "+v+" "+down);checks.push(v+" "+down);}
 if(runEngine(current,makeRaster(syntheticFixture()),"M10").channelObservation?.status!=="M5_REQUIRED")throw Error("Wrong timeframe");console.log("PASS "+(checks.length+1)+" capture integration checks");
+
+const stairPrices583=[100,102,105,103,101,104,108,106,104,107,112,109,107,110,114,112,110,111];
+const stairPast583=stairPrices583.slice(0,-1).map((p,i)=>({open:i?stairPrices583[i-1]:p-.4,close:p,high:Math.max(p,i?stairPrices583[i-1]:p-.4)+.15,low:Math.min(p,i?stairPrices583[i-1]:p-.4)-.15}));
+stairPast583[stairPast583.length-1]={open:109.8,close:110,low:109.65,high:110.15};
+for(const down of [false,true]){
+ const flip=c=>down?{open:300-c.open,close:300-c.close,high:300-c.low,low:300-c.high}:c;
+ const f=makeRaster({candles:stairPast583.map(flip),live:flip({open:110,close:111,low:109.9,high:111.15})});
+ const x=45+stairPast583.length*19,c=down?[210,65,35]:[40,190,75],dir=down?"SELL":"BUY";
+ let top=f.h,bottom=0;
+ for(let y=0;y<f.h;y++)for(let xx=x-3;xx<=x+3;xx++){
+  const i=(y*f.w+xx)*4;
+  if(f.rgba[i]===c[0]&&f.rgba[i+1]===c[1]&&f.rgba[i+2]===c[2]){top=Math.min(top,y);bottom=Math.max(bottom,y);}
+  f.rgba[i]=24;f.rgba[i+1]=30;f.rgba[i+2]=44;
+ }
+ const cy=Math.round((top+bottom)/2);
+ for(let y=cy;y<cy+4;y++)for(let xx=x-3;xx<=x+3;xx++){
+  const i=(y*f.w+xx)*4;f.rgba[i]=c[0];f.rgba[i+1]=c[1];f.rgba[i+2]=c[2];
+ }
+ const result=runEngine(current,f);
+ if(result.smallLiveVerified583!==true||result.observedCandleDirection!==dir||result.previousCandleDirection!==dir||result.observedBodyHeightPx!==3||result.channelObservation?.twoCandle578?.matched!==true||result.channelObservation?.twoCandle578?.stairAligned!==true||result.signal!=="NONE")throw Error("583 embedded small body "+down+" "+JSON.stringify(result));
+ if(runEngine(current,f,"M10").smallLiveVerified583===true)throw Error("583 wrong timeframe");
+ console.log("PASS 583 actual embedded small-body "+dir+"; non-M5 rejected");
+}

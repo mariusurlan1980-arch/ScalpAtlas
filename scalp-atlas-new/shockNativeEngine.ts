@@ -66,7 +66,7 @@ export const SHOCK_NATIVE_HTML = `<!doctype html><html><head><meta name="viewpor
   }
   // Find actual filled candle bodies. A wick or an isolated colored pixel
   // cannot be used as a close price, and bottom BUY/SELL buttons are excluded.
-  function findCandle(p,w,h){
+  function findCandle(p,w,h,smallLive583=false){
     // Cropped chart excludes broker buttons; latest M10 candle can be low.
     var minY=Math.floor(h*.055),maxY=Math.floor(h*.96);
     var minX=Math.floor(w*.40),maxX=Math.floor(w*.91);
@@ -80,7 +80,7 @@ export const SHOCK_NATIVE_HTML = `<!doctype html><html><head><meta name="viewpor
       var dominant=green>red*2?'BUY':red>green*2?'SELL':'';
       var amount=Math.max(green,red);
       // At least a small body rather than single colored wick.
-      columns.push(amount>=7&&dominant?{x:x,dir:dominant,n:amount,lo:lo,hi:hi}:null);
+      columns.push(amount>=(smallLive583?4:7)&&dominant?{x:x,dir:dominant,n:amount,lo:lo,hi:hi}:null);
     }
     var groups=[],open=null;
     for(var ci=0;ci<=columns.length;ci++){
@@ -101,7 +101,10 @@ export const SHOCK_NATIVE_HTML = `<!doctype html><html><head><meta name="viewpor
       return gw>=minWidth&&gw<=maxWidth&&g.pixels>=gw*9;
     });
     if(!viable.length)return null;
-    var candle=viable[viable.length-1];
+    // 583: use the actual last group, never the older viable candle.
+    var candle=smallLive583?groups[groups.length-1]:viable[viable.length-1];
+    if(!candle)return null;
+    if(smallLive583&&(candle.end-candle.start+1<5||candle.end-candle.start+1>maxWidth))return null;
     var width=candle.end-candle.start+1;
     // 404: a 1-2 pixel wick spanning a 3-5 pixel-wide candle must NOT
     // count as a filled body. Require >=80% horizontal color occupancy
@@ -116,18 +119,21 @@ export const SHOCK_NATIVE_HTML = `<!doctype html><html><head><meta name="viewpor
       }
       if(count>=rowSupport){bodyRows.push(yy);fillPixels+=count;}
     }
-    if(bodyRows.length<5)return null;
+    if(bodyRows.length<(smallLive583?4:5))return null;
     var longestBodyRun=0,bodyRun=0,lastBodyY=-100;
     for(var ri=0;ri<bodyRows.length;ri++){
       bodyRun=bodyRows[ri]===lastBodyY+1?bodyRun+1:1;
       longestBodyRun=Math.max(longestBodyRun,bodyRun);
       lastBodyY=bodyRows[ri];
     }
-    if(longestBodyRun<5)return null;
+    if(longestBodyRun<(smallLive583?4:5))return null;
+    if(smallLive583&&(longestBodyRun>5||longestBodyRun!==bodyRows.length))return null;
     // Read the adjacent group so an unreadable candle cannot be skipped.
     var candleIndex=groups.indexOf(candle);
     var adjacent=groups[candleIndex-1],previousCandleDirection='NONE',previousBodyHeight=0;
-    if(candleIndex===groups.length-1 && viable.indexOf(adjacent)!==-1 &&
+    if(candleIndex===groups.length-1 && (smallLive583?
+       adjacent&&adjacent.end-adjacent.start+1>=minWidth&&adjacent.end-adjacent.start+1<=maxWidth:
+       viable.indexOf(adjacent)!==-1) &&
        candle.start-adjacent.end<=width*2){
       var previousWidth=adjacent.end-adjacent.start+1;
       var previousBodyRun=0;
@@ -235,7 +241,7 @@ export const SHOCK_NATIVE_HTML = `<!doctype html><html><head><meta name="viewpor
       trendDirection:trend,trendMeasured:trendMeasured,
       trendStrengthPercent:trendStrengthPercent,trendVisualPoints:trendVisualPoints,
       trendHistoryCount:trendHistoryCount,
-      opticalQuality:opticalQuality};
+      opticalQuality:opticalQuality,...(smallLive583?{left583:candle.start,right583:candle.end}:{})};
   }
   // Experimental read-only geometry observer. Coordinates are normalized chart pixels, not quotes.
 function detectChannel(candles, live, structureOnly=false, minHistory=16, relaxedWatch=false, pilotEdge=false, earlyResume573=false) {
@@ -332,7 +338,11 @@ function detectChannel(candles, live, structureOnly=false, minHistory=16, relaxe
 function twoCandleEvidence578(bars,stair){
   if(!Array.isArray(bars)||bars.length<13)return null;
   const prev=bars[bars.length-2],live=bars[bars.length-1];
-  if(![prev,live].every(c=>c&&[c.open,c.close,c.x,c.width].every(Number.isFinite)&&c.width>=3&&Math.abs(c.close-c.open)>=5)||live.x<=prev.x)return null;
+  // 583: only the independently located live body may use the 3px span.
+  const readable=c=>c&&[c.open,c.close,c.x,c.width].every(Number.isFinite)&&c.width>=3;
+  if(!readable(prev)||!readable(live)||Math.abs(prev.close-prev.open)<5||live.x<=prev.x)return null;
+  const small=live.smallLive583===true&&live.width>=5;
+  if(Math.abs(live.close-live.open)<(small?3:5))return null;
   const dir=c=>c.close>c.open?"BUY":"SELL";
   const previous=dir(prev),current=dir(live);
   return {previous,current,matched:previous===current,stairAligned:!!stair&&stair.observationOnly===true&&stair.direction===current};
@@ -429,8 +439,9 @@ function visualWatchLines570(bars,w,h,direction){
   const result=[line(top),line(bottom)];
   return result.every(l=>[l.x1,l.y1,l.x2,l.y2].every(v=>Number.isFinite(v)&&v>=0&&v<=1))?result:null;
 }
-function readOpticalChannel(p,w,h,anchorX){
-  const strict=readOpticalChannelPass568(p,w,h,anchorX,false);
+function readOpticalChannel(p,w,h,anchorX,smallBounds583=null){
+  const strict=readOpticalChannelPass568(p,w,h,anchorX,false,smallBounds583);
+  if(smallBounds583)return strict; // never rescue entry with a thin-history read
   // A denser historical read may rescue the five-minute WATCH, never an entry.
   // The existing live anchor and strict execution geometry are unchanged.
   if(!["INSUFFICIENT_CANDLES","INSUFFICIENT_CONTIGUOUS_CANDLES","NO_CHANNEL_SIGNAL"].includes(strict.status))return strict;
@@ -438,7 +449,7 @@ function readOpticalChannel(p,w,h,anchorX){
   // 582: keep all strict staircase evidence together; thin history cannot create it.
   return thin.status==="WATCH"?{...thin,...(strict.staircase?{staircase:strict.staircase,...(strict.twoCandle578?{twoCandle578:strict.twoCandle578}:{})}:{})}:strict;
 }
-function readOpticalChannelPass568(p,w,h,anchorX,thinHistory){
+function readOpticalChannelPass568(p,w,h,anchorX,thinHistory,smallBounds583=null){
   if(!Number.isInteger(w)||!Number.isInteger(h)||w<150||h<100||!p||p.length!==w*h*4||!Number.isFinite(anchorX))return {status:"INVALID_FRAME"};
   const y0=Math.floor(h*.055),y1=Math.floor(h*.96),x0=Math.floor(w*.035),x1=Math.floor(w*.91);
   const color=(x,y)=>{
@@ -450,7 +461,8 @@ function readOpticalChannelPass568(p,w,h,anchorX,thinHistory){
   for(let x=x0;x<=x1;x++){
     let green=0,red=0;
     if(x<x1)for(let y=y0;y<y1;y++){const c=color(x,y);if(c===1)green++;else if(c===-1)red++;}
-    const minColumn=thinHistory?3:5;
+    const smallColumn583=!thinHistory&&smallBounds583&&x>=smallBounds583.left&&x<=smallBounds583.right;
+    const minColumn=thinHistory?3:smallColumn583?4:5;
     const dir=green>=minColumn&&green>2*red?1:red>=minColumn&&red>2*green?-1:0;
     if(run&&dir!==run.dir){groups.push(run);run=null;}
     if(dir){if(!run)run={l:x,r:x,dir};else run.r=x;}
@@ -459,23 +471,27 @@ function readOpticalChannelPass568(p,w,h,anchorX,thinHistory){
   for(const g of groups){
     const gw=g.r-g.l+1;
     if(gw<(thinHistory?2:3)||gw>Math.max(18,w*.055))continue;
+    const small583=!thinHistory&&smallBounds583&&g.l===smallBounds583.left&&g.r===smallBounds583.right;
+    if(small583&&gw<5)continue;
     let best=0,bestStart=-1,start=-1,len=0;
     for(let y=y0;y<y1;y++){
       let n=0;for(let x=g.l;x<=g.r;x++)if(color(x,y)===g.dir)n++;
-      if(n>=Math.ceil(gw*.75)){if(!len)start=y;len++;if(len>best){best=len;bestStart=start;}}
+      if(n>=Math.ceil(gw*(small583?.8:.75))){if(!len)start=y;len++;if(len>best){best=len;bestStart=start;}}
       else len=0;
     }
-    if(best<(thinHistory&&gw===2?3:2)||best>h*.25)continue;
+    if(best<(small583?4:thinHistory&&gw===2?3:2)||best>h*.25)continue;
+    if(small583&&best>5)continue;
     const top=bestStart,bottom=top+best-1,cx=Math.round((g.l+g.r)/2);
     let hi=top,lo=bottom;
     const wick=y=>color(cx,y)===g.dir||color(cx-1,y)===g.dir||color(cx+1,y)===g.dir;
     while(hi>y0&&wick(hi-1))hi--;
     while(lo<y1-1&&wick(lo+1))lo++;
     if(lo-hi>h*.30)continue;
-    found.push({x:(g.l+g.r)/2,width:gw,open:g.dir===1?-bottom:-top,close:g.dir===1?-top:-bottom,high:-hi,low:-lo});
+    found.push({x:(g.l+g.r)/2,width:gw,open:g.dir===1?-bottom:-top,close:g.dir===1?-top:-bottom,high:-hi,low:-lo,...(small583?{smallLive583:true}:{})});
   }
   const end=found.findIndex(c=>Math.abs(c.x-anchorX)<=Math.max(2,c.width*.55));
-  if(end<0||end!==found.length-1||found[end].width<3)return {status:"LIVE_CANDLE_UNVERIFIED"};
+  if(end<0||end!==found.length-1||found[end].width<3||
+     (smallBounds583&&(!found[end].smallLive583||groups.at(-1)?.l!==smallBounds583.left)))return {status:"LIVE_CANDLE_UNVERIFIED"};
   const recent=found.slice(Math.max(0,end-24),end+1);
   if(recent.length<13)return {status:"INSUFFICIENT_CANDLES",count:recent.length};
   // Keep the contiguous suffix only. A gap means an unreadable candle;
@@ -545,6 +561,34 @@ function readOpticalChannelPass568(p,w,h,anchorX,thinHistory){
         if(key!==lastKey||size!==lastSize){reset();lastKey=key;lastSize=size;}
         var candle=findCandle(p,w,h);
         var tolerance=Math.max(7,w*.017);
+        // 583: isolated M5 small-body path, with no legacy strategy signal.
+        // Four connected filled rows, >=5 columns, intact strict history,
+        // two independent color reads and a rightmost anchor are required.
+        if(tf==='M5'){
+          var small=findCandle(p,w,h,true);
+          if(small&&small.bodyHeight>=3&&small.bodyHeight<=4&&
+             small.previousBodyHeight>=5&&small.opticalQuality>=80&&
+             (!candle||small.x>candle.x+2||(Math.abs(small.x-candle.x)<=2&&small.dir===candle.dir))){
+            var smallObservation=readOpticalChannel(p,w,h,small.x,{left:small.left583,right:small.right583});
+            var smallColors=smallObservation.twoCandle578;
+            var smallVerified=smallColors&&smallColors.current===small.dir&&
+              smallColors.previous===small.previousCandleDirection&&
+              smallObservation.staircase&&smallObservation.staircase.strictCount582>=13;
+            if(lastX>=0&&small.x<lastX-tolerance)smallVerified=false;
+            reset();
+            if(smallVerified){
+              lastX=small.x;lastValidCandleAt=now;
+              return report(frameId,tf,pair,epoch,'M5 • corp mic confirmat optic',0,{
+                channelObservation:smallObservation,candleDetected:true,
+                observedCandleDirection:small.dir,previousCandleDirection:small.previousCandleDirection,
+                observedCandleX:Math.round(small.x),opticalQuality:small.opticalQuality,
+                observedBodyHeightPx:small.bodyHeight,smallLiveVerified583:true,
+                observedTopWickPx:small.topWickPixels,observedBottomWickPx:small.bottomWickPixels
+              });
+            }
+            return report(frameId,tf,pair,epoch,'Corp mic • citire neconfirmată',0);
+          }
+        }
         // On a fast recovery the live body can briefly become a thin doji.
         // The finder may then see an OLD candle to its left. Do not mistake
         // that old candle for a fresh one, and do not invent optical evidence.

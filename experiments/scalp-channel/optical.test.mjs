@@ -148,6 +148,34 @@ function testOptical(){
    const th=readOpticalChannel(thin.rgba,thin.w,thin.h,thin.anchor);
    check("582 thin cannot authorize "+down,!th.staircase?.strictCount582&&!th.twoCandle578);
  }
+
+ // 583: controlled small current body; preceding candle remains strict.
+ for(const down of [false,true]){
+   const flip=c=>down?{...c,open:300-c.open,close:300-c.close,high:300-c.low,low:300-c.high}:c;
+   const p=stairBars.slice(0,-1).map(c=>({...c})),last=p.at(-1);
+   p[p.length-1]={...last,open:109.8,close:110,low:109.65,high:110.15};
+   const next={open:110,close:111,low:109.9,high:111.15};
+   const f=draw({candles:p.map(flip),live:flip(next)}),x=f.anchor;
+   function tiny(rows,width=7){
+     const rgba=new Uint8ClampedArray(f.rgba),c=down?[210,65,35]:[40,190,75];
+     let bottom=0,top=f.h;
+     for(let y=0;y<f.h;y++)for(let xx=x-3;xx<=x+3;xx++){
+       const i=(y*f.w+xx)*4;if(rgba[i]===c[0]&&rgba[i+1]===c[1]&&rgba[i+2]===c[2]){top=Math.min(top,y);bottom=Math.max(bottom,y);}
+       rgba[i]=24;rgba[i+1]=30;rgba[i+2]=44;
+     }
+     const cy=Math.round((top+bottom)/2);
+     for(let y=cy;y<cy+rows;y++)for(let xx=x-Math.floor(width/2);xx<=x+Math.floor(width/2);xx++){
+       const i=(y*f.w+xx)*4;rgba[i]=c[0];rgba[i+1]=c[1];rgba[i+2]=c[2];
+     }
+     return rgba;
+   }
+   const small=readOpticalChannel(tiny(4),f.w,f.h,x,{left:x-3,right:x+3});
+   check("583 four filled rows "+down,small.twoCandle578?.matched===true&&small.twoCandle578?.stairAligned===true);
+   check("583 three rows rejected "+down,!readOpticalChannel(tiny(3),f.w,f.h,x,{left:x-3,right:x+3}).twoCandle578);
+   check("583 narrow wick rejected "+down,!readOpticalChannel(tiny(8,1),f.w,f.h,x,{left:x,right:x}).twoCandle578);
+   check("583 wrong anchor rejected "+down,!readOpticalChannel(tiny(4),f.w,f.h,x-19,{left:x-3,right:x+3}).twoCandle578);
+   check("583 no relaxed bounds no new permission "+down,!readOpticalChannel(tiny(4),f.w,f.h,x).twoCandle578);
+ }
  return checks;
 }
 const checks=testOptical();

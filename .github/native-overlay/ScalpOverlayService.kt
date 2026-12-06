@@ -2818,6 +2818,14 @@ class ScalpOverlayService : Service() {
     }
   }
 
+  private fun validLiveBody583(result: JSONObject): Boolean {
+    val height = result.optInt("observedBodyHeightPx",0)
+    val quality = result.optInt("opticalQuality",0)
+    return if (result.optBoolean("smallLiveVerified583",false))
+      height in 3..4 && quality >= 80
+    else height >= 5 && quality >= 75
+  }
+
   private fun updateChannelMarker555(result: JSONObject, now: Long) {
     if (!channelDisplayAllowed555() ||
         result.optLong("frameId",-1L) != channelFrameId555 ||
@@ -2843,8 +2851,7 @@ class ScalpOverlayService : Service() {
       colorEvidence582?.optString("previous") == stairDir &&
       colorEvidence582?.optString("current") == stairDir &&
       result.optBoolean("candleDetected",false) &&
-      result.optInt("opticalQuality",0)>=75 &&
-      result.optInt("observedBodyHeightPx",0)>=5 &&
+      validLiveBody583(result) &&
       result.optString("observedCandleDirection") == stairDir &&
       result.optString("previousCandleDirection") == stairDir
     val values = ArrayList<Double>()
@@ -2906,9 +2913,9 @@ class ScalpOverlayService : Service() {
     }
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
-    val caption = if (useStairs) "SCĂRIȚĂ 582 · "+(if(dir=="BUY") "ASC" else "DESC")+
+    val caption = if (useStairs) "SCĂRIȚĂ 583 · "+(if(dir=="BUY") "ASC" else "DESC")+
       (if(isEntry) " · CANDIDAT" else if(stairState=="RESUMPTION") " · RELUARE OBS" else " · OBS")
-      else "CHANNEL 582 · GHID "+trendLabel
+      else "CHANNEL 583 · GHID "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry,stairGeometry575)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
@@ -7494,7 +7501,7 @@ class ScalpOverlayService : Service() {
       rawDirectionValid && sameOpticalDirection && timeframe == "M5" &&
       detected && opticalQuality >= 75 && scanValid558 && channelDemo557 &&
       twoColors578 && alignedStair578 &&
-      result.optInt("observedBodyHeightPx",0)>=5
+      validLiveBody583(result)
     if (confirmedChannel557) {
       entryColorFrame578 = result.optLong("frameId",-1L)
       entryColorDirection578 = rawSignal
@@ -7509,8 +7516,7 @@ class ScalpOverlayService : Service() {
       !channelWatchActive558() -> "SCAN • CONFIRM SCĂRIȚĂ"
       !twoColors578 -> "AȘTEPT 2 LUMÂNĂRI IDENTICE"
       !alignedStair578 -> "CULORI CONTRA SCĂRIȚEI"
-      !sameOpticalDirection || !detected || opticalQuality < 75 ||
-        result.optInt("observedBodyHeightPx",0)<5 -> "CULOARE/CORP NECONFIRMAT"
+      !sameOpticalDirection || !detected || !validLiveBody583(result) -> "CULOARE/CORP NECONFIRMAT"
       confirmedChannel557 -> "SCĂRIȚĂ • CONFIRMARE"
       else -> "AȘTEPT CADRU VALID"
     }
