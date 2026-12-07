@@ -595,6 +595,7 @@ class ScalpOverlayService : Service() {
   private val bellPrefsName = "scalp_atlas_327"
   private val bellPrefsKey = "bell_enabled"
   private var bellControl: TextView? = null
+  private var winVoicePlayer583: MediaPlayer? = null
   private var tfControl: TextView? = null
   private var chartControl: TextView? = null
 
@@ -3334,6 +3335,8 @@ class ScalpOverlayService : Service() {
       })
       start()
     }
+    // Notification only: the existing DEMO WIN latch and animation remain authoritative.
+    if (bellEnabled) mainHandler.post { playVerifiedWinVoice583() }
   }
 
   // 512: QT Demo's bottom-navigation number is VISUAL evidence only,
@@ -3763,9 +3766,10 @@ class ScalpOverlayService : Service() {
       text = if (bellEnabled) "🔔" else "🔕"
       textSize = 23f
       gravity = Gravity.CENTER
-      contentDescription = "Activează sau dezactivează bipul"
+      contentDescription = "Activează sau dezactivează bipul și vocea WIN"
       setOnClickListener {
         bellEnabled = !bellEnabled
+        if (!bellEnabled) releaseWinVoice583()
         getSharedPreferences(bellPrefsName, Context.MODE_PRIVATE)
           .edit().putBoolean(bellPrefsKey, bellEnabled).apply()
         text = if (bellEnabled) "🔔" else "🔕"
@@ -7732,6 +7736,39 @@ class ScalpOverlayService : Service() {
     return "%02d:%02d".format(minutes, seconds)
   }
 
+  // Optional licensed human recording. No TTS fallback, no network,
+  // no order-state writes, and no effect when the audio resource is absent.
+  private fun releaseWinVoice583() {
+    val player = winVoicePlayer583
+    winVoicePlayer583 = null
+    if (player != null) {
+      try { player.release() } catch (_: Throwable) {}
+    }
+  }
+
+  private fun playVerifiedWinVoice583() {
+    if (!bellEnabled || shuttingDown || mediaProjection == null ||
+        TouchTestService.realFxAccountVisible() ||
+        !TouchTestService.demoFxAccountInForeground()) return
+    try {
+      val audioId = resources.getIdentifier("scalp_win_cosmina", "raw", packageName)
+      if (audioId == 0) return
+      releaseWinVoice583()
+      val player = MediaPlayer.create(this, audioId) ?: return
+      winVoicePlayer583 = player
+      player.setOnCompletionListener {
+        if (winVoicePlayer583 === it) releaseWinVoice583()
+      }
+      player.setOnErrorListener { failed, _, _ ->
+        if (winVoicePlayer583 === failed) releaseWinVoice583()
+        true
+      }
+      player.start()
+    } catch (_: Throwable) {
+      releaseWinVoice583()
+    }
+  }
+
   private fun playTestBip() {
     if (!bellEnabled) {
       Toast.makeText(this, "BIP dezactivat • apasă clopoțelul pentru activare", Toast.LENGTH_SHORT).show()
@@ -8711,6 +8748,7 @@ class ScalpOverlayService : Service() {
   }
 
   override fun onDestroy() {
+    releaseWinVoice583()
     stopDiagnosticRec566()
     clearChannelMarker555()
     robotArmedContinuously513 = false
