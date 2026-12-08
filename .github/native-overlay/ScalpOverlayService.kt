@@ -2914,9 +2914,9 @@ class ScalpOverlayService : Service() {
     }
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
-    val caption = if (useStairs) "SCĂRIȚĂ 584 · "+(if(dir=="BUY") "ASC" else "DESC")+
+    val caption = if (useStairs) "SCĂRIȚĂ 585 · "+(if(dir=="BUY") "ASC" else "DESC")+
       (if(isEntry) " · CANDIDAT" else if(stairState=="RESUMPTION") " · RELUARE OBS" else " · OBS")
-      else "CHANNEL 584 · GHID "+trendLabel
+      else "CHANNEL 585 · GHID "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry,stairGeometry575)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
@@ -4590,7 +4590,12 @@ class ScalpOverlayService : Service() {
             "AȘTEPT CITIREA PERECHII ÎN BROKER"
           else "CERUT: " + pair.take(18) + " • VĂZUT: " + chartPair548.take(18)
           if (checks > 0) after(750L) { verifyChart(pair, checks - 1) }
-          else recoverNavigation(pair, "PERECHE NECONFIRMATĂ")
+          else {
+            // 585: do not repeatedly select a target that never became the visible chart.
+            // Exclude only for this selector round; all order and account guards remain.
+            rejectedPairs.add(pair)
+            recoverNavigation(pair, "PERECHE NECONFIRMATĂ • SAR")
+          }
           return
         }
         // Rotation eligibility is independent of permission to leave a chart.
