@@ -266,32 +266,32 @@ export const ATLAS = [
   {
     "id": 53,
     "name": "Cup & Handle",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 54,
     "name": "Cup & Handle inversat",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 55,
     "name": "Diamond Top",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 56,
     "name": "Diamond Bottom",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 57,
     "name": "Megaphone / Broadening Top",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 58,
     "name": "Broadening Bottom",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 59,
@@ -433,6 +433,7 @@ export function observe(input) {
   observeBreakoutPatterns(a,meanRange,add);
   observeSwingPatterns(a,meanRange,add);
   observeContinuationPatterns(a,meanRange,add);
+  observeAdvancedGeometry(a,meanRange,add);
   return {mode:"SHADOW_ONLY",reason:null,matches:out};
 }
 
@@ -547,5 +548,38 @@ function observeContinuationPatterns(a, meanRange, add){
     if(h.m< -meanRange*.06&&l.m< -meanRange*.06&&Math.abs(h.m-l.m)<=meanRange*.09&&width4/width0>=.7&&width4/width0<=1.3)emit(26,27,"impulse then parallel countertrend flag with close outside");
     else if(h.m< -meanRange*.06&&l.m>meanRange*.06&&width4/width0<=.7)emit(28,29,"impulse then converging pennant with close outside");
     else if(Math.abs(h.m)<=meanRange*.06&&Math.abs(l.m)<=meanRange*.06)emit(30,30,"impulse then flat rectangle with close outside");
+  }
+}
+
+function observeAdvancedGeometry(a,meanRange,add){
+  const n=a.length-1, margin=meanRange*.15;
+  for(const s of [1,-1]){
+    const v=a.map(c=>({o:s*c.o,c:s*c.c,h:s===1?c.h:-c.l,l:s===1?c.l:-c.h}));
+    const b=v[n],p=v[n-1],emit=(bull,bear,e)=>add(s===1?bull:bear,s===1?"BUY":"SELL",e);
+    if(v.length>=15){
+      const cup=v.slice(-15,-4),handle=v.slice(-4,-1);
+      const q=cup.map(c=>c.c), rim=(q[0]+q.at(-1))/2, depth=rim-Math.min(...q);
+      const left=q.slice(0,4),bottom=q.slice(4,7),right=q.slice(7);
+      const down=left.slice(1).every((x,i)=>x<left[i]),up=right.slice(1).every((x,i)=>x>right[i]);
+      const low=Math.min(...handle.map(c=>c.l)),high=Math.max(...handle.map(c=>c.h));
+      if(depth>=meanRange*2&&Math.abs(q[0]-q.at(-1))<=meanRange*.6&&down&&up&&Math.max(...bottom)-Math.min(...bottom)<=depth*.3&&Math.max(...bottom)<Math.min(...left.slice(0,2),...right.slice(-2))-depth*.4&&rim-low>=meanRange*.3&&rim-low<=depth*.45&&high<=rim+meanRange*.5&&p.c<=rim&&b.c>Math.max(rim,high)+margin&&b.c>b.o)emit(53,54,"rounded cup, shallow handle, close beyond rim");
+    }
+    const highs=[],lows=[];
+    for(let i=1;i<n;i++){
+      if(v[i].h>v[i-1].h&&v[i].h>v[i+1].h)highs.push({i,y:v[i].h});
+      if(v[i].l<v[i-1].l&&v[i].l<v[i+1].l)lows.push({i,y:v[i].l});
+    }
+    const H=highs.slice(-3),L=lows.slice(-3);
+    if(H.length!==3||L.length!==3||n-Math.max(H[2].i,L[2].i)>4)continue;
+    const piv=[...H.map(x=>({...x,k:1})),...L.map(x=>({...x,k:-1}))].sort((x,y)=>x.i-y.i);
+    if(piv.some((x,i)=>i&&(x.k===piv[i-1].k||x.i===piv[i-1].i)))continue;
+    const start=piv[0].i;
+    if(start<4||v[start].c-v[start-4].c> -meanRange*.7)continue;
+    const line=(x,y,i)=>y.y+(y.y-x.y)*(i-y.i)/(y.i-x.i);
+    const boundary=line(H[1],H[2],n),previous=line(H[1],H[2],n-1);
+    if(!(p.c<=previous+margin&&b.c>boundary+margin&&b.c>b.o))continue;
+    const step=meanRange*.25;
+    if(H[1].y-H[0].y>=step&&H[1].y-H[2].y>=step&&L[0].y-L[1].y>=step&&L[2].y-L[1].y>=step&&boundary>line(L[1],L[2],n))emit(56,55,"expansion then contraction and boundary break");
+    if(H[1].y-H[0].y>=step&&H[2].y-H[1].y>=step&&L[0].y-L[1].y>=step&&L[1].y-L[2].y>=step)emit(58,57,"alternating expanding pivots and boundary break");
   }
 }
