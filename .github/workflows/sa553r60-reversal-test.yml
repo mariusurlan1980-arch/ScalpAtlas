@@ -1,17 +1,19 @@
-name: SA587 double trend QT Demo
+name: ATLAS70 original motor - internal build review
 
 on:
   push:
-    branches: [experiment/sa587-double-trend-demo]
+    branches: [experiment/atlas70-original-motor-review]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
       - '.github/native-overlay/ScalpOverlayService.kt'
       - 'scalp-atlas-new/shockNativeEngine.ts'
+      - 'experiments/atlas70/**'
+      - '.github/native-overlay/ScalpOverlayModule.kt'
   workflow_dispatch:
 
 concurrency:
-  group: sa587-double-trend-demo
+  group: atlas70-original-motor-review
   cancel-in-progress: true
 
 permissions:
@@ -25,6 +27,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Test ATLAS70 observation and original motor regression
+        run: |
+          set -euo pipefail
+          node experiments/atlas70/shadow-bridge.test.mjs
+          node experiments/atlas70/optical-integration.test.mjs
+          node experiments/atlas70/original-motor-regression.test.mjs
+          git diff --exit-code 103b94d00ecc62e43bd4d9d5367496f8091453f3 HEAD -- .github/native-overlay/TouchTestService.kt .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/TradePositionGate.kt .github/native-overlay/DemoRecoveryLedger.kt .github/native-overlay/DemoStakeEditor.kt scalp-atlas-new/shockNativeEngine.ts
+
       - name: Test channel detector and original signal regression
         run: |
           node experiments/scalp-channel/channel.test.mjs
@@ -421,7 +431,7 @@ jobs:
           grep -Fq 'fun applyCompactMode()' .github/native-overlay/ScalpOverlayService.kt
           grep -q 'Închide suprapunerea și oprește LIVE' .github/native-overlay/ScalpOverlayService.kt
           ! grep -q 'text = "Scalp Atlas 3.2.7"' .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq 'setOnClickListener { stopSelf() }' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'setOnClickListener { requestOverlayStop588() }' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'reactContext.stopService(intent)' .github/native-overlay/ScalpOverlayModule.kt
           grep -Fq 'PendingIntent.getService' .github/native-overlay/ScalpOverlayService.kt
           # 495: automatic demo-only rotation must never stop on a transient missing chart.
@@ -1636,8 +1646,9 @@ jobs:
           const fs=require('fs');
           const engine=require('/tmp/scalp-engine/shockNativeEngine.js');
           if(!engine.SHOCK_NATIVE_HTML) throw new Error('SHOCK_NATIVE_HTML missing');
-          fs.writeFileSync('scalp-atlas-new/android/app/src/main/assets/analysis_engine.html',engine.SHOCK_NATIVE_HTML);
+          fs.writeFileSync('/tmp/scalp-engine/original_analysis_engine.html',engine.SHOCK_NATIVE_HTML);
           NODE
+          node experiments/atlas70/integrate-optical-asset.mjs /tmp/scalp-engine/original_analysis_engine.html scalp-atlas-new/android/app/src/main/assets/analysis_engine.html
 
           grep -q "ScalpOverlayPackage()" "$(find scalp-atlas-new/android/app/src/main/java -name MainApplication.kt | head -1)"
           grep -q "SYSTEM_ALERT_WINDOW" scalp-atlas-new/android/app/src/main/AndroidManifest.xml
@@ -2692,7 +2703,7 @@ jobs:
           grep -q 'override fun onTaskRemoved' "$SERVICE"
           grep -q 'stopSelf()' "$SERVICE"
           grep -q 'PendingIntent.getService' "$SERVICE"
-          grep -Fq 'setOnClickListener { stopSelf() }' "$SERVICE"
+          grep -Fq 'setOnClickListener { requestOverlayStop588() }' "$SERVICE"
           grep -q 'reactContext.stopService(intent)' scalp-atlas-new/android/app/src/main/java/com/scalpatlas/livealerts/ScalpOverlayModule.kt
           grep -Fq 'fun getBuildInfo' scalp-atlas-new/android/app/src/main/java/com/scalpatlas/livealerts/ScalpOverlayModule.kt
           grep -q 'class ShockCandleView' "$SERVICE"
@@ -2771,15 +2782,12 @@ jobs:
           print("PASS: compiled APK contains Galactic WIN 554 renderer")
           PYGALACTIC
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "versionCode='587'" | grep -F "versionName='3.3.0'"
-          cp "$APK" ScalpAtlas-587-DOUBLE-TREND-DEMO-G24.apk
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ScalpAtlas-587-DOUBLE-TREND-DEMO-G24
-          path: ScalpAtlas-587-DOUBLE-TREND-DEMO-G24.apk
-          if-no-files-found: error
-          retention-days: 30
-
-
-
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='587'" | grep -F "versionName='3.3.0'"
+          python3 - "$APK" <<'PYATLAS70'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              engine=apk.read('assets/analysis_engine.html')
+              assert b'ATLAS70_OPTICAL_EXPERIMENT' in engine
+              assert b'OPTICAL_OBSERVATION_ONLY' in engine
+          PYATLAS70
+          echo 'Internal compilation check only. No APK distribution pending security and signing review.'
