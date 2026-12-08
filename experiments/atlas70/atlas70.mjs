@@ -1,0 +1,433 @@
+// ATLAS 70 — isolated observation prototype. Not connected to Android or broker.
+// Original registry recovered from ScalpAtlas_Test_70_modele.html (2026-09-03).
+// Candle timestamps: opening time UTC ms, closed candles only, contiguous M5, same pair.
+// Bias is a research label, not a trade command. No order placement or rotation hooks.
+export const ATLAS = [
+  {
+    "id": 1,
+    "name": "Dublu Minim",
+    "status": "prototype"
+  },
+  {
+    "id": 2,
+    "name": "Dublu Maxim",
+    "status": "prototype"
+  },
+  {
+    "id": 3,
+    "name": "Triplu Minim",
+    "status": "prototype"
+  },
+  {
+    "id": 4,
+    "name": "Triplu Maxim",
+    "status": "prototype"
+  },
+  {
+    "id": 5,
+    "name": "V Bottom",
+    "status": "prototype"
+  },
+  {
+    "id": 6,
+    "name": "V Top",
+    "status": "prototype"
+  },
+  {
+    "id": 7,
+    "name": "Rotunjire (Bottom)",
+    "status": "not_implemented"
+  },
+  {
+    "id": 8,
+    "name": "Rotunjire (Top)",
+    "status": "not_implemented"
+  },
+  {
+    "id": 9,
+    "name": "1-2-3 Bottom",
+    "status": "not_implemented"
+  },
+  {
+    "id": 10,
+    "name": "1-2-3 Top",
+    "status": "not_implemented"
+  },
+  {
+    "id": 11,
+    "name": "Triunghi Ascendent",
+    "status": "prototype"
+  },
+  {
+    "id": 12,
+    "name": "Triunghi Descendent",
+    "status": "prototype"
+  },
+  {
+    "id": 13,
+    "name": "Triunghi Simetric",
+    "status": "prototype"
+  },
+  {
+    "id": 14,
+    "name": "Triunghi Expanding",
+    "status": "prototype"
+  },
+  {
+    "id": 15,
+    "name": "Wedge Ascendent",
+    "status": "prototype"
+  },
+  {
+    "id": 16,
+    "name": "Wedge Descendent",
+    "status": "prototype"
+  },
+  {
+    "id": 17,
+    "name": "Canal Ascendent",
+    "status": "prototype"
+  },
+  {
+    "id": 18,
+    "name": "Canal Descendent",
+    "status": "prototype"
+  },
+  {
+    "id": 19,
+    "name": "Canal Orizontal",
+    "status": "prototype"
+  },
+  {
+    "id": 20,
+    "name": "Compresie (Squeeze)",
+    "status": "not_implemented"
+  },
+  {
+    "id": 21,
+    "name": "Breakout Rezistență",
+    "status": "not_implemented"
+  },
+  {
+    "id": 22,
+    "name": "Breakout Suport",
+    "status": "not_implemented"
+  },
+  {
+    "id": 23,
+    "name": "Breakout Fals (Bull Trap)",
+    "status": "not_implemented"
+  },
+  {
+    "id": 24,
+    "name": "Breakout Fals (Bear Trap)",
+    "status": "not_implemented"
+  },
+  {
+    "id": 25,
+    "name": "Breakout + Retest",
+    "status": "not_implemented"
+  },
+  {
+    "id": 26,
+    "name": "Steag Ascendent",
+    "status": "not_implemented"
+  },
+  {
+    "id": 27,
+    "name": "Steag Descendent",
+    "status": "not_implemented"
+  },
+  {
+    "id": 28,
+    "name": "Pennant Ascendent",
+    "status": "not_implemented"
+  },
+  {
+    "id": 29,
+    "name": "Pennant Descendent",
+    "status": "not_implemented"
+  },
+  {
+    "id": 30,
+    "name": "Dreptunghi Continuare",
+    "status": "not_implemented"
+  },
+  {
+    "id": 31,
+    "name": "Rejecție sus (Upper Wick)",
+    "status": "prototype"
+  },
+  {
+    "id": 32,
+    "name": "Rejecție jos (Lower Wick)",
+    "status": "prototype"
+  },
+  {
+    "id": 33,
+    "name": "Pin Bar Bullish",
+    "status": "prototype"
+  },
+  {
+    "id": 34,
+    "name": "Pin Bar Bearish",
+    "status": "prototype"
+  },
+  {
+    "id": 35,
+    "name": "Engulfing Bullish",
+    "status": "prototype"
+  },
+  {
+    "id": 36,
+    "name": "Engulfing Bearish",
+    "status": "prototype"
+  },
+  {
+    "id": 37,
+    "name": "Inside Bar",
+    "status": "prototype"
+  },
+  {
+    "id": 38,
+    "name": "Outside Bar",
+    "status": "prototype"
+  },
+  {
+    "id": 39,
+    "name": "Fakey (Inside → Break)",
+    "status": "not_implemented"
+  },
+  {
+    "id": 40,
+    "name": "Mother Bar",
+    "status": "not_implemented"
+  },
+  {
+    "id": 41,
+    "name": "Dublu Minim + Divergență",
+    "status": "not_implemented"
+  },
+  {
+    "id": 42,
+    "name": "Dublu Maxim + Divergență",
+    "status": "not_implemented"
+  },
+  {
+    "id": 43,
+    "name": "Triunghi + Breakout",
+    "status": "not_implemented"
+  },
+  {
+    "id": 44,
+    "name": "Wedge + Breakout",
+    "status": "not_implemented"
+  },
+  {
+    "id": 45,
+    "name": "Canal + Breakout",
+    "status": "not_implemented"
+  },
+  {
+    "id": 46,
+    "name": "Retest + Rejecție",
+    "status": "not_implemented"
+  },
+  {
+    "id": 47,
+    "name": "Breakout + Retest + Continuare",
+    "status": "not_implemented"
+  },
+  {
+    "id": 48,
+    "name": "Compresie + Breakout",
+    "status": "not_implemented"
+  },
+  {
+    "id": 49,
+    "name": "S&R Flip (Suport devine Rezistență)",
+    "status": "not_implemented"
+  },
+  {
+    "id": 50,
+    "name": "Confluență Multi-Structuri",
+    "status": "not_implemented"
+  },
+  {
+    "id": 51,
+    "name": "Head & Shoulders",
+    "status": "not_implemented"
+  },
+  {
+    "id": 52,
+    "name": "Head & Shoulders inversat",
+    "status": "not_implemented"
+  },
+  {
+    "id": 53,
+    "name": "Cup & Handle",
+    "status": "not_implemented"
+  },
+  {
+    "id": 54,
+    "name": "Cup & Handle inversat",
+    "status": "not_implemented"
+  },
+  {
+    "id": 55,
+    "name": "Diamond Top",
+    "status": "not_implemented"
+  },
+  {
+    "id": 56,
+    "name": "Diamond Bottom",
+    "status": "not_implemented"
+  },
+  {
+    "id": 57,
+    "name": "Megaphone / Broadening Top",
+    "status": "not_implemented"
+  },
+  {
+    "id": 58,
+    "name": "Broadening Bottom",
+    "status": "not_implemented"
+  },
+  {
+    "id": 59,
+    "name": "Hammer",
+    "status": "not_implemented"
+  },
+  {
+    "id": 60,
+    "name": "Inverted Hammer",
+    "status": "not_implemented"
+  },
+  {
+    "id": 61,
+    "name": "Shooting Star",
+    "status": "not_implemented"
+  },
+  {
+    "id": 62,
+    "name": "Hanging Man",
+    "status": "not_implemented"
+  },
+  {
+    "id": 63,
+    "name": "Morning Star",
+    "status": "not_implemented"
+  },
+  {
+    "id": 64,
+    "name": "Evening Star",
+    "status": "not_implemented"
+  },
+  {
+    "id": 65,
+    "name": "Tweezer Bottom",
+    "status": "not_implemented"
+  },
+  {
+    "id": 66,
+    "name": "Tweezer Top",
+    "status": "not_implemented"
+  },
+  {
+    "id": 67,
+    "name": "Three White Soldiers",
+    "status": "not_implemented"
+  },
+  {
+    "id": 68,
+    "name": "Three Black Crows",
+    "status": "not_implemented"
+  },
+  {
+    "id": 69,
+    "name": "Bullish Harami",
+    "status": "prototype"
+  },
+  {
+    "id": 70,
+    "name": "Bearish Harami",
+    "status": "prototype"
+  }
+];
+export function observe(input) {
+  const {account,payout,pair,framePair,timeframe,candles}=input??{};
+  const skip=reason=>({mode:"SHADOW_ONLY",reason,matches:[]});
+  if(account!=="QT Demo"||payout!==92||timeframe!==5||typeof pair!=="string"||!pair||pair!==framePair) return skip("preflight");
+  if(!Array.isArray(candles)||candles.length<12) return skip("insufficient_data");
+  const a=candles.slice(-36);
+  for(let i=0;i<a.length;i++){
+    const c=a[i];
+    if(!c||c.closed!==true||c.pair!==pair||![c.t,c.o,c.h,c.l,c.c].every(Number.isFinite)||c.h<Math.max(c.o,c.c)||c.l>Math.min(c.o,c.c)||c.h<=c.l||(i&&c.t-a[i-1].t!==300000)) return skip("invalid_or_stale_series");
+  }
+  const last=a.at(-1),prev=a.at(-2);
+  const meanRange=a.slice(0,-1).reduce((s,c)=>s+c.h-c.l,0)/(a.length-1);
+  const span=Math.max(...a.map(c=>c.h))-Math.min(...a.map(c=>c.l));
+  const tolerance=Math.max(meanRange*.55,span*.035);
+  const out=[];
+  const add=(id,bias,evidence)=>out.push({id,bias,evidence,signalTime:last.t+300000});
+  const hi=[],lo=[];
+  for(let i=1;i<a.length-1;i++){
+    if(a[i].h>a[i-1].h&&a[i].h>a[i+1].h)hi.push({i,y:a[i].h});
+    if(a[i].l<a[i-1].l&&a[i].l<a[i+1].l)lo.push({i,y:a[i].l});
+  }
+  const fit=points=>{
+    const p=points.slice(-4);
+    if(p.length<3||p.at(-1).i-p[0].i<5) return null;
+    const x=p.reduce((s,v)=>s+v.i,0)/p.length,y=p.reduce((s,v)=>s+v.y,0)/p.length;
+    const den=p.reduce((s,v)=>s+(v.i-x)**2,0);
+    if(!den)return null;
+    const m=p.reduce((s,v)=>s+(v.i-x)*(v.y-y),0)/den;
+    const b=y-m*x;
+    if(p.some(v=>Math.abs(v.y-(m*v.i+b))>tolerance))return null;
+    return {m,b};
+  };
+  const lower=fit(lo),upper=fit(hi);
+  if(lower&&upper){
+    const n=a.length-1;
+    const width=upper.m*n+upper.b-(lower.m*n+lower.b);
+    const startWidth=upper.b-lower.b;
+    if(width>meanRange*.7&&startWidth>0){
+      const flat=meanRange*.035,parallel=Math.abs(upper.m-lower.m)<=meanRange*.045;
+      if(parallel&&Math.abs(upper.m)<=flat&&Math.abs(lower.m)<=flat)add(19,"NONE","parallel horizontal bounds");
+      else if(parallel&&lower.m>flat&&upper.m>flat)add(17,"NONE","rising parallel bounds");
+      else if(parallel&&lower.m< -flat&&upper.m< -flat)add(18,"NONE","falling parallel bounds");
+      else if(width<startWidth*.8){
+        if(Math.abs(upper.m)<=flat&&lower.m>flat)add(11,"NONE","flat resistance rising support");
+        else if(Math.abs(lower.m)<=flat&&upper.m< -flat)add(12,"NONE","flat support falling resistance");
+        else if(upper.m< -flat&&lower.m>flat)add(13,"NONE","converging bounds");
+        else if(upper.m>flat&&lower.m>upper.m)add(15,"NONE","rising converging bounds");
+        else if(lower.m< -flat&&upper.m<lower.m)add(16,"NONE","falling converging bounds");
+      }else if(width>startWidth*1.25&&upper.m>flat&&lower.m< -flat)add(14,"NONE","diverging bounds");
+    }
+  }
+  function repeated(pivots,opposite,n,low,id) {
+    const p=pivots.slice(-n);
+    if(p.length!==n||a.length-1-p.at(-1).i>3||p.some((v,i)=>i&&v.i-p[i-1].i<3))return;
+    if(Math.max(...p.map(v=>v.y))-Math.min(...p.map(v=>v.y))>tolerance)return;
+    for(let i=1;i<p.length;i++){
+      if(!opposite.some(v=>v.i>p[i-1].i&&v.i<p[i].i&&(low?v.y-Math.max(p[i-1].y,p[i].y):Math.min(p[i-1].y,p[i].y)-v.y)>meanRange))return;
+    }
+    if(low?last.c>prev.c&&last.c>last.o:last.c<prev.c&&last.c<last.o)add(id,low?"BUY":"SELL","repeated pivot with rebound; neckline not required");
+  }
+  repeated(lo,hi,2,true,1);repeated(hi,lo,2,false,2);repeated(lo,hi,3,true,3);repeated(hi,lo,3,false,4);
+  const x=a.slice(-5).map(c=>c.c);
+  if(x[0]>x[1]&&x[1]>x[2]&&x[2]<x[3]&&x[3]<x[4]&&x[0]-x[2]>meanRange&&x[4]-x[2]>meanRange)add(5,"BUY","five closed prices form V");
+  if(x[0]<x[1]&&x[1]<x[2]&&x[2]>x[3]&&x[3]>x[4]&&x[2]-x[0]>meanRange&&x[2]-x[4]>meanRange)add(6,"SELL","five closed prices form inverted V");
+  const body=Math.abs(last.c-last.o),r=last.h-last.l,uw=last.h-Math.max(last.o,last.c),lw=Math.min(last.o,last.c)-last.l;
+  if(uw>=r*.6)add(31,"SELL","upper wick rejection");
+  if(lw>=r*.6)add(32,"BUY","lower wick rejection");
+  if(lw>=r*.6&&body<=r*.3&&last.c>=last.o)add(33,"BUY","bullish pin candidate");
+  if(uw>=r*.6&&body<=r*.3&&last.c<=last.o)add(34,"SELL","bearish pin candidate");
+  if(prev.c<prev.o&&last.c>last.o&&last.o<=prev.c&&last.c>=prev.o)add(35,"BUY","bullish body engulfing");
+  if(prev.c>prev.o&&last.c<last.o&&last.o>=prev.c&&last.c<=prev.o)add(36,"SELL","bearish body engulfing");
+  if(last.h<prev.h&&last.l>prev.l)add(37,"NONE","inside bar");
+  if(last.h>prev.h&&last.l<prev.l)add(38,"NONE","outside bar");
+  if(prev.c<prev.o&&last.c>last.o&&last.o>=prev.c&&last.c<=prev.o)add(69,"BUY","bullish body harami");
+  if(prev.c>prev.o&&last.c<last.o&&last.o<=prev.c&&last.c>=prev.o)add(70,"SELL","bearish body harami");
+  return {mode:"SHADOW_ONLY",reason:null,matches:out};
+}
