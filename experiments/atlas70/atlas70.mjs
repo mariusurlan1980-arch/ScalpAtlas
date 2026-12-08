@@ -206,52 +206,52 @@ export const ATLAS = [
   {
     "id": 41,
     "name": "Dublu Minim + Divergență",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 42,
     "name": "Dublu Maxim + Divergență",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 43,
     "name": "Triunghi + Breakout",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 44,
     "name": "Wedge + Breakout",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 45,
     "name": "Canal + Breakout",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 46,
     "name": "Retest + Rejecție",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 47,
     "name": "Breakout + Retest + Continuare",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 48,
     "name": "Compresie + Breakout",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 49,
     "name": "S&R Flip (Suport devine Rezistență)",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 50,
     "name": "Confluență Multi-Structuri",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 51,
@@ -434,6 +434,7 @@ export function observe(input) {
   observeSwingPatterns(a,meanRange,add);
   observeContinuationPatterns(a,meanRange,add);
   observeAdvancedGeometry(a,meanRange,add);
+  observeCombinedPatterns(a,meanRange,out,add);
   return {mode:"SHADOW_ONLY",reason:null,matches:out};
 }
 
@@ -581,5 +582,69 @@ function observeAdvancedGeometry(a,meanRange,add){
     const step=meanRange*.25;
     if(H[1].y-H[0].y>=step&&H[1].y-H[2].y>=step&&L[0].y-L[1].y>=step&&L[2].y-L[1].y>=step&&boundary>line(L[1],L[2],n))emit(56,55,"expansion then contraction and boundary break");
     if(H[1].y-H[0].y>=step&&H[2].y-H[1].y>=step&&L[0].y-L[1].y>=step&&L[1].y-L[2].y>=step)emit(58,57,"alternating expanding pivots and boundary break");
+  }
+}
+
+function observeCombinedPatterns(a,meanRange,matches,add){
+  const n=a.length-1,b=a[n],p=a[n-1],m=a[n-2],margin=.15*meanRange,touch=.30*meanRange;
+  const priorMatches=matches.slice(),has=(id,bias)=>priorMatches.some(x=>x.id===id&&x.bias===bias);
+  const pivots=(k,up,end)=>a.slice(1,end).map((c,j)=>({i:j+1,y:c[k]})).filter(x=>up?x.y>a[x.i-1][k]&&x.y>a[x.i+1][k]:x.y<a[x.i-1][k]&&x.y<a[x.i+1][k]);
+  const rsi=i=>{
+    if(i<5)return null;
+    let u=0,d=0;
+    for(let j=i-4;j<=i;j++){const v=a[j].c-a[j-1].c;u+=Math.max(v,0);d+=Math.max(-v,0);}
+    return u+d===0?50:100*u/(u+d);
+  };
+  for(const s of [1,-1]){
+    const bias=s===1?"BUY":"SELL",base=s===1?1:2,pp=pivots(s===1?"l":"h",s===-1,n).slice(-2);
+    if(has(base,bias)&&pp.length===2){
+      const x=rsi(pp[0].i),y=rsi(pp[1].i);
+      if(x!==null&&y!==null&&s*(pp[1].y-pp[0].y)<=0&&s*(y-x)>=5)add(s===1?41:42,bias,"double pivot plus opposing five-period RSI change");
+    }
+  }
+  const hi=pivots("h",true,n-1).slice(-3),lo=pivots("l",false,n-1).slice(-3);
+  const fit=q=>{
+    if(q.length<3||q.at(-1).i-q[0].i<4||n-q.at(-1).i>5)return null;
+    const x=q.reduce((s,v)=>s+v.i,0)/3,y=q.reduce((s,v)=>s+v.y,0)/3;
+    const den=q.reduce((s,v)=>s+(v.i-x)**2,0);
+    if(!den)return null;
+    const k=q.reduce((s,v)=>s+(v.i-x)*(v.y-y),0)/den,z=y-k*x;
+    if(q.some(v=>Math.abs(v.y-k*v.i-z)>meanRange*.35))return null;
+    return {k,at:i=>k*i+z};
+  };
+  const h=fit(hi),l=fit(lo);
+  if(h&&l){
+    const from=Math.min(hi[0].i,lo[0].i),w0=h.at(from)-l.at(from),w1=h.at(n)-l.at(n);
+    const flat=meanRange*.045,parallel=Math.abs(h.k-l.k)<=meanRange*.06;
+    let id=null;
+    if(w0>0&&w1>meanRange*.25){
+      if(parallel&&w1/w0>=.7&&w1/w0<=1.3)id=45;
+      else if(w1/w0<=.8&&h.k<l.k-flat){
+        if(h.k<=flat&&l.k>=-flat&&(h.k< -flat||l.k>flat))id=43;
+        else if((h.k>flat&&l.k>flat)||(h.k< -flat&&l.k< -flat))id=44;
+      }
+    }
+    if(id&&p.c<=h.at(n-1)&&p.c>=l.at(n-1)&&b.c>h.at(n)+margin&&b.c>b.o)add(id,"BUY","prior fitted geometry then upper boundary crossing");
+    if(id&&p.c>=l.at(n-1)&&p.c<=h.at(n-1)&&b.c<l.at(n)-margin&&b.c<b.o)add(id,"SELL","prior fitted geometry then lower boundary crossing");
+  }
+  const maxH=x=>Math.max(...x.map(c=>c.h)),minL=x=>Math.min(...x.map(c=>c.l));
+  const recent=a.slice(-10,-2),before=a.slice(-11,-3);
+  const recentH=maxH(recent),recentL=minL(recent),beforeH=maxH(before),beforeL=minL(before);
+  const range=b.h-b.l;
+  if(has(25,"BUY")&&Math.min(b.o,b.c)-b.l>=range*.4&&b.c>b.o)add(46,"BUY","breakout retest plus lower wick rejection");
+  if(has(25,"SELL")&&b.h-Math.max(b.o,b.c)>=range*.4&&b.c<b.o)add(46,"SELL","breakout retest plus upper wick rejection");
+  if(m.c>beforeH+margin&&m.c>m.o&&Math.abs(p.l-beforeH)<=touch&&p.c>beforeH&&b.c>Math.max(m.h,p.h)+margin&&b.c>b.o)add(47,"BUY","breakout, retest and renewed higher close");
+  if(m.c<beforeL-margin&&m.c<m.o&&Math.abs(p.h-beforeL)<=touch&&p.c<beforeL&&b.c<Math.min(m.l,p.l)-margin&&b.c<b.o)add(47,"SELL","breakout, retest and renewed lower close");
+  const old=a.slice(-12,-5),small=a.slice(-5,-1),avg=x=>x.reduce((s,c)=>s+c.h-c.l,0)/x.length;
+  if(avg(small)<avg(old)*.65&&maxH(small)-minL(small)<(maxH(old)-minL(old))*.65){
+    if(b.c>maxH(small)+margin&&b.c>b.o&&b.c-b.o>=meanRange*.45)add(48,"BUY","prior compression then upper close outside");
+    if(b.c<minL(small)-margin&&b.c<b.o&&b.o-b.c>=meanRange*.45)add(48,"SELL","prior compression then lower close outside");
+  }
+  if(p.c<recentL-margin&&p.c<p.o&&Math.abs(b.h-recentL)<=touch&&b.c<recentL-margin&&b.c<b.o&&b.h-Math.max(b.o,b.c)>=range*.35)add(49,"SELL","old support broken and rejected as resistance");
+  const geometry=new Set([1,2,3,4,5,6,7,8,9,10,26,27,28,29,30,51,52,53,54,55,56,57,58]);
+  const candles=new Set([31,32,33,34,35,36,39,59,60,61,62,63,64,65,66,67,68,69,70]);
+  for(const bias of ["BUY","SELL"]){
+    const opposite=bias==="BUY"?"SELL":"BUY";
+    if(priorMatches.some(x=>geometry.has(x.id)&&x.bias===bias)&&priorMatches.some(x=>candles.has(x.id)&&x.bias===bias)&&!priorMatches.some(x=>x.bias===opposite))add(50,bias,"same-direction geometry and candle evidence; no conflicting directional label");
   }
 }
