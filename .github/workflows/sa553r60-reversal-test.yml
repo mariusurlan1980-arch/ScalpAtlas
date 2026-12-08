@@ -1,8 +1,8 @@
-name: SA583 sensitive live candle demo
+name: SA584 anti-impulse QT Demo
 
 on:
   push:
-    branches: [experiment/scalp-channel-2026-12-04]
+    branches: [experiment/sa584-anti-impulse-demo]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa583-small-live
+  group: sa584-anti-impulse-demo
   cancel-in-progress: true
 
 permissions:
@@ -63,6 +63,36 @@ jobs:
           node experiments/scalp-channel/capture.test.mjs
           node experiments/scalp-channel/watch.test.mjs
           node experiments/scalp-channel/entry557.test.mjs
+          node --input-type=module <<'JS584'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {runInNewContext} from 'node:vm';
+          const e=readFileSync('scalp-atlas-new/shockNativeEngine.ts','utf8');
+          const start=e.indexOf('function antiImpulse584('),end=e.indexOf('function twoCandleEvidence578(',start);
+          assert.ok(start>=0&&end>start);
+          const f=runInNewContext(e.slice(start,end)+';antiImpulse584');
+          function fixture(dir,y,pullback=true){
+            const steps=Array(16).fill(.5);steps[5]=.2;steps[13]=.8;
+            const bars=Array.from({length:13},()=>dir==='BUY'?{open:10,close:14}:{open:14,close:10});
+            if(pullback)bars[10]=dir==='BUY'?{open:14,close:10}:{open:10,close:14};
+            return [bars,{direction:dir,observationOnly:true,displaySteps:steps,marker:{y}},dir];
+          }
+          for(const d of ['BUY','SELL']){
+            const good=d==='BUY'?.5:.5,late=d==='BUY'?.24:.76;
+            assert.equal(f(...fixture(d,good)),true);
+            assert.equal(f(...fixture(d,late)),false);
+            assert.equal(f(...fixture(d,good,false)),false);
+            assert.equal(f(...fixture(d,NaN)),false);
+            const q=fixture(d,good);q[1].direction=d==='BUY'?'SELL':'BUY';assert.equal(f(...q),false);
+            const r=fixture(d,good);r[1].displaySteps[13]=.2;assert.equal(f(...r),false);
+          }
+          const k=readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
+          assert.ok(k.includes('twoColors578 && alignedStair578 && entryWindow584 &&'));
+          assert.ok(k.includes('colorEvidence582?.optBoolean("entryWindow584",false) == true &&'));
+          assert.ok(k.includes('val entryWindow584 = colors578?.optBoolean("entryWindow584",false) == true'));
+          assert.ok(k.includes('if (confirmedChannel557) {\n      entryColorFrame578'));
+          console.log('PASS: 12 synthetic anti-impulse cases and four native source wiring checks (not trading performance)');
+          JS584
           node experiments/scalp-channel/scan558.test.mjs
           node experiments/scalp-channel/payout559.test.mjs
           node experiments/scalp-channel/ocr560.test.mjs
@@ -79,7 +109,7 @@ jobs:
           block=s.split('private class ChannelMarker555',1)[1].split('private class TradeMoneyBurst512',1)[0]
           for forbidden in ('dispatchGesture','performAction','tradePositionGate','autoDemoArmed =','pressAuto'):
               assert forbidden not in block
-          for required in ('FLAG_NOT_TOUCHABLE','FLAG_NOT_FOCUSABLE','realFxAccountVisible()','demoFxAccountInForeground()','readFxChartPayout(pair, false)','moneyBurstView512 != null','alpha = .60f','CHANNEL 583'):
+          for required in ('FLAG_NOT_TOUCHABLE','FLAG_NOT_FOCUSABLE','realFxAccountVisible()','demoFxAccountInForeground()','readFxChartPayout(pair, false)','moneyBurstView512 != null','alpha = .60f','CHANNEL 584'):
               assert required in block
           for required in ('paint.color = Color.WHITE','paint.strokeWidth = 3.0f*density','floatArrayOf(12f*density,6f*density)','paint.strokeWidth = 3.2f*density','canvas.drawCircle(x(8),y(9),15f*density,paint)','paint.textSize = 13f*density'):
               assert required in block
@@ -271,7 +301,7 @@ jobs:
           expo['version']='3.3.0'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=583
+          expo['android']['versionCode']=584
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -2668,17 +2698,17 @@ jobs:
               assert dex, "No Android DEX in APK"
               assert any(b'GALACTIC_WIN_554_RENDERER' in d for d in dex), "Missing Galactic renderer in actual APK"
               assert any(b'GALACTIC WIN' in d for d in dex), "Missing visual edition label"
-              assert any(b'CHANNEL 583' in d for d in dex), "Missing CHANNEL display in APK"
+              assert any(b'CHANNEL 584' in d for d in dex), "Missing CHANNEL display in APK"
           print("PASS: compiled APK contains Galactic WIN 554 renderer")
           PYGALACTIC
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "versionCode='583'" | grep -F "versionName='3.3.0'"
-          cp "$APK" ScalpAtlas-583-SENSITIVE-LIVE-DEMO-G24.apk
+          "$AAPT" dump badging "$APK" | grep -F "versionCode='584'" | grep -F "versionName='3.3.0'"
+          cp "$APK" ScalpAtlas-584-ANTI-IMPULSE-DEMO-G24.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-583-SENSITIVE-LIVE-DEMO-G24
-          path: ScalpAtlas-583-SENSITIVE-LIVE-DEMO-G24.apk
+          name: ScalpAtlas-584-ANTI-IMPULSE-DEMO-G24
+          path: ScalpAtlas-584-ANTI-IMPULSE-DEMO-G24.apk
           if-no-files-found: error
           retention-days: 30
 
