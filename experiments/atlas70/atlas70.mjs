@@ -101,32 +101,32 @@ export const ATLAS = [
   {
     "id": 20,
     "name": "Compresie (Squeeze)",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 21,
     "name": "Breakout Rezistență",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 22,
     "name": "Breakout Suport",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 23,
     "name": "Breakout Fals (Bull Trap)",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 24,
     "name": "Breakout Fals (Bear Trap)",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 25,
     "name": "Breakout + Retest",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 26,
@@ -430,6 +430,7 @@ export function observe(input) {
   if(prev.c<prev.o&&last.c>last.o&&last.o>=prev.c&&last.c<=prev.o)add(69,"BUY","bullish body harami");
   if(prev.c>prev.o&&last.c<last.o&&last.o<=prev.c&&last.c>=prev.o)add(70,"SELL","bearish body harami");
   observeCandlePatterns(a,meanRange,add);
+  observeBreakoutPatterns(a,meanRange,add);
   return {mode:"SHADOW_ONLY",reason:null,matches:out};
 }
 
@@ -467,4 +468,23 @@ function observeCandlePatterns(a, meanRange, add) {
   const opensInside=(c,prev)=>c.o>=Math.min(prev.o,prev.c)&&c.o<=Math.max(prev.o,prev.c);
   if(trio.every(c=>up(c)&&long(c)&&upper(c)<=range(c)*.2)&&p.c>m.c&&b.c>p.c&&opensInside(p,m)&&opensInside(b,p)&&trend(3,-1))add(67,"BUY","three white soldiers candidate");
   if(trio.every(c=>down(c)&&long(c)&&lower(c)<=range(c)*.2)&&p.c<m.c&&b.c<p.c&&opensInside(p,m)&&opensInside(b,p)&&trend(3,1))add(68,"SELL","three black crows candidate");
+}
+
+function observeBreakoutPatterns(a, meanRange, add) {
+  const b=a.at(-1),p=a.at(-2);
+  const recent=a.slice(-9,-1), earlier=a.slice(-10,-2);
+  const high=x=>Math.max(...x.map(c=>c.h)), low=x=>Math.min(...x.map(c=>c.l));
+  const avg=x=>x.reduce((s,c)=>s+c.h-c.l,0)/x.length;
+  const up=c=>c.c>c.o,down=c=>c.c<c.o;
+  const resistance=high(recent),support=low(recent);
+  const margin=.15*meanRange,touch=.30*meanRange;
+  const older=a.slice(-12,-4),compressed=a.slice(-4);
+  if(avg(compressed)<avg(older)*.65&&high(compressed)-low(compressed)<(high(older)-low(older))*.65)add(20,"NONE","recent range and candle size contracted");
+  if(b.c>resistance+margin&&up(b)&&b.c-b.o>=meanRange*.45)add(21,"BUY","closed beyond recent resistance");
+  if(b.c<support-margin&&down(b)&&b.o-b.c>=meanRange*.45)add(22,"SELL","closed beyond recent support");
+  if(b.h>resistance+margin&&b.c<resistance-margin&&down(b)&&b.l>=support)add(23,"SELL","upper breakout rejected within prior range");
+  if(b.l<support-margin&&b.c>support+margin&&up(b)&&b.h<=resistance)add(24,"BUY","lower breakout rejected within prior range");
+  const oldHigh=high(earlier),oldLow=low(earlier);
+  if(p.c>oldHigh+margin&&up(p)&&Math.abs(b.l-oldHigh)<=touch&&b.c>oldHigh+margin&&up(b))add(25,"BUY","previous breakout then support retest");
+  if(p.c<oldLow-margin&&down(p)&&Math.abs(b.h-oldLow)<=touch&&b.c<oldLow-margin&&down(b))add(25,"SELL","previous breakout then resistance retest");
 }
