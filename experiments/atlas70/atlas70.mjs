@@ -131,27 +131,27 @@ export const ATLAS = [
   {
     "id": 26,
     "name": "Steag Ascendent",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 27,
     "name": "Steag Descendent",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 28,
     "name": "Pennant Ascendent",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 29,
     "name": "Pennant Descendent",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 30,
     "name": "Dreptunghi Continuare",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 31,
@@ -432,6 +432,7 @@ export function observe(input) {
   observeCandlePatterns(a,meanRange,add);
   observeBreakoutPatterns(a,meanRange,add);
   observeSwingPatterns(a,meanRange,add);
+  observeContinuationPatterns(a,meanRange,add);
   return {mode:"SHADOW_ONLY",reason:null,matches:out};
 }
 
@@ -523,5 +524,28 @@ function observeSwingPatterns(a, meanRange, add) {
     const bins=Array.from({length:6},(_,i)=>(q[2*i]+q[2*i+1])/2);
     const d=bins.slice(1).map((x,i)=>x-bins[i]);
     if(d[0]<-meanRange*.4&&d[1]<-meanRange*.15&&Math.abs(d[2])<=meanRange*.4&&d[3]>meanRange*.15&&d[4]>meanRange*.4&&Math.abs(bins[0]-bins[5])<=meanRange&&Math.min(bins[0],bins[5])-Math.min(bins[2],bins[3])>=meanRange*1.5&&Math.abs(d[0])>Math.abs(d[1])&&d[4]>d[3]&&last.c>prev.c)emit(7,8,"rounded six-bin trough with slowing then accelerating curvature");
+  }
+}
+
+function observeContinuationPatterns(a, meanRange, add){
+  for(const s of [1,-1]){
+    const v=a.map(c=>({o:s*c.o,c:s*c.c,h:s===1?c.h:-c.l,l:s===1?c.l:-c.h}));
+    const impulse=v.slice(-11,-6),base=v.slice(-6,-1),b=v.at(-1),p=v.at(-2);
+    const gain=impulse.at(-1).c-impulse[0].o;
+    if(gain<meanRange*3||impulse.filter(c=>c.c>c.o).length<4)continue;
+    const min=Math.min(...base.map(c=>c.l)),max=Math.max(...base.map(c=>c.h));
+    if(impulse.at(-1).c-min>gain*.6||max>impulse.at(-1).h+meanRange*.6||max-min>gain*.85)continue;
+    const line=k=>{
+      const y=base.map(c=>c[k]),m=y.reduce((sum,z,i)=>sum+(i-2)*z,0)/10, intercept=y.reduce((sum,z)=>sum+z,0)/5-2*m;
+      return {m,b:intercept,err:Math.max(...y.map((z,i)=>Math.abs(z-(intercept+m*i))))};
+    };
+    const h=line("h"),l=line("l"), width0=h.b-l.b,width4=width0+4*(h.m-l.m),width5=width0+5*(h.m-l.m);
+    if(width0<=0||width4<=meanRange*.15||width5<=0||Math.max(h.err,l.err)>meanRange*.35)continue;
+    const upper=h.b+5*h.m;
+    if(!(p.c<=h.b+4*h.m&&b.c>upper+meanRange*.15&&b.c-b.o>=meanRange*.35))continue;
+    const emit=(up,down,evidence)=>add(s===1?up:down,s===1?"BUY":"SELL",evidence);
+    if(h.m< -meanRange*.06&&l.m< -meanRange*.06&&Math.abs(h.m-l.m)<=meanRange*.09&&width4/width0>=.7&&width4/width0<=1.3)emit(26,27,"impulse then parallel countertrend flag with close outside");
+    else if(h.m< -meanRange*.06&&l.m>meanRange*.06&&width4/width0<=.7)emit(28,29,"impulse then converging pennant with close outside");
+    else if(Math.abs(h.m)<=meanRange*.06&&Math.abs(l.m)<=meanRange*.06)emit(30,30,"impulse then flat rectangle with close outside");
   }
 }
