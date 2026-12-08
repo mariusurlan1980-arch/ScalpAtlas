@@ -2848,6 +2848,7 @@ class ScalpOverlayService : Service() {
     val isEntry = useStairs && channelWatchActive558() &&
       colorEvidence582?.optBoolean("matched",false) == true &&
       colorEvidence582?.optBoolean("stairAligned",false) == true &&
+      colorEvidence582?.optBoolean("entryWindow584",false) == true &&
       colorEvidence582?.optString("previous") == stairDir &&
       colorEvidence582?.optString("current") == stairDir &&
       result.optBoolean("candleDetected",false) &&
@@ -2913,9 +2914,9 @@ class ScalpOverlayService : Service() {
     }
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
-    val caption = if (useStairs) "SCĂRIȚĂ 583 · "+(if(dir=="BUY") "ASC" else "DESC")+
+    val caption = if (useStairs) "SCĂRIȚĂ 584 · "+(if(dir=="BUY") "ASC" else "DESC")+
       (if(isEntry) " · CANDIDAT" else if(stairState=="RESUMPTION") " · RELUARE OBS" else " · OBS")
-      else "CHANNEL 583 · GHID "+trendLabel
+      else "CHANNEL 584 · GHID "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry,stairGeometry575)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
@@ -7497,10 +7498,11 @@ class ScalpOverlayService : Service() {
     val alignedStair578 = colors578?.optBoolean("stairAligned",false) == true &&
       stairGeometry582 && stair574?.optBoolean("observationOnly",false) == true && stairDirection574 == rawSignal &&
       stairState574 in listOf("STRUCTURE","RESUMPTION")
+    val entryWindow584 = colors578?.optBoolean("entryWindow584",false) == true
     val confirmedChannel557 = rawStrategy == "STAIRCASE" &&
       rawDirectionValid && sameOpticalDirection && timeframe == "M5" &&
       detected && opticalQuality >= 75 && scanValid558 && channelDemo557 &&
-      twoColors578 && alignedStair578 &&
+      twoColors578 && alignedStair578 && entryWindow584 &&
       validLiveBody583(result)
     if (confirmedChannel557) {
       entryColorFrame578 = result.optLong("frameId",-1L)
@@ -7516,6 +7518,7 @@ class ScalpOverlayService : Service() {
       !channelWatchActive558() -> "SCAN • CONFIRM SCĂRIȚĂ"
       !twoColors578 -> "AȘTEPT 2 LUMÂNĂRI IDENTICE"
       !alignedStair578 -> "CULORI CONTRA SCĂRIȚEI"
+      !entryWindow584 -> "AȘTEPT RETRAGERE • ANTI-IMPULS"
       !sameOpticalDirection || !detected || !validLiveBody583(result) -> "CULOARE/CORP NECONFIRMAT"
       confirmedChannel557 -> "SCĂRIȚĂ • CONFIRMARE"
       else -> "AȘTEPT CADRU VALID"
