@@ -1,8 +1,8 @@
-name: SA586 trend resumption QT Demo
+name: SA587 double trend QT Demo
 
 on:
   push:
-    branches: [experiment/sa586-resumption-demo]
+    branches: [experiment/sa587-double-trend-demo]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa586-resumption-demo
+  group: sa587-double-trend-demo
   cancel-in-progress: true
 
 permissions:
@@ -126,6 +126,42 @@ jobs:
           assert.ok(k.includes('colors578.optString("previous") == result.optString("previousCandleDirection")'));
           console.log('PASS: 16 symmetric synthetic resumption cases, three native source checks; not predictive validation');
           JS586
+          node --input-type=module <<'JS587'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {runInNewContext} from 'node:vm';
+          const e=readFileSync('scalp-atlas-new/shockNativeEngine.ts','utf8');
+          const start=e.indexOf('function dominantTrend587('),end=e.indexOf('// Visual WATCH guide only.',start);
+          assert.ok(start>=0&&end>start);
+          const f=runInNewContext(e.slice(start,end)+';dominantTrend587');
+          function bars(direction){
+            return Array.from({length:25},(_,i)=>{
+              const close=100+direction*2*i;
+              return {open:close-.5,close,high:close+1,low:close-1};
+            });
+          }
+          assert.equal(f(bars(1)),'BUY');
+          assert.equal(f(bars(-1)),'SELL');
+          assert.equal(f(bars(0)),'NEUTRAL');
+          assert.equal(f(bars(1).slice(-13)),'NEUTRAL');
+          const up=bars(1);up[24]={open:10,close:1,high:11,low:0};
+          assert.equal(f(up),'BUY'); // forming candle excluded
+          const down=bars(-1);down[24]={open:200,close:220,high:221,low:199};
+          assert.equal(f(down),'SELL');
+          const bounce=bars(-1);for(let i=20;i<24;i++){const c=60+(i-20)*2;bounce[i]={open:c-.5,close:c,high:c+1,low:c-1};}
+          assert.equal(f(bounce),'SELL'); // brief local recovery is not a broad reversal
+          const pullback=bars(1);for(let i=20;i<24;i++){const c=140-(i-20)*2;pullback[i]={open:c-.5,close:c,high:c+1,low:c-1};}
+          assert.equal(f(pullback),'BUY');
+          assert.equal(f(bars(1).map((b,i)=>i===4?{...b,high:NaN}:b)),'NEUTRAL');
+          const k=readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
+          assert.ok(k.includes('!dominantTrendOpposes587(stairs)'));
+          assert.ok(k.includes('!trendConflict587'));
+          assert.ok(k.includes('payoutClock559-contraryStart587 >= 10_000L'));
+          assert.ok(k.includes('payoutClock559-contraryLast587 in 0L..2500L'));
+          assert.ok(k.includes('!tradeBusy() && !winVisualHold553()'));
+          assert.ok(k.includes('if (channelWatchActive558() && freshContrary587)'));
+          console.log('PASS: nine synthetic broad-trend cases and six native source checks; not predictive validation');
+          JS587
           node experiments/scalp-channel/scan558.test.mjs
           node experiments/scalp-channel/payout559.test.mjs
           node experiments/scalp-channel/ocr560.test.mjs
@@ -142,7 +178,7 @@ jobs:
           block=s.split('private class ChannelMarker555',1)[1].split('private class TradeMoneyBurst512',1)[0]
           for forbidden in ('dispatchGesture','performAction','tradePositionGate','autoDemoArmed =','pressAuto'):
               assert forbidden not in block
-          for required in ('FLAG_NOT_TOUCHABLE','FLAG_NOT_FOCUSABLE','realFxAccountVisible()','demoFxAccountInForeground()','readFxChartPayout(pair, false)','moneyBurstView512 != null','alpha = .60f','CHANNEL 586'):
+          for required in ('FLAG_NOT_TOUCHABLE','FLAG_NOT_FOCUSABLE','realFxAccountVisible()','demoFxAccountInForeground()','readFxChartPayout(pair, false)','moneyBurstView512 != null','alpha = .60f','CHANNEL 587'):
               assert required in block
           for required in ('paint.color = Color.WHITE','paint.strokeWidth = 3.0f*density','floatArrayOf(12f*density,6f*density)','paint.strokeWidth = 3.2f*density','canvas.drawCircle(x(8),y(9),15f*density,paint)','paint.textSize = 13f*density'):
               assert required in block
@@ -334,7 +370,7 @@ jobs:
           expo['version']='3.3.0'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=586
+          expo['android']['versionCode']=587
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -2731,17 +2767,17 @@ jobs:
               assert dex, "No Android DEX in APK"
               assert any(b'GALACTIC_WIN_554_RENDERER' in d for d in dex), "Missing Galactic renderer in actual APK"
               assert any(b'GALACTIC WIN' in d for d in dex), "Missing visual edition label"
-              assert any(b'CHANNEL 586' in d for d in dex), "Missing CHANNEL display in APK"
+              assert any(b'CHANNEL 587' in d for d in dex), "Missing CHANNEL display in APK"
           print("PASS: compiled APK contains Galactic WIN 554 renderer")
           PYGALACTIC
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "versionCode='586'" | grep -F "versionName='3.3.0'"
-          cp "$APK" ScalpAtlas-586-RESUMPTION-DEMO-G24.apk
+          "$AAPT" dump badging "$APK" | grep -F "versionCode='587'" | grep -F "versionName='3.3.0'"
+          cp "$APK" ScalpAtlas-587-DOUBLE-TREND-DEMO-G24.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-586-RESUMPTION-DEMO-G24
-          path: ScalpAtlas-586-RESUMPTION-DEMO-G24.apk
+          name: ScalpAtlas-587-DOUBLE-TREND-DEMO-G24
+          path: ScalpAtlas-587-DOUBLE-TREND-DEMO-G24.apk
           if-no-files-found: error
           retention-days: 30
 
