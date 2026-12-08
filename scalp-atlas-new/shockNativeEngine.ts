@@ -432,6 +432,25 @@ function detectStaircase574(bars,w=0,h=0){
   const qualityScore=Object.values(scoreParts).reduce((a,b)=>a+b,0);
   return {status:resumed?"RESUMPTION":"STRUCTURE",direction,steps:2,observationOnly:true,...geometry,qualityScore,scoreParts};
 }
+// 587: veto only a strong, independently measured opposite direction.
+// Uses closed M5 candles from the same contiguous optical chart, not MTF or a win probability.
+function dominantTrend587(bars){
+  if(!Array.isArray(bars)||bars.length<19)return "NEUTRAL";
+  const closed=bars.slice(-25,-1);
+  if(!closed.every(c=>c&&[c.open,c.close,c.high,c.low].every(Number.isFinite)&&
+    c.high>=Math.max(c.open,c.close)&&c.low<=Math.min(c.open,c.close)))return "NEUTRAL";
+  const median=a=>{const b=a.slice().sort((x,y)=>x-y),i=Math.floor(b.length/2);return b.length%2?b[i]:(b[i-1]+b[i])/2;};
+  const typical=median(closed.map(c=>c.high-c.low));
+  if(!(typical>0))return "NEUTRAL";
+  const n=closed.length,segment=5;
+  const delta=median(closed.slice(-segment).map(c=>c.close))-median(closed.slice(0,segment).map(c=>c.close));
+  const slopes=[];
+  for(let i=0;i<n;i++)for(let j=i+Math.floor(n/3);j<n;j++)slopes.push((closed[j].close-closed[i].close)/(j-i));
+  const drift=median(slopes)*(n-1);
+  if(delta>=2*typical&&drift>=2*typical)return "BUY";
+  if(delta<=-2*typical&&drift<=-2*typical)return "SELL";
+  return "NEUTRAL";
+}
 // Visual WATCH guide only. Fit recent closed bars in actual pixel X,
 // using a median of separated slopes and robust wick boundaries.
 // Never replace the geometry or thresholds used for execution.
@@ -524,7 +543,7 @@ function readOpticalChannelPass568(p,w,h,anchorX,thinHistory,smallBounds583=null
   let bars=recent.slice(start);
   if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length};
   const detectedStair582=thinHistory?null:detectStaircase574(bars,w,h);
-  const stair574=detectedStair582?{...detectedStair582,strictCount582:bars.length}:null;
+  const stair574=detectedStair582?{...detectedStair582,strictCount582:bars.length,dominantDirection587:dominantTrend587(bars)}:null;
   const colors578=thinHistory?null:twoCandleEvidence578(bars,stair574);
   const stairField574={...(stair574?{staircase:stair574}:{}),...(colors578?{twoCandle578:colors578}:{})};
   // Prefer a long structure, then a recent 16/12-bar structure; never bridge missing bars.
