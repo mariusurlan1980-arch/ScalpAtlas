@@ -335,6 +335,23 @@ function detectChannel(candles, live, structureOnly=false, minHistory=16, relaxe
   return {variant, direction:dir, channel:{slope,bottom,top,width,fitCount:fit.length},pullZone,entryZone,entryPrice:live.close,...(weakFirst?{entryMode:"EARLY_RESUME_573"}:{})};
 }
 // 578: use the strict contiguous suffix, not a skipped or thin-history bar.
+// 584: experimental entry-only veto; scan, geometry and order motor stay unchanged.
+function antiImpulse584(bars,stair,direction){
+  if(!Array.isArray(bars)||bars.length<13||!stair||stair.observationOnly!==true||
+     stair.direction!==direction||!["BUY","SELL"].includes(direction))return false;
+  const steps=stair.displaySteps,marker=stair.marker;
+  if(!Array.isArray(steps)||steps.length!==16||!marker||
+     ![...steps,marker.y].every(v=>Number.isFinite(v)&&v>=0&&v<=1))return false;
+  const hi=steps[5],lo=steps[13],span=lo-hi;
+  if(!(span>0))return false;
+  const progress=(direction==="BUY"?lo-marker.y:marker.y-hi)/span;
+  // Do not chase the last quarter of the most recent confirmed pivot range.
+  if(progress<-.10||progress>.75)return false;
+  const prior=bars.slice(-5,-2);
+  // A recent opposing closed body must precede the existing two-color confirmation.
+  return prior.some(c=>c&&[c.open,c.close].every(Number.isFinite)&&
+    (direction==="BUY"?c.open-c.close:c.close-c.open)>=3);
+}
 function twoCandleEvidence578(bars,stair){
   if(!Array.isArray(bars)||bars.length<13)return null;
   const prev=bars[bars.length-2],live=bars[bars.length-1];
@@ -345,7 +362,7 @@ function twoCandleEvidence578(bars,stair){
   if(Math.abs(live.close-live.open)<(small?3:5))return null;
   const dir=c=>c.close>c.open?"BUY":"SELL";
   const previous=dir(prev),current=dir(live);
-  return {previous,current,matched:previous===current,stairAligned:!!stair&&stair.observationOnly===true&&stair.direction===current};
+  return {previous,current,matched:previous===current,stairAligned:!!stair&&stair.observationOnly===true&&stair.direction===current,entryWindow584:previous===current&&antiImpulse584(bars,stair,current)};
 }
 // 574: independent observation, not an order or channel authorization.
 function detectStaircase574(bars,w=0,h=0){
