@@ -689,10 +689,39 @@ class ScalpOverlayService : Service() {
     createAnalyzer()
   }
 
+  // Experimental shutdown: immediately disarm and detach before slow teardown.
+  // Never clear the persisted broker order ledger or assume an in-flight order
+  // has been cancelled by closing the overlay.
+  private fun disarmAndDetach588() {
+    shuttingDown = true
+    robotArmedContinuously513 = false
+    autoDemoSessionRequested = false
+    autoDemoSessionConsumed = true
+    autoDemoArmed = false
+    demoClickTestPending = false
+    activeFrameId = -1L
+    analysisBusy = false
+    try { clearChannelMarker555() } catch (_: Throwable) {}
+    val root = overlayView
+    if (root != null) {
+      // GONE is an independent fallback if WindowManager detachment throws.
+      try { root.visibility = View.GONE } catch (_: Throwable) {}
+      try { windowManager.removeViewImmediate(root) } catch (_: Throwable) {}
+    }
+  }
+
+  private fun requestOverlayStop588() {
+    try { disarmAndDetach588() } finally { stopSelf() }
+  }
+
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    if (shuttingDown) {
+      stopSelf()
+      return START_NOT_STICKY
+    }
     when (intent?.action) {
       ACTION_STOP -> {
-        stopSelf()
+        requestOverlayStop588()
         return START_NOT_STICKY
       }
       ACTION_START -> {
@@ -3699,7 +3728,7 @@ class ScalpOverlayService : Service() {
       setTextColor(Color.rgb(95, 108, 113))
       gravity = Gravity.CENTER
       contentDescription = "Închide suprapunerea și oprește LIVE"
-      setOnClickListener { stopSelf() }
+      setOnClickListener { requestOverlayStop588() }
     }
     close.visibility = View.VISIBLE // Small X immediately ends LIVE, capture and any robot arm.
     header.addView(close, LinearLayout.LayoutParams(dp(30), dp(28)))
@@ -5753,6 +5782,7 @@ class ScalpOverlayService : Service() {
 
   private fun createAnalyzer() {
     mainHandler.post {
+      if (shuttingDown) return@post
       analyzerLoadingAt504 = System.currentTimeMillis()
       val web = WebView(this).apply {
         settings.javaScriptEnabled = true
@@ -5797,6 +5827,7 @@ class ScalpOverlayService : Service() {
   private inner class AnalyzerBridge {
     @JavascriptInterface
     fun postMessage(message: String) {
+      if (shuttingDown) return
       try {
         val payload = JSONObject(message)
         when (payload.optString("type")) {
@@ -7877,6 +7908,7 @@ class ScalpOverlayService : Service() {
     signal: String, details: String, model: String, entryFrameId: Long = -1L
   ) {
     val update = Runnable {
+      if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       // The accessibility service can bind/unbind while LIVE is running.
       // Refresh only on state changes; never erase a SIM BUY/SELL test result.
@@ -8764,7 +8796,8 @@ class ScalpOverlayService : Service() {
   }
 
   override fun onDestroy() {
-    stopDiagnosticRec566()
+    disarmAndDetach588()
+    try { stopDiagnosticRec566() } catch (_: Throwable) {}
     clearChannelMarker555()
     robotArmedContinuously513 = false
     demoClickTestPending = false
