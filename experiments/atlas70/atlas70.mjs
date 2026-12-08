@@ -196,12 +196,12 @@ export const ATLAS = [
   {
     "id": 39,
     "name": "Fakey (Inside → Break)",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 40,
     "name": "Mother Bar",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 41,
@@ -296,52 +296,52 @@ export const ATLAS = [
   {
     "id": 59,
     "name": "Hammer",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 60,
     "name": "Inverted Hammer",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 61,
     "name": "Shooting Star",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 62,
     "name": "Hanging Man",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 63,
     "name": "Morning Star",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 64,
     "name": "Evening Star",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 65,
     "name": "Tweezer Bottom",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 66,
     "name": "Tweezer Top",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 67,
     "name": "Three White Soldiers",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 68,
     "name": "Three Black Crows",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 69,
@@ -429,5 +429,42 @@ export function observe(input) {
   if(last.h>prev.h&&last.l<prev.l)add(38,"NONE","outside bar");
   if(prev.c<prev.o&&last.c>last.o&&last.o>=prev.c&&last.c<=prev.o)add(69,"BUY","bullish body harami");
   if(prev.c>prev.o&&last.c<last.o&&last.o<=prev.c&&last.c>=prev.o)add(70,"SELL","bearish body harami");
+  observeCandlePatterns(a,meanRange,add);
   return {mode:"SHADOW_ONLY",reason:null,matches:out};
+}
+
+function observeCandlePatterns(a, meanRange, add) {
+  const b=a.at(-1), p=a.at(-2), m=a.at(-3);
+  const body=c=>Math.abs(c.c-c.o), range=c=>c.h-c.l, up=c=>c.c>c.o, down=c=>c.c<c.o;
+  const upper=c=>c.h-Math.max(c.o,c.c), lower=c=>Math.min(c.o,c.c)-c.l;
+  const midpoint=c=>(c.o+c.c)/2;
+  const trend=(exclude,sign)=>{
+    const x=a.slice(-exclude-4,-exclude).map(c=>c.c);
+    return x.length===4&&sign*(x[3]-x[0])>=meanRange&&x.slice(1).filter((v,i)=>sign*(v-x[i])>0).length>=2;
+  };
+  const lowerShape=lower(b)>=.55*range(b)&&upper(b)<=.2*range(b)&&body(b)>=.08*range(b)&&body(b)<=.35*range(b);
+  const upperShape=upper(b)>=.55*range(b)&&lower(b)<=.2*range(b)&&body(b)>=.08*range(b)&&body(b)<=.35*range(b);
+  if(range(b)>=meanRange*.6){
+    if(lowerShape&&trend(1,-1))add(59,"BUY","hammer candidate after decline");
+    if(upperShape&&trend(1,-1))add(60,"BUY","inverted hammer candidate after decline");
+    if(upperShape&&trend(1,1))add(61,"SELL","shooting star candidate after rise");
+    if(lowerShape&&trend(1,1))add(62,"SELL","hanging man candidate after rise");
+  }
+  if(p.h<m.h&&p.l>m.l&&b.c>m.l&&b.c<m.h){
+    if(b.l<m.l&&b.h<=m.h&&up(b))add(39,"BUY","inside bar then false break below mother");
+    if(b.h>m.h&&b.l>=m.l&&down(b))add(39,"SELL","inside bar then false break above mother");
+  }
+  if(b.h<p.h&&b.l>p.l)add(40,"NONE","previous candle contains current inside bar");
+  const long=c=>body(c)>=meanRange*.5&&body(c)>=range(c)*.55;
+  const small=body(p)<=body(m)*.35&&range(p)<=meanRange;
+  if(small&&long(m)&&long(b)){
+    if(trend(3,-1)&&down(m)&&up(b)&&p.l<=m.c&&b.c>midpoint(m))add(63,"BUY","morning star candidate; gaps not required");
+    if(trend(3,1)&&up(m)&&down(b)&&p.h>=m.c&&b.c<midpoint(m))add(64,"SELL","evening star candidate; gaps not required");
+  }
+  if(trend(2,-1)&&down(p)&&up(b)&&Math.abs(b.l-p.l)<=meanRange*.12&&b.c>midpoint(p))add(65,"BUY","tweezer bottom candidate");
+  if(trend(2,1)&&up(p)&&down(b)&&Math.abs(b.h-p.h)<=meanRange*.12&&b.c<midpoint(p))add(66,"SELL","tweezer top candidate");
+  const trio=[m,p,b];
+  const opensInside=(c,prev)=>c.o>=Math.min(prev.o,prev.c)&&c.o<=Math.max(prev.o,prev.c);
+  if(trio.every(c=>up(c)&&long(c)&&upper(c)<=range(c)*.2)&&p.c>m.c&&b.c>p.c&&opensInside(p,m)&&opensInside(b,p)&&trend(3,-1))add(67,"BUY","three white soldiers candidate");
+  if(trio.every(c=>down(c)&&long(c)&&lower(c)<=range(c)*.2)&&p.c<m.c&&b.c<p.c&&opensInside(p,m)&&opensInside(b,p)&&trend(3,1))add(68,"SELL","three black crows candidate");
 }
