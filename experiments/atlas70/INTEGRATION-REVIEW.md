@@ -1,0 +1,5 @@
+# ATLAS70 — original motor integration review
+Base: successful SA587 build, commit 103b94d00ecc62e43bd4d9d5367496f8091453f3. The installed handset build has not yet been independently confirmed.
+This branch restores the original project structure, accessibility, broker safeguards, interface, and package configuration from SA587. It does not contain the separate SA589 screenshot application, nor the isolated SA588 package configuration.
+Only the experimental shutdown fix, read-only diagnostic observer, and ATLAS70 library/asset generator are carried forward. The observer has no order authority. The original automated decision path is unchanged by design; regression/device validation is still required.
+The original workflow is preserved but does not package the new optical asset yet. No APK is authorized for distribution from this review branch until integration, permission/security review, signing and Play Protect handling are completed. Do not circumvent Play Protect, change identifiers to evade detection, or disable device protections. Keep the known working installed app as a fallback.

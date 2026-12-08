@@ -150,7 +150,7 @@ class ScalpOverlayModule(
             account + " · " + m5State + "\n" +
             "ȘOC: " + shockBlock + " · SCALP: " + scalpBlock + "\n" +
             "Cadre " + frames + " · Analize " + results + " · Erori " + errors +
-            "\n" + reason
+            "\nATLAS 70 • OBS: " + (if (TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible() && tf == "M5") prefs.getString("atlas70Observation", "DATE NECONFIRMATE") else "DEMO M5 NECONFIRMAT") + "\n" + reason
         )
       }
     } catch (error: Throwable) {

@@ -675,6 +675,9 @@ class ScalpOverlayService : Service() {
 
   private val mainHandler = Handler(Looper.getMainLooper())
   @Volatile private var shuttingDown = false
+  private var atlas70ObservationText588 = "AȘTEAPTĂ DATE"
+  private var atlas70ObservationPair588 = ""
+  private var atlas70ObservationAt588 = 0L
   private var lastRobotConnectionDiagnostic: String? = null
 
   override fun onCreate() {
@@ -689,10 +692,39 @@ class ScalpOverlayService : Service() {
     createAnalyzer()
   }
 
+  // Experimental shutdown: immediately disarm and detach before slow teardown.
+  // Never clear the persisted broker order ledger or assume an in-flight order
+  // has been cancelled by closing the overlay.
+  private fun disarmAndDetach588() {
+    shuttingDown = true
+    robotArmedContinuously513 = false
+    autoDemoSessionRequested = false
+    autoDemoSessionConsumed = true
+    autoDemoArmed = false
+    demoClickTestPending = false
+    activeFrameId = -1L
+    analysisBusy = false
+    try { clearChannelMarker555() } catch (_: Throwable) {}
+    val root = overlayView
+    if (root != null) {
+      // GONE is an independent fallback if WindowManager detachment throws.
+      try { root.visibility = View.GONE } catch (_: Throwable) {}
+      try { windowManager.removeViewImmediate(root) } catch (_: Throwable) {}
+    }
+  }
+
+  private fun requestOverlayStop588() {
+    try { disarmAndDetach588() } finally { stopSelf() }
+  }
+
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    if (shuttingDown) {
+      stopSelf()
+      return START_NOT_STICKY
+    }
     when (intent?.action) {
       ACTION_STOP -> {
-        stopSelf()
+        requestOverlayStop588()
         return START_NOT_STICKY
       }
       ACTION_START -> {
@@ -3699,7 +3731,7 @@ class ScalpOverlayService : Service() {
       setTextColor(Color.rgb(95, 108, 113))
       gravity = Gravity.CENTER
       contentDescription = "Închide suprapunerea și oprește LIVE"
-      setOnClickListener { stopSelf() }
+      setOnClickListener { requestOverlayStop588() }
     }
     close.visibility = View.VISIBLE // Small X immediately ends LIVE, capture and any robot arm.
     header.addView(close, LinearLayout.LayoutParams(dp(30), dp(28)))
@@ -5753,6 +5785,7 @@ class ScalpOverlayService : Service() {
 
   private fun createAnalyzer() {
     mainHandler.post {
+      if (shuttingDown) return@post
       analyzerLoadingAt504 = System.currentTimeMillis()
       val web = WebView(this).apply {
         settings.javaScriptEnabled = true
@@ -5797,6 +5830,7 @@ class ScalpOverlayService : Service() {
   private inner class AnalyzerBridge {
     @JavascriptInterface
     fun postMessage(message: String) {
+      if (shuttingDown) return
       try {
         val payload = JSONObject(message)
         when (payload.optString("type")) {
@@ -7337,6 +7371,31 @@ class ScalpOverlayService : Service() {
     val channel557 = result.optJSONObject("channelObservation")
     val channelReject564 = try { channelChartReject564() } catch (_: Throwable) { "CITIRE ANDROID NECONFIRMATĂ" }
     val channelDemo557 = channelReject564 == null
+    // ATLAS70 is a diagnostic only; it must never change scan, order or stake decisions.
+    atlas70ObservationText588 = "DATE OPTICE NECONFIRMATE"
+    atlas70ObservationPair588 = ""
+    atlas70ObservationAt588 = 0L
+    if (channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
+        result.optLong("frameId",-1L)==frameCount && now-lastFrameAt in 0L..2500L) {
+      val atlas = channel557?.optJSONObject("atlas70Optical")
+      if (atlas != null && atlas.optString("mode") == "OPTICAL_OBSERVATION_ONLY" &&
+          !atlas.optBoolean("quoteVerified",true) && atlas.isNull("reason") &&
+          atlas.optInt("count",0) in 12..35) {
+        val shapes = atlas.optJSONArray("shapes")
+        val labels = mutableListOf<String>()
+        if (shapes != null) {
+          for (i in 0 until minOf(shapes.length(),70)) {
+            val shape = shapes.optJSONObject(i) ?: continue
+            val id = shape.optInt("id",0)
+            val label = shape.optString("label","").take(65)
+            if (id in 1..70 && label.isNotBlank()) labels.add("$id: $label")
+          }
+        }
+        atlas70ObservationText588 = if (labels.isEmpty()) "NICIUN MODEL" else labels.distinct().take(4).joinToString(" • ")
+        atlas70ObservationPair588 = currentPair(now)
+        atlas70ObservationAt588 = now
+      }
+    }
     // 582: share the same strict staircase evidence for display, scan and entry.
     val stair574 = channel557?.optJSONObject("staircase")
     val stairDirection574 = stair574?.optString("direction") ?: ""
@@ -7877,6 +7936,7 @@ class ScalpOverlayService : Service() {
     signal: String, details: String, model: String, entryFrameId: Long = -1L
   ) {
     val update = Runnable {
+      if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       // The accessibility service can bind/unbind while LIVE is running.
       // Refresh only on state changes; never erase a SIM BUY/SELL test result.
@@ -8438,6 +8498,9 @@ class ScalpOverlayService : Service() {
           getSharedPreferences("scalp_atlas_live_diagnostics", Context.MODE_PRIVATE)
             .edit()
             .putString("stage", scanStatus)
+            .putString("atlas70Observation", if (atlas70ObservationPair588 == currentPair(now) &&
+              atlas70ObservationAt588 > 0L && now-atlas70ObservationAt588 in 0L..2500L &&
+              !fxRotationNavigating) atlas70ObservationText588 else "DATE NECONFIRMATE")
             .putString("reason", diagnosticReason)
             .putString("pair", currentPair(now))
             .putString("timeframe", if (tfAutomatic && !tfVerified) "AUTO ?" else selectedTimeframe)
@@ -8764,7 +8827,8 @@ class ScalpOverlayService : Service() {
   }
 
   override fun onDestroy() {
-    stopDiagnosticRec566()
+    disarmAndDetach588()
+    try { stopDiagnosticRec566() } catch (_: Throwable) {}
     clearChannelMarker555()
     robotArmedContinuously513 = false
     demoClickTestPending = false
