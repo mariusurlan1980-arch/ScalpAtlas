@@ -1,4 +1,4 @@
-name: ATLAS70 original motor - internal build review
+name: SA590 original motor ATLAS70 - DEMO test
 
 on:
   push:
@@ -377,10 +377,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.0'
+          expo['version']='3.3.3'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=587
+          expo['android']['versionCode']=590
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -2782,7 +2782,7 @@ jobs:
           print("PASS: compiled APK contains Galactic WIN 554 renderer")
           PYGALACTIC
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='587'" | grep -F "versionName='3.3.0'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='590'" | grep -F "versionName='3.3.3'"
           python3 - "$APK" <<'PYATLAS70'
           import sys, zipfile
           with zipfile.ZipFile(sys.argv[1]) as apk:
@@ -2790,4 +2790,19 @@ jobs:
               assert b'ATLAS70_OPTICAL_EXPERIMENT' in engine
               assert b'OPTICAL_OBSERVATION_ONLY' in engine
           PYATLAS70
-          echo 'Internal compilation check only. No APK distribution pending security and signing review.'
+          # Test-only artifact, with original package and established debug certificate.
+          grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
+          "$AAPT" dump permissions "$APK" | tee ScalpAtlas-590-permissions.txt
+          cp "$APK" ScalpAtlas-590-ORIGINAL-ATLAS70-DEMO-TEST.apk
+          sha256sum ScalpAtlas-590-ORIGINAL-ATLAS70-DEMO-TEST.apk > ScalpAtlas-590-SHA256.txt
+          cp signing.txt ScalpAtlas-590-signature.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScalpAtlas-590-ORIGINAL-ATLAS70-DEMO-TEST
+          path: |
+            ScalpAtlas-590-ORIGINAL-ATLAS70-DEMO-TEST.apk
+            ScalpAtlas-590-SHA256.txt
+            ScalpAtlas-590-signature.txt
+            ScalpAtlas-590-permissions.txt
+          if-no-files-found: error
+          retention-days: 7
