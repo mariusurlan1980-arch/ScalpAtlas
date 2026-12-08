@@ -36,22 +36,22 @@ export const ATLAS = [
   {
     "id": 7,
     "name": "Rotunjire (Bottom)",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 8,
     "name": "Rotunjire (Top)",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 9,
     "name": "1-2-3 Bottom",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 10,
     "name": "1-2-3 Top",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 11,
@@ -256,12 +256,12 @@ export const ATLAS = [
   {
     "id": 51,
     "name": "Head & Shoulders",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 52,
     "name": "Head & Shoulders inversat",
-    "status": "not_implemented"
+    "status": "prototype"
   },
   {
     "id": 53,
@@ -431,6 +431,7 @@ export function observe(input) {
   if(prev.c>prev.o&&last.c<last.o&&last.o<=prev.c&&last.c>=prev.o)add(70,"SELL","bearish body harami");
   observeCandlePatterns(a,meanRange,add);
   observeBreakoutPatterns(a,meanRange,add);
+  observeSwingPatterns(a,meanRange,add);
   return {mode:"SHADOW_ONLY",reason:null,matches:out};
 }
 
@@ -487,4 +488,40 @@ function observeBreakoutPatterns(a, meanRange, add) {
   const oldHigh=high(earlier),oldLow=low(earlier);
   if(p.c>oldHigh+margin&&up(p)&&Math.abs(b.l-oldHigh)<=touch&&b.c>oldHigh+margin&&up(b))add(25,"BUY","previous breakout then support retest");
   if(p.c<oldLow-margin&&down(p)&&Math.abs(b.h-oldLow)<=touch&&b.c<oldLow-margin&&down(b))add(25,"SELL","previous breakout then resistance retest");
+}
+
+function observeSwingPatterns(a, meanRange, add) {
+  // Symmetric price transformation for bullish and bearish candidates.
+  for(const s of [1,-1]){
+    const v=a.map(c=>({c:s*c.c,h:s===1?c.h:-c.l,l:s===1?c.l:-c.h}));
+    const n=v.length-1, last=v[n], prev=v[n-1], tol=meanRange*.6;
+    const lows=[],highs=[];
+    for(let i=1;i<n;i++){
+      if(v[i].l<v[i-1].l&&v[i].l<v[i+1].l)lows.push({i,y:v[i].l});
+      if(v[i].h>v[i-1].h&&v[i].h>v[i+1].h)highs.push({i,y:v[i].h});
+    }
+    const emit=(bull,bear,evidence)=>add(s===1?bull:bear,s===1?"BUY":"SELL",evidence);
+    const between=(p,l,h)=>p.filter(x=>x.i>l.i&&x.i<h.i);
+    const L=lows.slice(-2);
+    if(L.length===2&&n-L[1].i<=4&&L[1].i-L[0].i>=3&&L[1].y-L[0].y>=meanRange*.5){
+      const neck=between(highs,L[0],L[1]);
+      if(neck.length){
+        const level=Math.max(...neck.map(x=>x.y));
+        if(level-L[1].y>=meanRange*.5&&prev.c<=level&&last.c>level+meanRange*.1)emit(9,10,"higher second low and neckline cross (mirrored for bearish)");
+      }
+    }
+    const P=lows.slice(-3);
+    if(P.length===3&&n-P[2].i<=5&&P[1].i-P[0].i>=3&&P[2].i-P[1].i>=3&&Math.abs(P[0].y-P[2].y)<=tol&&Math.min(P[0].y,P[2].y)-P[1].y>=meanRange){
+      const h1=between(highs,P[0],P[1]),h2=between(highs,P[1],P[2]);
+      if(h1.length&&h2.length){
+        const u=h1.reduce((x,y)=>x.y>y.y?x:y),w=h2.reduce((x,y)=>x.y>y.y?x:y);
+        const slope=(w.y-u.y)/(w.i-u.i),line=i=>u.y+slope*(i-u.i);
+        if(Math.abs(slope)<=meanRange*.2&&Math.min(u.y,w.y)-Math.max(P[0].y,P[2].y)>=meanRange*.5&&prev.c<=line(n-1)&&last.c>line(n)+meanRange*.1)emit(52,51,"three shoulders/head pivots and neckline cross");
+      }
+    }
+    const q=v.slice(-12).map(x=>x.c);
+    const bins=Array.from({length:6},(_,i)=>(q[2*i]+q[2*i+1])/2);
+    const d=bins.slice(1).map((x,i)=>x-bins[i]);
+    if(d[0]<-meanRange*.4&&d[1]<-meanRange*.15&&Math.abs(d[2])<=meanRange*.4&&d[3]>meanRange*.15&&d[4]>meanRange*.4&&Math.abs(bins[0]-bins[5])<=meanRange&&Math.min(bins[0],bins[5])-Math.min(bins[2],bins[3])>=meanRange*1.5&&Math.abs(d[0])>Math.abs(d[1])&&d[4]>d[3]&&last.c>prev.c)emit(7,8,"rounded six-bin trough with slowing then accelerating curvature");
+  }
 }
