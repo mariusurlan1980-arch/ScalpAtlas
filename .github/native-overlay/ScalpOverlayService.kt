@@ -2846,15 +2846,16 @@ class ScalpOverlayService : Service() {
     val useStairs = validStaircase582(stairs)
     val colorEvidence582 = observed?.optJSONObject("twoCandle578")
     val isEntry = useStairs && channelWatchActive558() &&
-      colorEvidence582?.optBoolean("matched",false) == true &&
+      (colorEvidence582?.optBoolean("matched",false) == true ||
+        (colorEvidence582?.optBoolean("firstResume586",false) == true && stairState == "RESUMPTION")) &&
       colorEvidence582?.optBoolean("stairAligned",false) == true &&
       colorEvidence582?.optBoolean("entryWindow584",false) == true &&
-      colorEvidence582?.optString("previous") == stairDir &&
+      colorEvidence582?.optString("previous") in listOf("BUY","SELL") &&
+      colorEvidence582?.optString("previous") == result.optString("previousCandleDirection") &&
       colorEvidence582?.optString("current") == stairDir &&
       result.optBoolean("candleDetected",false) &&
       validLiveBody583(result) &&
-      result.optString("observedCandleDirection") == stairDir &&
-      result.optString("previousCandleDirection") == stairDir
+      result.optString("observedCandleDirection") == stairDir
     val values = ArrayList<Double>()
     var stairGeometry575: FloatArray? = null
     val dir = if (useStairs) stairDir else channelDir
@@ -2914,9 +2915,9 @@ class ScalpOverlayService : Service() {
     }
     channelMarkerExpiry555 = now+2500L
     val trendLabel = if (dir == "BUY") "ASCENDENT" else "DESCENDENT"
-    val caption = if (useStairs) "SCĂRIȚĂ 585 · "+(if(dir=="BUY") "ASC" else "DESC")+
+    val caption = if (useStairs) "SCĂRIȚĂ 586 · "+(if(dir=="BUY") "ASC" else "DESC")+
       (if(isEntry) " · CANDIDAT" else if(stairState=="RESUMPTION") " · RELUARE OBS" else " · OBS")
-      else "CHANNEL 585 · GHID "+trendLabel
+      else "CHANNEL 586 · GHID "+trendLabel
     view.showGeometry(rect,values.map { it.toFloat() }.toFloatArray(),caption,isEntry,stairGeometry575)
     mainHandler.removeCallbacks(channelWatch555)
     mainHandler.postDelayed(channelWatch555,250L)
@@ -7497,9 +7498,15 @@ class ScalpOverlayService : Service() {
       result.optInt("observedBodyHeightPx", 0) >= 5 &&
       result.optInt("previousBodyHeight553", 0) > result.optInt("observedBodyHeightPx", 0)
     val colors578 = channel557?.optJSONObject("twoCandle578")
-    val twoColors578 = colors578 != null && colors578.optBoolean("matched",false) &&
+    val sameColor586 = colors578 != null && colors578.optBoolean("matched",false) &&
       colors578.optString("previous") == rawSignal && colors578.optString("current") == rawSignal &&
       sameCandleColors
+    val firstResume586 = colors578 != null && colors578.optBoolean("firstResume586",false) &&
+      stairState574 == "RESUMPTION" && sameOpticalDirection &&
+      colors578.optString("current") == rawSignal &&
+      colors578.optString("previous") == (if (rawSignal == "BUY") "SELL" else "BUY") &&
+      colors578.optString("previous") == result.optString("previousCandleDirection")
+    val twoColors578 = sameColor586 || firstResume586
     val alignedStair578 = colors578?.optBoolean("stairAligned",false) == true &&
       stairGeometry582 && stair574?.optBoolean("observationOnly",false) == true && stairDirection574 == rawSignal &&
       stairState574 in listOf("STRUCTURE","RESUMPTION")
@@ -7521,7 +7528,7 @@ class ScalpOverlayService : Service() {
         "FĂRĂ SCĂRIȚĂ CONFIRMATĂ" else channelReason561(scanStatus558,channel557?.optInt("count",0) ?: 0)
       !scanValid558 -> "CADRU SCĂRIȚĂ NECONFIRMAT"
       !channelWatchActive558() -> "SCAN • CONFIRM SCĂRIȚĂ"
-      !twoColors578 -> "AȘTEPT 2 LUMÂNĂRI IDENTICE"
+      !twoColors578 -> "AȘTEPT RELUARE / 2 LUMÂNĂRI"
       !alignedStair578 -> "CULORI CONTRA SCĂRIȚEI"
       !entryWindow584 -> "AȘTEPT RETRAGERE • ANTI-IMPULS"
       !sameOpticalDirection || !detected || !validLiveBody583(result) -> "CULOARE/CORP NECONFIRMAT"
