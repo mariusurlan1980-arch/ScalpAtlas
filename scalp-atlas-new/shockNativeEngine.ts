@@ -345,8 +345,8 @@ function antiImpulse584(bars,stair,direction){
   const hi=steps[5],lo=steps[13],span=lo-hi;
   if(!(span>0))return false;
   const progress=(direction==="BUY"?lo-marker.y:marker.y-hi)/span;
-  // Do not chase the last quarter of the most recent confirmed pivot range.
-  if(progress<-.10||progress>.75)return false;
+  // 585: moderately relax the veto; still exclude the outermost 15%.
+  if(progress<-.10||progress>.85)return false;
   const prior=bars.slice(-5,-2);
   // A recent opposing closed body must precede the existing two-color confirmation.
   return prior.some(c=>c&&[c.open,c.close].every(Number.isFinite)&&
