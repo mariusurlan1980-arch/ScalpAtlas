@@ -1,0 +1,34 @@
+<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'"><title>Scalp Atlas 70 OBS</title><style>
+*{box-sizing:border-box}body{font-family:system-ui,sans-serif;background:#101824;color:#eef3fb;margin:0;padding:16px}header{font-weight:800;font-size:22px;color:#99c6ff}p{line-height:1.45}small{color:#bac6d8}button,label.pick{display:inline-block;background:#295ea8;color:white;border:0;border-radius:10px;padding:12px 15px;font-size:15px;margin:6px 0}button:disabled{opacity:.45}input[type=file]{max-width:100%;margin:12px 0}canvas{display:block;width:100%;height:auto;border-radius:7px;touch-action:none;background:#1a2938}section{border:1px solid #344456;border-radius:12px;padding:12px;margin:12px 0}li{padding:5px 0}#status{white-space:pre-wrap}button.secondary{background:#37465b}h2{font-size:17px}
+</style></head><body><header>SCALP ATLAS 70 · OBS</header><small>SA589 · observare locală, fără ordine</small>
+<p>1. Alege o captură QT Demo M5. 2. Trasează un dreptunghi în jurul lumânărilor, fără texte, butoane sau linii colorate. Include cel puțin 13 lumânări și pe ultima din dreapta. 3. Apasă Analizează.</p>
+<input id="file" type="file" accept="image/*" aria-label="Selectează captura">
+<canvas id="preview" width="300" height="100" aria-label="Selecție grafic"></canvas>
+<button id="go" disabled>Analizează zona</button> <button class="secondary" id="reset" disabled>Resetează zona</button>
+<section><h2>Rezultat optic</h2><p id="status">Alege o imagine.</p><ul id="results"></ul><small>Modele candidate, nu cotații confirmate, semnale de intrare sau rezultate de tranzacționare. Intervalul și contul din fotografie nu pot fi autentificate. Ultima lumânare este exclusă.</small></section>
+<details><summary>Biblioteca celor 70 de modele</summary><ol id="registry"></ol></details>
+<script>
+/* ATLAS_MODULES */
+const el=id=>document.getElementById(id), canvas=el("preview"), ctx=canvas.getContext("2d"), source=document.createElement("canvas");
+let selection=null,start=null,ready=false,loadId=0;
+function message(t){el("status").textContent=t;el("results").replaceChildren();}
+function draw(){if(!ready)return;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(source,0,0);if(selection){ctx.strokeStyle="#f1cc59";ctx.lineWidth=3;ctx.strokeRect(selection.x,selection.y,selection.w,selection.h);}}
+function point(e){const r=canvas.getBoundingClientRect();return {x:Math.max(0,Math.min(canvas.width,(e.clientX-r.left)*canvas.width/r.width)),y:Math.max(0,Math.min(canvas.height,(e.clientY-r.top)*canvas.height/r.height))};}
+function rect(a,b){return {x:Math.floor(Math.min(a.x,b.x)),y:Math.floor(Math.min(a.y,b.y)),w:Math.floor(Math.abs(a.x-b.x)),h:Math.floor(Math.abs(a.y-b.y))};}
+canvas.addEventListener("pointerdown",e=>{if(!ready)return;start=point(e);canvas.setPointerCapture(e.pointerId);selection=null;el("go").disabled=true;draw();});
+canvas.addEventListener("pointermove",e=>{if(!start)return;selection=rect(start,point(e));draw();});
+canvas.addEventListener("pointerup",e=>{if(!start)return;selection=rect(start,point(e));start=null;draw();el("go").disabled=selection.w<150||selection.h<80;message(el("go").disabled?"Zona este prea mică. Selectează mai multe lumânări.":"Zona este selectată. Apasă Analizează.");});
+canvas.addEventListener("pointercancel",()=>{start=null;selection=null;el("go").disabled=true;draw();});
+el("reset").onclick=()=>{selection=null;start=null;el("go").disabled=true;draw();message("Selectează din nou zona lumânărilor.");};
+el("file").onchange=()=>{
+ const id=++loadId,file=el("file").files[0];ready=false;selection=null;start=null;el("go").disabled=true;el("reset").disabled=true;ctx.clearRect(0,0,canvas.width,canvas.height);
+ if(!file){message("Alege o imagine.");return;}
+ if(file.size>15*1024*1024){message("Imagine prea mare. Alege o captură mai mică de 15 MB.");return;}
+ const url=URL.createObjectURL(file), image=new Image();
+ image.onload=()=>{URL.revokeObjectURL(url);if(id!==loadId)return;const scale=Math.min(1,1400/Math.max(image.naturalWidth,image.naturalHeight));source.width=Math.round(image.naturalWidth*scale);source.height=Math.round(image.naturalHeight*scale);if(!source.width||!source.height){message("Imagine invalidă.");return;}source.getContext("2d").drawImage(image,0,0,source.width,source.height);canvas.width=source.width;canvas.height=source.height;ready=true;el("reset").disabled=false;draw();message("Trasează dreptunghiul peste zona lumânărilor.");};
+ image.onerror=()=>{URL.revokeObjectURL(url);if(id===loadId)message("Imaginea nu poate fi deschisă.");};image.src=url;
+};
+const reasons={invalid_crop:"Zona este prea mică sau invalidă.",insufficient_bars:"Nu sunt suficiente lumânări distincte. Alege cel puțin 13.",rightmost_unconfirmed:"Ultima lumânare nu este clară.",noncontiguous_pixels:"Lumânări lipsă sau distanțe neregulate. Selectează altă zonă.",invalid_pixel_geometry:"Geometrie neclară.",geometry_error:"Analiza nu a reușit."};
+el("go").onclick=()=>{if(!ready||!selection)return;try{const {x,y,w,h}=selection;if(w<150||h<80||x+w>source.width||y+h>source.height)return;const p=source.getContext("2d").getImageData(x,y,w,h).data;const read=readManualChart(p,w,h);if(read.reason){message(reasons[read.reason]||"Grafic neconfirmat.");return;}const r=observeOpticalShapes(read.bars);if(r.reason){message(reasons[r.reason]||"Geometrie neconfirmată.");return;}message(r.count+" lumânări istorice analizate · "+r.shapes.length+" modele candidate");for(const m of r.shapes){const li=document.createElement("li");li.textContent=m.id+" · "+m.label;el("results").append(li);}}catch(e){message("Analiza nu a reușit.");}};
+for(const item of ATLAS){const li=document.createElement("li");li.textContent=item.name;el("registry").append(li);}
+</script></body></html>

@@ -1,0 +1,21 @@
+import {readFileSync,writeFileSync,mkdirSync} from "node:fs";
+import {Script} from "node:vm";
+import {readManualChart} from "../experiments/atlas70/manual-chart.mjs";
+import {observeOpticalShapes,ATLAS} from "../experiments/atlas70/atlas70.mjs";
+import assert from "node:assert/strict";
+const w=260,h=120;
+function fixture(gap=false){const p=new Uint8ClampedArray(w*h*4);const fill=(x,y,r,g,b)=>{let i=(y*w+x)*4;p[i]=r;p[i+1]=g;p[i+2]=b;p[i+3]=255;};for(let k=0;k<15;k++){if(gap&&k===7)continue;const x=10+k*15,y=35+(k%4)*5,rgb=k%2?[225,35,35]:[20,180,60];for(let j=y;j<y+10;j++)for(let i=x;i<x+5;i++)fill(i,j,...rgb);for(let j=y-3;j<y+13;j++)fill(x+2,j,...rgb);}return p;}
+const good=readManualChart(fixture(),w,h);
+assert.equal(good.reason,null);assert.equal(good.bars.length,15);
+assert.equal(readManualChart(fixture(true),w,h).reason,"noncontiguous_pixels");
+assert.equal(readManualChart(new Uint8ClampedArray(w*h*4),w,h).reason,"insufficient_bars");
+assert.equal(observeOpticalShapes(good.bars).count,14);
+assert.equal(ATLAS.length,70);
+const strip=s=>s.replace(/^export (?=(?:const|function) )/gm,"");
+const mod=["../experiments/atlas70/atlas70.mjs","../experiments/atlas70/manual-chart.mjs"].map(p=>strip(readFileSync(new URL(p,import.meta.url),"utf8"))).join("\n");
+if(/<\/script/i.test(mod)||/^\s*(?:import|export)\s/m.test(mod))throw Error("Unexpected module syntax");
+const html=readFileSync(new URL("./index.template.html",import.meta.url),"utf8").replace("/* ATLAS_MODULES */",()=>mod);
+const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+assert.equal(scripts.length,1);new Script(scripts[0][1]);
+const out=new URL("./app/src/main/assets/",import.meta.url);mkdirSync(out,{recursive:true});writeFileSync(new URL("index.html",out),html);
+console.log("SA589: optical smoke tests and offline asset syntax passed");

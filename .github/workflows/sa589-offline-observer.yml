@@ -1,0 +1,50 @@
+name: SA589 offline observer G24
+on:
+  push:
+    branches: [experiment/atlas70-shadow-2026-12-08]
+    paths:
+      - 'atlas70-observer/**'
+      - '.github/workflows/sa589-offline-observer.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Test and assemble offline analyzer
+        run: |
+          node atlas70-observer/prepare.mjs
+          node experiments/atlas70/shadow-bridge.test.mjs
+      - name: Build APK
+        run: gradle -p atlas70-observer :app:assembleDebug --no-daemon
+      - name: Verify packaged identity and absence of requested permissions
+        run: |
+          set -euo pipefail
+          APK=atlas70-observer/app/build/outputs/apk/debug/app-debug.apk
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.observer'" | grep -F "versionCode='589'"
+          "$AAPT" dump permissions "$APK" | tee /tmp/atlas-perms
+          ! grep -q '^uses-permission:' /tmp/atlas-perms
+          ! grep -E 'BIND_ACCESSIBILITY_SERVICE|SYSTEM_ALERT_WINDOW|MEDIA_PROJECTION|INTERNET' /tmp/atlas-perms
+          "$APKSIGNER" verify --print-certs "$APK"
+          python3 -c 'import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); h=z.read("assets/index.html"); assert b"observeOpticalShapes" in h and b"readManualChart" in h' "$APK"
+          cp "$APK" ScalpAtlas-589-OFFLINE-OBS-G24.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScalpAtlas-589-OFFLINE-OBS-G24
+          path: ScalpAtlas-589-OFFLINE-OBS-G24.apk
+          if-no-files-found: error
+          retention-days: 30

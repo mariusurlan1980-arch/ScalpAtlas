@@ -1,0 +1,12 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.scalpatlas.observer'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.scalpatlas.observer'
+        minSdk 24
+        targetSdk 35
+        versionCode 589
+        versionName '3.3.2'
+    }
+}
