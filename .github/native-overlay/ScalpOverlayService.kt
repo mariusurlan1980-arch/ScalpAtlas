@@ -675,6 +675,9 @@ class ScalpOverlayService : Service() {
 
   private val mainHandler = Handler(Looper.getMainLooper())
   @Volatile private var shuttingDown = false
+  private var atlas70ObservationText588 = "AȘTEAPTĂ DATE"
+  private var atlas70ObservationPair588 = ""
+  private var atlas70ObservationAt588 = 0L
   private var lastRobotConnectionDiagnostic: String? = null
 
   override fun onCreate() {
@@ -7368,6 +7371,31 @@ class ScalpOverlayService : Service() {
     val channel557 = result.optJSONObject("channelObservation")
     val channelReject564 = try { channelChartReject564() } catch (_: Throwable) { "CITIRE ANDROID NECONFIRMATĂ" }
     val channelDemo557 = channelReject564 == null
+    // ATLAS70 is a diagnostic only; it must never change scan, order or stake decisions.
+    atlas70ObservationText588 = "DATE OPTICE NECONFIRMATE"
+    atlas70ObservationPair588 = ""
+    atlas70ObservationAt588 = 0L
+    if (channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
+        result.optLong("frameId",-1L)==frameCount && now-lastFrameAt in 0L..2500L) {
+      val atlas = channel557?.optJSONObject("atlas70Optical")
+      if (atlas != null && atlas.optString("mode") == "OPTICAL_OBSERVATION_ONLY" &&
+          !atlas.optBoolean("quoteVerified",true) && atlas.isNull("reason") &&
+          atlas.optInt("count",0) in 12..35) {
+        val shapes = atlas.optJSONArray("shapes")
+        val labels = mutableListOf<String>()
+        if (shapes != null) {
+          for (i in 0 until minOf(shapes.length(),70)) {
+            val shape = shapes.optJSONObject(i) ?: continue
+            val id = shape.optInt("id",0)
+            val label = shape.optString("label","").take(65)
+            if (id in 1..70 && label.isNotBlank()) labels.add("$id: $label")
+          }
+        }
+        atlas70ObservationText588 = if (labels.isEmpty()) "NICIUN MODEL" else labels.distinct().take(4).joinToString(" • ")
+        atlas70ObservationPair588 = currentPair(now)
+        atlas70ObservationAt588 = now
+      }
+    }
     // 582: share the same strict staircase evidence for display, scan and entry.
     val stair574 = channel557?.optJSONObject("staircase")
     val stairDirection574 = stair574?.optString("direction") ?: ""
@@ -8470,6 +8498,9 @@ class ScalpOverlayService : Service() {
           getSharedPreferences("scalp_atlas_live_diagnostics", Context.MODE_PRIVATE)
             .edit()
             .putString("stage", scanStatus)
+            .putString("atlas70Observation", if (atlas70ObservationPair588 == currentPair(now) &&
+              atlas70ObservationAt588 > 0L && now-atlas70ObservationAt588 in 0L..2500L &&
+              !fxRotationNavigating) atlas70ObservationText588 else "DATE NECONFIRMATE")
             .putString("reason", diagnosticReason)
             .putString("pair", currentPair(now))
             .putString("timeframe", if (tfAutomatic && !tfVerified) "AUTO ?" else selectedTimeframe)
