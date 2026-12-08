@@ -2040,6 +2040,8 @@ open class TouchTestService : AccessibilityService() {
         return DemoOrderCheck(reason = "BLOCAT: MIZĂ PESTE LIMITA DEMO")
 
       val svc = connected ?: return DemoOrderCheck(reason = "ROBOT NECONECTAT")
+      // Isolated ATLAS70 APK never sends a broker order; original package is unaffected.
+      if (svc.packageName == "com.scalpatlas.atlas70") return DemoOrderCheck(reason = "ATLAS 70 OBS • FĂRĂ ORDINE")
       if (side != "BUY" && side != "SELL") return DemoOrderCheck(reason = "DIRECȚIE INVALIDĂ")
       val root = svc.rootInActiveWindow ?: return DemoOrderCheck(reason = "BROKERUL NU ESTE ACTIV")
       val pkg = root.packageName?.toString().orEmpty()
