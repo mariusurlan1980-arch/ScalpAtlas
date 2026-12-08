@@ -364,12 +364,18 @@ export function observe(input) {
     const c=a[i];
     if(!c||c.closed!==true||c.pair!==pair||![c.t,c.o,c.h,c.l,c.c].every(Number.isFinite)||c.h<Math.max(c.o,c.c)||c.l>Math.min(c.o,c.c)||c.h<=c.l||(i&&c.t-a[i-1].t!==300000)) return skip("invalid_or_stale_series");
   }
+  const signalTime=a.at(-1).t+300000;
+  return {mode:"SHADOW_ONLY",reason:null,matches:analyzeGeometry(a).map(m=>({...m,signalTime}))};
+}
+
+// The geometry core uses relative candle shapes only; no fabricated quote or timestamp.
+function analyzeGeometry(a) {
   const last=a.at(-1),prev=a.at(-2);
   const meanRange=a.slice(0,-1).reduce((s,c)=>s+c.h-c.l,0)/(a.length-1);
   const span=Math.max(...a.map(c=>c.h))-Math.min(...a.map(c=>c.l));
   const tolerance=Math.max(meanRange*.55,span*.035);
   const out=[];
-  const add=(id,bias,evidence)=>out.push({id,bias,evidence,signalTime:last.t+300000});
+  const add=(id,bias,evidence)=>out.push({id,bias,evidence});
   const hi=[],lo=[];
   for(let i=1;i<a.length-1;i++){
     if(a[i].h>a[i-1].h&&a[i].h>a[i+1].h)hi.push({i,y:a[i].h});
@@ -435,7 +441,26 @@ export function observe(input) {
   observeContinuationPatterns(a,meanRange,add);
   observeAdvancedGeometry(a,meanRange,add);
   observeCombinedPatterns(a,meanRange,out,add);
-  return {mode:"SHADOW_ONLY",reason:null,matches:out};
+  return out;
+}
+
+// Screenshot-only mode. The rightmost forming bar is excluded. No signals,
+// probabilities, timestamps, order commands or verified OHLC are returned.
+export function observeOpticalShapes(bars) {
+  const reject=reason=>({mode:"OPTICAL_OBSERVATION_ONLY",quoteVerified:false,reason,shapes:[]});
+  if(!Array.isArray(bars)||bars.length<13||bars.length>36)return reject("insufficient_or_excess_bars");
+  if(bars.some((b,i)=>!b||![b.x,b.open,b.high,b.low,b.close].every(Number.isFinite)||
+    b.high<=b.low||b.high<Math.max(b.open,b.close)||b.low>Math.min(b.open,b.close)||
+    (i>0&&b.x<=bars[i-1].x)))return reject("invalid_pixel_geometry");
+  const dx=bars.slice(1).map((b,i)=>b.x-bars[i].x);
+  const spacing=dx.slice().sort((x,y)=>x-y)[Math.floor(dx.length/2)];
+  if(spacing<=0||dx.some(d=>Math.abs(d-spacing)>Math.max(2,spacing*.18)))return reject("noncontiguous_pixels");
+  const closed=bars.slice(0,-1).map(b=>({o:b.open,h:b.high,l:b.low,c:b.close}));
+  try {
+    const matches=analyzeGeometry(closed);
+    return {mode:"OPTICAL_OBSERVATION_ONLY",quoteVerified:false,reason:null,
+      count:closed.length,shapes:matches.map(m=>({id:m.id,label:ATLAS[m.id-1].name}))};
+  }catch{return reject("geometry_error");}
 }
 
 function observeCandlePatterns(a, meanRange, add) {
