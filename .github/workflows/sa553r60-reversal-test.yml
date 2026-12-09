@@ -1,8 +1,8 @@
-name: SA595 automatic staircase and reversal - DEMO test
+name: SA596 staircase continuation only - DEMO test
 
 on:
   push:
-    branches: [experiment/atlas70-original-motor-review]
+    branches: [experiment/sa596-staircase-continuation-demo]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: atlas70-original-motor-review
+  group: sa596-staircase-continuation-demo
   cancel-in-progress: true
 
 permissions:
@@ -30,6 +30,22 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Verify SA596 continuation-only isolation and preserved safety
+        run: |
+          python3 - <<'PY596'
+          from pathlib import Path
+          s=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
+          assert 'private val continuationOnly596 = true' in s
+          assert 'val reversalScan595 = !stairGeometry582 && channelDemo557 && !continuationOnly596 &&' in s
+          assert 'val confirmedReversal595 = rawSignal == "NONE" && !continuationOnly596 && reversalWatch595 &&' in s
+          assert '(!continuationOnly596 || activeStrategy == "STAIRCASE") &&' in s
+          assert s.count('if (!continuationOnly596 && channelDemo557 &&') == 3
+          assert 'val rawSignal = if (channelWatchActive558() && scanValid558) stairDirection574 else "NONE"' in s
+          assert 'twoColors578 && alignedStair578 && entryWindow584' in s
+          assert 'tradePositionGate.state() == TradePositionGate.State.READY' in s
+          assert '!eligibleSignal547 || !channelDisplayAllowed555() || payout429 != 92' in s
+          print('PASS: continuation-only source gates; existing staircase and order safety preserved')
+          PY596
       - name: Test ATLAS70 observation and original motor regression
         run: |
           set -euo pipefail
@@ -396,10 +412,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.8'
+          expo['version']='3.3.9'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=595
+          expo['android']['versionCode']=596
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -2805,7 +2821,7 @@ jobs:
           print("PASS: compiled APK contains Galactic WIN 554 renderer")
           PYGALACTIC
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='595'" | grep -F "versionName='3.3.8'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='596'" | grep -F "versionName='3.3.9'"
           python3 - "$APK" <<'PYATLAS70'
           import sys, zipfile
           with zipfile.ZipFile(sys.argv[1]) as apk:
@@ -2821,17 +2837,17 @@ jobs:
           PYATLAS70
           # Test-only artifact, with original package and established debug certificate.
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
-          "$AAPT" dump permissions "$APK" | tee ScalpAtlas-595-permissions.txt
-          cp "$APK" ScalpAtlas-595-REVERSAL-AUTO-DEMO-TEST.apk
-          sha256sum ScalpAtlas-595-REVERSAL-AUTO-DEMO-TEST.apk > ScalpAtlas-595-SHA256.txt
-          cp signing.txt ScalpAtlas-595-signature.txt
+          "$AAPT" dump permissions "$APK" | tee ScalpAtlas-596-permissions.txt
+          cp "$APK" ScalpAtlas-596-STAIRCASE-CONTINUATION-DEMO-TEST.apk
+          sha256sum ScalpAtlas-596-STAIRCASE-CONTINUATION-DEMO-TEST.apk > ScalpAtlas-596-SHA256.txt
+          cp signing.txt ScalpAtlas-596-signature.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-595-REVERSAL-AUTO-DEMO-TEST
+          name: ScalpAtlas-596-STAIRCASE-CONTINUATION-DEMO-TEST
           path: |
-            ScalpAtlas-595-REVERSAL-AUTO-DEMO-TEST.apk
-            ScalpAtlas-595-SHA256.txt
-            ScalpAtlas-595-signature.txt
-            ScalpAtlas-595-permissions.txt
+            ScalpAtlas-596-STAIRCASE-CONTINUATION-DEMO-TEST.apk
+            ScalpAtlas-596-SHA256.txt
+            ScalpAtlas-596-signature.txt
+            ScalpAtlas-596-permissions.txt
           if-no-files-found: error
           retention-days: 7
