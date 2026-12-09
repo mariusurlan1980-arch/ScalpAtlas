@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const s=readFileSync(".github/native-overlay/ScalpOverlayService.kt","utf8");
+const check=s.split("val confirmedReversal595 =")[1].split("if (confirmedChannel557)")[0];
+for(const x of ['rawSignal == "NONE"','reversalWatch595','channelDemo557','timeframe == "M5"','opticalQuality >= 75','validLiveBody583(result)','observed == reversalObservation594','result.optString("previousCandleDirection") == reversalObservation594','revEvidence595.optInt("strictCount",0) >= 13','revExtreme595.isFinite()'])assert.ok(check.includes(x),x);
+assert.ok(s.includes("val reversalScan595 = !stairGeometry582 && channelDemo557"));
+assert.ok(s.includes('channelWatchDirection561 == (if (reversalObservation594 == "BUY") "ASC" else "DESC")'));
+assert.ok(s.includes('else if (confirmedReversal595) reversalObservation594 else "NONE"'));
+assert.ok(s.includes('confirmedReversal595 -> "REVERSAL"'));
+assert.ok(s.includes("entryColorDirection578 = reversalObservation594"));
+assert.ok(s.includes('activeStrategy == "REVERSAL" && channelWatchActive558()'));
+const exec=s.split("val eligibleSignal547 =")[1].split("setPulseRing(activeSignal)")[0];
+for(const x of ['freshReversal594(now) && reversalObservation594 == activeSignal','freshEntryColor578(entryFrameId,activeSignal)','!manualDemoDiagnosticActive552','tradePositionGate.state() == TradePositionGate.State.READY','!fxRotationTradePaused516 && !brokerOpenTradeHint516','!eligibleSignal547 || !channelDisplayAllowed555() || payout429 != 92','!TouchTestService.confirmedFiveMinuteDemoExpiry465()','tradePositionGate.beginAttempt()','.putBoolean("attempted", true)'])assert.ok(exec.includes(x),x);
+assert.ok(exec.indexOf('tradePositionGate.beginAttempt()')<exec.indexOf('TouchTestService.pressVerifiedDemoStakeOnce429('));
+assert.ok(exec.indexOf('.putBoolean("attempted", true)')<exec.indexOf('TouchTestService.pressVerifiedDemoStakeOnce429('));
+console.log("SA595: native automatic reversal safety and source-level integration checks");

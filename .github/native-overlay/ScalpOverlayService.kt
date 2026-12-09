@@ -4840,7 +4840,7 @@ class ScalpOverlayService : Service() {
               channelDisplayAllowed555()) {
             channelWatchUntil558 = elapsed+300_000L
             channelWatchDirection561 = if (channelScanKey558.endsWith(":BUY")) "ASC" else "DESC"
-            channelLastScan561 = "$pair • SCĂRIȚĂ $channelWatchDirection561"
+            channelLastScan561 = "$pair • " + (if (channelScanKey558.contains(":REVERSAL:")) "REVERSAL " else "SCĂRIȚĂ ") + channelWatchDirection561
             resetChannelScan558()
             dwell(pair, channelWatchUntil558, retries)
             return
@@ -7543,26 +7543,39 @@ class ScalpOverlayService : Service() {
       staircasePair574 = currentPair(now)
       staircaseEpoch574 = marketEpoch
     } else clearStaircase574()
+    // SA595: Reversal is a separate DEMO candidate only when no valid
+    // staircase geometry exists. Never override an opposing staircase.
+    val reversalScan595 = !stairGeometry582 && channelDemo557 &&
+      freshReversal594(now) && reversalObservation594 in listOf("BUY","SELL")
+    val reversalWatch595 = reversalScan595 && channelWatchActive558() &&
+      channelWatchDirection561 == (if (reversalObservation594 == "BUY") "ASC" else "DESC")
     val scanStatus558 = channel557?.optString("status") ?: ""
     if (!fxRotationNavigating && channelScanDeadline558 > 0L && channelWatchUntil558 == 0L && currentDwellPair549 == currentPair(now)) {
       channelScanFrames561 += 1
       channelScanReason561 = when {
         !channelDemo557 -> channelReject564 ?: "DEMO/PAYOUT NECONFIRMAT"
         scanValid558 -> "SCĂRIȚĂ • CONFIRM"
+        reversalScan595 -> "REVERSAL • CONFIRM"
         trendConflict587 -> "TRENDURI OPUSE • SAR"
         stairGeometry582 -> "CADRU SCĂRIȚĂ NECONFIRMAT"
         scanStatus558 in listOf("WATCH","OBSERVED","NO_CHANNEL_SIGNAL","CHANNEL_OUTSIDE_FRAME") -> "FĂRĂ SCĂRIȚĂ"
         else -> channelReason561(scanStatus558,channel557?.optInt("count",0) ?: 0)
       }
     }
+    val stairScanKey595 = if (scanValid558) currentPair(now)+":"+marketEpoch+":"+stairDirection574 else ""
     recordChannelScan558(
-      if (scanValid558) currentPair(now)+":"+marketEpoch+":"+stairDirection574 else "",
+      stairScanKey595.ifEmpty { if (reversalScan595)
+        currentPair(now)+":"+marketEpoch+":REVERSAL:"+reversalObservation594 else "" },
       result.optLong("frameId",-1L),android.os.SystemClock.elapsedRealtime())
     val rawSignal = if (channelWatchActive558() && scanValid558) stairDirection574 else "NONE"
     val rawStrategy = if (rawSignal == "BUY" || rawSignal == "SELL") "STAIRCASE" else "NONE"
     val stairX582 = stair574?.optJSONObject("marker")?.optDouble("x",Double.NaN) ?: Double.NaN
     val channelKey557 = if (rawSignal != "NONE") currentPair(now)+":"+marketEpoch+":"+
-      (now / 300_000L)+":STAIRCASE:"+rawSignal+":"+Math.round(stairX582*100) else ""
+      (now / 300_000L)+":STAIRCASE:"+rawSignal+":"+Math.round(stairX582*100)
+      else if (reversalWatch595) currentPair(now)+":"+marketEpoch+":"+
+        (now / 300_000L)+":REVERSAL:"+reversalObservation594+":"+
+        Math.round(channel557?.optJSONObject("reversalOptical594")?.optDouble("extremeX",Double.NaN) ?: Double.NaN)
+      else ""
     val score = 0 // no unvalidated probability displayed
     val quality = result.optInt("quality", 0)
     // Optical recognition is NOT a BUY/SELL signal. Show it in the miniature.
@@ -7725,14 +7738,34 @@ class ScalpOverlayService : Service() {
       detected && opticalQuality >= 75 && scanValid558 && channelDemo557 &&
       twoColors578 && alignedStair578 && entryWindow584 &&
       validLiveBody583(result)
+    val revEvidence595 = channel557?.optJSONObject("reversalEntry595")
+    val revExtreme595 = channel557?.optJSONObject("reversalOptical594")?.optDouble("extremeX",Double.NaN) ?: Double.NaN
+    val confirmedReversal595 = rawSignal == "NONE" && reversalWatch595 &&
+      channelDemo557 && timeframe == "M5" && detected && opticalQuality >= 75 &&
+      validLiveBody583(result) && observed == reversalObservation594 &&
+      result.optString("previousCandleDirection") == reversalObservation594 &&
+      revEvidence595 != null && revEvidence595.optString("mode") == "REVERSAL_ENTRY_EVIDENCE" &&
+      revEvidence595.isNull("reason") && revEvidence595.optInt("strictCount",0) >= 13 &&
+      revEvidence595.optString("direction") == reversalObservation594 &&
+      revEvidence595.optString("previous") == reversalObservation594 &&
+      revEvidence595.optString("current") == reversalObservation594 &&
+      revExtreme595.isFinite() && revExtreme595 >= 0.0 &&
+      revEvidence595.optDouble("extremeX",Double.NaN) == revExtreme595
     if (confirmedChannel557) {
       entryColorFrame578 = result.optLong("frameId",-1L)
       entryColorDirection578 = rawSignal
       entryColorEpoch578 = marketEpoch
       entryColorPair578 = currentPair(now)
+    } else if (confirmedReversal595) {
+      entryColorFrame578 = result.optLong("frameId",-1L)
+      entryColorDirection578 = reversalObservation594
+      entryColorEpoch578 = marketEpoch
+      entryColorPair578 = currentPair(now)
     }
     entryReason580 = when {
       !channelDemo557 -> (channelReject564 ?: "DEMO/PAYOUT NECONFIRMAT").take(40)
+      confirmedReversal595 -> "REVERSAL • CONFIRMARE"
+      reversalScan595 -> if (reversalWatch595) "REV • AȘTEPT RELUARE" else "SCAN • CONFIRM REV"
       !stairGeometry582 -> if (scanStatus558 in listOf("WATCH","OBSERVED","NO_CHANNEL_SIGNAL","CHANNEL_OUTSIDE_FRAME"))
         "FĂRĂ SCĂRIȚĂ CONFIRMATĂ" else channelReason561(scanStatus558,channel557?.optInt("count",0) ?: 0)
       trendConflict587 -> "TREND GENERAL OPUS • FĂRĂ ORDIN"
@@ -7748,9 +7781,10 @@ class ScalpOverlayService : Service() {
     entryReasonFrame580 = result.optLong("frameId",-1L)
     entryReasonEpoch580 = marketEpoch
     entryReasonPair580 = currentPair(now)
-    val confirmedSignal = if (confirmedChannel557) rawSignal else "NONE"
+    val confirmedSignal = if (confirmedChannel557) rawSignal else if (confirmedReversal595) reversalObservation594 else "NONE"
     val confirmedStrategy = when {
       confirmedChannel557 -> rawStrategy
+      confirmedReversal595 -> "REVERSAL"
       else -> "NONE"
     }
     // 549: A raw 81% body retreat is not a validated SHOCK. Persist why the
@@ -7770,6 +7804,7 @@ class ScalpOverlayService : Service() {
       confirmedShock -> "ȘOC • A DOUA LUMÂNARE"
       confirmedScalp547 -> "SCALP TREND • M5"
       confirmedChannel557 -> "SCĂRIȚĂ • 2 LUMÂNĂRI • M5 • DEMO"
+      confirmedReversal595 -> "REVERSAL • M5 • DEMO"
       else -> "AȘTEAPTĂ SEMNAL"
     }
     val reason = result.optString("reason", "")
@@ -8195,8 +8230,10 @@ class ScalpOverlayService : Service() {
       // payout exact 92%, visible-pair and unique BUY/SELL checks as the former button.
       // If Android/WebView cannot prove them, NO ORDER is sent.
       val eligibleSignal547 =
-        activeStrategy == "STAIRCASE" &&
-        channelWatchActive558() && selectedTimeframe == "M5" &&
+        ((activeStrategy == "STAIRCASE" && channelWatchActive558()) ||
+          (activeStrategy == "REVERSAL" && channelWatchActive558() &&
+            freshReversal594(now) && reversalObservation594 == activeSignal)) &&
+        selectedTimeframe == "M5" &&
         try { channelDisplayAllowed555() } catch (_: Throwable) { false }
       val freshShockForPreflight = entryFrameId > 0L && entryFrameId == frameCount &&
         now - lastFrameAt in 0L..MAX_ALERT_ANALYSIS_AGE_MS &&
@@ -8545,7 +8582,7 @@ class ScalpOverlayService : Service() {
       compactStatusText?.text = when {
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
-          activeSignal + " • SCĂRIȚĂ"
+          activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • SCĂRIȚĂ")
         freshStaircase574(now) -> staircaseLabel574
         channelWatchActive558() -> "SA • WATCH " + channelWatchDirection561
         channelScanDeadline558 > android.os.SystemClock.elapsedRealtime() -> "SA • SCAN " + currentDwellPair549.take(17)

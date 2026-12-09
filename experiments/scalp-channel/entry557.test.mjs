@@ -6,12 +6,14 @@ const exec=k.split('val eligibleSignal547 =')[1].split('setPulseRing(activeSigna
 assert.ok(main.includes('val rawSignal = if (channelWatchActive558() && scanValid558) stairDirection574 else "NONE"'));
 assert.ok(main.includes('validStaircase582(stair574)'));
 assert.ok(main.includes('channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555'));
-assert.ok(main.includes('val confirmedSignal = if (confirmedChannel557) rawSignal else "NONE"'));
+assert.ok(main.includes('val confirmedSignal = if (confirmedChannel557) rawSignal else if (confirmedReversal595) reversalObservation594 else "NONE"'));
 assert.ok(main.includes('candidateChannelKey557 != channelKey557'));
 assert.ok(main.includes('now - candidateLastAt >= CONFIRMATION_SPACING_MS'));
 assert.ok(main.includes('candidateCount < REQUIRED_CONFIRMATIONS'));
 assert.ok(!main.includes('val rawSignal = result.optString("reversalDirection553", "NONE")'));
 assert.ok(exec.includes('activeStrategy == "STAIRCASE"'));
+assert.ok(exec.includes('activeStrategy == "REVERSAL" && channelWatchActive558()'));
+assert.ok(exec.includes('freshReversal594(now) && reversalObservation594 == activeSignal'));
 assert.ok(exec.includes('tradePositionGate.state() == TradePositionGate.State.READY'));
 assert.ok(exec.includes('!fxRotationTradePaused516 && !brokerOpenTradeHint516'));
 assert.ok(exec.includes('!eligibleSignal547 || !channelDisplayAllowed555() || payout429 != 92'));
