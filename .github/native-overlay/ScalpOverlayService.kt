@@ -8508,8 +8508,10 @@ class ScalpOverlayService : Service() {
       }
       staircaseScoreText576?.text = if (freshStaircase574(now) && staircaseScore576 in 0..100)
         "SCĂRIȚĂ ${staircaseScore576}/100" else "SCĂRIȚĂ —/100"
+      val fibDemoDisplay592 = lastBrokerAccountStatus.contains("QT DEMO IDENTIFICAT") &&
+        !lastBrokerAccountStatus.contains("QT REAL IDENTIFICAT")
       fibObservationView592?.text = if (brokerConnected && freshFibObservation592(now) &&
-        demoAccountIdentified && !realAccountIdentified)
+        fibDemoDisplay592)
         fibObservationText592 else "FIB OBS —"
       compactStatusText?.setTextColor(when (activeSignal) {
         "BUY" -> Color.rgb(13, 119, 69)
@@ -8573,7 +8575,7 @@ class ScalpOverlayService : Service() {
               atlas70ObservationAt588 > 0L && now-atlas70ObservationAt588 in 0L..2500L &&
               !fxRotationNavigating) atlas70ObservationText588 else "DATE NECONFIRMATE")
             .putString("fibObservation592", if (brokerConnected && freshFibObservation592(now) &&
-              demoAccountIdentified && !realAccountIdentified)
+              fibDemoDisplay592)
               fibObservationDetail592 else "DATE NECONFIRMATE")
             .putString("reason", diagnosticReason)
             .putString("pair", currentPair(now))
