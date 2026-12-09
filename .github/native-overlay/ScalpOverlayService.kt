@@ -1512,9 +1512,7 @@ class ScalpOverlayService : Service() {
     val gateState = tradePositionGate.state()
     if (gateState != TradePositionGate.State.UNKNOWN &&
         gateState != TradePositionGate.State.READY)
-      return if (gateState == TradePositionGate.State.SUBMITTING)
-        "464 • GEST ÎN VERIFICARE • FĂRĂ ORDIN"
-      else "464 • POZIȚIE POSIBIL DESCHISĂ • FĂRĂ ORDIN"
+      return "464 • POZIȚIE POSIBIL DESCHISĂ • FĂRĂ ORDIN"
 
     val nowWall = System.currentTimeMillis()
     val visiblePair = TouchTestService.readVisibleDemoPair()
