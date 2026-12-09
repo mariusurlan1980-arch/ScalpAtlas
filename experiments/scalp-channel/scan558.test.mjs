@@ -26,8 +26,14 @@ assert.ok(k.includes('if (stopOnReal517() || pauseForTrade516()) return'));
 assert.ok(k.includes('elapsed-channelScanFirst558 >= 1500L'));
 assert.ok(k.includes('elapsed-channelScanLast558 in 0L..2500L'));
 assert.ok(k.includes('val rawSignal = if (channelWatchActive558() &&'));
-assert.ok(k.includes('channelWatchActive558() && selectedTimeframe == "M5"'));
+const eligibility=k.split('val eligibleSignal547 =')[1].split('val freshShockForPreflight =')[0];
+// Both strategy branches require a live WATCH, and the shared M5 gate applies to both.
+assert.ok(eligibility.includes('((activeStrategy == "STAIRCASE" && channelWatchActive558()) ||'));
+assert.ok(eligibility.includes('(activeStrategy == "REVERSAL" && channelWatchActive558() &&'));
+assert.ok(eligibility.includes('freshReversal594(now) && reversalObservation594 == activeSignal)) &&'));
+assert.ok(eligibility.includes('selectedTimeframe == "M5" &&'));
+assert.ok(eligibility.includes('try { channelDisplayAllowed555() } catch (_: Throwable) { false }'));
 assert.ok(k.includes('if (frame == channelScanFrame558) return'));
 assert.ok(k.includes('if (key.isEmpty()) { resetChannelScan558(); return }'));
 assert.ok(k.includes('beginNavigation()\n          openList(pair,false)'));
-console.log('PASS 4 synthetic structure tests and 10 source-level scan checks');
+console.log('PASS 4 synthetic structure tests and 14 source-level scan checks');
