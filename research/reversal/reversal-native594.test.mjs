@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {testReversal594} from "./reversal594.mjs";
+const s=readFileSync(".github/native-overlay/ScalpOverlayService.kt","utf8");
+const native=readFileSync(".github/native-overlay/ScalpOverlayModule.kt","utf8");
+for(const r of testReversal594())assert.ok(r.pass,r.name);
+const obs=s.split("// Reversal is an independent observation, not an entry signal.")[1].split("// Read-only Fibonacci observation.")[0];
+for(const x of ['channelDemo557','==channelFrameId555','==frameCount','now-lastFrameAt in 0L..2500L','!rev.optBoolean("quoteVerified",true)','depth in 0.236..0.786','rev.isNull("reason")'])assert.ok(obs.includes(x),x);
+assert.ok(!/tradePositionGate|autoDemoArmed|pressVerified|dispatchGesture|rawSignal\s*=/.test(obs));
+assert.ok(s.includes("reversalEpoch594 == marketEpoch"));
+assert.ok(s.includes("reversalFrame594 == frameCount"));
+assert.ok(s.includes('fibObservationView592?.text = "REV OBS " + reversalObservation594'));
+assert.ok(native.includes('prefs.getString("reversalObservation594"'));
+const unknown=s.split("if (pair == null && !listOpen) {")[1].split("// 514: scanning")[0];
+assert.ok(unknown.includes("ALEGE MANUAL O VALUTĂ 92%"));
+assert.ok(unknown.includes("after(3_000L) { seekChart() }"));
+assert.ok(!/performAction|dispatchGesture|tapVerified|reopenFxList/.test(unknown));
+console.log("SA594: research fixtures and native observer/recovery structural checks passed");

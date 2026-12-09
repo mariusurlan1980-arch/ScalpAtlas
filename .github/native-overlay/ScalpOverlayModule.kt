@@ -165,6 +165,9 @@ class ScalpOverlayModule(
             "FIB OBS: " + (if (TouchTestService.demoFxAccountInForeground() &&
               !TouchTestService.realFxAccountVisible() && tf == "M5")
               prefs.getString("fibObservation592", "DATE NECONFIRMATE") else "DEMO M5 NECONFIRMAT") + "\n" +
+            "REV OBS: " + (if (TouchTestService.demoFxAccountInForeground() &&
+              !TouchTestService.realFxAccountVisible() && tf == "M5")
+              prefs.getString("reversalObservation594", "DATE NECONFIRMATE") else "DEMO M5 NECONFIRMAT") + "\n" +
             "Cadre " + frames + " · Analize " + results + " · Erori " + errors +
             "\nATLAS 70 • OBS: " + (if (TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible() && tf == "M5") prefs.getString("atlas70Observation", "DATE NECONFIRMATE") else "DEMO M5 NECONFIRMAT") + "\n" + reason
         )

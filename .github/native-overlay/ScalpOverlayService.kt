@@ -687,6 +687,19 @@ class ScalpOverlayService : Service() {
   private var fibObservationEpoch592 = -1L
   private var fibObservationFrame592 = -1L
   private var fibObservationAt592 = 0L
+  private var reversalObservation594 = ""
+  private var reversalPair594 = ""
+  private var reversalEpoch594 = -1L
+  private var reversalFrame594 = -1L
+  private var reversalAt594 = 0L
+
+  // Visual research only. Never consulted by the order executor.
+  private fun freshReversal594(now: Long): Boolean =
+    !shuttingDown && !fxRotationNavigating && !historyPageVisible433 &&
+      !realAccountSafetyStop517 && !accountRecheckPending &&
+      selectedTimeframe == "M5" && reversalPair594 == currentPair(now) &&
+      reversalEpoch594 == marketEpoch && reversalFrame594 == frameCount &&
+      reversalAt594 > 0L && now-reversalAt594 in 0L..2500L
 
   // Diagnostic display only. Never used by scan, entry, order or stake logic.
   private fun freshFibObservation592(now: Long): Boolean =
@@ -4566,7 +4579,11 @@ class ScalpOverlayService : Service() {
         val pair = TouchTestService.readVisibleFxPair(false)
         val listOpen = TouchTestService.fxListVisible(false)
         if (pair == null && !listOpen) {
-          fxButton.text = "ROTAȚIE • AȘTEPT GRAFICUL QT DEMO"
+          // An unrecognized instrument might be a stock or an unreadable FX label.
+          // Do not guess its identity or click a header near the account selector.
+          fxButton.text = if (TouchTestService.demoFxAccountInForeground() &&
+              !TouchTestService.realFxAccountVisible())
+            "ALEGE MANUAL O VALUTĂ 92%" else "ROTAȚIE • AȘTEPT GRAFICUL QT DEMO"
           after(3_000L) { seekChart() }
           return
         }
@@ -7434,6 +7451,25 @@ class ScalpOverlayService : Service() {
         atlas70ObservationAt588 = now
       }
     }
+    // Reversal is an independent observation, not an entry signal.
+    reversalObservation594 = ""
+    reversalAt594 = 0L
+    if (channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
+        result.optLong("frameId",-1L)==frameCount && now-lastFrameAt in 0L..2500L) {
+      val rev = channel557?.optJSONObject("reversalOptical594")
+      if (rev != null && rev.optString("mode") == "REVERSAL_OPTICAL_OBS_ONLY" &&
+          !rev.optBoolean("quoteVerified",true) && rev.isNull("reason")) {
+        val direction = rev.optString("candidate","")
+        val depth = rev.optDouble("depth",Double.NaN)
+        if (direction in listOf("BUY","SELL") && depth in 0.236..0.786) {
+          reversalObservation594 = direction
+          reversalPair594 = currentPair(now)
+          reversalEpoch594 = marketEpoch
+          reversalFrame594 = frameCount
+          reversalAt594 = now
+        }
+      }
+    }
     // Read-only Fibonacci observation. Fail closed on stale or mismatched pixels.
     fibObservationText592 = "FIB OBS —"
     fibObservationDetail592 = "DATE OPTICE NECONFIRMATE"
@@ -8529,6 +8565,10 @@ class ScalpOverlayService : Service() {
       fibObservationView592?.text = if (brokerConnected && freshFibObservation592(now) &&
         fibDemoDisplay592)
         marketLabel593 + " · " + fibObservationText592 else marketLabel593 + " · FIB OBS —"
+      // Temporarily prioritize the observed reversal over the Fibonacci label;
+      // keep the same compact row and never change the main BUY/SELL status.
+      if (brokerConnected && fibDemoDisplay592 && freshReversal594(now))
+        fibObservationView592?.text = "REV OBS " + reversalObservation594
       compactStatusText?.setTextColor(when (activeSignal) {
         "BUY" -> Color.rgb(13, 119, 69)
         "SELL" -> Color.rgb(174, 50, 65)
@@ -8593,6 +8633,8 @@ class ScalpOverlayService : Service() {
             .putString("fibObservation592", if (brokerConnected && freshFibObservation592(now) &&
               fibDemoDisplay592)
               fibObservationDetail592 else "DATE NECONFIRMATE")
+            .putString("reversalObservation594", if (brokerConnected && fibDemoDisplay592 &&
+              freshReversal594(now)) "REV OBS " + reversalObservation594 else "NICIUN REV CONFIRMAT")
             .putString("reason", diagnosticReason)
             .putString("pair", currentPair(now))
             .putString("timeframe", if (tfAutomatic && !tfVerified) "AUTO ?" else selectedTimeframe)
