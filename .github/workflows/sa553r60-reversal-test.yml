@@ -71,7 +71,11 @@ jobs:
           assert 'twoColors578 && alignedStair578' in s
           assert 'height in 3..4 && quality >= 80' in s
           assert 'else height >= 5 && quality >= 75' in s
-          assert s.count('validLiveBody583(result)') == 3
+          assert s.count('validLiveBody583(result)') == 4
+          reversal=s.split('val confirmedReversal595 =',1)[1].split('if (confirmedChannel557)',1)[0]
+          assert 'validLiveBody583(result)' in reversal and 'opticalQuality >= 75' in reversal
+          staircase=s.split('val confirmedChannel557 =',1)[1].split('val revEvidence595',1)[0]
+          assert 'validLiveBody583(result)' in staircase and 'twoColors578 && alignedStair578 && entryWindow584' in staircase
           assert 'sameCandleColors' in s.split('val sameColor586 =',1)[1].split('val alignedStair578',1)[0]
           assert 'freshEntryColor578(entryFrameId,activeSignal)' in s
           assert 'PRECHECK_NO_GESTURE: CULOARE/CADRU EXPIRAT' in s
