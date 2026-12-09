@@ -1,4 +1,4 @@
-name: SA590 original motor ATLAS70 - DEMO test
+name: SA591 manual test state diagnostic - DEMO test
 
 on:
   push:
@@ -33,6 +33,7 @@ jobs:
           node experiments/atlas70/shadow-bridge.test.mjs
           node experiments/atlas70/optical-integration.test.mjs
           node experiments/atlas70/original-motor-regression.test.mjs
+          node experiments/atlas70/manual-test-state591.test.mjs
           git diff --exit-code 103b94d00ecc62e43bd4d9d5367496f8091453f3 HEAD -- .github/native-overlay/TouchTestService.kt .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/TradePositionGate.kt .github/native-overlay/DemoRecoveryLedger.kt .github/native-overlay/DemoStakeEditor.kt scalp-atlas-new/shockNativeEngine.ts
 
       - name: Test channel detector and original signal regression
@@ -377,10 +378,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.3'
+          expo['version']='3.3.4'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=590
+          expo['android']['versionCode']=591
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -2782,7 +2783,7 @@ jobs:
           print("PASS: compiled APK contains Galactic WIN 554 renderer")
           PYGALACTIC
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='590'" | grep -F "versionName='3.3.3'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='591'" | grep -F "versionName='3.3.4'"
           python3 - "$APK" <<'PYATLAS70'
           import sys, zipfile
           with zipfile.ZipFile(sys.argv[1]) as apk:
@@ -2792,17 +2793,17 @@ jobs:
           PYATLAS70
           # Test-only artifact, with original package and established debug certificate.
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
-          "$AAPT" dump permissions "$APK" | tee ScalpAtlas-590-permissions.txt
-          cp "$APK" ScalpAtlas-590-ORIGINAL-ATLAS70-DEMO-TEST.apk
-          sha256sum ScalpAtlas-590-ORIGINAL-ATLAS70-DEMO-TEST.apk > ScalpAtlas-590-SHA256.txt
-          cp signing.txt ScalpAtlas-590-signature.txt
+          "$AAPT" dump permissions "$APK" | tee ScalpAtlas-591-permissions.txt
+          cp "$APK" ScalpAtlas-591-ORIGINAL-ATLAS70-DEMO-TEST.apk
+          sha256sum ScalpAtlas-591-ORIGINAL-ATLAS70-DEMO-TEST.apk > ScalpAtlas-591-SHA256.txt
+          cp signing.txt ScalpAtlas-591-signature.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-590-ORIGINAL-ATLAS70-DEMO-TEST
+          name: ScalpAtlas-591-ORIGINAL-ATLAS70-DEMO-TEST
           path: |
-            ScalpAtlas-590-ORIGINAL-ATLAS70-DEMO-TEST.apk
-            ScalpAtlas-590-SHA256.txt
-            ScalpAtlas-590-signature.txt
-            ScalpAtlas-590-permissions.txt
+            ScalpAtlas-591-ORIGINAL-ATLAS70-DEMO-TEST.apk
+            ScalpAtlas-591-SHA256.txt
+            ScalpAtlas-591-signature.txt
+            ScalpAtlas-591-permissions.txt
           if-no-files-found: error
           retention-days: 7

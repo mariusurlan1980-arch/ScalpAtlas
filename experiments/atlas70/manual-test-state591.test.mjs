@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const s=readFileSync(".github/native-overlay/ScalpOverlayService.kt","utf8");
+const manual=s.split("val result552 = try {")[1].split("manualDemoTapStatus552 = result552.take(95)")[0];
+assert.ok(manual.includes('result552.startsWith("PRECHECK_NO_GESTURE:")'));
+assert.ok(manual.includes('undone552 && tradePositionGate.cancelBeforeDispatch()'));
+assert.equal((manual.match(/tradePositionGate\.uncertainResult\(\)/g)||[]).length,2);
+assert.ok(!manual.includes("releaseUnknownGesture"));
+assert.ok(!manual.includes("brokerConfirmedClosed"));
+assert.ok(s.includes("val gateState = tradePositionGate.state()"));
+assert.ok(s.includes('.putString("autoGate591", tradePositionGate.state().name)'));
+assert.ok(s.includes('.putString("autoOrderReason591", demoOrderVerificationReason ?: autoDemoLastPreflightReason)'));
+console.log("SA591: manual test state handling and diagnostics structural checks passed");

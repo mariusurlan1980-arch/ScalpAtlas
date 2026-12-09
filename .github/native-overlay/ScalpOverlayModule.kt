@@ -144,11 +144,24 @@ class ScalpOverlayModule(
         val account = TouchTestService.inspectBrokerAccountReadOnly().substringBefore(" •")
         val shockBlock = prefs.getString("shockBlocker", "NECONFIRMAT") ?: "NECONFIRMAT"
         val scalpBlock = prefs.getString("scalpBlocker", "NECONFIRMAT") ?: "NECONFIRMAT"
+        val autoState591 = prefs.getString("autoGate591", "?") ?: "?"
+        val pending591 = prefs.getBoolean("autoPending591", false) || prefs.getBoolean("autoLegacyPending591", false)
+        val autoFlags591 = "CERUT=" + prefs.getBoolean("autoRequested591", false) +
+          " ARMAT=" + prefs.getBoolean("autoArmed591", false) +
+          " CONSUMAT=" + prefs.getBoolean("autoConsumed591", false) +
+          " TEST=" + prefs.getBoolean("autoManualTest591", false)
+        val autoReason591 = prefs.getString("autoOrderReason591", "NECONFIRMAT")
+        val autoEntry591 = prefs.getString("autoEntry591", "NECONFIRMAT")
+        val autoChecks591 = prefs.getInt("demoDiagGestureChecks546", 0)
+        val lastGesture591 = prefs.getString("demoLastGesture546", "FĂRĂ GEST")
         promise.resolve(
           "FLUX " + stage + " · TF " + tf + " · " + pair + "\n" +
             "Citire TF: " + tfSource + " · " + candleState + "\n" +
             account + " · " + m5State + "\n" +
             "ȘOC: " + shockBlock + " · SCALP: " + scalpBlock + "\n" +
+            "AUTO: " + autoState591 + " · ORDIN VECHI=" + pending591 + "\n" +
+            autoFlags591 + "\n" + autoReason591 + "\n" + autoEntry591 +
+            " · VERIFICĂRI GEST=" + autoChecks591 + "\n" + lastGesture591 + "\n" +
             "Cadre " + frames + " · Analize " + results + " · Erori " + errors +
             "\nATLAS 70 • OBS: " + (if (TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible() && tf == "M5") prefs.getString("atlas70Observation", "DATE NECONFIRMATE") else "DEMO M5 NECONFIRMAT") + "\n" + reason
         )

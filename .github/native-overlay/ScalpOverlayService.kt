@@ -1512,7 +1512,9 @@ class ScalpOverlayService : Service() {
     val gateState = tradePositionGate.state()
     if (gateState != TradePositionGate.State.UNKNOWN &&
         gateState != TradePositionGate.State.READY)
-      return "464 • POZIȚIE POSIBIL DESCHISĂ • FĂRĂ ORDIN"
+      return if (gateState == TradePositionGate.State.SUBMITTING)
+        "464 • GEST ÎN VERIFICARE • FĂRĂ ORDIN"
+      else "464 • POZIȚIE POSIBIL DESCHISĂ • FĂRĂ ORDIN"
 
     val nowWall = System.currentTimeMillis()
     val visiblePair = TouchTestService.readVisibleDemoPair()
@@ -5446,9 +5448,17 @@ class ScalpOverlayService : Service() {
           val undone552 = getSharedPreferences(
             autoShockAttemptPrefs, Context.MODE_PRIVATE
           ).edit().putBoolean("attempted", false).commit()
-          if (undone552 && tradePositionGate.cancelBeforeDispatch())
+          if (undone552 && tradePositionGate.cancelBeforeDispatch()) {
             autoDemoSessionConsumed = false
+          } else {
+            tradePositionGate.uncertainResult()
+          }
           text = "TEST BUY BLOCAT"
+        } else {
+          // A manual test returns from the synchronous helper just like AUTO.
+          // SUBMITTING is no longer accurate; UNKNOWN still blocks new orders
+          // and retains the durable attempted marker. No settlement is inferred.
+          tradePositionGate.uncertainResult()
         }
         manualDemoTapStatus552 = result552.take(95)
         probeStatus.text = manualDemoTapStatus552
@@ -8523,6 +8533,15 @@ class ScalpOverlayService : Service() {
             .putInt("demoGestureHelperChecks546", demoDiagGestureChecks546)
             .putString("demoLastPreflight546", autoDemoLastPreflightReason)
             .putString("demoLastGesture546", demoDiagLastGesture546)
+            .putString("autoGate591", tradePositionGate.state().name)
+            .putBoolean("autoPending591", getSharedPreferences(autoShockAttemptPrefs, Context.MODE_PRIVATE).getBoolean("attempted", false))
+            .putBoolean("autoLegacyPending591", getSharedPreferences(sell404TestPrefs, Context.MODE_PRIVATE).getBoolean("attempted", false))
+            .putBoolean("autoArmed591", autoDemoArmed)
+            .putBoolean("autoRequested591", autoDemoSessionRequested)
+            .putBoolean("autoConsumed591", autoDemoSessionConsumed)
+            .putBoolean("autoManualTest591", manualDemoDiagnosticActive552)
+            .putString("autoOrderReason591", demoOrderVerificationReason ?: autoDemoLastPreflightReason)
+            .putString("autoEntry591", if (freshShockForPreflight) "CANDIDAT PROASPĂT" else "FĂRĂ CANDIDAT PROASPĂT")
             .putString("scalpBlocker", if (brokerConnected) scalpBlocker else "NECONFIRMAT")
             .putString("demoRecoveryPlan92ReadOnly", demoRecoveryLedger.diagnostic(92))
             .putLong("frames", frameCount)
