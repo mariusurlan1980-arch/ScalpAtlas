@@ -2772,8 +2772,8 @@ class ScalpOverlayService : Service() {
       // Android obscured-touch limit; white can still mask overlapping candles.
       paint.color = Color.WHITE
       paint.style = Paint.Style.STROKE
-      paint.strokeWidth = 3.0f*density
-      paint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(12f*density,6f*density),0f)
+      paint.strokeWidth = 1.5f*density
+      paint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(10f*density,5f*density),0f)
       val stairs = stairPoints575
       if (stairs != null && stairs.size == 16) {
         for (offset in listOf(0,8)) {
@@ -2788,7 +2788,7 @@ class ScalpOverlayService : Service() {
         canvas.drawLine(x(4),y(5),x(6),y(7),paint)
       }
       paint.pathEffect = null
-      paint.strokeWidth = 3.2f*density
+      paint.strokeWidth = 1.8f*density
       if (entryMarker) canvas.drawCircle(x(8),y(9),15f*density,paint)
       paint.color = Color.WHITE
       paint.style = Paint.Style.FILL
@@ -2966,7 +2966,7 @@ class ScalpOverlayService : Service() {
         else WindowManager.LayoutParams.TYPE_PHONE,
         WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
           WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT
-      ).apply { gravity = Gravity.TOP or Gravity.START; alpha = .60f }
+      ).apply { gravity = Gravity.TOP or Gravity.START; alpha = .68f }
       try { windowManager.addView(next,params) } catch (_: Throwable) { return }
       channelMarker555 = next
       view = next

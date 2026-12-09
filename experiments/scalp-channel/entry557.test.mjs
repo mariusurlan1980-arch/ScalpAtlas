@@ -26,7 +26,12 @@ assert.ok(exec.includes('freshEntryColor578(entryFrameId,activeSignal)'));
 assert.ok(main.includes('val scanValid558 = stairGeometry582 &&'));
 assert.ok(exec.includes('PRECHECK_NO_GESTURE: CULOARE/CADRU EXPIRAT'));
 assert.ok(k.includes('entryReasonFrame580 == frameCount'));
-assert.ok(k.includes('state546 + "\\n" + compactReason580 + "\\n" + counts546'));
+// Compact dock: preserve state and reason; counters stay in diagnostics, not the visible footer.
+assert.ok(k.includes('touchProbeStatus?.text = state546 + "\\n" + compactReason580'));
+assert.ok(!k.includes('touchProbeStatus?.text = state546 + "\\n" + compactReason580 + "\\n" + counts546'));
+for (const name of ["demoConfirmedShocks546","demoConfirmedTrends547","demoConfirmedSimple553","demoObservedMaxDepth548"])
+  assert.ok(k.includes('.putInt("'+name+'",'));
+
 const raw=main.split('val rawSignal = if (channelWatchActive558()',1)[0];
 const candidate=main.split('val rawSignal = if (channelWatchActive558()')[1].split('val score = 0')[0];
 assert.ok(!candidate.includes('variant557'));
