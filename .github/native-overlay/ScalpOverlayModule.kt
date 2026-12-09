@@ -162,6 +162,9 @@ class ScalpOverlayModule(
             "AUTO: " + autoState591 + " · ORDIN VECHI=" + pending591 + "\n" +
             autoFlags591 + "\n" + autoReason591 + "\n" + autoEntry591 +
             " · VERIFICĂRI GEST=" + autoChecks591 + "\n" + lastGesture591 + "\n" +
+            "FIB OBS: " + (if (TouchTestService.demoFxAccountInForeground() &&
+              !TouchTestService.realFxAccountVisible() && tf == "M5")
+              prefs.getString("fibObservation592", "DATE NECONFIRMATE") else "DEMO M5 NECONFIRMAT") + "\n" +
             "Cadre " + frames + " · Analize " + results + " · Erori " + errors +
             "\nATLAS 70 • OBS: " + (if (TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible() && tf == "M5") prefs.getString("atlas70Observation", "DATE NECONFIRMATE") else "DEMO M5 NECONFIRMAT") + "\n" + reason
         )

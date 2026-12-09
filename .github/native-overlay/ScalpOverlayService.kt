@@ -678,6 +678,21 @@ class ScalpOverlayService : Service() {
   private var atlas70ObservationText588 = "AȘTEAPTĂ DATE"
   private var atlas70ObservationPair588 = ""
   private var atlas70ObservationAt588 = 0L
+  private var fibObservationView592: TextView? = null
+  private var fibObservationText592 = "FIB OBS —"
+  private var fibObservationDetail592 = "DATE OPTICE NECONFIRMATE"
+  private var fibObservationPair592 = ""
+  private var fibObservationEpoch592 = -1L
+  private var fibObservationFrame592 = -1L
+  private var fibObservationAt592 = 0L
+
+  // Diagnostic display only. Never used by scan, entry, order or stake logic.
+  private fun freshFibObservation592(now: Long): Boolean =
+    !shuttingDown && !fxRotationNavigating && !historyPageVisible433 &&
+      !realAccountSafetyStop517 && !accountRecheckPending &&
+      selectedTimeframe == "M5" && fibObservationPair592 == currentPair(now) &&
+      fibObservationEpoch592 == marketEpoch && fibObservationFrame592 == frameCount &&
+      fibObservationAt592 > 0L && now-fibObservationAt592 in 0L..2500L
   private var lastRobotConnectionDiagnostic: String? = null
 
   override fun onCreate() {
@@ -3801,6 +3816,17 @@ class ScalpOverlayService : Service() {
     }
     staircaseScoreText576 = staircaseScoreView576
     compactCenter.addView(staircaseScoreView576, LinearLayout.LayoutParams(-1, dp(15)))
+    val fibView592 = TextView(this).apply {
+      text = "FIB OBS —"
+      textSize = 9f
+      gravity = Gravity.CENTER
+      maxLines = 1
+      setTextColor(Color.rgb(74, 93, 106))
+      contentDescription = "Retragere Fibonacci optică experimentală, nu semnal de intrare"
+      importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    fibObservationView592 = fibView592
+    compactCenter.addView(fibView592, LinearLayout.LayoutParams(-1, dp(14)))
     header.addView(compactCenter, LinearLayout.LayoutParams(0, dp(49), 1f))
     bellControl = TextView(this).apply {
       text = if (bellEnabled) "🔔" else "🔕"
@@ -7404,6 +7430,40 @@ class ScalpOverlayService : Service() {
         atlas70ObservationAt588 = now
       }
     }
+    // Read-only Fibonacci observation. Fail closed on stale or mismatched pixels.
+    fibObservationText592 = "FIB OBS —"
+    fibObservationDetail592 = "DATE OPTICE NECONFIRMATE"
+    fibObservationAt592 = 0L
+    if (channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
+        result.optLong("frameId",-1L)==frameCount && now-lastFrameAt in 0L..2500L) {
+      val fib = channel557?.optJSONObject("fibOptical")
+      if (fib != null && fib.optString("mode") == "FIB_OPTICAL_OBSERVATION_ONLY" &&
+          !fib.optBoolean("quoteVerified",true)) {
+        val depth = fib.optDouble("depth",Double.NaN)
+        val trend = fib.optString("trend","")
+        val match = fib.optBoolean("match",false) && fib.isNull("reason") &&
+          depth in 0.382..0.618
+        val reason = fib.optString("reason","")
+        val sameTrend = trend in listOf("BUY","SELL") &&
+          trend == channel557?.optJSONObject("staircase")?.optString("direction")
+        if (sameTrend && depth.isFinite() && depth in 0.0..1.0) {
+          val percent = Math.round(depth*100)
+          fibObservationText592 = "FIB OBS " + percent + "%" + if (match) " ✓" else ""
+          fibObservationDetail592 = trend + " • RETRAGERE " + percent + "% • " +
+            if (match) "RELUARE OBS" else when (reason) {
+              "RETRACEMENT_OUTSIDE_ZONE" -> "ÎN AFARA ZONEI"
+              "RESUMPTION_UNCONFIRMED" -> "RELUARE NECONFIRMATĂ"
+              else -> "NECONFIRMAT"
+            }
+        } else {
+          fibObservationDetail592 = "STRUCTURĂ / EXTREME NECONFIRMATE"
+        }
+        fibObservationPair592 = currentPair(now)
+        fibObservationEpoch592 = marketEpoch
+        fibObservationFrame592 = frameCount
+        fibObservationAt592 = now
+      }
+    }
     // 582: share the same strict staircase evidence for display, scan and entry.
     val stair574 = channel557?.optJSONObject("staircase")
     val stairDirection574 = stair574?.optString("direction") ?: ""
@@ -8448,6 +8508,9 @@ class ScalpOverlayService : Service() {
       }
       staircaseScoreText576?.text = if (freshStaircase574(now) && staircaseScore576 in 0..100)
         "SCĂRIȚĂ ${staircaseScore576}/100" else "SCĂRIȚĂ —/100"
+      fibObservationView592?.text = if (brokerConnected && freshFibObservation592(now) &&
+        demoAccountIdentified && !realAccountIdentified)
+        fibObservationText592 else "FIB OBS —"
       compactStatusText?.setTextColor(when (activeSignal) {
         "BUY" -> Color.rgb(13, 119, 69)
         "SELL" -> Color.rgb(174, 50, 65)
@@ -8509,6 +8572,9 @@ class ScalpOverlayService : Service() {
             .putString("atlas70Observation", if (atlas70ObservationPair588 == currentPair(now) &&
               atlas70ObservationAt588 > 0L && now-atlas70ObservationAt588 in 0L..2500L &&
               !fxRotationNavigating) atlas70ObservationText588 else "DATE NECONFIRMATE")
+            .putString("fibObservation592", if (brokerConnected && freshFibObservation592(now) &&
+              demoAccountIdentified && !realAccountIdentified)
+              fibObservationDetail592 else "DATE NECONFIRMATE")
             .putString("reason", diagnosticReason)
             .putString("pair", currentPair(now))
             .putString("timeframe", if (tfAutomatic && !tfVerified) "AUTO ?" else selectedTimeframe)

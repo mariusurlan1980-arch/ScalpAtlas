@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const s=readFileSync(".github/native-overlay/ScalpOverlayService.kt","utf8");
+const native=readFileSync(".github/native-overlay/ScalpOverlayModule.kt","utf8");
+const block=s.split("// Read-only Fibonacci observation.")[1].split("// 582: share the same strict staircase")[0];
+for(const x of ['channelDemo557','==channelFrameId555','==frameCount','now-lastFrameAt in 0L..2500L','!fib.optBoolean("quoteVerified",true)','depth in 0.382..0.618','sameTrend'])assert.ok(block.includes(x),x);
+assert.ok(!/pressVerified|pressAuto|tradePositionGate|autoDemoArmed|lockedDir\s*=/.test(block));
+assert.ok(s.includes('fibObservationEpoch592 == marketEpoch'));
+assert.ok(s.includes('fibObservationFrame592 == frameCount'));
+assert.ok(s.includes('fibObservationView592?.text = if (brokerConnected && freshFibObservation592(now)'));
+assert.ok(s.includes('compactCenter.addView(fibView592, LinearLayout.LayoutParams(-1, dp(14)))'));
+assert.ok(s.includes('header.addView(compactCenter, LinearLayout.LayoutParams(0, dp(49), 1f))'));
+assert.ok(native.includes('prefs.getString("fibObservation592"'));
+console.log("Fibonacci native display structural checks passed; no order permission");

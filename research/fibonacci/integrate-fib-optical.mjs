@@ -1,6 +1,7 @@
-// Optional research asset assembly. Not connected to the release workflow.
+// Optional research asset assembly for the DEMO observation test workflow.
 // The added field is diagnostic-only; the existing analyzer output is preserved.
-import {readFileSync} from "node:fs";
+import {readFileSync,writeFileSync} from "node:fs";
+import {fileURLToPath} from "node:url";
 export function integrateFibObservation(html, fibSource) {
  const once=(s,a,b)=>{if(s.split(a).length!==2)throw Error("unexpected anchor: "+a.slice(0,100));return s.replace(a,()=>b);};
  if(html.includes("FIB_OPTICAL_EXPERIMENT"))throw Error("Already integrated");
@@ -22,4 +23,10 @@ export function integrateFibObservation(html, fibSource) {
 }
 export function assembleFibResearchAsset(html){
  return integrateFibObservation(html,readFileSync(new URL("./fib-optical.mjs",import.meta.url),"utf8"));
+}
+
+if(process.argv[1]===fileURLToPath(import.meta.url)){
+ const [input,output]=process.argv.slice(2);
+ if(!input||!output||input===output)throw Error("Distinct input and output required");
+ writeFileSync(output,assembleFibResearchAsset(readFileSync(input,"utf8")));
 }
