@@ -687,6 +687,9 @@ class ScalpOverlayService : Service() {
   private var fibObservationEpoch592 = -1L
   private var fibObservationFrame592 = -1L
   private var fibObservationAt592 = 0L
+  // SA596: isolate the existing staircase continuation path, BUY and SELL.
+  // Keep research code available for rollback, but do not observe or execute it.
+  private val continuationOnly596 = true
   private var reversalObservation594 = ""
   private var reversalPair594 = ""
   private var reversalEpoch594 = -1L
@@ -695,7 +698,7 @@ class ScalpOverlayService : Service() {
 
   // Visual research only. Never consulted by the order executor.
   private fun freshReversal594(now: Long): Boolean =
-    !shuttingDown && !fxRotationNavigating && !historyPageVisible433 &&
+    !continuationOnly596 && !shuttingDown && !fxRotationNavigating && !historyPageVisible433 &&
       !realAccountSafetyStop517 && !accountRecheckPending &&
       selectedTimeframe == "M5" && reversalPair594 == currentPair(now) &&
       reversalEpoch594 == marketEpoch && reversalFrame594 == frameCount &&
@@ -703,7 +706,7 @@ class ScalpOverlayService : Service() {
 
   // Diagnostic display only. Never used by scan, entry, order or stake logic.
   private fun freshFibObservation592(now: Long): Boolean =
-    !shuttingDown && !fxRotationNavigating && !historyPageVisible433 &&
+    !continuationOnly596 && !shuttingDown && !fxRotationNavigating && !historyPageVisible433 &&
       !realAccountSafetyStop517 && !accountRecheckPending &&
       selectedTimeframe == "M5" && fibObservationPair592 == currentPair(now) &&
       fibObservationEpoch592 == marketEpoch && fibObservationFrame592 == frameCount &&
@@ -7430,7 +7433,7 @@ class ScalpOverlayService : Service() {
     atlas70ObservationText588 = "DATE OPTICE NECONFIRMATE"
     atlas70ObservationPair588 = ""
     atlas70ObservationAt588 = 0L
-    if (channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
+    if (!continuationOnly596 && channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
         result.optLong("frameId",-1L)==frameCount && now-lastFrameAt in 0L..2500L) {
       val atlas = channel557?.optJSONObject("atlas70Optical")
       if (atlas != null && atlas.optString("mode") == "OPTICAL_OBSERVATION_ONLY" &&
@@ -7454,7 +7457,7 @@ class ScalpOverlayService : Service() {
     // Reversal is an independent observation, not an entry signal.
     reversalObservation594 = ""
     reversalAt594 = 0L
-    if (channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
+    if (!continuationOnly596 && channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
         result.optLong("frameId",-1L)==frameCount && now-lastFrameAt in 0L..2500L) {
       val rev = channel557?.optJSONObject("reversalOptical594")
       if (rev != null && rev.optString("mode") == "REVERSAL_OPTICAL_OBS_ONLY" &&
@@ -7474,7 +7477,7 @@ class ScalpOverlayService : Service() {
     fibObservationText592 = "FIB OBS —"
     fibObservationDetail592 = "DATE OPTICE NECONFIRMATE"
     fibObservationAt592 = 0L
-    if (channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
+    if (!continuationOnly596 && channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
         result.optLong("frameId",-1L)==frameCount && now-lastFrameAt in 0L..2500L) {
       val fib = channel557?.optJSONObject("fibOptical")
       if (fib != null && fib.optString("mode") == "FIB_OPTICAL_OBSERVATION_ONLY" &&
@@ -7545,7 +7548,7 @@ class ScalpOverlayService : Service() {
     } else clearStaircase574()
     // SA595: Reversal is a separate DEMO candidate only when no valid
     // staircase geometry exists. Never override an opposing staircase.
-    val reversalScan595 = !stairGeometry582 && channelDemo557 &&
+    val reversalScan595 = !stairGeometry582 && channelDemo557 && !continuationOnly596 &&
       freshReversal594(now) && reversalObservation594 in listOf("BUY","SELL")
     val reversalWatch595 = reversalScan595 && channelWatchActive558() &&
       channelWatchDirection561 == (if (reversalObservation594 == "BUY") "ASC" else "DESC")
@@ -7740,7 +7743,7 @@ class ScalpOverlayService : Service() {
       validLiveBody583(result)
     val revEvidence595 = channel557?.optJSONObject("reversalEntry595")
     val revExtreme595 = channel557?.optJSONObject("reversalOptical594")?.optDouble("extremeX",Double.NaN) ?: Double.NaN
-    val confirmedReversal595 = rawSignal == "NONE" && reversalWatch595 &&
+    val confirmedReversal595 = rawSignal == "NONE" && !continuationOnly596 && reversalWatch595 &&
       channelDemo557 && timeframe == "M5" && detected && opticalQuality >= 75 &&
       validLiveBody583(result) && observed == reversalObservation594 &&
       result.optString("previousCandleDirection") == reversalObservation594 &&
@@ -8233,6 +8236,7 @@ class ScalpOverlayService : Service() {
         ((activeStrategy == "STAIRCASE" && channelWatchActive558()) ||
           (activeStrategy == "REVERSAL" && channelWatchActive558() &&
             freshReversal594(now) && reversalObservation594 == activeSignal)) &&
+        (!continuationOnly596 || activeStrategy == "STAIRCASE") &&
         selectedTimeframe == "M5" &&
         try { channelDisplayAllowed555() } catch (_: Throwable) { false }
       val freshShockForPreflight = entryFrameId > 0L && entryFrameId == frameCount &&
@@ -8606,6 +8610,7 @@ class ScalpOverlayService : Service() {
       // keep the same compact row and never change the main BUY/SELL status.
       if (brokerConnected && fibDemoDisplay592 && freshReversal594(now))
         fibObservationView592?.text = "REV OBS " + reversalObservation594
+      if (continuationOnly596) fibObservationView592?.text = marketLabel593
       compactStatusText?.setTextColor(when (activeSignal) {
         "BUY" -> Color.rgb(13, 119, 69)
         "SELL" -> Color.rgb(174, 50, 65)
