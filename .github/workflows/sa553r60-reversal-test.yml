@@ -9,6 +9,9 @@ on:
       - '.github/native-overlay/ScalpOverlayService.kt'
       - 'scalp-atlas-new/shockNativeEngine.ts'
       - 'experiments/atlas70/**'
+      - 'experiments/scalp-channel/**'
+      - 'research/fibonacci/**'
+      - 'research/reversal/**'
       - '.github/native-overlay/ScalpOverlayModule.kt'
   workflow_dispatch:
 
