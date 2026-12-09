@@ -1,3 +1,6 @@
+import {readFileSync,writeFileSync} from "node:fs";
+import {fileURLToPath} from "node:url";
+import {Script} from "node:vm";
 // Limited history recognition correction. No new entry strategy or live candle relaxation.
 // Only well-separated, solid historical bodies within existing full-range cap.
 export function tallHistorical593(groups,index,g,best,bestStart,h,y0,y1,anchorX,thinHistory,smallBounds583,color){
@@ -14,4 +17,14 @@ export function integrateHistorical593(html){
  if(html.includes("HISTORICAL_TALL_593")||html.split(anchor).length!==2||html.split(old).length!==2)throw Error("unexpected analyzer source");
  const next=html.replace(anchor,()=> "// HISTORICAL_TALL_593\n"+tallHistorical593.toString()+"\n"+anchor).replace(old,()=> "if(best<(small583?4:thinHistory&&gw===2?3:2)||(best>h*.25&&!tallHistorical593(groups,groups.indexOf(g),g,best,bestStart,h,y0,y1,anchorX,thinHistory,smallBounds583,color)))continue;");
  return next;
+}
+
+if(process.argv[1]===fileURLToPath(import.meta.url)){
+ const [input,output]=process.argv.slice(2);
+ if(!input||!output||input===output)throw Error("Distinct input and output required");
+ const result=integrateHistorical593(readFileSync(input,"utf8"));
+ const scripts=[...result.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+ if(scripts.length!==1)throw Error("Expected one classic analyzer script");
+ new Script(scripts[0][1]);
+ writeFileSync(output,result);
 }

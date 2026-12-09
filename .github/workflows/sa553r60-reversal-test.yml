@@ -1,4 +1,4 @@
-name: SA592 original motor FIB observation - DEMO test
+name: SA593 compact dock and historical candle recognition - DEMO test
 
 on:
   push:
@@ -36,6 +36,8 @@ jobs:
           node experiments/atlas70/manual-test-state591.test.mjs
           node research/fibonacci/fib-optical-integration.test.mjs
           node research/fibonacci/fib-native-display.test.mjs
+          node research/fibonacci/historical-body593.test.mjs
+          node research/fibonacci/historical-regression593.test.mjs
           git diff --exit-code 103b94d00ecc62e43bd4d9d5367496f8091453f3 HEAD -- .github/native-overlay/TouchTestService.kt .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/TradePositionGate.kt .github/native-overlay/DemoRecoveryLedger.kt .github/native-overlay/DemoStakeEditor.kt scalp-atlas-new/shockNativeEngine.ts
 
       - name: Test channel detector and original signal regression
@@ -312,7 +314,10 @@ jobs:
           assert 'compactCenter.addView(compactStatus, LinearLayout.LayoutParams(-1, dp(16)))' in k
           assert 'compactCenter.addView(staircaseScoreView576, LinearLayout.LayoutParams(-1, dp(15)))' in k
           assert 'compactCenter.addView(fxButton, LinearLayout.LayoutParams(-1, dp(18)))' in k
-          assert 16+15+18 == 49
+          assert 'staircaseScoreView576.visibility = View.GONE' in k
+          assert 'compactCenter.addView(fibView592, LinearLayout.LayoutParams(-1, dp(14)))' in k
+          assert 16+14+18 <= 49
+          assert 'marketLabel593 + " · " + fibObservationText592' in k
           assert 'prefs.getInt("freeY500", top)' not in k
           assert 'minimizeToggle.setOnClickListener' not in k
           assert 'tapTestRow552.visibility = View.VISIBLE' in k
@@ -380,10 +385,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.5'
+          expo['version']='3.3.6'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=592
+          expo['android']['versionCode']=593
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -1652,7 +1657,8 @@ jobs:
           fs.writeFileSync('/tmp/scalp-engine/original_analysis_engine.html',engine.SHOCK_NATIVE_HTML);
           NODE
           node experiments/atlas70/integrate-optical-asset.mjs /tmp/scalp-engine/original_analysis_engine.html /tmp/scalp-engine/atlas70_analysis_engine.html
-          node research/fibonacci/integrate-fib-optical.mjs /tmp/scalp-engine/atlas70_analysis_engine.html scalp-atlas-new/android/app/src/main/assets/analysis_engine.html
+          node research/fibonacci/integrate-fib-optical.mjs /tmp/scalp-engine/atlas70_analysis_engine.html /tmp/scalp-engine/fib_analysis_engine.html
+          node research/fibonacci/historical-body593.mjs /tmp/scalp-engine/fib_analysis_engine.html scalp-atlas-new/android/app/src/main/assets/analysis_engine.html
 
           grep -q "ScalpOverlayPackage()" "$(find scalp-atlas-new/android/app/src/main/java -name MainApplication.kt | head -1)"
           grep -q "SYSTEM_ALERT_WINDOW" scalp-atlas-new/android/app/src/main/AndroidManifest.xml
@@ -2786,7 +2792,7 @@ jobs:
           print("PASS: compiled APK contains Galactic WIN 554 renderer")
           PYGALACTIC
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='592'" | grep -F "versionName='3.3.5'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='593'" | grep -F "versionName='3.3.6'"
           python3 - "$APK" <<'PYATLAS70'
           import sys, zipfile
           with zipfile.ZipFile(sys.argv[1]) as apk:
@@ -2794,22 +2800,23 @@ jobs:
               assert b'ATLAS70_OPTICAL_EXPERIMENT' in engine
               assert b'OPTICAL_OBSERVATION_ONLY' in engine
               assert b'FIB_OPTICAL_EXPERIMENT' in engine
+              assert b'HISTORICAL_TALL_593' in engine
               dex=[apk.read(n) for n in apk.namelist() if n.startswith('classes') and n.endswith('.dex')]
               assert any(b'FIB OBS' in d for d in dex)
           PYATLAS70
           # Test-only artifact, with original package and established debug certificate.
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
-          "$AAPT" dump permissions "$APK" | tee ScalpAtlas-592-permissions.txt
-          cp "$APK" ScalpAtlas-592-ORIGINAL-FIB-OBS-DEMO-TEST.apk
-          sha256sum ScalpAtlas-592-ORIGINAL-FIB-OBS-DEMO-TEST.apk > ScalpAtlas-592-SHA256.txt
-          cp signing.txt ScalpAtlas-592-signature.txt
+          "$AAPT" dump permissions "$APK" | tee ScalpAtlas-593-permissions.txt
+          cp "$APK" ScalpAtlas-593-COMPACT-FIB-DEMO-TEST.apk
+          sha256sum ScalpAtlas-593-COMPACT-FIB-DEMO-TEST.apk > ScalpAtlas-593-SHA256.txt
+          cp signing.txt ScalpAtlas-593-signature.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-592-ORIGINAL-FIB-OBS-DEMO-TEST
+          name: ScalpAtlas-593-COMPACT-FIB-DEMO-TEST
           path: |
-            ScalpAtlas-592-ORIGINAL-FIB-OBS-DEMO-TEST.apk
-            ScalpAtlas-592-SHA256.txt
-            ScalpAtlas-592-signature.txt
-            ScalpAtlas-592-permissions.txt
+            ScalpAtlas-593-COMPACT-FIB-DEMO-TEST.apk
+            ScalpAtlas-593-SHA256.txt
+            ScalpAtlas-593-signature.txt
+            ScalpAtlas-593-permissions.txt
           if-no-files-found: error
           retention-days: 7

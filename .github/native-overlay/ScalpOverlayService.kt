@@ -231,6 +231,7 @@ class ScalpOverlayService : Service() {
   private var chartIdentityGeneration560 = 0L
   private var channelScanReason561 = "AȘTEPT CADRE"
   private var staircaseLabel574 = ""
+  private var staircaseDominant593 = "NEUTRAL"
   private var staircaseScoreText576: TextView? = null
   private var staircaseScore576 = -1
   private val expireStaircaseScore576 = Runnable {
@@ -245,6 +246,7 @@ class ScalpOverlayService : Service() {
     staircaseScore576 = -1
     staircaseScoreText576?.text = "SCĂRIȚĂ —/100"
     staircaseLabel574 = ""
+    staircaseDominant593 = "NEUTRAL"
     staircaseAt574 = 0L
     staircasePair574 = ""
     staircaseEpoch574 = -1L
@@ -3816,6 +3818,8 @@ class ScalpOverlayService : Service() {
     }
     staircaseScoreText576 = staircaseScoreView576
     compactCenter.addView(staircaseScoreView576, LinearLayout.LayoutParams(-1, dp(15)))
+    // 593: keep the internal score but remove the numeric row from the fixed dock.
+    staircaseScoreView576.visibility = View.GONE
     val fibView592 = TextView(this).apply {
       text = "FIB OBS —"
       textSize = 9f
@@ -5648,7 +5652,7 @@ class ScalpOverlayService : Service() {
       testBipControl.visibility = View.GONE
       brokerAutoRow.visibility = View.GONE // Session auto-arms after Android LIVE consent.
       probeStatus.visibility = View.VISIBLE // Permanent live status.
-      probeStatus.textSize = 8.5f
+      probeStatus.textSize = 9f
       compactStatus.visibility = View.VISIBLE
       headerGap.visibility = View.GONE
       if (minimized) {
@@ -7448,7 +7452,11 @@ class ScalpOverlayService : Service() {
           trend == channel557?.optJSONObject("staircase")?.optString("direction")
         if (sameTrend && depth.isFinite() && depth in 0.0..1.0) {
           val percent = Math.round(depth*100)
-          fibObservationText592 = "FIB OBS " + percent + "%" + if (match) " ✓" else ""
+          fibObservationText592 = when {
+            match -> "FIB OBS OK"
+            depth in 0.382..0.618 -> "FIB OBS ZONĂ"
+            else -> "FIB OBS AFARĂ"
+          }
           fibObservationDetail592 = trend + " • RETRAGERE " + percent + "% • " +
             if (match) "RELUARE OBS" else when (reason) {
               "RETRACEMENT_OUTSIDE_ZONE" -> "ÎN AFARA ZONEI"
@@ -7491,6 +7499,7 @@ class ScalpOverlayService : Service() {
       staircaseLabel574 = "SCĂRIȚĂ $orientation574" +
         if (stairState574 == "RESUMPTION") " • RELUARE OBS" else " • OBS"
       staircaseAt574 = now
+      staircaseDominant593 = stair574.optString("dominantDirection587", "NEUTRAL")
       val score576 = stair574.optInt("qualityScore",-1)
       staircaseScore576 = if (score576 in 0..100) score576 else -1
       mainHandler.removeCallbacks(expireStaircaseScore576)
@@ -8510,9 +8519,16 @@ class ScalpOverlayService : Service() {
         "SCĂRIȚĂ ${staircaseScore576}/100" else "SCĂRIȚĂ —/100"
       val fibDemoDisplay592 = lastBrokerAccountStatus.contains("QT DEMO IDENTIFICAT") &&
         !lastBrokerAccountStatus.contains("QT REAL IDENTIFICAT")
+      // Direction is a fresh, independent optical observation, not an order.
+      val marketLabel593 = if (brokerConnected && fibDemoDisplay592 && freshStaircase574(now))
+        when (staircaseDominant593) {
+          "BUY" -> "PIAȚĂ ↑"
+          "SELL" -> "PIAȚĂ ↓"
+          else -> "PIAȚĂ NECLARĂ"
+        } else "PIAȚĂ —"
       fibObservationView592?.text = if (brokerConnected && freshFibObservation592(now) &&
         fibDemoDisplay592)
-        fibObservationText592 else "FIB OBS —"
+        marketLabel593 + " · " + fibObservationText592 else marketLabel593 + " · FIB OBS —"
       compactStatusText?.setTextColor(when (activeSignal) {
         "BUY" -> Color.rgb(13, 119, 69)
         "SELL" -> Color.rgb(174, 50, 65)
@@ -8892,7 +8908,8 @@ class ScalpOverlayService : Service() {
           !autoDemoArmed || fxRotationNavigating || !demoAccountIdentified ||
           realAccountIdentified || realAccountSafetyStop517 || accountRecheckPending)
           reason546 else if (freshReason580) entryReason580 else "AȘTEPT CADRU NOU"
-        touchProbeStatus?.text = state546 + "\n" + compactReason580 + "\n" + counts546
+        // Keep the safety reason and state visible; detailed counters remain in diagnostics.
+        touchProbeStatus?.text = state546 + "\n" + compactReason580
       }
       captureStatusText?.text = scanStatus
       setLiveCameraDotActive(scanStatus == "LIVE")
