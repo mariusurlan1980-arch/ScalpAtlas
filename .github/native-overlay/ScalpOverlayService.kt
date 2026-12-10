@@ -338,6 +338,64 @@ class ScalpOverlayService : Service() {
   private val autoShockAttemptPrefs = "scalp_atlas_demo_shock_400"
   // Opt-in QT DEMO experiment. Only ten saved amounts, subject to verified virtual balance.
   private val savedDemoAmounts598 = listOf(109L, 228L, 475L, 992L, 2070L, 4320L, 9016L, 18816L, 39268L, 81950L)
+  // 599: Passive DEMO result observer. Balance movements are not receipts.
+  private var chartResultAttempt599 = -1L
+  private var chartResultFirst599 = ""
+  private var chartResultFirstAt599 = 0L
+  private var chartResultStatus599 = "REZULTAT GRAFIC • AȘTEPT"
+  private fun demoBalanceCents599(): Long? {
+    val balance = TouchTestService.readVerifiedDemoBalance() ?: return null
+    if (!balance.isFinite() || balance < 0.0 || balance > 100000000.0) return null
+    return kotlin.math.round(balance * 100.0).toLong()
+  }
+  private fun observeDemoChartBalance599(now: Long): String {
+    val prefs = getSharedPreferences(autoShockAttemptPrefs, Context.MODE_PRIVATE)
+    val attempt = prefs.getLong("attemptedWallAt454", -1L)
+    if (!prefs.getBoolean("attempted", false) || savedDemoStep598() == 0 || attempt <= 0L)
+      return "REZULTAT GRAFIC • AȘTEPT"
+    if (chartResultAttempt599 != attempt) {
+      chartResultAttempt599 = attempt
+      chartResultFirst599 = ""
+      chartResultFirstAt599 = 0L
+    }
+    if (historyPageVisible433 || fxRotationNavigating || realAccountSafetyStop517 ||
+        !TouchTestService.demoFxAccountInForeground() ||
+        TouchTestService.activeDemoExecutorPackageForReview() != prefs.getString("expectedPackage429", null) ||
+        TouchTestService.readVisibleDemoPair() != prefs.getString("expectedPair429", null))
+      return "REZULTAT GRAFIC • CONT/PERECHE NECONFIRMATE"
+    val initial = prefs.getLong("chartInitialBalance599", -1L)
+    val stake = prefs.getLong("expectedStakeCents429", -1L)
+    if (initial < 0L || stake <= 0L || initial < stake || prefs.getInt("expectedPayout429", -1) != 92)
+      return "REZULTAT GRAFIC • SOLD INIȚIAL NECONFIRMAT"
+    val age = now - attempt
+    if (age !in 0L..360_000L) return "REZULTAT GRAFIC • FEREASTRĂ EXPIRATĂ"
+    val current = demoBalanceCents599() ?: return "REZULTAT GRAFIC • SOLD NECONFIRMAT"
+    // Require an observed debit soon after the submitted gesture.
+    if (age in 0L..30_000L && current == initial - stake) {
+      if (!prefs.getBoolean("chartDebitSeen599", false))
+        prefs.edit().putBoolean("chartDebitSeen599", true).commit()
+    }
+    if (age < 300_000L) return "REZULTAT GRAFIC • AȘTEPT 5 MIN"
+    if (!prefs.getBoolean("chartDebitSeen599", false)) return "REZULTAT GRAFIC • DEBIT NECONFIRMAT"
+    val profitFloor = (stake * 92L) / 100L
+    val profitCeil = (stake * 92L + 99L) / 100L
+    val label = when {
+      current - initial in profitFloor..profitCeil -> "INDICIU WIN"
+      current == initial - stake -> "INDICIU LOSS"
+      current == initial -> "INDICIU EGALITATE"
+      else -> "SOLD MODIFICAT / NECLAR"
+    }
+    if (chartResultFirst599 != label || chartResultFirstAt599 <= 0L ||
+        now - chartResultFirstAt599 !in 0L..15_000L) {
+      chartResultFirst599 = label
+      chartResultFirstAt599 = now
+      return "GRAFIC • " + label + " • CITIRE 1/2"
+    }
+    if (now - chartResultFirstAt599 < 1_500L)
+      return "GRAFIC • " + label + " • AȘTEPT RECITIRE"
+    // No change to attempted, gate, step, ledger, or execution state.
+    return "GRAFIC • " + label + " • 2/2 • NU ESTE DOVADĂ ÎNCHIDERE"
+  }
   private fun savedDemoStep598(): Int =
     getSharedPreferences(autoShockAttemptPrefs, Context.MODE_PRIVATE).getInt("savedDemoStep598", 0)
   private fun nextSavedDemoStep598(step: Int, profit: Long): Int =
@@ -1732,6 +1790,10 @@ class ScalpOverlayService : Service() {
           val pilotStatus464 = if (passiveStatus463 == null && autoDemoSessionConsumed)
             maybeRearmExpiredDemoPilot464(proofNow463, proofPackage463, chartCache463)
           else null
+          if (savedDemoStep598() != 0) {
+            chartResultStatus599 = try { observeDemoChartBalance599(System.currentTimeMillis()) }
+              catch (_: Exception) { "REZULTAT GRAFIC • CITIRE NECONFIRMATĂ" }
+          }
           val effectiveStatus464 = passiveStatus463 ?: pilotStatus464
           demoOrderVerificationReason = effectiveStatus464.takeIf { autoDemoSessionConsumed }
           if (effectiveStatus464 != null) {
@@ -5330,7 +5392,7 @@ class ScalpOverlayService : Service() {
           val value = String.format(java.util.Locale.US, "%d.%02d", cents / 100, cents % 100)
           (index + 1).toString() + ": " + value
         }.chunked(2).joinToString("\n") { it.joinToString(" | ") }
-        probeStatus.text = header + "\nSUME TEST • FĂRĂ ORDIN\n" + rows
+        probeStatus.text = header + "\n" + chartResultStatus599 + "\nSUME TEST • FĂRĂ ORDIN\n" + rows
       }
     }
     amountCheckRow.orientation = LinearLayout.VERTICAL
@@ -8522,9 +8584,12 @@ class ScalpOverlayService : Service() {
           val package429 = TouchTestService.activeDemoExecutorPackageForReview()
           val quoteMatches429 = stake429 != null && payout429 != null &&
             demoRecoveryLedger.quote(payout429).stakeCents == stake429
+          val baseline599 = if (savedDemoStep598() != 0 && stepBlock598 == null)
+            demoBalanceCents599() else null
           val latestPreflight = try {
             when {
               stepBlock598 != null -> stepBlock598
+              savedDemoStep598() != 0 && baseline599 == null -> "BLOCAT: SOLD INIȚIAL NECONFIRMAT"
               savedDemoStep598() != 0 &&
                 savedDemoAmounts598.getOrNull(savedDemoStep598() - 1) != stake429 ->
                 "BLOCAT: TREAPTA DEMO DIFERĂ DE MIZA CITITĂ"
@@ -8567,6 +8632,8 @@ class ScalpOverlayService : Service() {
               .putString("expectedPair429", tradePair429)
               .putString("expectedPackage429", package429)
               .putLong("expectedStakeCents429", stake429 ?: -1L)
+              .putLong("chartInitialBalance599", baseline599 ?: -1L)
+              .putBoolean("chartDebitSeen599", false)
               .putBoolean("brokerStake476", CHART_ONLY_DEMO_462)
               .putInt("expectedPayout429", payout429 ?: -1)
               .putString("expectedSide437", activeSignal)

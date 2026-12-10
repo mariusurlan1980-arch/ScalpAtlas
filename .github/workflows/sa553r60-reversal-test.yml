@@ -1,8 +1,8 @@
-name: SA597 saved amounts within virtual balance - DEMO test
+name: SA597 passive chart result observer - DEMO test
 
 on:
   push:
-    branches: [demo/sa597-available-balance-20261210]
+    branches: [demo/sa597-chart-result-observer-20261210]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa597-available-balance-demo
+  group: sa597-chart-result-observer-demo
   cancel-in-progress: true
 
 permissions:
