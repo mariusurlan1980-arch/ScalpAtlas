@@ -19,3 +19,7 @@ jobs:
         run: python3 experiments/demo_stake_steps/simulate.py
       - name: Test synthetic balance and settlement guards
         run: python3 experiments/demo_stake_steps/balance_simulation.py
+      - name: Compile and test isolated Android-compatible Java classifier
+        run: |
+          javac -d /tmp/scalpatlas-offline experiments/demo_stake_steps/OfflineBalanceCheck.java
+          java -cp /tmp/scalpatlas-offline OfflineBalanceCheck
