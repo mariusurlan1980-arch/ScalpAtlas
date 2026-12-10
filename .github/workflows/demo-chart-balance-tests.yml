@@ -1,0 +1,23 @@
+name: Offline QT Demo chart balance tests
+on:
+  push:
+    branches: [demo/sa597-chart-result-tests-20261210]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install pinned Kotlin compiler
+        run: |
+          curl -fsSL https://github.com/JetBrains/kotlin/releases/download/v2.1.21/kotlin-compiler-2.1.21.zip -o /tmp/kotlin.zip
+          unzip -q /tmp/kotlin.zip -d /tmp/kotlin
+          echo /tmp/kotlin/kotlinc/bin >> "$GITHUB_PATH"
+      - name: Test actual classifier in isolation
+        run: python3 experiments/chart-result/test_balance_classifier.py

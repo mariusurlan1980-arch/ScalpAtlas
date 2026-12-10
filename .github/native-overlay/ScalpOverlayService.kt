@@ -348,6 +348,20 @@ class ScalpOverlayService : Service() {
     if (!balance.isFinite() || balance < 0.0 || balance > 100000000.0) return null
     return kotlin.math.round(balance * 100.0).toLong()
   }
+  // Pure classification of balance evidence; never a settlement receipt.
+  private fun classifyChartBalance599(initial: Long, stake: Long, current: Long,
+      age: Long, debitSeen: Boolean): String {
+    if (initial < stake || stake !in 100L..81950L || current < 0L ||
+        age !in 300_000L..360_000L || !debitSeen) return "NECONFIRMAT"
+    val profitFloor = (stake * 92L) / 100L
+    val profitCeil = (stake * 92L + 99L) / 100L
+    return when {
+      current - initial in profitFloor..profitCeil -> "INDICIU WIN"
+      current == initial - stake -> "INDICIU LOSS"
+      current == initial -> "INDICIU EGALITATE"
+      else -> "SOLD MODIFICAT / NECLAR"
+    }
+  }
   private fun observeDemoChartBalance599(now: Long): String {
     val prefs = getSharedPreferences(autoShockAttemptPrefs, Context.MODE_PRIVATE)
     val attempt = prefs.getLong("attemptedWallAt454", -1L)
@@ -377,17 +391,11 @@ class ScalpOverlayService : Service() {
     }
     if (age < 300_000L) return "REZULTAT GRAFIC • AȘTEPT 5 MIN"
     if (!prefs.getBoolean("chartDebitSeen599", false)) return "REZULTAT GRAFIC • DEBIT NECONFIRMAT"
-    val profitFloor = (stake * 92L) / 100L
-    val profitCeil = (stake * 92L + 99L) / 100L
-    val label = when {
-      current - initial in profitFloor..profitCeil -> "INDICIU WIN"
-      current == initial - stake -> "INDICIU LOSS"
-      current == initial -> "INDICIU EGALITATE"
-      else -> "SOLD MODIFICAT / NECLAR"
-    }
-    if (chartResultFirst599 != label || chartResultFirstAt599 <= 0L ||
+    val label = classifyChartBalance599(initial, stake, current, age, true)
+    val sample = label + ":" + current
+    if (chartResultFirst599 != sample || chartResultFirstAt599 <= 0L ||
         now - chartResultFirstAt599 !in 0L..15_000L) {
-      chartResultFirst599 = label
+      chartResultFirst599 = sample
       chartResultFirstAt599 = now
       return "GRAFIC • " + label + " • CITIRE 1/2"
     }
