@@ -336,6 +336,48 @@ class ScalpOverlayService : Service() {
   private var demoClickMonitorRunning = false
   private val demoClickTestPrefs = "scalp_atlas_demo_click_test_398"
   private val autoShockAttemptPrefs = "scalp_atlas_demo_shock_400"
+  // Opt-in QT DEMO experiment. The existing editor's risk ceiling is unchanged.
+  private val savedDemoAmounts598 = listOf(109L, 228L, 475L, 992L, 2070L, 4320L, 9016L, 18816L, 39268L, 81950L)
+  private fun savedDemoStep598(): Int =
+    getSharedPreferences(autoShockAttemptPrefs, Context.MODE_PRIVATE).getInt("savedDemoStep598", 0)
+  private fun nextSavedDemoStep598(step: Int, profit: Long): Int =
+    when {
+      step !in 1..10 -> step
+      profit > 0L -> 1
+      profit < 0L -> step + 1
+      else -> step
+    }
+  // Returns a blocking reason, or null when the experiment is off / amount verified.
+  // Never unlocks a pending order, edits a REAL account, or submits any order.
+  private fun prepareSavedDemoAmount598(pair: String): String? {
+    val step = savedDemoStep598()
+    if (step == 0) return null
+    val amount = savedDemoAmounts598.getOrNull(step - 1)
+      ?: return "BLOCAT: SERIE DEMO OPRITĂ"
+    if (amount !in 100L..3964L) return "BLOCAT: SUMA DEPĂȘEȘTE LIMITA DEMO"
+    if (realAccountSafetyStop517 || accountRecheckPending ||
+        !TouchTestService.demoFxAccountInForeground() ||
+        tradePositionGate.state() != TradePositionGate.State.READY ||
+        getSharedPreferences(autoShockAttemptPrefs, Context.MODE_PRIVATE).getBoolean("attempted", false) ||
+        TouchTestService.readVisibleDemoPair() != pair ||
+        !TouchTestService.confirmedFiveMinuteDemoExpiry465())
+      return "BLOCAT: CONT/PERECHE/POZIȚIE DEMO NECONFIRMATE"
+    val balance = TouchTestService.readVerifiedDemoBalance()
+      ?: return "BLOCAT: SOLD DEMO NECONFIRMAT"
+    if (!balance.isFinite() || balance < amount / 100.0)
+      return "BLOCAT: SOLD DEMO INSUFICIENT"
+    val before = TouchTestService.readBrokerDemoOrder476(pair)
+    if (before?.second != 92) return "BLOCAT: PAYOUT DEMO NECONFIRMAT"
+    if (before.first != amount) {
+      val edit = TouchTestService.setVerifiedDemoRecoveryStakeOnBroker(pair, amount)
+      if (!edit.startsWith("SUMĂ QT DEMO CONFIRMATĂ"))
+        return edit
+    }
+    val after = TouchTestService.readBrokerDemoOrder476(pair)
+    if (after?.first != amount || after.second != 92)
+      return "BLOCAT: SUMA DEMO NU A FOST CONFIRMATĂ"
+    return null
+  }
   private val sell404TestPrefs = "scalp_atlas_sell_pilot_404"
   private var sell404Diagnostic: String? = null
   // 399: REAL/DEMO visible-account checks are read-only. No REAL gesture path.
@@ -1424,7 +1466,12 @@ class ScalpOverlayService : Service() {
     if (!ledgerUpdated) return "463 • REGISTRU DEMO NU ACCEPTĂ DOVADA • BLOCAT"
 
     // Exact proof and ledger are durable before clearing the gesture flag.
+    val step598 = prefs.getInt("savedDemoStep598", 0)
+    if (step598 != 0 && savedDemoAmounts598.getOrNull(step598 - 1) != stake)
+      return "598 • MIZĂ DIFERITĂ DE TREAPTA SALVATĂ • BLOCAT"
+    val nextStep598 = nextSavedDemoStep598(step598, closed.netProfitCents)
     val cleared = prefs.edit().putBoolean("attempted", false)
+      .putInt("savedDemoStep598", nextStep598)
       .remove("expectedPair429").remove("expectedPackage429")
       .remove("expectedStakeCents429").remove("expectedPayout429")
       .remove("brokerStake476").remove("expectedSide437").remove("attemptedAt429")
@@ -1510,6 +1557,9 @@ class ScalpOverlayService : Service() {
       return "464 • LIVE REARMAT • AȘTEPT ȘOC NOU"
     }
 
+    // Do not advance or repeat a stake experiment on a timer-only UNKNOWN.
+    if (prefs.getInt("savedDemoStep598", 0) != 0)
+      return "598 • AȘTEPT REZULTAT CONFIRMAT DE BROKER • FĂRĂ REPETARE"
     val expectedPackage = prefs.getString("expectedPackage429", null)
     val expectedPair = prefs.getString("expectedPair429", null)
     val expectedSide = prefs.getString("expectedSide437", null)
@@ -5286,6 +5336,30 @@ class ScalpOverlayService : Service() {
     }
     amountCheckRow.orientation = LinearLayout.VERTICAL
     amountCheckRow.addView(balanceAmountsReadOnly, LinearLayout.LayoutParams(-1, dp(31)))
+    val savedStepsToggle598 = localButton(
+      if (savedDemoStep598() == 0) "SUME DEMO TEST: OFF" else "SUME DEMO TEST: ON",
+      Color.rgb(71, 88, 118)
+    ).apply {
+      setOnClickListener {
+        val prefs = getSharedPreferences(autoShockAttemptPrefs, Context.MODE_PRIVATE)
+        if (robotArmedContinuously513 || autoDemoArmed || autoDemoSessionRequested ||
+            prefs.getBoolean("attempted", false) ||
+            tradePositionGate.state() != TradePositionGate.State.READY ||
+            !TouchTestService.demoFxAccountInForeground() ||
+            TouchTestService.readVerifiedDemoBalance() == null) {
+          probeStatus.text = "OPREȘTE AUTO • QT DEMO ȘI POZIȚIE LIBERĂ NECESARE"
+          return@setOnClickListener
+        }
+        val step = if (savedDemoStep598() == 0) 1 else 0
+        if (!prefs.edit().putInt("savedDemoStep598", step).commit()) {
+          probeStatus.text = "BLOCAT: SETARE NESALVATĂ"
+          return@setOnClickListener
+        }
+        text = if (step == 0) "SUME DEMO TEST: OFF" else "SUME DEMO TEST: ON"
+        probeStatus.text = if (step == 0) "SUME TEST OPRITE" else "QT DEMO • TREAPTA 1 • AȘTEPT SEMNAL"
+      }
+    }
+    amountCheckRow.addView(savedStepsToggle598, LinearLayout.LayoutParams(-1, dp(31)))
 
     root.addView(amountCheckRow)
     demoAmountCheckRow = amountCheckRow
@@ -8430,6 +8504,13 @@ class ScalpOverlayService : Service() {
           // A rejection before persistence never licenses an automatic retry
           // of the SAME SHOCK; only a different, new confirmed lock qualifies.
           val tradePair429 = expectedPair ?: "NEIDENTIFICAT"
+          val stepBlock598 = if (savedDemoStep598() != 0 && CHART_ONLY_DEMO_462) {
+            if (!freshEntryColor578(entryFrameId, activeSignal) ||
+                !eligibleSignal547 || !channelDisplayAllowed555())
+              "BLOCAT: SEMNAL DEMO NECONFIRMAT"
+            else try { prepareSavedDemoAmount598(tradePair429) }
+              catch (_: Exception) { "BLOCAT: EDITARE DEMO NECONFIRMATĂ" }
+          } else null
           val manualOrder = if (CHART_ONLY_DEMO_462) try {
             TouchTestService.readBrokerDemoOrder476(tradePair429)
           } catch (_: Exception) { null } else null
@@ -8444,6 +8525,10 @@ class ScalpOverlayService : Service() {
             demoRecoveryLedger.quote(payout429).stakeCents == stake429
           val latestPreflight = try {
             when {
+              stepBlock598 != null -> stepBlock598
+              savedDemoStep598() != 0 &&
+                savedDemoAmounts598.getOrNull(savedDemoStep598() - 1) != stake429 ->
+                "BLOCAT: TREAPTA DEMO DIFERĂ DE MIZA CITITĂ"
               !freshEntryColor578(entryFrameId,activeSignal) ->
                 "BLOCAT: CULOARE/CADRU EXPIRAT • FĂRĂ ORDIN"
               !eligibleSignal547 || !channelDisplayAllowed555() || payout429 != 92 ->
