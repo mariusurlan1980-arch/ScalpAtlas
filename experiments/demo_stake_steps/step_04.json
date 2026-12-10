@@ -1,0 +1,6 @@
+{
+  "mode": "QT_DEMO_SIMULATION_ONLY",
+  "step": 4,
+  "consecutive_confirmed_losses": 3,
+  "amount_usd_cents": 992
+}
