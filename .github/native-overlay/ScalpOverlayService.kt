@@ -341,6 +341,33 @@ class ScalpOverlayService : Service() {
   // 399: REAL/DEMO visible-account checks are read-only. No REAL gesture path.
   private var brokerAccountMonitorRunning = false
   private var lastBrokerAccountStatus = ""
+  // Observation only: never consumed by entry, stake or settlement logic.
+  private var demoBalanceObservationCents: Long? = null
+  private var demoBalanceObservationAt = 0L
+
+  private fun observeDemoHeaderBalance(diagnostic: String) {
+    if (!diagnostic.startsWith("QT DEMO IDENTIFICAT") ||
+        diagnostic.contains("QT REAL") || !TouchTestService.ready()) {
+      demoBalanceObservationCents = null
+      demoBalanceObservationAt = 0L
+      return
+    }
+    val observed = try {
+      TouchTestService.readVerifiedDemoBalance()
+    } catch (_: Exception) { null }
+    val cents = observed?.let {
+      if (it.isFinite() && it >= 0.0 && it <= 1000000000.0)
+        kotlin.math.round(it * 100.0).toLong() else null
+    }
+    if ((demoBalanceObservationCents == null) != (cents == null)) {
+      android.util.Log.i("SA597Balance", if (cents == null)
+        "QT DEMO header balance unavailable" else "QT DEMO header balance observed")
+    }
+    demoBalanceObservationCents = cents
+    demoBalanceObservationAt = if (cents != null)
+      android.os.SystemClock.elapsedRealtime() else 0L
+  }
+
   private var lastDemoTradeStatus = "ÎNCHIDERE NECONFIRMATĂ"
   // 409: two separate broker reads of Transactions > Open > explicitly empty.
   // This is deliberately NOT inferred from a missing badge on the chart.
@@ -1623,6 +1650,8 @@ class ScalpOverlayService : Service() {
       override fun run() {
         if (shuttingDown || mediaProjection == null || overlayView == null) {
           brokerAccountMonitorRunning = false
+          demoBalanceObservationCents = null
+          demoBalanceObservationAt = 0L
           return
         }
         // 496: On Moto G24 the movable pill can sit over QT Demo/balance
@@ -1636,6 +1665,7 @@ class ScalpOverlayService : Service() {
           android.util.Log.e("ScalpAtlas399", "Read-only account check failed", error)
           "CONT NECONFIRMAT • FĂRĂ ORDINE"
         }
+        observeDemoHeaderBalance(diagnostic)
         if (diagnostic != lastBrokerAccountStatus) {
           lastBrokerAccountStatus = diagnostic
           touchProbeStatus?.text = "🤖 " + diagnostic.take(115)
