@@ -1,0 +1,43 @@
+name: Build independent DEMO balance reader
+on:
+  push:
+    branches:
+      - demo/broker-balance-reader-20261210
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test parser
+        run: |
+          javac -d /tmp/balance-reader experiments/broker_balance_reader/DemoBalanceParser.java
+          java -cp /tmp/balance-reader com.scalpatlas.balancereader.DemoBalanceParser
+      - name: Build signed diagnostic APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="$ANDROID_HOME"
+          PLATFORM="$(find "$SDK/platforms" -name android.jar | sort -V | tail -1)"
+          BT="$(find "$SDK/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          ROOT=experiments/broker_balance_reader
+          OUT="$RUNNER_TEMP/sa-balance-reader"
+          mkdir -p "$OUT/classes" "$OUT/dex" "$OUT/publish"
+          javac -source 8 -target 8 -classpath "$PLATFORM" -d "$OUT/classes" "$ROOT/"*.java
+          find "$OUT/classes" -name '*.class' -print > "$OUT/classes.txt"
+          "$BT/d8" --min-api 23 --lib "$PLATFORM" --output "$OUT/dex" @"$OUT/classes.txt"
+          "$BT/aapt2" compile --dir "$ROOT/res" -o "$OUT/resources.zip"
+          "$BT/aapt2" link -I "$PLATFORM" --manifest "$ROOT/AndroidManifest.xml" -o "$OUT/unsigned.apk" "$OUT/resources.zip"
+          (cd "$OUT/dex" && zip -q "$OUT/unsigned.apk" classes.dex)
+          "$BT/zipalign" -f 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
+          keytool -genkeypair -keystore "$OUT/test.jks" -storepass android -keypass android -alias reader -dname "CN=SA Balance Reader Test" -keyalg RSA -keysize 2048 -validity 3650
+          "$BT/apksigner" sign --ks "$OUT/test.jks" --ks-pass pass:android --key-pass pass:android --out "$OUT/publish/ScalpAtlas-DEMO-SOLD.apk" "$OUT/aligned.apk"
+          "$BT/apksigner" verify "$OUT/publish/ScalpAtlas-DEMO-SOLD.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScalpAtlas-DEMO-SOLD
+          path: ${{ runner.temp }}/sa-balance-reader/publish/*.apk
+          if-no-files-found: error
