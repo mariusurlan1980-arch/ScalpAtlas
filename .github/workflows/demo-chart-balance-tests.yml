@@ -1,7 +1,7 @@
 name: Offline QT Demo chart balance tests
 on:
   push:
-    branches: [demo/sa597-chart-result-tests-20261210]
+    branches: [demo/sa597-chart-confirmation-20261210]
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,4 +20,6 @@ jobs:
           unzip -q /tmp/kotlin.zip -d /tmp/kotlin
           echo /tmp/kotlin/kotlinc/bin >> "$GITHUB_PATH"
       - name: Test actual classifier in isolation
-        run: python3 experiments/chart-result/test_balance_classifier.py
+        run: |
+          python3 experiments/chart-result/test_balance_classifier.py
+          python3 experiments/chart-result/test_chart_proof.py

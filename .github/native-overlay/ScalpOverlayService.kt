@@ -404,6 +404,114 @@ class ScalpOverlayService : Service() {
     // No change to attempted, gate, step, ledger, or execution state.
     return "GRAFIC • " + label + " • 2/2 • NU ESTE DOVADĂ ÎNCHIDERE"
   }
+  // Experimental chart-only bridge. Require explicitly labelled final result
+  // AND explicitly zero open positions, not colour, timeout or a missing badge.
+  // The actual broker's chart text format still needs device validation.
+  private var resultAttempt600 = -1L
+  private var resultFirst600 = ""
+  private var resultFirstFrame600 = 0L
+  private var resultLastFrame600 = 0L
+  private fun chartResultProof600(lines: List<String>, chartLines: List<String>,
+      initial: Long, stake: Long, current: Long, age: Long, debit: Boolean): String? {
+    val zero = Regex("""(?i)^(?:0\s+(?:open\s+(?:positions|trades)|(?:poziții|pozitii|tranzacții|tranzactii)\s+deschise)|(?:open\s+(?:positions|trades)|(?:poziții|pozitii|tranzacții|tranzactii)\s+deschise)\s*:\s*0)$""")
+    if (lines.none { zero.matches(it.trim()) }) return null
+    val result = Regex("""(?i)^(?:WIN|CÂȘTIG|CASTIG|CÂSTIG|LOSS|PIERDERE)\s*[: ]\s*([+-])\s*(?:USD\s*)?\$?\s*(\d{1,5})[.,](\d{2})(?:\s*USD)?$""")
+    val matches = chartLines.mapNotNull { result.matchEntire(it.trim()) }.distinctBy { it.value }
+    if (matches.size != 1) return null
+    val m = matches.single()
+    val cents = (m.groupValues[2].toLongOrNull() ?: return null)*100L +
+      (m.groupValues[3].toLongOrNull() ?: return null)
+    val net = if (m.groupValues[1] == "-") -cents else cents
+    if (net != current - initial) return null
+    val winText = m.value.uppercase(java.util.Locale.ROOT).let {
+      it.startsWith("WIN") || it.startsWith("CÂ") || it.startsWith("CASTIG")
+    }
+    val observed = classifyChartBalance599(initial, stake, current, age, debit)
+    return when {
+      winText && net > 0L && observed == "INDICIU WIN" -> "WIN"
+      !winText && net < 0L && observed == "INDICIU LOSS" -> "LOSS"
+      else -> null
+    }
+  }
+  private fun recordChartResult600(result: com.google.mlkit.vision.text.Text, frame: Bitmap,
+      capturedAt: Long, now: Long) {
+    val prefs = getSharedPreferences(autoShockAttemptPrefs, Context.MODE_PRIVATE)
+    val attempt = prefs.getLong("attemptedWallAt454", -1L)
+    val step = savedDemoStep598()
+    if (step !in 1..10 || !prefs.getBoolean("attempted", false) ||
+        !robotArmedContinuously513 || shuttingDown || mediaProjection == null ||
+        realAccountSafetyStop517 || accountRecheckPending || historyPageVisible433 ||
+        fxRotationNavigating || now - capturedAt !in 0L..4_000L ||
+        capturedAt - attempt !in 300_000L..360_000L ||
+        !TouchTestService.demoFxAccountInForeground() ||
+        TouchTestService.activeDemoExecutorPackageForReview() != prefs.getString("expectedPackage429", null) ||
+        TouchTestService.readVisibleDemoPair() != prefs.getString("expectedPair429", null) ||
+        tradePositionGate.state() != TradePositionGate.State.UNKNOWN ||
+        demoRecoveryLedger.verifiedOpenPositionId429() != null ||
+        demoRecoveryLedger.isRecovering429() || demoRecoveryLedger.needsBaseStakeReset() ||
+        !TouchTestService.priorDemoGestureCooldownComplete() ||
+        getSharedPreferences(sell404TestPrefs, Context.MODE_PRIVATE).getBoolean("attempted", false)) return
+    if (readDemoBadgeForEffect512() != 0) return
+    val initial = prefs.getLong("chartInitialBalance599", -1L)
+    val stake = prefs.getLong("expectedStakeCents429", -1L)
+    if (savedDemoAmounts598.getOrNull(step - 1) != stake ||
+        prefs.getInt("expectedPayout429", -1) != 92) return
+    val current = demoBalanceCents599() ?: return
+    val lines = result.textBlocks.flatMap { it.lines }
+    val chart = lines.filter {
+      val box = it.boundingBox ?: return@filter false
+      box.centerY().toFloat() / frame.height in .175f.. .735f
+    }.map { it.text }
+    val proof = chartResultProof600(lines.map { it.text }, chart,
+      initial, stake, current, capturedAt - attempt, prefs.getBoolean("chartDebitSeen599", false))
+      ?: run {
+        resultFirst600 = ""
+        resultFirstFrame600 = 0L
+        return
+      }
+    val key = proof + ":" + current
+    if (resultAttempt600 != attempt || resultFirst600 != key ||
+        capturedAt - resultFirstFrame600 !in 0L..12_000L) {
+      resultAttempt600 = attempt
+      resultFirst600 = key
+      resultFirstFrame600 = capturedAt
+      resultLastFrame600 = capturedAt
+      return
+    }
+    if (capturedAt <= resultLastFrame600 || capturedAt - resultFirstFrame600 < 1_500L) return
+    resultLastFrame600 = capturedAt
+    // Also require independent repeated balance readings from the monitor.
+    if (chartResultAttempt599 != attempt ||
+        chartResultFirst599 != ("INDICIU " + proof + ":" + current) ||
+        now - chartResultFirstAt599 !in 1_500L..15_000L ||
+        !prefs.getBoolean("attempted", false) ||
+        prefs.getLong("attemptedWallAt454", -1L) != attempt ||
+        savedDemoStep598() != step) return
+    val next = nextSavedDemoStep598(step, current - initial)
+    // Commit the attempt release and next virtual stake together, exactly once.
+    val saved = prefs.edit().putBoolean("attempted", false)
+      .putInt("savedDemoStep598", next)
+      .putString("lastChartResult600", proof)
+      .remove("expectedPair429").remove("expectedPackage429")
+      .remove("expectedStakeCents429").remove("expectedPayout429")
+      .remove("brokerStake476").remove("expectedSide437")
+      .remove("attemptedAt429").remove("attemptedWallAt454")
+      .remove("chartInitialBalance599").remove("chartDebitSeen599").commit()
+    if (!saved) return
+    val ready = tradePositionGate.brokerVerifiedEmptyDemoReview(true)
+    autoDemoSessionRequested = ready && next in 1..10 && robotArmedContinuously513 &&
+      android.os.SystemClock.elapsedRealtime() < autoDemoSessionEndAt
+    autoDemoSessionConsumed = !autoDemoSessionRequested
+    autoDemoArmed = false
+    autoDemoMarket = null
+    autoDemoExpiry = 0L
+    autoDemoLastPreflightAt = 0L
+    autoDemoLockedAt = lockedAt
+    autoDemoEntryCycleStartedAt = System.currentTimeMillis()
+    chartResultStatus599 = "GRAFIC • " + proof + " • " +
+      if (next in 1..10) "TREAPTA " + next else "SERIE OPRITĂ"
+    touchProbeStatus?.text = chartResultStatus599
+  }
   private fun savedDemoStep598(): Int =
     getSharedPreferences(autoShockAttemptPrefs, Context.MODE_PRIVATE).getInt("savedDemoStep598", 0)
   private fun nextSavedDemoStep598(step: Int, profit: Long): Int =
@@ -1792,9 +1900,9 @@ class ScalpOverlayService : Service() {
             verifiedDemoAccountAt > 0L &&
             proofNow463 - verifiedDemoAccountAt in 0L..90_000L &&
             !diagnostic.contains("QT REAL IDENTIFICAT")
-          val passiveStatus463 = inspectPassiveDemoProof463(
+          val passiveStatus463 = if (savedDemoStep598() == 0) inspectPassiveDemoProof463(
             proofNow463, proofPackage463, chartCache463
-          )
+          ) else null
           val pilotStatus464 = if (passiveStatus463 == null && autoDemoSessionConsumed)
             maybeRearmExpiredDemoPilot464(proofNow463, proofPackage463, chartCache463)
           else null
@@ -4527,7 +4635,8 @@ class ScalpOverlayService : Service() {
         val attemptedAt = prefs.getLong("attemptedAt429", 0L)
         val pendingFiveMinuteOrder = prefs.getBoolean("attempted", false) &&
           attemptedAt > 0L &&
-          elapsed - attemptedAt in 0L..(DEMO_TEST_EXPIRY_MS_465 + 15_000L)
+          elapsed - attemptedAt in 0L..(DEMO_TEST_EXPIRY_MS_465 +
+            if (savedDemoStep598() != 0) 60_000L else 15_000L)
         val badge = readDemoBadgeForEffect512()
         if (badge != null && badge > 0) {
           tradeBadgePositiveReads516 = (tradeBadgePositiveReads516 + 1).coerceAtMost(3)
@@ -4554,7 +4663,8 @@ class ScalpOverlayService : Service() {
         if (orderMayBeActive && tradePauseStart516 == 0L)
           tradePauseStart516 = elapsed
         val insideBound = tradePauseStart516 > 0L &&
-          elapsed - tradePauseStart516 in 0L..(DEMO_TEST_EXPIRY_MS_465 + 45_000L)
+          elapsed - tradePauseStart516 in 0L..(DEMO_TEST_EXPIRY_MS_465 +
+            if (savedDemoStep598() != 0) 60_000L else 45_000L)
         if (orderMayBeActive && insideBound) {
           fxRotationTradePaused516 = true
           fxRotationNavigating = false
@@ -7035,6 +7145,8 @@ class ScalpOverlayService : Service() {
         // but NEVER parse past trade rows as live chart identity.
         if (historyPageVisible433 || fxRotationNavigating ||
             identityGeneration560 != chartIdentityGeneration560) return@addOnSuccessListener
+        try { recordChartResult600(result, copy, now, observedAt) }
+        catch (_: Exception) { /* Fail closed on ambiguous chart proof. */ }
          // Read an explicit FX pair only when visible on the captured broker screen.
         // If OCR cannot find one, never guess which asset was selected.
         // OTC and ordinary charts using the same currency symbols must NOT
