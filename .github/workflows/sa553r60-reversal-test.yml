@@ -166,8 +166,10 @@ jobs:
           assert.ok(k.includes('val twoColors578 = sameColor586')); 
           assert.ok(!k.includes('val firstResume586 ='));
           assert.ok(!k.includes('sameColor586 || firstResume586'));
-          assert.ok(k.includes('stairState574 == "RESUMPTION" && sameOpticalDirection'));
-          assert.ok(k.includes('colors578.optString("previous") == result.optString("previousCandleDirection")'));
+          assert.ok(k.includes('stairState574 in listOf("STRUCTURE","RESUMPTION")'));
+          assert.ok(k.includes('result.optString("previousCandleDirection") == rawSignal'));
+          assert.ok(k.includes('colors578.optString("previous") == rawSignal && colors578.optString("current") == rawSignal &&'));
+          assert.ok(!k.includes('stairState574 == "RESUMPTION" && sameOpticalDirection'));
           console.log('PASS: 16 symmetric synthetic resumption cases, three native source checks; not predictive validation');
           JS586
           node --input-type=module <<'JS587'
