@@ -27,6 +27,7 @@ public final class BalanceReadService extends AccessibilityService {
         if(event==null || !"com.android.chrome".contentEquals(event.getPackageName()==null?"":event.getPackageName())) return;
         AccessibilityNodeInfo root=getRootInActiveWindow();
         if(root==null) {latest=new Snapshot(null,0);return;}
+        if(!"com.android.chrome".contentEquals(root.getPackageName()==null?"":root.getPackageName())) {root.recycle();latest=new Snapshot(null,0);return;}
         ArrayList<String> labels=new ArrayList<>();
         boolean origin=false;
         ArrayDeque<AccessibilityNodeInfo> queue=new ArrayDeque<>();
@@ -39,7 +40,7 @@ public final class BalanceReadService extends AccessibilityService {
                     if(!n.isVisibleToUser()) continue;
                     CharSequence text=n.getText();
                     String id=n.getViewIdResourceName();
-                    if("com.android.chrome:id/url_bar".equals(id) && text!=null) origin=verifiedOrigin(text.toString());
+                    if("com.android.chrome:id/url_bar".equals(id) && text!=null) origin=!n.isFocused() && verifiedOrigin(text.toString());
                     if(!n.isEditable() && !"com.android.chrome:id/url_bar".equals(id)){
                         CharSequence value=text!=null?text:n.getContentDescription();
                         if(value!=null && value.length()<=100){
