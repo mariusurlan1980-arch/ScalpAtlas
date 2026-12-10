@@ -4635,8 +4635,9 @@ class ScalpOverlayService : Service() {
         val attemptedAt = prefs.getLong("attemptedAt429", 0L)
         val pendingFiveMinuteOrder = prefs.getBoolean("attempted", false) &&
           attemptedAt > 0L &&
-          elapsed - attemptedAt in 0L..(DEMO_TEST_EXPIRY_MS_465 +
-            if (savedDemoStep598() != 0) 60_000L else 15_000L)
+          (if (savedDemoStep598() != 0)
+            elapsed - attemptedAt in 0L..(DEMO_TEST_EXPIRY_MS_465 + 60_000L)
+          else elapsed - attemptedAt in 0L..(DEMO_TEST_EXPIRY_MS_465 + 15_000L))
         val badge = readDemoBadgeForEffect512()
         if (badge != null && badge > 0) {
           tradeBadgePositiveReads516 = (tradeBadgePositiveReads516 + 1).coerceAtMost(3)
@@ -4663,8 +4664,9 @@ class ScalpOverlayService : Service() {
         if (orderMayBeActive && tradePauseStart516 == 0L)
           tradePauseStart516 = elapsed
         val insideBound = tradePauseStart516 > 0L &&
-          elapsed - tradePauseStart516 in 0L..(DEMO_TEST_EXPIRY_MS_465 +
-            if (savedDemoStep598() != 0) 60_000L else 45_000L)
+          (if (savedDemoStep598() != 0)
+            elapsed - tradePauseStart516 in 0L..(DEMO_TEST_EXPIRY_MS_465 + 60_000L)
+          else elapsed - tradePauseStart516 in 0L..(DEMO_TEST_EXPIRY_MS_465 + 45_000L))
         if (orderMayBeActive && insideBound) {
           fxRotationTradePaused516 = true
           fxRotationNavigating = false
