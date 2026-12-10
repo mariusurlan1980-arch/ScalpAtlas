@@ -5268,6 +5268,25 @@ class ScalpOverlayService : Service() {
       }
     }
     amountCheckRow.addView(amountCheck, LinearLayout.LayoutParams(-1, dp(31)))
+    // Independent read-only panel: never feeds order, stake, or signal logic.
+    val balanceAmountsReadOnly = localButton("SOLD + 10 SUME DEMO", Color.rgb(71, 88, 118)).apply {
+      contentDescription = "Citește soldul QT Demo și afișează cele zece valori de test, fără ordine"
+      setOnClickListener {
+        val balance = TouchTestService.readVerifiedDemoBalance()
+        val amounts = listOf(109L, 228L, 475L, 992L, 2070L, 4320L, 9016L, 18816L, 39268L, 81950L)
+        val header = if (balance == null || !balance.isFinite() || balance < 0.0)
+          "QT DEMO • SOLD NECONFIRMAT"
+        else "QT DEMO • SOLD " + String.format(java.util.Locale.US, "%.2f USD", balance)
+        val rows = amounts.mapIndexed { index, cents ->
+          val value = String.format(java.util.Locale.US, "%d.%02d", cents / 100, cents % 100)
+          (index + 1).toString() + ": " + value
+        }.chunked(2).joinToString("\n") { it.joinToString(" | ") }
+        probeStatus.text = header + "\nSUME TEST • FĂRĂ ORDIN\n" + rows
+      }
+    }
+    amountCheckRow.orientation = LinearLayout.VERTICAL
+    amountCheckRow.addView(balanceAmountsReadOnly, LinearLayout.LayoutParams(-1, dp(31)))
+
     root.addView(amountCheckRow)
     demoAmountCheckRow = amountCheckRow
 
