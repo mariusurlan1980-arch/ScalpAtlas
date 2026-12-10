@@ -23,3 +23,31 @@ jobs:
         run: |
           javac -d /tmp/scalpatlas-offline experiments/demo_stake_steps/OfflineBalanceCheck.java
           java -cp /tmp/scalpatlas-offline OfflineBalanceCheck
+      - name: Build separate offline Android test APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:?Android SDK missing}"
+          PLATFORM="$(find "$SDK/platforms" -name android.jar | sort -V | tail -1)"
+          BT="$(find "$SDK/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          test -f "$PLATFORM"
+          test -x "$BT/aapt2"
+          ROOT=experiments/demo_stake_steps
+          OUT="$RUNNER_TEMP/sa-offline-apk"
+          mkdir -p "$OUT/classes" "$OUT/dex" "$OUT/src" "$OUT/publish"
+          { echo 'package com.scalpatlas.offlinecheck;'; cat "$ROOT/OfflineBalanceCheck.java"; } > "$OUT/src/OfflineBalanceCheck.java"
+          javac -source 8 -target 8 -classpath "$PLATFORM" -d "$OUT/classes" "$OUT/src/OfflineBalanceCheck.java" "$ROOT/android/OfflineActivity.java"
+          mapfile -t CLASSES < <(find "$OUT/classes" -name '*.class')
+          "$BT/d8" --min-api 23 --lib "$PLATFORM" --output "$OUT/dex" "${CLASSES[@]}"
+          "$BT/aapt2" link -I "$PLATFORM" --manifest "$ROOT/android/AndroidManifest.xml" -o "$OUT/unsigned.apk"
+          (cd "$OUT/dex" && zip -q "$OUT/unsigned.apk" classes.dex)
+          "$BT/zipalign" -f 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
+          keytool -genkeypair -keystore "$OUT/test.jks" -storepass android -keypass android -alias offline -dname "CN=Offline Diagnostic Test" -keyalg RSA -keysize 2048 -validity 3650
+          "$BT/apksigner" sign --ks "$OUT/test.jks" --ks-pass pass:android --key-pass pass:android --out "$OUT/publish/ScalpAtlas-OFFLINE-DIAGNOSTIC.apk" "$OUT/aligned.apk"
+          "$BT/apksigner" verify "$OUT/publish/ScalpAtlas-OFFLINE-DIAGNOSTIC.apk"
+      - name: Upload offline Android diagnostic
+        uses: actions/upload-artifact@v4
+        with:
+          name: ScalpAtlas-OFFLINE-DIAGNOSTIC
+          path: ${{ runner.temp }}/sa-offline-apk/publish/*.apk
+          if-no-files-found: error
