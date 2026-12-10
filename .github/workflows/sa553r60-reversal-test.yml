@@ -1,8 +1,8 @@
-name: SA596 staircase continuation only - DEMO test
+name: SA597 staircase continuation only - DEMO test
 
 on:
   push:
-    branches: [experiment/sa596-staircase-continuation-demo]
+    branches: [experiment/sa597-staircase-same-color-demo]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa596-staircase-continuation-demo
+  group: sa597-staircase-same-color-demo
   cancel-in-progress: true
 
 permissions:
@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Verify SA596 continuation-only isolation and preserved safety
+      - name: Verify SA597 continuation-only isolation and preserved safety
         run: |
           python3 - <<'PY596'
           from pathlib import Path
@@ -163,7 +163,9 @@ jobs:
             assert.equal(f(same,stair).firstResume586,false);
           }
           const k=readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
-          assert.ok(k.includes('val twoColors578 = sameColor586 || firstResume586'));
+          assert.ok(k.includes('val twoColors578 = sameColor586')); 
+          assert.ok(!k.includes('val firstResume586 ='));
+          assert.ok(!k.includes('sameColor586 || firstResume586'));
           assert.ok(k.includes('stairState574 == "RESUMPTION" && sameOpticalDirection'));
           assert.ok(k.includes('colors578.optString("previous") == result.optString("previousCandleDirection")'));
           console.log('PASS: 16 symmetric synthetic resumption cases, three native source checks; not predictive validation');
@@ -412,10 +414,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.9'
+          expo['version']='3.3.10'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=596
+          expo['android']['versionCode']=597
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -2821,7 +2823,7 @@ jobs:
           print("PASS: compiled APK contains Galactic WIN 554 renderer")
           PYGALACTIC
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='596'" | grep -F "versionName='3.3.9'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='597'" | grep -F "versionName='3.3.10'"
           python3 - "$APK" <<'PYATLAS70'
           import sys, zipfile
           with zipfile.ZipFile(sys.argv[1]) as apk:
@@ -2837,17 +2839,17 @@ jobs:
           PYATLAS70
           # Test-only artifact, with original package and established debug certificate.
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
-          "$AAPT" dump permissions "$APK" | tee ScalpAtlas-596-permissions.txt
-          cp "$APK" ScalpAtlas-596-STAIRCASE-CONTINUATION-DEMO-TEST.apk
-          sha256sum ScalpAtlas-596-STAIRCASE-CONTINUATION-DEMO-TEST.apk > ScalpAtlas-596-SHA256.txt
-          cp signing.txt ScalpAtlas-596-signature.txt
+          "$AAPT" dump permissions "$APK" | tee ScalpAtlas-597-permissions.txt
+          cp "$APK" ScalpAtlas-597-STAIRCASE-SAME-COLOR-DEMO-TEST.apk
+          sha256sum ScalpAtlas-597-STAIRCASE-SAME-COLOR-DEMO-TEST.apk > ScalpAtlas-597-SHA256.txt
+          cp signing.txt ScalpAtlas-597-signature.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-596-STAIRCASE-CONTINUATION-DEMO-TEST
+          name: ScalpAtlas-597-STAIRCASE-SAME-COLOR-DEMO-TEST
           path: |
-            ScalpAtlas-596-STAIRCASE-CONTINUATION-DEMO-TEST.apk
-            ScalpAtlas-596-SHA256.txt
-            ScalpAtlas-596-signature.txt
-            ScalpAtlas-596-permissions.txt
+            ScalpAtlas-597-STAIRCASE-SAME-COLOR-DEMO-TEST.apk
+            ScalpAtlas-597-SHA256.txt
+            ScalpAtlas-597-signature.txt
+            ScalpAtlas-597-permissions.txt
           if-no-files-found: error
           retention-days: 7

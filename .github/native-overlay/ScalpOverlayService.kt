@@ -2920,11 +2920,11 @@ class ScalpOverlayService : Service() {
     val useStairs = validStaircase582(stairs)
     val colorEvidence582 = observed?.optJSONObject("twoCandle578")
     val isEntry = useStairs && channelWatchActive558() && !dominantTrendOpposes587(stairs) &&
-      (colorEvidence582?.optBoolean("matched",false) == true ||
-        (colorEvidence582?.optBoolean("firstResume586",false) == true && stairState == "RESUMPTION")) &&
+      colorEvidence582?.optBoolean("matched",false) == true &&
       colorEvidence582?.optBoolean("stairAligned",false) == true &&
       colorEvidence582?.optBoolean("entryWindow584",false) == true &&
-      colorEvidence582?.optString("previous") in listOf("BUY","SELL") &&
+      stairDir in listOf("BUY","SELL") &&
+      colorEvidence582?.optString("previous") == stairDir &&
       colorEvidence582?.optString("previous") == result.optString("previousCandleDirection") &&
       colorEvidence582?.optString("current") == stairDir &&
       result.optBoolean("candleDetected",false) &&
@@ -7726,12 +7726,8 @@ class ScalpOverlayService : Service() {
     val sameColor586 = colors578 != null && colors578.optBoolean("matched",false) &&
       colors578.optString("previous") == rawSignal && colors578.optString("current") == rawSignal &&
       sameCandleColors
-    val firstResume586 = colors578 != null && colors578.optBoolean("firstResume586",false) &&
-      stairState574 == "RESUMPTION" && sameOpticalDirection &&
-      colors578.optString("current") == rawSignal &&
-      colors578.optString("previous") == (if (rawSignal == "BUY") "SELL" else "BUY") &&
-      colors578.optString("previous") == result.optString("previousCandleDirection")
-    val twoColors578 = sameColor586 || firstResume586
+    // SA597: only two consecutive matching candle colors in the staircase direction.
+    val twoColors578 = sameColor586
     val alignedStair578 = colors578?.optBoolean("stairAligned",false) == true &&
       stairGeometry582 && stair574?.optBoolean("observationOnly",false) == true && stairDirection574 == rawSignal &&
       stairState574 in listOf("STRUCTURE","RESUMPTION")
@@ -7774,7 +7770,7 @@ class ScalpOverlayService : Service() {
       trendConflict587 -> "TREND GENERAL OPUS • FĂRĂ ORDIN"
       !scanValid558 -> "CADRU SCĂRIȚĂ NECONFIRMAT"
       !channelWatchActive558() -> "SCAN • CONFIRM SCĂRIȚĂ"
-      !twoColors578 -> "AȘTEPT RELUARE / 2 LUMÂNĂRI"
+      !twoColors578 -> "AȘTEPT 2 LUMÂNĂRI ACEEAȘI CULOARE"
       !alignedStair578 -> "CULORI CONTRA SCĂRIȚEI"
       !entryWindow584 -> "AȘTEPT RETRAGERE • ANTI-IMPULS"
       !sameOpticalDirection || !detected || !validLiveBody583(result) -> "CULOARE/CORP NECONFIRMAT"

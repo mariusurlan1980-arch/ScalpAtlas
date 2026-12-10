@@ -44,3 +44,15 @@ assert.ok(k.includes('stair.optInt("steps",0) < 2'));
 assert.ok(k.includes('coords.length()==16'));
 assert.ok(main.includes('result.optLong("frameId",-1L)==frameCount && now-lastFrameAt in 0L..2500L'));
 console.log('PASS 31 source-level staircase entry and diagnostic guard checks (not device execution)');
+
+ // SA597: reject the former opposite-color resumption exception in execution and visual candidate.
+ assert.ok(main.includes('val twoColors578 = sameColor586\n'));
+ assert.ok(!main.includes('val firstResume586 ='));
+ const same=main.split('val sameColor586 =')[1].split('val alignedStair578 =')[0];
+ for(const item of ['optBoolean("matched",false)','optString("previous") == rawSignal','optString("current") == rawSignal','sameCandleColors']) assert.ok(same.includes(item));
+ assert.ok(main.includes('val sameCandleColors = rawDirectionValid && sameOpticalDirection &&\n      result.optString("previousCandleDirection") == rawSignal'));
+ const marker=k.split('private fun updateChannelMarker555(')[1].split('val values = ArrayList<Double>()')[0];
+ assert.ok(marker.includes('colorEvidence582?.optBoolean("matched",false) == true'));
+ assert.ok(marker.includes('colorEvidence582?.optString("previous") == stairDir'));
+ assert.ok(!marker.includes('firstResume586'));
+ console.log('PASS SA597: same-color gate and candidate marker; opposite-color exception removed');
