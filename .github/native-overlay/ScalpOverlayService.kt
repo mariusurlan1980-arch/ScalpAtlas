@@ -336,7 +336,7 @@ class ScalpOverlayService : Service() {
   private var demoClickMonitorRunning = false
   private val demoClickTestPrefs = "scalp_atlas_demo_click_test_398"
   private val autoShockAttemptPrefs = "scalp_atlas_demo_shock_400"
-  // Opt-in QT DEMO experiment. The existing editor's risk ceiling is unchanged.
+  // Opt-in QT DEMO experiment. Only ten saved amounts, subject to verified virtual balance.
   private val savedDemoAmounts598 = listOf(109L, 228L, 475L, 992L, 2070L, 4320L, 9016L, 18816L, 39268L, 81950L)
   private fun savedDemoStep598(): Int =
     getSharedPreferences(autoShockAttemptPrefs, Context.MODE_PRIVATE).getInt("savedDemoStep598", 0)
@@ -354,7 +354,6 @@ class ScalpOverlayService : Service() {
     if (step == 0) return null
     val amount = savedDemoAmounts598.getOrNull(step - 1)
       ?: return "BLOCAT: SERIE DEMO OPRITĂ"
-    if (amount !in 100L..3964L) return "BLOCAT: SUMA DEPĂȘEȘTE LIMITA DEMO"
     if (realAccountSafetyStop517 || accountRecheckPending ||
         !TouchTestService.demoFxAccountInForeground() ||
         tradePositionGate.state() != TradePositionGate.State.READY ||

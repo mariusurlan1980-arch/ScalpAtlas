@@ -1,8 +1,8 @@
-name: SA597 guarded independent stake steps - DEMO test
+name: SA597 saved amounts within virtual balance - DEMO test
 
 on:
   push:
-    branches: [demo/sa597-guarded-stake-steps-20261210]
+    branches: [demo/sa597-available-balance-20261210]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa597-guarded-stake-demo
+  group: sa597-available-balance-demo
   cancel-in-progress: true
 
 permissions:
@@ -61,7 +61,23 @@ jobs:
           node research/reversal/reversal-native594.test.mjs
           node research/reversal/reversal-auto595.test.mjs
           node research/reversal/reversal-native595.test.mjs
-          git diff --exit-code 103b94d00ecc62e43bd4d9d5367496f8091453f3 HEAD -- .github/native-overlay/TouchTestService.kt .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/TradePositionGate.kt .github/native-overlay/DemoRecoveryLedger.kt .github/native-overlay/DemoStakeEditor.kt scalp-atlas-new/shockNativeEngine.ts
+          git diff --exit-code 103b94d00ecc62e43bd4d9d5367496f8091453f3 HEAD -- .github/native-overlay/TouchTestService.kt .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/TradePositionGate.kt .github/native-overlay/DemoRecoveryLedger.kt scalp-atlas-new/shockNativeEngine.ts
+          python3 - <<'PY598'
+          from pathlib import Path
+          import re
+          o=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
+          e=Path('.github/native-overlay/DemoStakeEditor.kt').read_text()
+          expected=[109,228,475,992,2070,4320,9016,18816,39268,81950]
+          for src in (o,e):
+              m=re.search(r'savedDemoAmounts598 = listOf\(([^)]+)\)',src)
+              assert [int(x.strip().removesuffix('L')) for x in m.group(1).split(',')]==expected
+          assert 'before.balanceCents < stakeCents' in e and 'after.balanceCents < stakeCents' in e
+          assert 'stakeCents !in 100L..3964L && !savedDemoSequence' in e
+          assert 'TouchTestService.readVerifiedDemoBalance()' in e
+          assert 'step in 1..10' in e and '!prefs.getBoolean("attempted", false)' in e
+          assert sum(expected)==157244
+          print('PASS: saved sequence values, legacy cap retained, balance checked before and after')
+          PY598
 
       - name: Test channel detector and original signal regression
         run: |

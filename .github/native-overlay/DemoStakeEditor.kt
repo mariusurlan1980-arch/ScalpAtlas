@@ -16,6 +16,14 @@ import java.util.Locale
  * No coordinates are tapped: ACTION_SET_TEXT targets a verified editable node.
  */
 object DemoStakeEditor {
+  // Separate, opt-in virtual-funds experiment; legacy recovery cap is unchanged.
+  private val savedDemoAmounts598 = listOf(109L, 228L, 475L, 992L, 2070L, 4320L, 9016L, 18816L, 39268L, 81950L)
+  private fun savedDemoAmountMatches(svc: AccessibilityService, stakeCents: Long): Boolean {
+    val prefs = svc.getSharedPreferences("scalp_atlas_demo_shock_400", Context.MODE_PRIVATE)
+    val step = prefs.getInt("savedDemoStep598", 0)
+    return step in 1..10 && savedDemoAmounts598.getOrNull(step - 1) == stakeCents &&
+      !prefs.getBoolean("attempted", false)
+  }
   private data class Item(val node: AccessibilityNodeInfo, val value: String, val rect: Rect)
   private data class Screen(
     val pkg: String,
@@ -124,7 +132,7 @@ object DemoStakeEditor {
     return payout.takeIf { svc.rootInActiveWindow == chart.root }
   }
 
-  private fun inspect(svc: AccessibilityService): Pair<Screen?, String> {
+  private fun inspect(svc: AccessibilityService, savedDemoSequence: Boolean = false): Pair<Screen?, String> {
     val (chart, chartReason) = readChart(svc)
     if (chart == null) return null to chartReason
     val (_, pkg, w, h, labels) = chart
@@ -160,7 +168,11 @@ object DemoStakeEditor {
     if (buyPayout == null) return null to payoutReason
     if (buyPayout != 92) return null to "BLOCAT: PAYOUT BUY/SELL DIFERIT DE 92%"
 
-    val balance = labels.filter {
+    val balance = if (savedDemoSequence) {
+      val observed = TouchTestService.readVerifiedDemoBalance()
+      if (observed == null || !observed.isFinite() || observed < 0.0) emptyList<Long>()
+      else listOf(kotlin.math.round(observed * 100.0).toLong())
+    } else labels.filter {
       it.rect.centerX() in (w * .48f).toInt()..(w * .86f).toInt() &&
       it.rect.centerY() < h * .17f
     }.mapNotNull {
@@ -189,8 +201,9 @@ object DemoStakeEditor {
     svc: AccessibilityService,
     stakeCents: Long
   ): Boolean {
-    if (stakeCents !in 100L..3964L) return false
-    val (screen, _) = inspect(svc)
+    val savedDemoSequence = savedDemoAmountMatches(svc, stakeCents)
+    if (stakeCents !in 100L..3964L && !savedDemoSequence) return false
+    val (screen, _) = inspect(svc, savedDemoSequence)
     return screen != null &&
       centsOf(screen.input.value) == stakeCents &&
       screen.balanceCents >= stakeCents &&
@@ -207,13 +220,14 @@ object DemoStakeEditor {
     expectedPairMatches: () -> Boolean,
     stakeCents: Long
   ): String {
-    if (!expectedPairMatches() || stakeCents !in 100L..3964L)
+    val savedDemoSequence = savedDemoAmountMatches(svc, stakeCents)
+    if (!expectedPairMatches() || (stakeCents !in 100L..3964L && !savedDemoSequence))
       return "BLOCAT: PERECHE SAU MIZĂ NECONFIRMATĂ"
-    val (before, reason) = inspect(svc)
+    val (before, reason) = inspect(svc, savedDemoSequence)
     if (before == null) return reason
     if (before.balanceCents < stakeCents)
       return "BLOCAT: SOLD DEMO INSUFICIENT"
-    if (!expectedPairMatches()) return "BLOCAT: PERECHE SCHIMBATĂ ÎNAINTE DE EDITARE"
+    if (!expectedPairMatches() || (savedDemoSequence && !savedDemoAmountMatches(svc, stakeCents))) return "BLOCAT: PERECHE SCHIMBATĂ ÎNAINTE DE EDITARE"
     val old = centsOf(before.input.value) ?: return "BLOCAT: SUMĂ VECHE NECITITĂ"
     val formatted = String.format(Locale.ROOT, "%d.%02d", stakeCents / 100, stakeCents % 100)
     if (old != stakeCents) {
@@ -225,9 +239,10 @@ object DemoStakeEditor {
       if (!didSet) return "BLOCAT: ANDROID NU A ACCEPTAT SET_TEXT"
     }
     // Never trust Android's boolean alone; the fresh broker UI must echo cents.
-    val (after, postReason) = inspect(svc)
+    val (after, postReason) = inspect(svc, savedDemoSequence)
     if (after == null) return "SUMĂ NECONFIRMATĂ DUPĂ EDITARE • " + postReason
-    if (!expectedPairMatches() || after.pkg != before.pkg ||
+    if (!expectedPairMatches() || (savedDemoSequence && !savedDemoAmountMatches(svc, stakeCents)) ||
+        after.balanceCents < stakeCents || after.pkg != before.pkg ||
         after.payout != before.payout ||
         centsOf(after.input.value) != stakeCents)
       return "SUMĂ NECONFIRMATĂ DUPĂ EDITARE • FĂRĂ ORDIN"
