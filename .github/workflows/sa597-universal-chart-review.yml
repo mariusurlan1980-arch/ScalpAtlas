@@ -1,0 +1,38 @@
+name: SA597 universal historical chart review
+on:
+  push:
+    branches: [experiment/sa597-universal-chart-review]
+    paths:
+      - scalp-atlas-new/universalChartReview.mjs
+      - .github/workflows/sa597-universal-chart-review.yml
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate historical geometry across intervals
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {reviewClosedStaircase} from './scalp-atlas-new/universalChartReview.mjs';
+          const prices=[10,12,10,13,11,14,12,15,13,16,14,17,15,16];
+          const bars=(ms,dir=1)=>prices.map((p,i)=>{
+            const close=100+dir*p;
+            return {time:i*ms,open:close-.1,close,high:close+.2,low:close-.2,closed:true};
+          });
+          const baseline=reviewClosedStaircase(bars(300000),300000);
+          assert.equal(baseline.structure,'ASCENDING');
+          assert.equal(baseline.observationOnly,true);
+          for(const ms of [1000,60000,300000,900000,1800000,3600000,86400000]){
+            assert.deepEqual(reviewClosedStaircase(bars(ms),ms),baseline);
+            assert.equal(reviewClosedStaircase(bars(ms,-1),ms).structure,'DESCENDING');
+            const missing=bars(ms);missing[7].time+=1;
+            assert.equal(reviewClosedStaircase(missing,ms).status,'UNKNOWN');
+            const open=bars(ms);open[13].closed=false;
+            assert.equal(reviewClosedStaircase(open,ms).status,'UNKNOWN');
+          }
+          assert.equal(reviewClosedStaircase([],300000).status,'UNKNOWN');
+          console.log('PASS: closed candle geometry, interval independence and invalid-input rejection');
+          JS
