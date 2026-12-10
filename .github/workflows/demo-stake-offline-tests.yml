@@ -1,0 +1,21 @@
+name: Offline demo simulation checks
+on:
+  push:
+    branches:
+      - demo/independent-stake-steps-20261210
+    paths:
+      - 'experiments/demo_stake_steps/**'
+      - '.github/workflows/demo-stake-offline-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test offline amount fixtures and transitions
+        run: python3 experiments/demo_stake_steps/simulate.py
+      - name: Test synthetic balance and settlement guards
+        run: python3 experiments/demo_stake_steps/balance_simulation.py
