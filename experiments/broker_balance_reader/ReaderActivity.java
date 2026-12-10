@@ -12,6 +12,7 @@ import java.util.*;
 
 public final class ReaderActivity extends Activity {
     private TextView result, chosen;
+    private static final int[] DEMO_AMOUNTS_CENTS={109,228,475,992,2070,4320,9016,18816,39268,81950};
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         LinearLayout l=new LinearLayout(this);
@@ -30,7 +31,17 @@ public final class ReaderActivity extends Activity {
         result=new TextView(this); result.setTextSize(25); l.addView(result);
         Button refresh=new Button(this); refresh.setText("Verifică ultima citire"); refresh.setOnClickListener(v->show()); l.addView(refresh);
         Button clear=new Button(this); clear.setText("Șterge citirea"); clear.setOnClickListener(v->{BalanceReadService.latest=new BalanceReadService.Snapshot(null,0);show();}); l.addView(clear);
-        setContentView(l);
+        TextView heading=new TextView(this); heading.setText("10 SUME INDEPENDENTE • QT DEMO"); heading.setTextSize(20); heading.setPadding(0,p,0,8); l.addView(heading);
+        TextView note=new TextView(this); note.setText("Valori experimentale salvate. Doar afișare; nu modifică suma din broker și nu execută ordine."); l.addView(note);
+        long total=0;
+        for(int i=0;i<DEMO_AMOUNTS_CENTS.length;i++){
+            int cents=DEMO_AMOUNTS_CENTS[i]; total+=cents;
+            TextView row=new TextView(this);
+            row.setText(String.format(Locale.US,"%02d     %d.%02d USD",i+1,cents/100,cents%100));
+            row.setTextSize(18); row.setPadding(0,8,0,8); l.addView(row);
+        }
+        TextView sum=new TextView(this); sum.setText(String.format(Locale.US,"Totalul celor 10 valori: %d.%02d USD",total/100,total%100)); sum.setTextSize(16); l.addView(sum);
+        ScrollView scroll=new ScrollView(this); scroll.addView(l); setContentView(scroll);
     }
     private void choose(){
         Intent query=new Intent(Intent.ACTION_MAIN); query.addCategory(Intent.CATEGORY_LAUNCHER);
