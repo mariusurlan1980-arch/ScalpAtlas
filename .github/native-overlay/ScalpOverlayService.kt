@@ -7777,6 +7777,26 @@ class ScalpOverlayService : Service() {
       confirmedChannel557 -> "SCĂRIȚĂ • CONFIRMARE"
       else -> "AȘTEPT CADRU VALID"
     }
+    // V1 candidate for observation only. Do not feed the order/auto-entry state.
+    val v1 = channel557?.optJSONObject("scaritaV1")
+    if (v1 != null && result.optLong("frameId",-1L) == frameCount &&
+        now-lastFrameAt in 0L..2500L && !fxRotationNavigating) {
+      val v1Payout = try {
+        TouchTestService.readFxChartPayout(currentPair(now), TouchTestService.realFxAccountVisible())
+      } catch (_: Throwable) { null }
+      val v1Trend = when (v1.optString("trend")) {
+        "BUY" -> ScaritaMotor.Trend.ASC
+        "SELL" -> ScaritaMotor.Trend.DESC
+        else -> ScaritaMotor.Trend.NONE
+      }
+      val v1Bodies = v1.optJSONArray("bodies")
+      val v1Decision = ScaritaMotor.detectOptical(v1Trend,
+        if (v1Bodies?.length() == 3) List(3) { v1Bodies.optDouble(it,Double.NaN) } else emptyList(),
+        v1.optDouble("typicalBody",Double.NaN),v1Payout)
+      entryReason580 = if (v1Decision.action == ScaritaMotor.Action.OBSERVE_SIGNAL)
+        "V1 OBS • " + v1Decision.side + " • LUMÂNAREA 2"
+        else "V1 OBS • " + v1Decision.reason
+    }
     entryReasonFrame580 = result.optLong("frameId",-1L)
     entryReasonEpoch580 = marketEpoch
     entryReasonPair580 = currentPair(now)
