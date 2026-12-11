@@ -9,8 +9,8 @@ android {
         applicationId 'com.scalpatlas.livealerts.scarita'
         minSdk 26
         targetSdk 34
-        versionCode 601
-        versionName '1.1-observer'
+        versionCode 602
+        versionName '1.2-observer'
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = '17' }
