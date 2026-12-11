@@ -1,8 +1,8 @@
-name: SA598 staircase rejection diagnostics - DEMO test
+name: SA599 staircase L2 only - DEMO test
 
 on:
   push:
-    branches: [fix/sa598-staircase-diagnostics-demo-20261211]
+    branches: [fix/sa599-staircase-l2-demo-20261211]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa598-staircase-diagnostics-demo-20261211
+  group: sa599-staircase-l2-demo-20261211
   cancel-in-progress: true
 
 permissions:
@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Verify SA598 continuation-only isolation and preserved safety
+      - name: Verify SA599 continuation-only isolation and preserved safety
         run: |
           python3 - <<'PY596'
           from pathlib import Path
@@ -62,8 +62,8 @@ jobs:
           node research/reversal/reversal-auto595.test.mjs
           node research/reversal/reversal-native595.test.mjs
           git diff --exit-code 103b94d00ecc62e43bd4d9d5367496f8091453f3 HEAD -- .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/TradePositionGate.kt .github/native-overlay/DemoRecoveryLedger.kt .github/native-overlay/DemoStakeEditor.kt
-          test "$(git hash-object .github/native-overlay/ScalpOverlayService.kt)" = 59e0463fe1bf1b06c3f3a9e491a64c4dc32f0971
-          test "$(git hash-object scalp-atlas-new/shockNativeEngine.ts)" = f3cd708fc4f83203166317fcd50ecd5e9991cb20
+          test "$(git hash-object .github/native-overlay/ScalpOverlayService.kt)" = f3a95ae871e7fc0f81390b042529f77cbb7a3f59
+          test "$(git hash-object scalp-atlas-new/shockNativeEngine.ts)" = 1f72642f2d852cbbb996ae7dd1f15ff028510cc5
           test "$(git hash-object .github/native-overlay/TouchTestService.kt)" = 16867326e00a67f7152cdab72198bb0360897809
 
       - name: Test channel detector and original signal regression
@@ -199,6 +199,39 @@ jobs:
           }
           console.log('PASS: '+count+' synthetic short body checks; not predictive validation');
           JS597
+          node --input-type=module <<'JS599'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {runInNewContext} from 'node:vm';
+          const e=readFileSync('scalp-atlas-new/shockNativeEngine.ts','utf8');
+          const start=e.indexOf('function antiImpulse584('),end=e.indexOf('// 574: independent observation',start);
+          assert.ok(start>=0&&end>start);
+          const f=runInNewContext(e.slice(start,end)+';({resumeOrdinal599,twoCandleEvidence578})');
+          for(const d of ['BUY','SELL']){
+            const sign=d==='BUY'?1:-1;
+            const mk=(x,opp=false,n=10)=>({open:100,close:100+sign*n*(opp?-1:1),x,width:6});
+            const stair={direction:d,observationOnly:true,status:'STRUCTURE',displaySteps:Array(16).fill(.5),marker:{y:.5}};
+            for(const n of [1,2,3,4,5]){
+              const bars=Array.from({length:13},(_,x)=>mk(x,x===12-n));
+              const q=f.twoCandleEvidence578(bars,stair);
+              assert.equal(q.resumeOrdinal599,n);
+              assert.equal(q.entryWindow584,n===2);
+            }
+            const bars=Array.from({length:13},(_,x)=>mk(x,x===10));
+            assert.equal(f.twoCandleEvidence578(bars,stair).entryWindow584,true);
+            bars[11]=mk(11,false,25);
+            assert.equal(f.twoCandleEvidence578(bars,stair).entryWindow584,false);
+            bars[11]=mk(11);bars[12]=mk(12,false,25);
+            assert.equal(f.twoCandleEvidence578(bars,stair).entryWindow584,false);
+            bars[12]=mk(12);bars[10]=mk(10,true,0);
+            assert.equal(f.twoCandleEvidence578(bars,stair).entryWindow584,false);
+            assert.equal(f.twoCandleEvidence578(Array.from({length:13},(_,x)=>mk(x)),stair).entryWindow584,false);
+          }
+          const k=readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
+          assert.ok(k.includes('val entryWindow584 = colors578?.optBoolean("entryWindow584",false) == true && ordinal599 == 2'));
+          assert.ok(k.includes('ordinal599 > 2 -> "SCĂRIȚĂ CONSUMATĂ'));
+          console.log('PASS: L2 only after an actual opposing candle, symmetric long-body and ambiguity vetoes; synthetic data only');
+          JS599
           node --input-type=module <<'JS587'
           import assert from 'node:assert/strict';
           import {readFileSync} from 'node:fs';
@@ -446,7 +479,7 @@ jobs:
           expo['version']='3.3.10'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=598
+          expo['android']['versionCode']=599
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -2852,7 +2885,7 @@ jobs:
           print("PASS: compiled APK contains Galactic WIN 554 renderer")
           PYGALACTIC
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='598'" | grep -F "versionName='3.3.10'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='599'" | grep -F "versionName='3.3.10'"
           python3 - "$APK" <<'PYATLAS70'
           import sys, zipfile
           with zipfile.ZipFile(sys.argv[1]) as apk:
@@ -2868,17 +2901,17 @@ jobs:
           PYATLAS70
           # Test-only artifact, with original package and established debug certificate.
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
-          "$AAPT" dump permissions "$APK" | tee ScalpAtlas-598-permissions.txt
-          cp "$APK" ScalpAtlas-598-STAIRCASE-DIAGNOSTICS-DEMO-TEST.apk
-          sha256sum ScalpAtlas-598-STAIRCASE-DIAGNOSTICS-DEMO-TEST.apk > ScalpAtlas-598-SHA256.txt
-          cp signing.txt ScalpAtlas-598-signature.txt
+          "$AAPT" dump permissions "$APK" | tee ScalpAtlas-599-permissions.txt
+          cp "$APK" ScalpAtlas-599-STAIRCASE-L2-DEMO-TEST.apk
+          sha256sum ScalpAtlas-599-STAIRCASE-L2-DEMO-TEST.apk > ScalpAtlas-599-SHA256.txt
+          cp signing.txt ScalpAtlas-599-signature.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-598-STAIRCASE-DIAGNOSTICS-DEMO-TEST
+          name: ScalpAtlas-599-STAIRCASE-L2-DEMO-TEST
           path: |
-            ScalpAtlas-598-STAIRCASE-DIAGNOSTICS-DEMO-TEST.apk
-            ScalpAtlas-598-SHA256.txt
-            ScalpAtlas-598-signature.txt
-            ScalpAtlas-598-permissions.txt
+            ScalpAtlas-599-STAIRCASE-L2-DEMO-TEST.apk
+            ScalpAtlas-599-SHA256.txt
+            ScalpAtlas-599-signature.txt
+            ScalpAtlas-599-permissions.txt
           if-no-files-found: error
           retention-days: 7
