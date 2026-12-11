@@ -363,6 +363,20 @@ function shortEntryBodies597(bars){
   const median=(reference[4]+reference[5])/2;
   return median>0&&previous>0&&current>0&&previous<=1.5*median&&current<=1.5*median;
 }
+// SA599: count the actual contiguous same-direction run, including the forming candle.
+function resumeOrdinal599(bars,direction){
+  if(!Array.isArray(bars)||!["BUY","SELL"].includes(direction))return 0;
+  let count=0;
+  for(let i=bars.length-1;i>=0;i--){
+    const c=bars[i];
+    if(!c||![c.open,c.close].every(Number.isFinite))return 0;
+    const signed=(c.close-c.open)*(direction==="BUY"?1:-1);
+    if(signed>0){count++;continue;}
+    // An ambiguous/doji body is not proof of a countertrend retracement.
+    return signed<=-3?count:0;
+  }
+  return 0;
+}
 function twoCandleEvidence578(bars,stair){
   if(!Array.isArray(bars)||bars.length<13)return null;
   const prev=bars[bars.length-2],live=bars[bars.length-1];
@@ -375,9 +389,14 @@ function twoCandleEvidence578(bars,stair){
   const previous=dir(prev),current=dir(live);
   const firstResume586=previous!==current&&stair?.status==="RESUMPTION"&&
     stair.direction===current&&antiImpulse584(bars,stair,current,true);
-  return {previous,current,matched:previous===current,stairAligned:!!stair&&stair.observationOnly===true&&stair.direction===current,firstResume586,
-    shortBodies597:shortEntryBodies597(bars),
-    entryWindow584:(previous===current&&shortEntryBodies597(bars)&&antiImpulse584(bars,stair,current))||firstResume586};
+  const ordinal599=resumeOrdinal599(bars,current);
+  const stairAligned=!!stair&&stair.observationOnly===true&&stair.direction===current;
+  const shortBodies=shortEntryBodies597(bars);
+  return {previous,current,matched:previous===current,stairAligned,firstResume586,
+    resumeOrdinal599:ordinal599,shortBodies597:shortBodies,
+    // Exact second candle replaces the old broad progress/lookback veto for matched colors.
+    // firstResume586 is legacy observation evidence only; native execution also requires matched colors and ordinal 2.
+    entryWindow584:(previous===current&&stairAligned&&ordinal599===2&&shortBodies)||firstResume586};
 }
 // 574: independent observation, not an order or channel authorization.
 function detectStaircase574(bars,w=0,h=0){
