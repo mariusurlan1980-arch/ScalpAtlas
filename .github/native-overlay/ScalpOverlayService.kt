@@ -7772,8 +7772,11 @@ class ScalpOverlayService : Service() {
       !channelWatchActive558() -> "SCAN • CONFIRM SCĂRIȚĂ"
       !twoColors578 -> "AȘTEPT 2 LUMÂNĂRI ACEEAȘI CULOARE"
       !alignedStair578 -> "CULORI CONTRA SCĂRIȚEI"
+      colors578?.optBoolean("shortBodies597",false) != true -> "RESPINS: CORPURI PREA LUNGI / NECITITE"
       !entryWindow584 -> "AȘTEPT RETRAGERE • ANTI-IMPULS"
-      !sameOpticalDirection || !detected || !validLiveBody583(result) -> "CULOARE/CORP NECONFIRMAT"
+      !sameOpticalDirection || !detected -> "CULOARE ACTIVĂ NECONFIRMATĂ"
+      !validLiveBody583(result) -> "CORP ACTIV / CALITATE OPTICĂ NECONFIRMATĂ"
+      opticalQuality < 75 -> "CALITATE OPTICĂ SUB 75%"
       confirmedChannel557 -> "SCĂRIȚĂ • CONFIRMARE"
       else -> "AȘTEPT CADRU VALID"
     }
