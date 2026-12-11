@@ -62,7 +62,20 @@ jobs:
           node research/reversal/reversal-auto595.test.mjs
           node research/reversal/reversal-native595.test.mjs
           git diff --exit-code 103b94d00ecc62e43bd4d9d5367496f8091453f3 HEAD -- .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/TradePositionGate.kt .github/native-overlay/DemoRecoveryLedger.kt .github/native-overlay/DemoStakeEditor.kt
-          test "$(git hash-object .github/native-overlay/ScalpOverlayService.kt)" = f3a95ae871e7fc0f81390b042529f77cbb7a3f59
+          # SA600 adds observation only; require the entire SA599 service to remain intact in order.
+          python3 - <<'PY600BASE'
+          import subprocess
+          from pathlib import Path
+          path='.github/native-overlay/ScalpOverlayService.kt'
+          original=subprocess.check_output(['git','show','d1c1d3d862cff483c9d3248b190a15d3fb6cd289:'+path],text=True).splitlines()
+          current=Path(path).read_text().splitlines()
+          i=0
+          for line in current:
+              if i<len(original) and line==original[i]: i+=1
+          assert i==len(original), 'SA599 original service lines changed'
+          print('PASS: all original service lines preserved; observer additions only')
+          PY600BASE
+          test "$(git hash-object .github/native-overlay/ScalpOverlayService.kt)" = 050d0c3987bec2f02a25b366b3f8e707b5511381
           test "$(git hash-object scalp-atlas-new/shockNativeEngine.ts)" = 1f72642f2d852cbbb996ae7dd1f15ff028510cc5
           test "$(git hash-object .github/native-overlay/TouchTestService.kt)" = 16867326e00a67f7152cdab72198bb0360897809
 
