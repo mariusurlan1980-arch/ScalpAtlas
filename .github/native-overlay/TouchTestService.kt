@@ -2885,7 +2885,6 @@ open class TouchTestService : AccessibilityService() {
         it.rect.centerY() in (h * .63f).toInt()..(h * .83f).toInt() &&
         Regex("""(?i)^(?:Timp|Time)\s*:?$""").matches(it.value)
       }.distinctBy { it.rect.centerX() / 12 to it.rect.centerY() / 12 }
-      if (captions.isEmpty()) return false
       val values = labels.filter { label ->
         label.rect.centerX() < w * .50f &&
         label.rect.centerY() in (h * .65f).toInt()..(h * .85f).toInt() &&
@@ -2895,8 +2894,20 @@ open class TouchTestService : AccessibilityService() {
           label.rect.centerY() <= caption.rect.centerY() + h * .085f &&
           kotlin.math.abs(label.rect.centerX() - caption.rect.centerX()) < w * .30f
         }
-      }.map { it.value.trim() }.distinct()
-      return values.size == 1 && values.single() == "00:05:00"
+      }.map { it.value.trim() }
+      // Some WebViews expose caption and duration as one accessibility label.
+      // Only accept an exact labeled time inside the same left-hand expiry tile.
+      // Conflicting visible durations must still fail closed.
+      val combined = labels.mapNotNull { label ->
+        if (label.rect.centerX() >= w * .49f ||
+            label.rect.centerY() !in (h * .65f).toInt()..(h * .83f).toInt() ||
+            label.rect.width() > w * .50f ||
+            label.rect.height() > h * .12f) return@mapNotNull null
+        Regex("""(?i)^(?:Timp|Time)\s*:?\s+(\d{2}:\d{2}:\d{2})$""")
+          .matchEntire(label.value.trim())?.groupValues?.get(1)
+      }
+      val durations = (values + combined).distinct()
+      return durations.size == 1 && durations.single() == "00:05:00"
     }
 
     private fun readBrokerDemoOrder488(
