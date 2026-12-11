@@ -29,6 +29,17 @@ class ReaderService : Service() {
     private var reader: ImageReader? = null
     private var panel: LinearLayout? = null
     private var status: TextView? = null
+    private var countdown: TextView? = null
+    private var bellEnabled = true
+    private var deadline: Long? = null
+    private fun dp(value:Int) = (value*resources.displayMetrics.density+0.5f).toInt()
+    private val clock = object: Runnable {
+        override fun run() {
+            val left=deadline?.let { ((it-SystemClock.elapsedRealtime()).coerceAtLeast(0L)+999)/1000 }
+            countdown?.text=left?.let { String.format(java.util.Locale.ROOT,"%02d:%02d",it/60,it%60) } ?: "--:--"
+            if(!stopped) ui.postDelayed(this,250)
+        }
+    }
     private var web: WebView? = null
     private var ready = false
     private var busy = false
@@ -55,21 +66,59 @@ class ReaderService : Service() {
         val capture = intent?.getParcelableExtra<Intent>("capture") ?: run { stopSelf(); return START_NOT_STICKY }
         try {
             tone = ToneGenerator(AudioManager.STREAM_MUSIC,65)
+            bellEnabled=getSharedPreferences("sa_reader",MODE_PRIVATE).getBoolean("bell",true)
             val layout = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(12,4,4,4)
-                setBackgroundColor(Color.rgb(25,34,48))
+                orientation=LinearLayout.VERTICAL
+                setPadding(dp(5),dp(3),dp(5),dp(5))
+                background=android.graphics.drawable.GradientDrawable().apply {
+                    setColor(Color.WHITE);cornerRadius=dp(12).toFloat()
+                    setStroke(dp(2),Color.rgb(125,75,210))
+                }
+                elevation=dp(5).toFloat()
             }
-            status = TextView(this).apply { text="SA • AȘTEPT GRAFIC";textSize=13f;setTextColor(Color.WHITE) }
-            layout.addView(status)
-            layout.addView(Button(this).apply { text="X";setOnClickListener { stopSelf() } })
-            panel = layout
-            wm.addView(layout,WindowManager.LayoutParams(-2,-2,
+            val header=LinearLayout(this).apply {
+                orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL
+            }
+            fun label(value:String,size:Float,color:Int)=TextView(this).apply {
+                text=value;textSize=size;setTextColor(color);gravity=Gravity.CENTER
+                setTypeface(typeface,Typeface.BOLD)
+            }
+            header.addView(label("×",23f,Color.DKGRAY).apply {
+                contentDescription="Închide Scalp Atlas";setOnClickListener{stopSelf()}
+            },LinearLayout.LayoutParams(dp(28),dp(32)))
+            header.addView(ImageView(this).apply {
+                setImageResource(R.drawable.scalp_brain);scaleType=ImageView.ScaleType.FIT_CENTER
+                contentDescription="Creierul Scalp Atlas original"
+            },LinearLayout.LayoutParams(dp(30),dp(30)))
+            header.addView(label("SA • OBS",12f,Color.rgb(42,65,84)),LinearLayout.LayoutParams(0,dp(32),1f))
+            header.addView(label(if(bellEnabled)"🔔" else "🔕",21f,Color.DKGRAY).apply {
+                contentDescription="Activează sau dezactivează bipul"
+                setOnClickListener{
+                    bellEnabled=!bellEnabled
+                    text=if(bellEnabled)"🔔" else "🔕"
+                    getSharedPreferences("sa_reader",MODE_PRIVATE).edit().putBoolean("bell",bellEnabled).apply()
+                }
+            },LinearLayout.LayoutParams(dp(32),dp(32)))
+            layout.addView(header)
+            val middle=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER}
+            middle.addView(label("◉",23f,Color.rgb(25,112,235)).apply{
+                contentDescription="Indicator albastru: analiză vizuală"
+            },LinearLayout.LayoutParams(dp(30),dp(28)))
+            countdown=label("--:--",15f,Color.rgb(42,65,84))
+            middle.addView(countdown,LinearLayout.LayoutParams(dp(60),dp(28)))
+            layout.addView(middle)
+            status=label("AȘTEPT GRAFIC",11f,Color.rgb(42,65,84)).apply{
+                maxLines=3
+            }
+            layout.addView(status,LinearLayout.LayoutParams(-1,-2))
+            panel=layout
+            wm.addView(layout,WindowManager.LayoutParams(dp(210),-2,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT).apply {
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT).apply{
                     gravity=Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                    y=dp(18)
                 })
+            ui.post(clock)
             web = WebView(this).apply {
                 settings.javaScriptEnabled=true
                 settings.allowFileAccess=false
@@ -98,7 +147,14 @@ class ReaderService : Service() {
         }catch(e:Exception){stopSelf()}
         return START_NOT_STICKY
     }
-    private fun show(s:String){ status?.text="SA • "+s }
+    private fun show(s:String){
+        status?.text=s
+        status?.setTextColor(when {
+            s.startsWith("OBS BUY")->Color.rgb(0,137,75)
+            s.startsWith("OBS SELL")->Color.rgb(192,50,64)
+            else->Color.rgb(42,65,84)
+        })
+    }
     private fun frame(r:ImageReader,w:Int,h:Int){
         val im=r.acquireLatestImage() ?: return
         val now=SystemClock.elapsedRealtime()
@@ -128,10 +184,10 @@ class ReaderService : Service() {
                 if(m.groupValues[2].all{it=='0'})m.groupValues[1].toIntOrNull() else null
             }.toList()}.distinct()
             payout=values.singleOrNull()
-            if(foundPair!=pair){pair=foundPair;watching=false;start=now;lastSignal=null}
+            if(foundPair!=pair){pair=foundPair;watching=false;start=now;deadline=now+10000L;lastSignal=null}
             if(pair==null||payout!=92){
                 show(if(pair==null)"PERECHE NECITITĂ" else if(payout==null)"PAYOUT NECITIT" else "PAYOUT RESPINS • SCHIMBĂ")
-                watching=false;start=now;lastSignal=null;bitmap.recycle();busy=false
+                watching=false;start=now;deadline=null;lastSignal=null;bitmap.recycle();busy=false
                 return@addOnSuccessListener
             }
             try{
@@ -161,8 +217,9 @@ class ReaderService : Service() {
                     busy=false
                     val e=obj.optJSONObject("evidence")
                     val now=SystemClock.elapsedRealtime()
-                    if(e!=null&&!watching){watching=true;start=now}
+                    if(e!=null&&!watching&&now-start<10000L){watching=true;start=now}
                     val limit=if(watching)300000L else 10000L
+                    deadline=start+limit
                     val remaining=(limit-(now-start)).coerceAtLeast(0L)/1000L
                     if(now-start>=limit){show("SCHIMBĂ PERECHEA");lastSignal=null;return@post}
                     val t=when(e?.optString("trend")){
@@ -176,7 +233,7 @@ class ReaderService : Service() {
                     val side=d.side
                     if(d.action==ScaritaMotor.Action.OBSERVE_SIGNAL&&side!=null){
                         show("OBS "+side+" • L2")
-                        if(lastSignal!=side)tone?.startTone(ToneGenerator.TONE_PROP_BEEP,250)
+                        if(bellEnabled&&lastSignal!=side)tone?.startTone(ToneGenerator.TONE_PROP_BEEP,250)
                         lastSignal=side
                     }else{
                         show(if(watching)"SCĂRIȚĂ • AȘTEPT L2 • "+remaining+"s" else "SCAN • "+remaining+"s")
