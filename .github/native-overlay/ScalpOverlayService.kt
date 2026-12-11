@@ -5418,7 +5418,25 @@ class ScalpOverlayService : Service() {
           probeStatus.text = rejection552
           return@setOnClickListener
         }
-        // Pause only after an exact live DEMO pair and 92% are verified.
+        if (!pairReady(now552) || pair552 != visiblePair560 || pair552 == "NEIDENTIFICAT") {
+          clearDemoTapArm552()
+          text = "VERIFIC OCR • REAPASĂ"
+          manualDemoTapStatus552 = "AȘTEPT OCR • FĂRĂ ORDIN"
+          probeStatus.text = manualDemoTapStatus552
+          return@setOnClickListener
+        }
+        val quote552 = try {
+          TouchTestService.readBrokerDemoOrder476(pair552)
+        } catch (_: Exception) { null }
+        if (quote552 == null || quote552.second != 92) {
+          clearDemoTapArm552()
+          text = "TEST BUY DEMO"
+          manualDemoTapStatus552 =
+            TouchTestService.inspectBrokerDemoOrder488(pair552, currentOverlayBounds488())
+          probeStatus.text = manualDemoTapStatus552
+          return@setOnClickListener
+        }
+        // Pause only after exact DEMO pair, OCR and order quote are verified.
         // Never submit just because OCR becomes ready: a deliberate tap remains required.
         if (!manualDemoDiagnosticActive552 || manualWaitPair560 != visiblePair560) {
           clearDemoTapArm552()
@@ -5443,24 +5461,6 @@ class ScalpOverlayService : Service() {
             if (!fxRotation.running) fxRotation.start()
           }
         }, 20_000L)
-        if (!pairReady(now552) || pair552 != visiblePair560 || pair552 == "NEIDENTIFICAT") {
-          clearDemoTapArm552()
-          text = "VERIFIC OCR • REAPASĂ"
-          manualDemoTapStatus552 = "ROTAȚIE PAUZĂ • AȘTEPT OCR • FĂRĂ ORDIN"
-          probeStatus.text = manualDemoTapStatus552
-          return@setOnClickListener
-        }
-        val quote552 = try {
-          TouchTestService.readBrokerDemoOrder476(pair552)
-        } catch (_: Exception) { null }
-        if (quote552 == null || quote552.second != 92) {
-          clearDemoTapArm552()
-          text = "TEST BUY DEMO"
-          manualDemoTapStatus552 =
-            TouchTestService.inspectBrokerDemoOrder488(pair552, currentOverlayBounds488())
-          probeStatus.text = manualDemoTapStatus552
-          return@setOnClickListener
-        }
         val confirmed552 = demoTapArmedPair552 == pair552 &&
           demoTapArmedStake552 == quote552.first &&
           demoTapArmedAt552 > 0L && tick552 - demoTapArmedAt552 in 0L..8_000L
