@@ -1,8 +1,8 @@
-name: SA597 short bodies and expiry reader - DEMO test
+name: SA598 staircase rejection diagnostics - DEMO test
 
 on:
   push:
-    branches: [fix/sa597-short-candles-demo-expiry-read-20261211]
+    branches: [fix/sa598-staircase-diagnostics-demo-20261211]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa597-short-candles-demo-expiry-read-20261211
+  group: sa598-staircase-diagnostics-demo-20261211
   cancel-in-progress: true
 
 permissions:
@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Verify SA597 continuation-only isolation and preserved safety
+      - name: Verify SA598 continuation-only isolation and preserved safety
         run: |
           python3 - <<'PY596'
           from pathlib import Path
@@ -62,7 +62,7 @@ jobs:
           node research/reversal/reversal-auto595.test.mjs
           node research/reversal/reversal-native595.test.mjs
           git diff --exit-code 103b94d00ecc62e43bd4d9d5367496f8091453f3 HEAD -- .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/TradePositionGate.kt .github/native-overlay/DemoRecoveryLedger.kt .github/native-overlay/DemoStakeEditor.kt
-          git diff --exit-code 97b219a73a704a6de25f6655a0618e7c6309c248 HEAD -- .github/native-overlay/ScalpOverlayService.kt
+          test "$(git hash-object .github/native-overlay/ScalpOverlayService.kt)" = 59e0463fe1bf1b06c3f3a9e491a64c4dc32f0971
           test "$(git hash-object scalp-atlas-new/shockNativeEngine.ts)" = f3cd708fc4f83203166317fcd50ecd5e9991cb20
           test "$(git hash-object .github/native-overlay/TouchTestService.kt)" = 16867326e00a67f7152cdab72198bb0360897809
 
@@ -446,7 +446,7 @@ jobs:
           expo['version']='3.3.10'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=597
+          expo['android']['versionCode']=598
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -2852,7 +2852,7 @@ jobs:
           print("PASS: compiled APK contains Galactic WIN 554 renderer")
           PYGALACTIC
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='597'" | grep -F "versionName='3.3.10'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='598'" | grep -F "versionName='3.3.10'"
           python3 - "$APK" <<'PYATLAS70'
           import sys, zipfile
           with zipfile.ZipFile(sys.argv[1]) as apk:
@@ -2868,17 +2868,17 @@ jobs:
           PYATLAS70
           # Test-only artifact, with original package and established debug certificate.
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
-          "$AAPT" dump permissions "$APK" | tee ScalpAtlas-597-permissions.txt
-          cp "$APK" ScalpAtlas-597-SHORT-CANDLES-EXPIRY-DEMO-TEST.apk
-          sha256sum ScalpAtlas-597-SHORT-CANDLES-EXPIRY-DEMO-TEST.apk > ScalpAtlas-597-SHA256.txt
-          cp signing.txt ScalpAtlas-597-signature.txt
+          "$AAPT" dump permissions "$APK" | tee ScalpAtlas-598-permissions.txt
+          cp "$APK" ScalpAtlas-598-STAIRCASE-DIAGNOSTICS-DEMO-TEST.apk
+          sha256sum ScalpAtlas-598-STAIRCASE-DIAGNOSTICS-DEMO-TEST.apk > ScalpAtlas-598-SHA256.txt
+          cp signing.txt ScalpAtlas-598-signature.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-597-SHORT-CANDLES-EXPIRY-DEMO-TEST
+          name: ScalpAtlas-598-STAIRCASE-DIAGNOSTICS-DEMO-TEST
           path: |
-            ScalpAtlas-597-SHORT-CANDLES-EXPIRY-DEMO-TEST.apk
-            ScalpAtlas-597-SHA256.txt
-            ScalpAtlas-597-signature.txt
-            ScalpAtlas-597-permissions.txt
+            ScalpAtlas-598-STAIRCASE-DIAGNOSTICS-DEMO-TEST.apk
+            ScalpAtlas-598-SHA256.txt
+            ScalpAtlas-598-signature.txt
+            ScalpAtlas-598-permissions.txt
           if-no-files-found: error
           retention-days: 7
