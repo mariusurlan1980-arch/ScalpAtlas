@@ -352,8 +352,14 @@ class ScalpOverlayService : Service() {
       demoBalanceObservationAt = 0L
       return
     }
+    // Observation stays on the broker chart; never consume history as balance.
+    if (historyPageVisible433 || fxRotationNavigating) {
+      demoBalanceObservationCents = null
+      demoBalanceObservationAt = 0L
+      return
+    }
     val observed = try {
-      TouchTestService.readVerifiedDemoBalance()
+      TouchTestService.readVerifiedDemoBalance(observationOnly = true)
     } catch (_: Exception) { null }
     val cents = observed?.let {
       if (it.isFinite() && it >= 0.0 && it <= 1000000000.0)
