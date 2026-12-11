@@ -1,8 +1,8 @@
-name: SA597 staircase continuation only - DEMO test
+name: SA597 staircase short bodies - DEMO test
 
 on:
   push:
-    branches: [experiment/sa597-staircase-same-color-demo]
+    branches: [experiment/sa597-short-candles-demo-20261211]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa597-staircase-same-color-demo
+  group: sa597-short-candles-demo-20261211
   cancel-in-progress: true
 
 permissions:
@@ -61,7 +61,9 @@ jobs:
           node research/reversal/reversal-native594.test.mjs
           node research/reversal/reversal-auto595.test.mjs
           node research/reversal/reversal-native595.test.mjs
-          git diff --exit-code 103b94d00ecc62e43bd4d9d5367496f8091453f3 HEAD -- .github/native-overlay/TouchTestService.kt .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/TradePositionGate.kt .github/native-overlay/DemoRecoveryLedger.kt .github/native-overlay/DemoStakeEditor.kt scalp-atlas-new/shockNativeEngine.ts
+          git diff --exit-code 103b94d00ecc62e43bd4d9d5367496f8091453f3 HEAD -- .github/native-overlay/TouchTestService.kt .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/TradePositionGate.kt .github/native-overlay/DemoRecoveryLedger.kt .github/native-overlay/DemoStakeEditor.kt
+          git diff --exit-code 97b219a73a704a6de25f6655a0618e7c6309c248 HEAD -- .github/native-overlay/ScalpOverlayService.kt
+          test "$(git hash-object scalp-atlas-new/shockNativeEngine.ts)" = f3cd708fc4f83203166317fcd50ecd5e9991cb20
 
       - name: Test channel detector and original signal regression
         run: |
@@ -172,6 +174,30 @@ jobs:
           assert.ok(!k.includes('stairState574 == "RESUMPTION" && sameOpticalDirection'));
           console.log('PASS: 16 symmetric synthetic resumption cases, three native source checks; not predictive validation');
           JS586
+          node --input-type=module <<'JS597'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {runInNewContext} from 'node:vm';
+          const e=readFileSync('scalp-atlas-new/shockNativeEngine.ts','utf8');
+          const start=e.indexOf('function antiImpulse584('),end=e.indexOf('// 574: independent observation',start);
+          assert.ok(start>=0&&end>start);
+          const f=runInNewContext(e.slice(start,end)+';({shortEntryBodies597,twoCandleEvidence578})');
+          let count=0;
+          for(const d of ['BUY','SELL']){
+            const sign=d==='BUY'?1:-1;
+            const mk=(length,x,opp=false)=>({open:100,close:100+sign*length*(opp?-1:1),x,width:6});
+            const bars=Array.from({length:13},(_,x)=>mk(10,x,x===10));
+            const steps=Array(16).fill(.5);steps[5]=.2;steps[13]=.8;
+            const stair={direction:d,observationOnly:true,status:'STRUCTURE',displaySteps:steps,marker:{y:.5}};
+            for(const [p,c,expected] of [[10,10,true],[12.5,12.5,true],[15,15,true],[16,10,false],[10,16,false],[25,25,false]]){
+              const z=bars.slice();z[11]=mk(p,11);z[12]=mk(c,12);
+              assert.equal(f.twoCandleEvidence578(z,stair)?.entryWindow584,expected);count++;
+            }
+            assert.equal(f.shortEntryBodies597(bars.map(x=>({...x,close:x.open}))),false);count++;
+            assert.equal(f.shortEntryBodies597(bars.slice(0,11)),false);count++;
+          }
+          console.log('PASS: '+count+' synthetic short body checks; not predictive validation');
+          JS597
           node --input-type=module <<'JS587'
           import assert from 'node:assert/strict';
           import {readFileSync} from 'node:fs';
@@ -2842,14 +2868,14 @@ jobs:
           # Test-only artifact, with original package and established debug certificate.
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           "$AAPT" dump permissions "$APK" | tee ScalpAtlas-597-permissions.txt
-          cp "$APK" ScalpAtlas-597-STAIRCASE-SAME-COLOR-DEMO-TEST.apk
-          sha256sum ScalpAtlas-597-STAIRCASE-SAME-COLOR-DEMO-TEST.apk > ScalpAtlas-597-SHA256.txt
+          cp "$APK" ScalpAtlas-597-SHORT-CANDLES-DEMO-TEST.apk
+          sha256sum ScalpAtlas-597-SHORT-CANDLES-DEMO-TEST.apk > ScalpAtlas-597-SHA256.txt
           cp signing.txt ScalpAtlas-597-signature.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-597-STAIRCASE-SAME-COLOR-DEMO-TEST
+          name: ScalpAtlas-597-SHORT-CANDLES-DEMO-TEST
           path: |
-            ScalpAtlas-597-STAIRCASE-SAME-COLOR-DEMO-TEST.apk
+            ScalpAtlas-597-SHORT-CANDLES-DEMO-TEST.apk
             ScalpAtlas-597-SHA256.txt
             ScalpAtlas-597-signature.txt
             ScalpAtlas-597-permissions.txt
