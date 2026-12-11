@@ -498,7 +498,7 @@ function readOpticalChannel(p,w,h,anchorX,smallBounds583=null){
   if(!["INSUFFICIENT_CANDLES","INSUFFICIENT_CONTIGUOUS_CANDLES","NO_CHANNEL_SIGNAL"].includes(strict.status))return strict;
   const thin=readOpticalChannelPass568(p,w,h,anchorX,true);
   // 582: keep all strict staircase evidence together; thin history cannot create it.
-  return thin.status==="WATCH"?{...thin,...(strict.staircase?{staircase:strict.staircase,...(strict.twoCandle578?{twoCandle578:strict.twoCandle578}:{})}:{})}:strict;
+  return thin.status==="WATCH"?{...thin,...(strict.staircase?{staircase:strict.staircase,...(strict.twoCandle578?{twoCandle578:strict.twoCandle578}:{}),...(strict.scaritaV1?{scaritaV1:strict.scaritaV1}:{})}:{})}:strict;
 }
 function readOpticalChannelPass568(p,w,h,anchorX,thinHistory,smallBounds583=null){
   if(!Number.isInteger(w)||!Number.isInteger(h)||w<150||h<100||!p||p.length!==w*h*4||!Number.isFinite(anchorX))return {status:"INVALID_FRAME"};
@@ -557,7 +557,14 @@ function readOpticalChannelPass568(p,w,h,anchorX,thinHistory,smallBounds583=null
   const detectedStair582=thinHistory?null:detectStaircase574(bars,w,h);
   const stair574=detectedStair582?{...detectedStair582,strictCount582:bars.length,dominantDirection587:dominantTrend587(bars)}:null;
   const colors578=thinHistory?null:twoCandleEvidence578(bars,stair574);
-  const stairField574={...(stair574?{staircase:stair574}:{}),...(colors578?{twoCandle578:colors578}:{})};
+  // V1 observation bridge: use the strict contiguous optical bars only.
+  // Pixel bodies are signed price-direction proxies, not actual OHLC quotes.
+  const refBodiesV1=bars.slice(-13,-3).map(c=>Math.abs(c.close-c.open)).sort((a,b)=>a-b);
+  const recentV1=bars.slice(-3).map(c=>c.close-c.open);
+  const scaritaV1=!thinHistory&&stair574&&refBodiesV1.length===10&&
+    [...refBodiesV1,...recentV1].every(Number.isFinite)?
+    {trend:stair574.direction,bodies:recentV1,typicalBody:(refBodiesV1[4]+refBodiesV1[5])/2}:null;
+  const stairField574={...(stair574?{staircase:stair574}:{}),...(colors578?{twoCandle578:colors578}:{}),...(scaritaV1?{scaritaV1}:{})};
   // Prefer a long structure, then a recent 16/12-bar structure; never bridge missing bars.
   let structure=null,entry=null;
   for(const size of [...new Set([bars.length,17,13])].filter(n=>n<=bars.length&&n>=13)){
