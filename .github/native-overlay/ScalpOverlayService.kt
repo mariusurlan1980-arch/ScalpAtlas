@@ -5898,6 +5898,24 @@ class ScalpOverlayService : Service() {
             analysisBusy = false
             updateOverlay("AȘTEAPTĂ", "LIVE • motor ACTIV", "Cadre " + frameCount + " • Rez " + resultCount + " • Erori " + errorCount)
           }
+          "OBS600" -> {
+            val id=payload.optLong("frameId",-1L)
+            if(id!=activeFrameId)return
+            mainHandler.post {
+              if(shuttingDown||id!=activeFrameId)return@post
+              try {
+                val now=System.currentTimeMillis()
+                if(frameMarketEpoch==marketEpoch && frameMarket==currentPair(now) &&
+                    now-lastFrameAt in 0L..2500L && !fxRotationNavigating) {
+                  lastAnalysisResultAt=now
+                  resultCount+=1
+                  showScarita600(payload.optJSONObject("evidence"),now)
+                }
+              } finally {
+                if(activeFrameId==id){activeFrameId=-1L;analysisBusy=false}
+              }
+            }
+          }
           "RESULT" -> {
             val result = payload.optJSONObject("result") ?: return
             val resultFrameId = result.optLong("frameId", -1L)
@@ -7228,6 +7246,13 @@ class ScalpOverlayService : Service() {
         }
         return
       }
+      // Only the isolated observer can use unconfirmed/non-M5 chart frames.
+      if (selectedTimeframe != "M5" || manualTfConflict || !pairReady(now) ||
+          realAccountSafetyStop517 ||
+          (tfAutomatic && (!tfVerified || now - confirmedTfAt > TF_STALE_MS))) {
+        captureScaritaOnly600(fullFrame,width,height,now)
+        return
+      }
       if (tfAutomatic && (!tfVerified || now - confirmedTfAt > TF_STALE_MS)) {
         if (tfVerified) {
           tfVerified = false
@@ -7387,6 +7412,71 @@ class ScalpOverlayService : Service() {
       entryColorPair578 == currentPair(now) && now-lastFrameAt in 0L..2500L &&
       selectedTimeframe == "M5" && !fxRotationNavigating
   }
+  // V1 observation is isolated from activeSignal, entryColor and order authorization.
+  private var scaritaObservation600 = ""
+  private var scaritaAt600 = 0L
+  private var scaritaEpoch600 = -1L
+  private fun showScarita600(evidence: JSONObject?, now: Long) {
+    val pair = currentPair(now)
+    val payout = if (pairReady(now)) try {
+      TouchTestService.readFxChartPayout(pair, TouchTestService.realFxAccountVisible())
+    } catch (_: Throwable) { null } else null
+    val trend = when (evidence?.optString("trend")) {
+      "BUY" -> ScaritaMotor.Trend.ASC
+      "SELL" -> ScaritaMotor.Trend.DESC
+      else -> ScaritaMotor.Trend.NONE
+    }
+    val bodies = evidence?.optJSONArray("bodies")
+    val decision = ScaritaMotor.detectOptical(trend,
+      if (bodies != null && bodies.length() == 3) List(3) { bodies.optDouble(it,Double.NaN) } else emptyList(),
+      evidence?.optDouble("typicalBody",Double.NaN) ?: Double.NaN,payout)
+    scaritaObservation600 = when {
+      payout != 92 -> if (payout == null) "V1 OBS • PAYOUT?" else "V1 OBS • PAYOUT RESPINS"
+      decision.action == ScaritaMotor.Action.OBSERVE_SIGNAL -> "V1 OBS • L2 " + decision.side
+      trend == ScaritaMotor.Trend.NONE -> "V1 OBS • FĂRĂ SCĂRIȚĂ"
+      decision.reason == "BODY_TOO_LONG" -> "V1 OBS • CORP LUNG"
+      else -> "V1 OBS • AȘTEPT L2"
+    }
+    scaritaAt600=now
+    scaritaEpoch600=marketEpoch
+    fibObservationView592?.text=scaritaObservation600
+  }
+
+  // An unsupported or unconfirmed timeframe can be inspected visually, never
+  // sent to the legacy entry handler. All its order and rotation guards remain.
+  private fun captureScaritaOnly600(fullFrame: Bitmap, width: Int, height: Int, now: Long) {
+    resetSignalState()
+    clearEntryColor578()
+    val portrait=height>=width
+    val top=(height*(if(portrait) 0.17f else 0.06f)).roundToInt().coerceIn(0,height-2)
+    val bottom=(height*(if(portrait) 0.73f else 0.90f)).roundToInt().coerceIn(top+1,height)
+    val crop=Bitmap.createBitmap(fullFrame,0,top,width,bottom-top)
+    if(crop!==fullFrame)fullFrame.recycle()
+    val chart=maskSelfOverlay(crop,width,top)
+    if(!isUsableChartImage(chart)){chart.recycle();return}
+    val target=minOf(720,width)
+    val scaled=if(target!=width)Bitmap.createScaledBitmap(chart,target,
+      max(1,(chart.height*target.toFloat()/width).roundToInt()),true) else chart
+    if(scaled!==chart)chart.recycle()
+    val out=ByteArrayOutputStream()
+    scaled.compress(Bitmap.CompressFormat.JPEG,88,out)
+    scaled.recycle()
+    val url="data:image/jpeg;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP)
+    lastFrameAt=now
+    frameCount+=1
+    val id=frameCount
+    frameMarket=currentPair(now)
+    frameMarketEpoch=marketEpoch
+    activeFrameId=id
+    analysisBusy=true
+    analysisStartedAt=now
+    mainHandler.post {
+      if(!shuttingDown && activeFrameId==id)
+        analyzerWebView?.evaluateJavascript("window.ScaritaObserve600 && window.ScaritaObserve600("+
+          JSONObject.quote(url)+","+id+");",null)
+    }
+  }
+
   private fun handleResult(result: JSONObject) {
     clearEntryColor578()
     val now = System.currentTimeMillis()
@@ -7427,6 +7517,8 @@ class ScalpOverlayService : Service() {
     // 582: strict independent staircase is the only automated-entry structure.
     // Parallel channel A/B remains diagnostic only.
     val channel557 = result.optJSONObject("channelObservation")
+    if(result.optLong("frameId",-1L)==frameCount && now-lastFrameAt in 0L..2500L &&
+        !fxRotationNavigating) showScarita600(channel557?.optJSONObject("scaritaV1"),now)
     val channelReject564 = try { channelChartReject564() } catch (_: Throwable) { "CITIRE ANDROID NECONFIRMATĂ" }
     val channelDemo557 = channelReject564 == null
     // ATLAS70 is a diagnostic only; it must never change scan, order or stake decisions.
@@ -8613,6 +8705,8 @@ class ScalpOverlayService : Service() {
       if (brokerConnected && fibDemoDisplay592 && freshReversal594(now))
         fibObservationView592?.text = "REV OBS " + reversalObservation594
       if (continuationOnly596) fibObservationView592?.text = marketLabel593
+      if(scaritaEpoch600==marketEpoch && now-scaritaAt600 in 0L..2500L && !fxRotationNavigating)
+        fibObservationView592?.text=scaritaObservation600
       compactStatusText?.setTextColor(when (activeSignal) {
         "BUY" -> Color.rgb(13, 119, 69)
         "SELL" -> Color.rgb(174, 50, 65)
