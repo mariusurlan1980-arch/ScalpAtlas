@@ -12,6 +12,15 @@ class ScaritaMotor {
     companion object {
         const val SCAN_MS = 10_000L
         const val WATCH_MS = 300_000L
+        /** Optical-only candidate. Slot indices are ordinal, not broker timestamps. */
+        fun detectOptical(trend: Trend, bodies: List<Double>, typicalBody: Double, payout: Int?): Decision {
+            if (payout != 92) return Decision(Action.WAIT, "PAYOUT_NOT_92")
+            if (bodies.size != 3 || bodies.any { !it.isFinite() })
+                return Decision(Action.WAIT, "UNREADABLE")
+            val bars = bodies.mapIndexed { i, body -> Candle(i.toLong(), 0.0, body, i < 2) }
+            return detect(Frame(0L, "OPTICAL", payout.toDouble(), trend, bars, typicalBody, 1L))
+                .copy(candleStart = null)
+        }
         fun detect(f: Frame): Decision {
             fun wait(reason: String) = Decision(Action.WAIT, reason)
             if (f.trend == Trend.NONE) return wait("NO_STAIRCASE")
