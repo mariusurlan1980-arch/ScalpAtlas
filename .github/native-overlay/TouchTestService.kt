@@ -2030,6 +2030,19 @@ open class TouchTestService : AccessibilityService() {
       return whole * 100L + cents
     }
 
+    // Read-only balance observer: also recognize explicitly grouped Romanian USD.
+    // The existing order and follow-up checks retain the original parser.
+    private fun parseObservedDemoHeaderBalance(text: String): Long? {
+      parseDemoHeaderBalance553(text)?.let { return it }
+      val value = text.replace(Regex("""\s+"""), " ").trim()
+        .replace(Regex("""(?i)^QT\s*Demo\b"""), "").trim()
+      val match = Regex("""(?i)^(?:(?:USD|\$)\s*)?(\d{1,2}\.\d{3}),(\d{2})(?:\s*(?:USD|\$))?$""")
+        .matchEntire(value) ?: return null
+      val whole = match.groupValues[1].replace(".", "").toLongOrNull() ?: return null
+      val fraction = match.groupValues[2].toLongOrNull() ?: return null
+      return whole * 100L + fraction
+    }
+
     private fun checkOneDollarDemoTarget(
       side: String,
       requirePayout92: Boolean = false,
@@ -2672,7 +2685,7 @@ open class TouchTestService : AccessibilityService() {
      * official QT Demo app. This is an observation, not an order receipt.
      * Never accept QT Real, an unknown app, or multiple balance candidates.
      */
-    fun readVerifiedDemoBalance(): Double? {
+    fun readVerifiedDemoBalance(observationOnly: Boolean = false): Double? {
       val svc = connected ?: return null
       val root = svc.rootInActiveWindow ?: return null
       val pkg = root.packageName?.toString().orEmpty()
@@ -2737,7 +2750,10 @@ open class TouchTestService : AccessibilityService() {
           }
       }
       if (!tile.any { Regex("""(?i)\bUSD\b""").containsMatchIn(it.first) }) return null
-      val values = tile.mapNotNull { parseDemoHeaderBalance553(it.first) }.distinct()
+      val values = tile.mapNotNull {
+        if (observationOnly) parseObservedDemoHeaderBalance(it.first)
+        else parseDemoHeaderBalance553(it.first)
+      }.distinct()
       return values.singleOrNull()?.div(100.0)
     }
 
