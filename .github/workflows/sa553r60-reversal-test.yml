@@ -1,8 +1,8 @@
-name: SA599 staircase L2 only - DEMO test
+name: SA600 original Scalp Atlas - V1 observer integration
 
 on:
   push:
-    branches: [fix/sa599-staircase-l2-demo-20261211]
+    branches: [fix/sa600-scarita-v1-original-20261211]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa599-staircase-l2-demo-20261211
+  group: sa600-original-20261211
   cancel-in-progress: true
 
 permissions:
@@ -476,10 +476,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.10'
+          expo['version']='3.3.11'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=599
+          expo['android']['versionCode']=600
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -1632,6 +1632,8 @@ jobs:
           cp .github/native-overlay/ScalpOverlayPackage.kt "$JAVA_DIR/ScalpOverlayPackage.kt"
           cp .github/native-overlay/ScalpOverlayModule.kt "$JAVA_DIR/ScalpOverlayModule.kt"
           cp .github/native-overlay/ScalpOverlayService.kt "$JAVA_DIR/ScalpOverlayService.kt"
+          cp .github/native-overlay/ScaritaMotor.kt "$JAVA_DIR/ScaritaMotor.kt"
+          sed -i 's/^package com.scalpatlas.app$/package com.scalpatlas.livealerts/' "$JAVA_DIR/ScaritaMotor.kt"
           cp .github/native-overlay/SignalJournal.kt "$JAVA_DIR/SignalJournal.kt"
           cp .github/native-overlay/LiveTestMonitor.kt "$JAVA_DIR/LiveTestMonitor.kt"
           cp .github/native-overlay/TouchTestActivity.kt "$JAVA_DIR/TouchTestActivity.kt"
@@ -1752,6 +1754,8 @@ jobs:
           node research/fibonacci/historical-body593.mjs /tmp/scalp-engine/fib_analysis_engine.html /tmp/scalp-engine/sa593_analysis_engine.html
           node research/reversal/reversal-optical594.mjs /tmp/scalp-engine/sa593_analysis_engine.html /tmp/scalp-engine/sa594_analysis_engine.html
           node research/reversal/reversal-auto595.mjs /tmp/scalp-engine/sa594_analysis_engine.html scalp-atlas-new/android/app/src/main/assets/analysis_engine.html
+          node .github/scripts/integrate_scarita_observer600.mjs scalp-atlas-new/android/app/src/main/assets/analysis_engine.html
+          grep -Fq "window.ScaritaObserve600" scalp-atlas-new/android/app/src/main/assets/analysis_engine.html
 
           grep -q "ScalpOverlayPackage()" "$(find scalp-atlas-new/android/app/src/main/java -name MainApplication.kt | head -1)"
           grep -q "SYSTEM_ALERT_WINDOW" scalp-atlas-new/android/app/src/main/AndroidManifest.xml
@@ -2885,7 +2889,7 @@ jobs:
           print("PASS: compiled APK contains Galactic WIN 554 renderer")
           PYGALACTIC
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='599'" | grep -F "versionName='3.3.10'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='600'" | grep -F "versionName='3.3.11'"
           python3 - "$APK" <<'PYATLAS70'
           import sys, zipfile
           with zipfile.ZipFile(sys.argv[1]) as apk:
@@ -2899,19 +2903,28 @@ jobs:
               dex=[apk.read(n) for n in apk.namelist() if n.startswith('classes') and n.endswith('.dex')]
               assert any(b'FIB OBS' in d for d in dex)
           PYATLAS70
+          python3 - "$APK" <<'PY600'
+          import sys,zipfile
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              engine=apk.read('assets/analysis_engine.html')
+              assert b'window.ScaritaObserve600' in engine
+              assert b'scaritaEvidence600' in engine
+              dex=[apk.read(n) for n in apk.namelist() if n.startswith('classes') and n.endswith('.dex')]
+              assert any(b'V1 OBS' in d and b'ScaritaMotor' in d for d in dex), "Missing V1 compiled integration"
+          PY600
           # Test-only artifact, with original package and established debug certificate.
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
-          "$AAPT" dump permissions "$APK" | tee ScalpAtlas-599-permissions.txt
-          cp "$APK" ScalpAtlas-599-STAIRCASE-L2-DEMO-TEST.apk
-          sha256sum ScalpAtlas-599-STAIRCASE-L2-DEMO-TEST.apk > ScalpAtlas-599-SHA256.txt
-          cp signing.txt ScalpAtlas-599-signature.txt
+          "$AAPT" dump permissions "$APK" | tee ScalpAtlas-600-permissions.txt
+          cp "$APK" ScalpAtlas-600-ORIGINAL-V1-OBS-G24.apk
+          sha256sum ScalpAtlas-600-ORIGINAL-V1-OBS-G24.apk > ScalpAtlas-600-SHA256.txt
+          cp signing.txt ScalpAtlas-600-signature.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-599-STAIRCASE-L2-DEMO-TEST
+          name: ScalpAtlas-600-ORIGINAL-V1-OBS-G24
           path: |
-            ScalpAtlas-599-STAIRCASE-L2-DEMO-TEST.apk
-            ScalpAtlas-599-SHA256.txt
-            ScalpAtlas-599-signature.txt
-            ScalpAtlas-599-permissions.txt
+            ScalpAtlas-600-ORIGINAL-V1-OBS-G24.apk
+            ScalpAtlas-600-SHA256.txt
+            ScalpAtlas-600-signature.txt
+            ScalpAtlas-600-permissions.txt
           if-no-files-found: error
           retention-days: 7
