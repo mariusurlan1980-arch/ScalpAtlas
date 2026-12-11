@@ -1,0 +1,349 @@
+name: Scalp Atlas V1 Android observer
+on:
+  push:
+    branches:
+      - experiment/scarita-v1-native-observer-20261211
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pin Java 17 for native CMake and Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Restore exact Clean View UI and motor
+        run: |
+          set -e
+          cp .github/templates/ScalpAtlasIntegratedLiveV100RC1.tsx scalp-atlas-new/LiveAnalysisApp.tsx
+          cp .github/templates/ScalpAtlasOneButtonOverlayApp.tsx scalp-atlas-new/App.tsx
+          cp .github/templates/TouchPracticePanel.tsx scalp-atlas-new/TouchPracticePanel.tsx
+          cp .github/templates/ScalpAtlasLocalizationV0418.ts scalp-atlas-new/localization.ts
+          cp .github/templates/ScalpAtlasOcrAdapterV0416.ts scalp-atlas-new/ocrAdapter.ts
+          cp .github/templates/ScalpAtlasOcrAdapterV0416.native.ts scalp-atlas-new/ocrAdapter.native.ts
+          cp .github/templates/ScalpAtlasOcrAdapterV0416.web.ts scalp-atlas-new/ocrAdapter.web.ts
+          cp .github/templates/ScalpAtlasAnalyzerBridgeV0416.tsx scalp-atlas-new/AnalyzerBridge.tsx
+          cp .github/templates/ScalpAtlasAnalyzerBridgeV0416.native.tsx scalp-atlas-new/AnalyzerBridge.native.tsx
+          cp .github/templates/ScalpAtlasAnalyzerBridgeV0416.web.tsx scalp-atlas-new/AnalyzerBridge.web.tsx
+
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          p=Path('scalp-atlas-new/app.json')
+          cfg=json.loads(p.read_text(encoding='utf-8'))
+          expo=cfg['expo']
+          expo['name']='SCALP ATLAS V1 OBS'
+          expo['slug']='scalp-atlas-live'
+          expo['version']='3.2.87'
+          expo['orientation']='default'
+          expo['android']['package']='com.scalpatlas.livealerts'
+          expo['android']['versionCode']=600
+          expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
+          permissions=expo['android'].setdefault('permissions',[])
+          permissions[:]=[v for v in permissions if v!='CAMERA']
+          supported=['ro','en','de','es','fr','it','pt','nl','pl','uk','ru','tr','el','hu','cs','sk','bg','sr','hr','sl','ar','he','zh','ja','ko','hi']
+          plugins=expo.setdefault('plugins',[])
+          # This release analyzes the shared screen, never the camera.
+          plugins[:]=[p for p in plugins if not (p=='expo-camera' or (isinstance(p,list) and p and p[0]=='expo-camera'))]
+          plugins[:]=[p for p in plugins if not (p=='expo-localization' or (isinstance(p,list) and p and p[0]=='expo-localization'))]
+          plugins.append(['expo-localization',{'supportedLocales':{'ios':supported,'android':supported},'supportsRTL':True,'forcesRTL':False}])
+          p.write_text(json.dumps(cfg,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          PY
+
+      - name: Update old UI labels without changing design
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('scalp-atlas-new/LiveAnalysisApp.tsx')
+          s=p.read_text(encoding='utf-8')
+          s=s.replace('PESTE POCKET OPTION','PESTE ORICE BROKER')
+          s=s.replace('Pocket Option','brokerul ales')
+          p.write_text(s,encoding='utf-8')
+          PY
+
+      - name: Install dependencies
+        working-directory: scalp-atlas-new
+        run: |
+          npm install
+          npx expo install expo-camera expo-audio expo-haptics expo-localization @react-native-async-storage/async-storage expo-ocr-kit react-native-webview
+          npm install tesseract.js
+
+      - name: Generate 2.3-second high and distinct BUY and SELL beeps
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import math,struct,wave
+          assets=Path('scalp-atlas-new/assets'); assets.mkdir(parents=True,exist_ok=True)
+          rate=44160; duration=2.3; amp=.36
+          for name,freq in [('buy-alert.wav',1220.0),('sell-alert.wav',980.0)]:
+              frames=bytearray()
+              for i in range(int(rate*duration)):
+                  t=i/rate
+                  fade=min(1.0,t/.025,(duration-t)/.15)
+                  sample=int(32767*amp*max(0.0,fade)*math.sin(2*math.pi*freq*t))
+                  frames+=struct.pack('<h',sample)
+              with wave.open(str(assets/name),'wb') as w:
+                  w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate); w.writeframes(frames)
+          PY
+
+      - name: Verify both alert durations
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import wave
+          for filename in ['buy-alert.wav', 'sell-alert.wav']:
+              p=Path('scalp-atlas-new/assets')/filename
+              with wave.open(str(p), 'rb') as wav:
+                  assert wav.getframerate()==44160, 'bad beep sample rate'
+                  seconds=wav.getnframes()/wav.getframerate()
+                  assert 2.25 <= seconds <= 2.35, f'Wrong beep length {filename}: {seconds}'
+                  print(filename, round(seconds,2), 'seconds')
+          PY
+
+      - name: Generate launcher icon
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq librsvg2-bin
+          rsvg-convert -w 1024 -h 1024 scalp-atlas-new/assets/app-icon.svg -o scalp-atlas-new/assets/app-icon.png
+
+      - name: TypeScript check
+        working-directory: scalp-atlas-new
+        run: npx tsc --noEmit
+
+      - name: Generate Android project
+        working-directory: scalp-atlas-new
+        env:
+          CI: '1'
+        run: npx expo prebuild --platform android --clean
+
+      - name: Keep original installed app separate
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('scalp-atlas-new/android/app/build.gradle')
+          s=p.read_text()
+          import re
+          s,n=re.subn(r'(applicationId\s+["\x27])com\.scalpatlas\.livealerts(["\x27])',r'\g<1>com.scalpatlas.livealerts.scarita\2',s)
+          assert n==1, "Application ID must be isolated"
+          p.write_text(s)
+          PY
+
+      - name: Add ML Kit OCR Android dependency
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('scalp-atlas-new/android/app/build.gradle')
+          s=p.read_text(encoding='utf-8')
+          dependency="    implementation 'com.google.mlkit:text-recognition:16.0.1'\n"
+          if 'com.google.mlkit:text-recognition:' not in s:
+              marker='dependencies {'
+              if marker not in s:
+                  raise SystemExit('dependencies block not found in app/build.gradle')
+              s=s.replace(marker, marker+'\n'+dependency, 1)
+              p.write_text(s,encoding='utf-8')
+          PY
+          grep -q "com.google.mlkit:text-recognition:16.0.1" scalp-atlas-new/android/app/build.gradle
+
+      - name: Inject Android live overlay and screen stream
+        run: |
+          set -e
+          JAVA_DIR="scalp-atlas-new/android/app/src/main/java/com/scalpatlas/livealerts"
+          mkdir -p "$JAVA_DIR"
+          cp .github/native-overlay/ScalpOverlayPackage.kt "$JAVA_DIR/ScalpOverlayPackage.kt"
+          cp .github/native-overlay/ScalpOverlayModule.kt "$JAVA_DIR/ScalpOverlayModule.kt"
+          cp .github/native-overlay/ScalpOverlayService.kt "$JAVA_DIR/ScalpOverlayService.kt"
+          cp .github/native-overlay/SignalJournal.kt "$JAVA_DIR/SignalJournal.kt"
+          cp .github/native-overlay/LiveTestMonitor.kt "$JAVA_DIR/LiveTestMonitor.kt"
+          cp .github/native-overlay/TouchTestActivity.kt "$JAVA_DIR/TouchTestActivity.kt"
+          cp .github/native-overlay/TouchTestService.kt "$JAVA_DIR/TouchTestService.kt"
+          cp .github/native-overlay/TradePositionGate.kt "$JAVA_DIR/TradePositionGate.kt"
+          cp .github/native-overlay/DemoRecoveryLedger.kt "$JAVA_DIR/DemoRecoveryLedger.kt"
+          cp .github/native-overlay/DemoStakeEditor.kt "$JAVA_DIR/DemoStakeEditor.kt"
+          cp .github/native-overlay/BrokerAdapterRegistry.kt "$JAVA_DIR/BrokerAdapterRegistry.kt"
+          cp experiments/scarita-native/ScaritaMotor.kt "$JAVA_DIR/ScaritaMotor.kt"
+          sed -i 's/^package com.scalpatlas.app$/package com.scalpatlas.livealerts/' "$JAVA_DIR/ScaritaMotor.kt"
+          for name in ScalpOverlayPackage.kt ScalpOverlayModule.kt ScalpOverlayService.kt SignalJournal.kt LiveTestMonitor.kt TouchTestActivity.kt TouchTestService.kt TradePositionGate.kt BrokerAdapterRegistry.kt DemoRecoveryLedger.kt DemoStakeEditor.kt; do
+            sed -i 's/^package com.scalpatlas.app$/package com.scalpatlas.livealerts/' "$JAVA_DIR/$name"
+          done
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          roots=list(Path('scalp-atlas-new/android/app/src/main/java').rglob('MainApplication.kt'))
+          if not roots:
+              raise SystemExit('MainApplication.kt not found')
+          p=roots[0]
+          s=p.read_text(encoding='utf-8')
+          if 'ScalpOverlayPackage()' not in s:
+              needle='PackageList(this).packages.apply {'
+              if needle not in s:
+                  raise SystemExit('PackageList apply block not found')
+              s=s.replace(needle, needle+'\n        add(ScalpOverlayPackage())', 1)
+          p.write_text(s,encoding='utf-8')
+
+          m=Path('scalp-atlas-new/android/app/src/main/AndroidManifest.xml')
+          s=m.read_text(encoding='utf-8')
+          perms=[
+              '<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />',
+              '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
+              '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />',
+          ]
+          marker='<application'
+          for perm in perms:
+              if perm not in s:
+                  s=s.replace(marker, perm+'\n  '+marker, 1)
+          service='<service android:name=".ScalpOverlayService" android:exported="false" android:foregroundServiceType="mediaProjection" />'
+          if service not in s:
+              s=s.replace('</application>', '    '+service+'\n  </application>', 1)
+          test_activity='<activity android:name=".TouchTestActivity" android:exported="false" />'
+          if test_activity not in s:
+              s=s.replace('</application>', '    '+test_activity+'\n  </application>', 1)
+          test_service=(
+              '<service android:name=".TouchTestService" '
+              'android:label="Scalp Atlas Test Atingere" '
+              'android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" '
+              'android:exported="true">'
+              '<intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>'
+              '<meta-data android:name="android.accessibilityservice" android:resource="@xml/scalp_touch_test_accessibility" />'
+              '</service>'
+          )
+          if 'android:name=".TouchTestService"' not in s:
+              s=s.replace('</application>', '    '+test_service+'\n  </application>', 1)
+          journal_provider=(
+              '<provider android:name="androidx.core.content.FileProvider" '
+              'android:authorities="${applicationId}.journalfiles" '
+              'android:exported="false" android:grantUriPermissions="true">'
+              '<meta-data android:name="android.support.FILE_PROVIDER_PATHS" '
+              'android:resource="@xml/scalp_journal_paths" />'
+              '</provider>'
+          )
+          if 'android:authorities="${applicationId}.journalfiles"' not in s:
+              s=s.replace('</application>', '    '+journal_provider+'\n  </application>', 1)
+          m.write_text(s,encoding='utf-8')
+          PY
+
+          mkdir -p scalp-atlas-new/android/app/src/main/res/xml
+          cat > scalp-atlas-new/android/app/src/main/res/xml/scalp_journal_paths.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <paths xmlns:android="http://schemas.android.com/apk/res/android">
+            <cache-path name="journal_shares" path="signal_journal_exports/" />
+          </paths>
+          XML
+          test -s scalp-atlas-new/android/app/src/main/res/xml/scalp_journal_paths.xml
+          cp .github/native-overlay/touch_test_accessibility.xml scalp-atlas-new/android/app/src/main/res/xml/scalp_touch_test_accessibility.xml
+          mkdir -p scalp-atlas-new/android/app/src/main/res/values
+          cat > scalp-atlas-new/android/app/src/main/res/values/scalp_touch_test_strings.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+            <string name="touch_test_accessibility_description">Poate citi contul QT Demo și perechea selectată din Pocket Option și, numai după două apăsări explicite, poate trimite un singur clic BUY/SELL DEMO de 1 USD. Nu execută ordine pe contul Real.</string>
+          </resources>
+          XML
+          grep -Fq 'TouchTestService' scalp-atlas-new/android/app/src/main/AndroidManifest.xml
+
+          mkdir -p scalp-atlas-new/android/app/src/main/res/drawable-nodpi
+          # 467: exact user-approved small transparent brain; decoded in build only.
+          base64 -d .github/native-overlay/brain-icon.webp.b64 > scalp-atlas-new/android/app/src/main/res/drawable-nodpi/scalp_brain.webp
+          echo "b67bbd1fa6609294b10f5d32e59a43a9370ce89b474d71b2edf0057752965c9e  scalp-atlas-new/android/app/src/main/res/drawable-nodpi/scalp_brain.webp" | sha256sum -c -
+          test -s scalp-atlas-new/android/app/src/main/res/drawable-nodpi/scalp_brain.webp
+          mkdir -p scalp-atlas-new/android/app/src/main/res/raw
+          cp scalp-atlas-new/assets/buy-alert.wav scalp-atlas-new/android/app/src/main/res/raw/scalp_buy_bip.wav
+          cp scalp-atlas-new/assets/sell-alert.wav scalp-atlas-new/android/app/src/main/res/raw/scalp_sell_bip.wav
+
+          rm -rf /tmp/scalp-engine
+          mkdir -p /tmp/scalp-engine
+          (
+            cd scalp-atlas-new
+            npx tsc shockNativeEngine.ts --ignoreConfig --target ES2020 --module commonjs --skipLibCheck --esModuleInterop --outDir /tmp/scalp-engine --noEmitOnError false || true
+          )
+          test -s /tmp/scalp-engine/shockNativeEngine.js
+          mkdir -p scalp-atlas-new/android/app/src/main/assets
+          node - <<'NODE'
+          const fs=require('fs');
+          const engine=require('/tmp/scalp-engine/shockNativeEngine.js');
+          if(!engine.SHOCK_NATIVE_HTML) throw new Error('SHOCK_NATIVE_HTML missing');
+          fs.writeFileSync('scalp-atlas-new/android/app/src/main/assets/analysis_engine.html',engine.SHOCK_NATIVE_HTML);
+          NODE
+
+          grep -q "ScalpOverlayPackage()" "$(find scalp-atlas-new/android/app/src/main/java -name MainApplication.kt | head -1)"
+          grep -q "SYSTEM_ALERT_WINDOW" scalp-atlas-new/android/app/src/main/AndroidManifest.xml
+          grep -q "FOREGROUND_SERVICE_MEDIA_PROJECTION" scalp-atlas-new/android/app/src/main/AndroidManifest.xml
+          grep -q "ScalpOverlayService" scalp-atlas-new/android/app/src/main/AndroidManifest.xml
+          test -s scalp-atlas-new/android/app/src/main/assets/analysis_engine.html
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('scalp-atlas-new/android/app/src/main/assets/analysis_engine.html')
+          s=p.read_text(encoding='utf-8')
+          if '<\\/script>' in s:
+              raise SystemExit('escaped closing script still present')
+          if '</script></body></html>' not in s:
+              raise SystemExit('valid closing script missing')
+          PY
+          test -s scalp-atlas-new/android/app/src/main/res/raw/scalp_buy_bip.wav
+          test -s scalp-atlas-new/android/app/src/main/res/raw/scalp_sell_bip.wav
+
+      - name: Allow Gradle wrapper download on slower GitHub runners
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('scalp-atlas-new/android/gradle/wrapper/gradle-wrapper.properties')
+          assert p.is_file(), 'Gradle wrapper properties missing after prebuild'
+          lines=p.read_text().splitlines()
+          lines=[v for v in lines if not v.startswith('networkTimeout=')]
+          lines.append('networkTimeout=120000')
+          p.write_text('\n'.join(lines)+'\n')
+          PY
+
+      - name: Build standalone release APK
+        working-directory: scalp-atlas-new/android
+        env:
+          NODE_ENV: production
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          # Maven/JetBrains intermittently times out while fetching the
+          # Kotlin compiler. Retry dependency resolution without relaxing any
+          # Android APK, broker, or financial order safety verification.
+          for attempt in 1 2 3 4; do
+            echo "Gradle release build attempt $attempt/4"
+            if ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a \
+              -Dorg.gradle.internal.http.connectionTimeout=180000 \
+              -Dorg.gradle.internal.http.socketTimeout=180000 \
+              --no-daemon --stacktrace --console=plain; then
+              echo "BUILD SUCCESSFUL (attempt $attempt)"
+              exit 0
+            fi
+            if [ "$attempt" -eq 4 ]; then
+              echo "All Gradle attempts failed: APK NOT published" >&2
+              exit 1
+            fi
+            sleep 20
+          done
+
+      - name: Verify experimental APK
+        run: |
+          set -euo pipefail
+          APK=scalp-atlas-new/android/app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          unzip -p "$APK" assets/analysis_engine.html | grep -q 'scaritaV1'
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          "$APKSIGNER" verify --print-certs "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts.scarita'"
+          cp "$APK" ScalpAtlas-V1-OBS-G24.apk
+          sha256sum ScalpAtlas-V1-OBS-G24.apk > ScalpAtlas-V1-OBS-G24.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScalpAtlas-V1-OBS-G24
+          path: |
+            ScalpAtlas-V1-OBS-G24.apk
+            ScalpAtlas-V1-OBS-G24.sha256
+          if-no-files-found: error
+          retention-days: 30
