@@ -1,8 +1,8 @@
-name: SA597 staircase short bodies - DEMO test
+name: SA597 short bodies and expiry reader - DEMO test
 
 on:
   push:
-    branches: [experiment/sa597-short-candles-demo-20261211]
+    branches: [fix/sa597-short-candles-demo-expiry-read-20261211]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa597-short-candles-demo-20261211
+  group: sa597-short-candles-demo-expiry-read-20261211
   cancel-in-progress: true
 
 permissions:
@@ -61,9 +61,10 @@ jobs:
           node research/reversal/reversal-native594.test.mjs
           node research/reversal/reversal-auto595.test.mjs
           node research/reversal/reversal-native595.test.mjs
-          git diff --exit-code 103b94d00ecc62e43bd4d9d5367496f8091453f3 HEAD -- .github/native-overlay/TouchTestService.kt .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/TradePositionGate.kt .github/native-overlay/DemoRecoveryLedger.kt .github/native-overlay/DemoStakeEditor.kt
+          git diff --exit-code 103b94d00ecc62e43bd4d9d5367496f8091453f3 HEAD -- .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/TradePositionGate.kt .github/native-overlay/DemoRecoveryLedger.kt .github/native-overlay/DemoStakeEditor.kt
           git diff --exit-code 97b219a73a704a6de25f6655a0618e7c6309c248 HEAD -- .github/native-overlay/ScalpOverlayService.kt
           test "$(git hash-object scalp-atlas-new/shockNativeEngine.ts)" = f3cd708fc4f83203166317fcd50ecd5e9991cb20
+          test "$(git hash-object .github/native-overlay/TouchTestService.kt)" = 16867326e00a67f7152cdab72198bb0360897809
 
       - name: Test channel detector and original signal regression
         run: |
@@ -2868,14 +2869,14 @@ jobs:
           # Test-only artifact, with original package and established debug certificate.
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           "$AAPT" dump permissions "$APK" | tee ScalpAtlas-597-permissions.txt
-          cp "$APK" ScalpAtlas-597-SHORT-CANDLES-DEMO-TEST.apk
-          sha256sum ScalpAtlas-597-SHORT-CANDLES-DEMO-TEST.apk > ScalpAtlas-597-SHA256.txt
+          cp "$APK" ScalpAtlas-597-SHORT-CANDLES-EXPIRY-DEMO-TEST.apk
+          sha256sum ScalpAtlas-597-SHORT-CANDLES-EXPIRY-DEMO-TEST.apk > ScalpAtlas-597-SHA256.txt
           cp signing.txt ScalpAtlas-597-signature.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-597-SHORT-CANDLES-DEMO-TEST
+          name: ScalpAtlas-597-SHORT-CANDLES-EXPIRY-DEMO-TEST
           path: |
-            ScalpAtlas-597-SHORT-CANDLES-DEMO-TEST.apk
+            ScalpAtlas-597-SHORT-CANDLES-EXPIRY-DEMO-TEST.apk
             ScalpAtlas-597-SHA256.txt
             ScalpAtlas-597-signature.txt
             ScalpAtlas-597-permissions.txt
