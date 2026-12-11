@@ -7731,7 +7731,8 @@ class ScalpOverlayService : Service() {
     val alignedStair578 = colors578?.optBoolean("stairAligned",false) == true &&
       stairGeometry582 && stair574?.optBoolean("observationOnly",false) == true && stairDirection574 == rawSignal &&
       stairState574 in listOf("STRUCTURE","RESUMPTION")
-    val entryWindow584 = colors578?.optBoolean("entryWindow584",false) == true
+    val ordinal599 = colors578?.optInt("resumeOrdinal599",0) ?: 0
+    val entryWindow584 = colors578?.optBoolean("entryWindow584",false) == true && ordinal599 == 2
     val confirmedChannel557 = rawStrategy == "STAIRCASE" &&
       rawDirectionValid && sameOpticalDirection && timeframe == "M5" &&
       detected && opticalQuality >= 75 && scanValid558 && channelDemo557 &&
@@ -7770,10 +7771,12 @@ class ScalpOverlayService : Service() {
       trendConflict587 -> "TREND GENERAL OPUS • FĂRĂ ORDIN"
       !scanValid558 -> "CADRU SCĂRIȚĂ NECONFIRMAT"
       !channelWatchActive558() -> "SCAN • CONFIRM SCĂRIȚĂ"
-      !twoColors578 -> "AȘTEPT 2 LUMÂNĂRI ACEEAȘI CULOARE"
+      ordinal599 > 2 -> "SCĂRIȚĂ CONSUMATĂ • L" + ordinal599
+      !twoColors578 -> "AȘTEPT L2 • ACEEAȘI CULOARE"
       !alignedStair578 -> "CULORI CONTRA SCĂRIȚEI"
       colors578?.optBoolean("shortBodies597",false) != true -> "RESPINS: CORPURI PREA LUNGI / NECITITE"
-      !entryWindow584 -> "AȘTEPT RETRAGERE • ANTI-IMPULS"
+      ordinal599 != 2 -> "RETRAGERE / NUMĂR L2 NECONFIRMAT"
+      !entryWindow584 -> "FEREASTRĂ L2 NECONFIRMATĂ"
       !sameOpticalDirection || !detected -> "CULOARE ACTIVĂ NECONFIRMATĂ"
       !validLiveBody583(result) -> "CORP ACTIV / CALITATE OPTICĂ NECONFIRMATĂ"
       opticalQuality < 75 -> "CALITATE OPTICĂ SUB 75%"
