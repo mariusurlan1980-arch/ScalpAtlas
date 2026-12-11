@@ -352,6 +352,17 @@ function antiImpulse584(bars,stair,direction,firstResume586=false){
   return prior.some(c=>c&&[c.open,c.close].every(Number.isFinite)&&
     (direction==="BUY"?c.open-c.close:c.close-c.open)>=3);
 }
+// DEMO candidate only: compare both entry bodies to ten preceding closed bodies.
+function shortEntryBodies597(bars){
+  if(!Array.isArray(bars)||bars.length<12)return false;
+  const body=c=>c&&[c.open,c.close].every(Number.isFinite)?Math.abs(c.close-c.open):NaN;
+  const reference=bars.slice(-12,-2).map(body);
+  const previous=body(bars[bars.length-2]),current=body(bars[bars.length-1]);
+  if(reference.length!==10||![...reference,previous,current].every(Number.isFinite))return false;
+  reference.sort((a,b)=>a-b);
+  const median=(reference[4]+reference[5])/2;
+  return median>0&&previous>0&&current>0&&previous<=1.5*median&&current<=1.5*median;
+}
 function twoCandleEvidence578(bars,stair){
   if(!Array.isArray(bars)||bars.length<13)return null;
   const prev=bars[bars.length-2],live=bars[bars.length-1];
@@ -365,7 +376,8 @@ function twoCandleEvidence578(bars,stair){
   const firstResume586=previous!==current&&stair?.status==="RESUMPTION"&&
     stair.direction===current&&antiImpulse584(bars,stair,current,true);
   return {previous,current,matched:previous===current,stairAligned:!!stair&&stair.observationOnly===true&&stair.direction===current,firstResume586,
-    entryWindow584:(previous===current&&antiImpulse584(bars,stair,current))||firstResume586};
+    shortBodies597:shortEntryBodies597(bars),
+    entryWindow584:(previous===current&&shortEntryBodies597(bars)&&antiImpulse584(bars,stair,current))||firstResume586};
 }
 // 574: independent observation, not an order or channel authorization.
 function detectStaircase574(bars,w=0,h=0){
