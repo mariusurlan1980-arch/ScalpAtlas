@@ -5490,7 +5490,7 @@ class ScalpOverlayService : Service() {
     tapTestRow552.addView(tapTestButton552,
       LinearLayout.LayoutParams(-1, dp(27)))
     root.addView(tapTestRow552)
-    tapTestRow552.visibility = View.GONE
+    tapTestRow552.visibility = View.VISIBLE
     // 510: LIVE capture requests an ongoing QT Demo auto-arm session; this
     // optional control may recheck readiness but must never toggle it OFF.
     // QT Real and unresolved/duplicate orders remain blocked.
@@ -5643,7 +5643,7 @@ class ScalpOverlayService : Service() {
       compactStatus.textSize = 10f
       // 552: one explicit, temporary diagnostic BUY control is visible.
       // Legacy SELL buttons remain hidden. It needs two deliberate taps.
-      tapTestRow552.visibility = View.GONE // Hide legacy diagnostic control.
+      tapTestRow552.visibility = View.VISIBLE // Restore explicit two-tap demo diagnostic.
       touchProbeToggle.visibility = View.GONE
       testBipControl.visibility = View.GONE
       brokerAutoRow.visibility = View.GONE // Session auto-arms after Android LIVE consent.
