@@ -7836,10 +7836,9 @@ class ScalpOverlayService : Service() {
     entryReasonFrame580 = result.optLong("frameId",-1L)
     entryReasonEpoch580 = marketEpoch
     entryReasonPair580 = currentPair(now)
-    val confirmedSignal = if (confirmedChannel557) rawSignal else if (confirmedReversal595) reversalObservation594 else "NONE"
+    val confirmedSignal = if (confirmedChannel557) rawSignal else "NONE"
     val confirmedStrategy = when {
       confirmedChannel557 -> rawStrategy
-      confirmedReversal595 -> "REVERSAL"
       else -> "NONE"
     }
     // 549: A raw 81% body retreat is not a validated SHOCK. Persist why the
