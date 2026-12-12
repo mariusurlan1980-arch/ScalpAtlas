@@ -2931,10 +2931,10 @@ class ScalpOverlayService : Service() {
   }
 
   private fun updateChannelMarker555(result: JSONObject, now: Long) {
+    if (fxRotationNavigating || historyPageVisible433) { clearChannelMarker555(); return }
     if (
         result.optLong("frameId",-1L) != channelFrameId555 ||
         now-lastFrameAt !in 0L..2500L) {
-      clearChannelMarker555()
       return
     }
     val observed = result.optJSONObject("channelObservation")
@@ -2943,7 +2943,7 @@ class ScalpOverlayService : Service() {
       val zones = listOf("support","resistance").mapNotNull { key -> breakout.optJSONObject(key)?.let { key to it } }
       val geometry = zones.map { (key,z) -> listOf("left","top","right","bottom").map { z.optDouble(it,Double.NaN) } + (if(key=="resistance") 1.0 else 0.0) }
         .filter { v -> v.all { it.isFinite() && it in 0.0..1.0 } && v[0]<v[2] && v[1]<v[3] }
-      if (geometry.isEmpty()) return clearChannelMarker555()
+      if (geometry.isEmpty()) return
       val rect = Rect(channelFrameRect555)
       if (rect.width()<=0 || rect.height()<=0) return clearChannelMarker555()
       val view = channelMarker555 ?: ChannelMarker555(this).also { next ->
@@ -2964,7 +2964,7 @@ class ScalpOverlayService : Service() {
       mainHandler.postDelayed(channelWatch555,250L)
       return
     }
-    clearChannelMarker555()
+    // Keep last verified geometry only until its existing expiry; do not renew on missing evidence.
     return
   }
 
