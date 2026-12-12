@@ -15,9 +15,9 @@ function scaritaEvidence600(bars,stair,w,h){
     if(c.high>=a.high&&c.high>b.high)highs.push(c.high);
     if(c.low<=a.low&&c.low<b.low)lows.push(c.low);
   }
-  if(highs.length<2||lows.length<2)return null;
+  if(highs.length<2&&lows.length<2)return null;
   const r=Math.max(...highs),s=Math.min(...lows);
-  const up=lows.at(-1)>lows.at(-2),down=highs.at(-1)<highs.at(-2);
+  const up=lows.length>=2&&lows.at(-1)>lows.at(-2),down=highs.length>=2&&highs.at(-1)<highs.at(-2);
   const resistance=highs.filter(v=>Math.abs(v-r)<=t).length>=2;
   const support=lows.filter(v=>Math.abs(v-s)<=t).length>=2;
   const buy=up&&resistance&&recent.filter(c=>c.high>=r-t&&c.close<=r+t).length>=2&&live.open<=r+t&&live.close>r+t;
@@ -49,7 +49,7 @@ if(!file)throw Error("Specify assembled HTML");
 let html=readFileSync(file,"utf8");
 const once=(a,b)=>{if(html.split(a).length!==2)throw Error("Unexpected anchor: "+a);html=html.replace(a,()=>b);};
 const anchor='const stairField574={...(stair574?{staircase:stair574}:{}),...(colors578?{twoCandle578:colors578}:{})};';
-once(anchor,anchor+'\n  if(!thinHistory){stairField574.scaritaV1=scaritaEvidence600(bars,stair574,w,h); }');
+once(anchor,anchor+'\n  stairField574.scaritaV1=scaritaEvidence600(bars,null,w,h);');
 const rescue='return thin.status==="WATCH"?{...thin,';
 once(rescue,rescue+'...(strict.scaritaV1?{scaritaV1:strict.scaritaV1}:{}),');
 const entry='  window.ScalpAtlasAnalyze=function';
