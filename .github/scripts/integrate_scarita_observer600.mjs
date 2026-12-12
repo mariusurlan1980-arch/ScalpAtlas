@@ -2,14 +2,28 @@ import {readFileSync,writeFileSync} from "node:fs";
 import {Script} from "node:vm";
 
 // Read-only evidence based on the same contiguous optical candles.
-function scaritaEvidence600(bars,stair){
-  if(!stair || !["BUY","SELL"].includes(stair.direction) || bars.length<13)return null;
-  const ref=bars.slice(-13,-3).map(c=>Math.abs(c.close-c.open)).sort((a,b)=>a-b);
-  const bodies=bars.slice(-3).map(c=>c.close-c.open);
-  if(ref.length!==10||![...ref,...bodies].every(Number.isFinite))return null;
-  const typicalBody=(ref[4]+ref[5])/2;
-  if(!(typicalBody>0))return null;
-  return {trend:stair.direction,bodies,typicalBody};
+function scaritaEvidence600(bars,stair,w,h){
+  if(bars.length<13||!(w>0&&h>0))return null;
+  const past=bars.slice(0,-1),live=bars.at(-1),recent=past.slice(-3);
+  if(!bars.every(c=>[c.open,c.close,c.high,c.low,c.x].every(Number.isFinite)))return null;
+  const ranges=past.map(c=>c.high-c.low).sort((a,b)=>a-b);
+  const t=ranges[Math.floor(ranges.length/2)]*.25;
+  if(!(t>0))return null;
+  const highs=[],lows=[];
+  for(let i=1;i<past.length-1;i++){
+    const c=past[i],a=past[i-1],b=past[i+1];
+    if(c.high>=a.high&&c.high>b.high)highs.push(c.high);
+    if(c.low<=a.low&&c.low<b.low)lows.push(c.low);
+  }
+  if(highs.length<2||lows.length<2)return null;
+  const r=Math.max(...highs),s=Math.min(...lows);
+  const up=lows.at(-1)>lows.at(-2),down=highs.at(-1)<highs.at(-2);
+  const resistance=highs.filter(v=>Math.abs(v-r)<=t).length>=2;
+  const support=lows.filter(v=>Math.abs(v-s)<=t).length>=2;
+  const buy=up&&resistance&&recent.filter(c=>c.high>=r-t&&c.close<=r+t).length>=2&&live.open<=r+t&&live.close>r+t;
+  const sell=down&&support&&recent.filter(c=>c.low<=s+t&&c.close>=s-t).length>=2&&live.open>=s-t&&live.close<s-t;
+  const zone=(v)=>({left:bars[0].x/w,right:live.x/w,top:-(v+t)/h,bottom:-(v-t)/h});
+  return {breakout601:true,side:buy?"BUY":sell?"SELL":"NONE",support:support?zone(s):null,resistance:resistance?zone(r):null};
 }
 function observeOnly600(url,frameId){
   const image=new Image();
@@ -35,7 +49,7 @@ if(!file)throw Error("Specify assembled HTML");
 let html=readFileSync(file,"utf8");
 const once=(a,b)=>{if(html.split(a).length!==2)throw Error("Unexpected anchor: "+a);html=html.replace(a,()=>b);};
 const anchor='const stairField574={...(stair574?{staircase:stair574}:{}),...(colors578?{twoCandle578:colors578}:{})};';
-once(anchor,anchor+'\n  if(!thinHistory){stairField574.scaritaV1=scaritaEvidence600(bars,stair574); }');
+once(anchor,anchor+'\n  if(!thinHistory){stairField574.scaritaV1=scaritaEvidence600(bars,stair574,w,h); }');
 const rescue='return thin.status==="WATCH"?{...thin,';
 once(rescue,rescue+'...(strict.scaritaV1?{scaritaV1:strict.scaritaV1}:{}),');
 const entry='  window.ScalpAtlasAnalyze=function';
