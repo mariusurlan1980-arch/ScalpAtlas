@@ -2856,7 +2856,7 @@ class ScalpOverlayService : Service() {
   private val channelWatch555 = object : Runnable {
     override fun run() {
       if (channelMarker555 == null) return
-      if (System.currentTimeMillis() > channelMarkerExpiry555) clearChannelMarker555()
+      if (fxRotationNavigating || historyPageVisible433 || System.currentTimeMillis() > channelMarkerExpiry555) clearChannelMarker555()
       else mainHandler.postDelayed(this,250L)
     }
   }
@@ -2959,7 +2959,7 @@ class ScalpOverlayService : Service() {
         channelMarker555=next
       }
       view.showBreakout(rect,geometry.map { v -> v.map { it.toFloat() }.toFloatArray() },breakout.optString("side","NONE"))
-      channelMarkerExpiry555=now+2500L
+      channelMarkerExpiry555=now+6000L
       mainHandler.removeCallbacks(channelWatch555)
       mainHandler.postDelayed(channelWatch555,250L)
       return
@@ -4609,6 +4609,7 @@ class ScalpOverlayService : Service() {
       }
 
       fun beginNavigation() {
+        clearChannelMarker555()
         chartIdentityGeneration560 += 1L
         clearChannelPhase558()
         // 505: rejected or already-scanned pairs remain excluded across EVERY
