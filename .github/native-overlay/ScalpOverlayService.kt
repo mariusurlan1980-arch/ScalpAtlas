@@ -236,7 +236,7 @@ class ScalpOverlayService : Service() {
   private var staircaseScore576 = -1
   private val expireStaircaseScore576 = Runnable {
     staircaseScore576 = -1
-    staircaseScoreText576?.text = "SCĂRIȚĂ —/100"
+    staircaseScoreText576?.text = "BREAKOUT —/100"
   }
   private var staircaseAt574 = 0L
   private var staircasePair574 = ""
@@ -244,7 +244,7 @@ class ScalpOverlayService : Service() {
   private fun clearStaircase574() {
     mainHandler.removeCallbacks(expireStaircaseScore576)
     staircaseScore576 = -1
-    staircaseScoreText576?.text = "SCĂRIȚĂ —/100"
+    staircaseScoreText576?.text = "BREAKOUT —/100"
     staircaseLabel574 = ""
     staircaseDominant593 = "NEUTRAL"
     staircaseAt574 = 0L
@@ -262,7 +262,7 @@ class ScalpOverlayService : Service() {
     "WATCH","OBSERVED" -> "STRUCTURĂ • CONFIRM"
     "INSUFFICIENT_CANDLES","INSUFFICIENT_CONTIGUOUS_CANDLES" -> "LUMÂNĂRI $count/13"
     "LIVE_CANDLE_UNVERIFIED" -> "LUMÂNARE ACTIVĂ NECITITĂ"
-    "NO_CHANNEL_SIGNAL" -> "FĂRĂ SCĂRIȚĂ"
+    "NO_CHANNEL_SIGNAL" -> "FĂRĂ BREAKOUT"
     "CHANNEL_OUTSIDE_FRAME" -> "CANAL ÎN AFARA CADRULUI"
     "AMBIGUOUS_SPACING" -> "DISTANȚE NECONFIRMATE"
     "M5_REQUIRED" -> "M5 NECONFIRMAT"
@@ -3794,7 +3794,7 @@ class ScalpOverlayService : Service() {
     }
     compactCenter.addView(compactStatus, LinearLayout.LayoutParams(-1, dp(16)))
     val staircaseScoreView576 = TextView(this).apply {
-      text = "SCĂRIȚĂ —/100"
+      text = "BREAKOUT —/100"
       textSize = 10f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -4814,7 +4814,7 @@ class ScalpOverlayService : Service() {
               channelDisplayAllowed555()) {
             channelWatchUntil558 = elapsed+300_000L
             channelWatchDirection561 = if (channelScanKey558.endsWith(":BUY")) "ASC" else "DESC"
-            channelLastScan561 = "$pair • " + (if (channelScanKey558.contains(":REVERSAL:")) "REVERSAL " else "SCĂRIȚĂ ") + channelWatchDirection561
+            channelLastScan561 = "$pair • " + (if (channelScanKey558.contains(":REVERSAL:")) "REVERSAL " else "BREAKOUT ") + channelWatchDirection561
             resetChannelScan558()
             dwell(pair, channelWatchUntil558, retries)
             return
@@ -7390,10 +7390,6 @@ class ScalpOverlayService : Service() {
   private var scaritaAt600 = 0L
   private var scaritaEpoch600 = -1L
   private fun showScarita600(evidence: JSONObject?, now: Long) {
-    val pair = currentPair(now)
-    val payout = if (pairReady(now)) try {
-      TouchTestService.readFxChartPayout(pair, TouchTestService.realFxAccountVisible())
-    } catch (_: Throwable) { null } else null
     val side = evidence?.optString("side","NONE") ?: "NONE"
     scaritaObservation600 = when {
       evidence?.optBoolean("breakout601",false) != true -> "BREAKOUT • GRAFIC NECONFIRMAT"
@@ -7594,7 +7590,7 @@ class ScalpOverlayService : Service() {
     }
     if (scanValid558 && stair574 != null) {
       val orientation574 = if (stairDirection574 == "BUY") "ASC" else "DESC"
-      staircaseLabel574 = "SCĂRIȚĂ $orientation574" +
+      staircaseLabel574 = "BREAKOUT $orientation574" +
         if (stairState574 == "RESUMPTION") " • RELUARE OBS" else " • OBS"
       staircaseAt574 = now
       staircaseDominant593 = stair574.optString("dominantDirection587", "NEUTRAL")
@@ -7616,11 +7612,11 @@ class ScalpOverlayService : Service() {
       channelScanFrames561 += 1
       channelScanReason561 = when {
         !channelDemo557 -> channelReject564 ?: "DEMO/PAYOUT NECONFIRMAT"
-        scanValid558 -> "SCĂRIȚĂ • CONFIRM"
+        scanValid558 -> "BREAKOUT • CONFIRM"
         reversalScan595 -> "REVERSAL • CONFIRM"
         trendConflict587 -> "TRENDURI OPUSE • SAR"
-        stairGeometry582 -> "CADRU SCĂRIȚĂ NECONFIRMAT"
-        scanStatus558 in listOf("WATCH","OBSERVED","NO_CHANNEL_SIGNAL","CHANNEL_OUTSIDE_FRAME") -> "FĂRĂ SCĂRIȚĂ"
+        stairGeometry582 -> "CADRU BREAKOUT NECONFIRMAT"
+        scanStatus558 in listOf("WATCH","OBSERVED","NO_CHANNEL_SIGNAL","CHANNEL_OUTSIDE_FRAME") -> "FĂRĂ BREAKOUT"
         else -> channelReason561(scanStatus558,channel557?.optInt("count",0) ?: 0)
       }
     }
@@ -7825,11 +7821,11 @@ class ScalpOverlayService : Service() {
       confirmedReversal595 -> "REVERSAL • CONFIRMARE"
       reversalScan595 -> if (reversalWatch595) "REV • AȘTEPT RELUARE" else "SCAN • CONFIRM REV"
       !stairGeometry582 -> if (scanStatus558 in listOf("WATCH","OBSERVED","NO_CHANNEL_SIGNAL","CHANNEL_OUTSIDE_FRAME"))
-        "FĂRĂ SCĂRIȚĂ CONFIRMATĂ" else channelReason561(scanStatus558,channel557?.optInt("count",0) ?: 0)
+        "FĂRĂ BREAKOUT CONFIRMATĂ" else channelReason561(scanStatus558,channel557?.optInt("count",0) ?: 0)
       trendConflict587 -> "TREND GENERAL OPUS • FĂRĂ ORDIN"
-      !scanValid558 -> "CADRU SCĂRIȚĂ NECONFIRMAT"
-      !channelWatchActive558() -> "SCAN • CONFIRM SCĂRIȚĂ"
-      ordinal599 > 2 -> "SCĂRIȚĂ CONSUMATĂ • L" + ordinal599
+      !scanValid558 -> "CADRU BREAKOUT NECONFIRMAT"
+      !channelWatchActive558() -> "SCAN • CONFIRM BREAKOUT"
+      ordinal599 > 2 -> "BREAKOUT • VERIFICARE L" + ordinal599
       !twoColors578 -> "AȘTEPT L2 • ACEEAȘI CULOARE"
       !alignedStair578 -> "CULORI CONTRA SCĂRIȚEI"
       colors578?.optBoolean("shortBodies597",false) != true -> "RESPINS: CORPURI PREA LUNGI / NECITITE"
@@ -7838,7 +7834,7 @@ class ScalpOverlayService : Service() {
       !sameOpticalDirection || !detected -> "CULOARE ACTIVĂ NECONFIRMATĂ"
       !validLiveBody583(result) -> "CORP ACTIV / CALITATE OPTICĂ NECONFIRMATĂ"
       opticalQuality < 75 -> "CALITATE OPTICĂ SUB 75%"
-      confirmedChannel557 -> "SCĂRIȚĂ • CONFIRMARE"
+      confirmedChannel557 -> "BREAKOUT • CONFIRMARE"
       else -> "AȘTEPT CADRU VALID"
     }
     entryReasonFrame580 = result.optLong("frameId",-1L)
@@ -8646,7 +8642,7 @@ class ScalpOverlayService : Service() {
       compactStatusText?.text = when {
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
-          activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • SCĂRIȚĂ")
+          activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • BREAKOUT")
         freshStaircase574(now) -> "SA • BREAKOUT"
         channelWatchActive558() -> "SA • WATCH " + channelWatchDirection561
         channelScanDeadline558 > android.os.SystemClock.elapsedRealtime() -> "SA • SCAN " + currentDwellPair549.take(17)
