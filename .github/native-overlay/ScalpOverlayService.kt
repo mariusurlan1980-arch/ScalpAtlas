@@ -7643,10 +7643,12 @@ class ScalpOverlayService : Service() {
     val stairState574 = stair574?.optString("status") ?: ""
     val stairGeometry582 = validStaircase582(stair574)
     val trendConflict587 = dominantTrendOpposes587(stair574)
-    val scanValid558 = stairGeometry582 &&
+    val breakout601 = channel557?.optJSONObject("scaritaV1")
+    val breakoutSide601 = breakout601?.optString("side","NONE") ?: "NONE"
+    val scanValid558 = breakout601?.optBoolean("breakout601",false)==true &&
+      (breakout601.optJSONObject("support")!=null || breakout601.optJSONObject("resistance")!=null) &&
       channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
-      result.optLong("frameId",-1L)==frameCount && now-lastFrameAt in 0L..2500L &&
-      !trendConflict587
+      result.optLong("frameId",-1L)==frameCount && now-lastFrameAt in 0L..2500L
     val freshContrary587 = stairGeometry582 && trendConflict587 && channelDemo557 &&
       result.optLong("frameId",-1L)==channelFrameId555 &&
       result.optLong("frameId",-1L)==frameCount && now-lastFrameAt in 0L..2500L
@@ -7696,8 +7698,8 @@ class ScalpOverlayService : Service() {
       stairScanKey595.ifEmpty { if (reversalScan595)
         currentPair(now)+":"+marketEpoch+":REVERSAL:"+reversalObservation594 else "" },
       result.optLong("frameId",-1L),android.os.SystemClock.elapsedRealtime())
-    val rawSignal = if (channelWatchActive558() && scanValid558) stairDirection574 else "NONE"
-    val rawStrategy = if (rawSignal == "BUY" || rawSignal == "SELL") "STAIRCASE" else "NONE"
+    val rawSignal = if (channelWatchActive558() && scanValid558 && breakoutSide601 in listOf("BUY","SELL")) breakoutSide601 else "NONE"
+    val rawStrategy = if (rawSignal == "BUY" || rawSignal == "SELL") "BREAKOUT" else "NONE"
     val stairX582 = stair574?.optJSONObject("marker")?.optDouble("x",Double.NaN) ?: Double.NaN
     val channelKey557 = if (rawSignal != "NONE") currentPair(now)+":"+marketEpoch+":"+
       (now / 300_000L)+":STAIRCASE:"+rawSignal+":"+Math.round(stairX582*100)
@@ -7859,10 +7861,9 @@ class ScalpOverlayService : Service() {
       stairState574 in listOf("STRUCTURE","RESUMPTION")
     val ordinal599 = colors578?.optInt("resumeOrdinal599",0) ?: 0
     val entryWindow584 = colors578?.optBoolean("entryWindow584",false) == true && ordinal599 == 2
-    val confirmedChannel557 = rawStrategy == "STAIRCASE" &&
+    val confirmedChannel557 = rawStrategy == "BREAKOUT" &&
       rawDirectionValid && sameOpticalDirection && timeframe == "M5" &&
       detected && opticalQuality >= 75 && scanValid558 && channelDemo557 &&
-      twoColors578 && alignedStair578 && entryWindow584 &&
       validLiveBody583(result)
     val revEvidence595 = channel557?.optJSONObject("reversalEntry595")
     val revExtreme595 = channel557?.optJSONObject("reversalOptical594")?.optDouble("extremeX",Double.NaN) ?: Double.NaN
@@ -7934,7 +7935,7 @@ class ScalpOverlayService : Service() {
     val pattern = when {
       confirmedShock -> "ȘOC • A DOUA LUMÂNARE"
       confirmedScalp547 -> "SCALP TREND • M5"
-      confirmedChannel557 -> "SCĂRIȚĂ • 2 LUMÂNĂRI • M5 • DEMO"
+      confirmedChannel557 -> "BREAKOUT • M5 • DEMO"
       confirmedReversal595 -> "REVERSAL • M5 • DEMO"
       else -> "AȘTEAPTĂ SEMNAL"
     }
@@ -8361,10 +8362,10 @@ class ScalpOverlayService : Service() {
       // payout exact 92%, visible-pair and unique BUY/SELL checks as the former button.
       // If Android/WebView cannot prove them, NO ORDER is sent.
       val eligibleSignal547 =
-        ((activeStrategy == "STAIRCASE" && channelWatchActive558()) ||
+        ((activeStrategy == "BREAKOUT" && channelWatchActive558()) ||
           (activeStrategy == "REVERSAL" && channelWatchActive558() &&
             freshReversal594(now) && reversalObservation594 == activeSignal)) &&
-        (!continuationOnly596 || activeStrategy == "STAIRCASE") &&
+        (!continuationOnly596 || activeStrategy == "BREAKOUT") &&
         selectedTimeframe == "M5" &&
         try { channelDisplayAllowed555() } catch (_: Throwable) { false }
       val freshShockForPreflight = entryFrameId > 0L && entryFrameId == frameCount &&
