@@ -16,9 +16,11 @@ function scaritaEvidence600(bars,stair,w,h){
     if(c.high>=a.high&&c.high>b.high)highs.push(c.high);
     if(c.low<=a.low&&c.low<b.low)lows.push(c.low);
   }
-  if(highs.length<2&&lows.length<2)return null;
-  const r=Math.max(...highs),s=Math.min(...lows);
-  const up=lows.length>=2&&lows.at(-1)>lows.at(-2),down=highs.length>=2&&highs.at(-1)<highs.at(-2);
+  if(!highs.length&&!lows.length)return null;
+  const r=highs.length?Math.max(...highs):Math.max(...past.map(c=>c.high)),s=lows.length?Math.min(...lows):Math.min(...past.map(c=>c.low));
+  const early=past.slice(0,3),late=past.slice(3);
+  const up=Math.min(...late.map(c=>c.low))>Math.min(...early.map(c=>c.low));
+  const down=Math.max(...late.map(c=>c.high))<Math.max(...early.map(c=>c.high));
   const resistance=past.filter(c=>Math.abs(c.high-r)<=t).length>=2;
   const support=past.filter(c=>Math.abs(c.low-s)<=t).length>=2;
   const buy=up&&resistance&&recent.filter(c=>c.high>=r-t&&c.close<=r+t).length>=2&&live.open<=r+t&&live.close>r+t;
