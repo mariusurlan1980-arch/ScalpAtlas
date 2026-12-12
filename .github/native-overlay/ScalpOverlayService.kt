@@ -300,9 +300,9 @@ class ScalpOverlayService : Service() {
   private fun recordChannelScan558(key: String, frame: Long, elapsed: Long) {
     if (channelScanDeadline558 <= 0L || elapsed > channelScanDeadline558 ||
         channelWatchUntil558 > 0L) return
-    if (key.isEmpty()) { resetChannelScan558(); return }
+    if (key.isEmpty()) { return } // A missing frame is not proof that the observed zone vanished.
     if (frame == channelScanFrame558) return
-    if (key != channelScanKey558 || elapsed-channelScanLast558 > 3_000L) {
+    if (key != channelScanKey558 || elapsed-channelScanLast558 > 6_000L) {
       resetChannelScan558()
       channelScanKey558 = key
       channelScanFirst558 = elapsed
@@ -4809,7 +4809,7 @@ class ScalpOverlayService : Service() {
         if (channelWatchUntil558 == 0L) {
           val elapsed = android.os.SystemClock.elapsedRealtime()
           if (channelScanQualified558 && elapsed <= channelScanDeadline558+250L &&
-              elapsed-channelScanLast558 in 0L..2500L &&
+              elapsed-channelScanLast558 in 0L..6000L &&
               currentDwellPair549 == pair && currentPair(System.currentTimeMillis()) == pair &&
               channelDisplayAllowed555()) {
             channelWatchUntil558 = elapsed+300_000L
