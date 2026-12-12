@@ -7625,8 +7625,7 @@ class ScalpOverlayService : Service() {
     }
     val stairScanKey595 = if (scanValid558) currentPair(now)+":"+marketEpoch+":BREAKOUT" else ""
     recordChannelScan558(
-      stairScanKey595.ifEmpty { if (reversalScan595)
-        currentPair(now)+":"+marketEpoch+":REVERSAL:"+reversalObservation594 else "" },
+      stairScanKey595,
       result.optLong("frameId",-1L),android.os.SystemClock.elapsedRealtime())
     val rawSignal = if (channelWatchActive558() && scanValid558 && breakoutSide601 in listOf("BUY","SELL")) breakoutSide601 else "NONE"
     val rawStrategy = if (rawSignal == "BUY" || rawSignal == "SELL") "BREAKOUT" else "NONE"
@@ -7813,16 +7812,10 @@ class ScalpOverlayService : Service() {
       entryColorDirection578 = rawSignal
       entryColorEpoch578 = marketEpoch
       entryColorPair578 = currentPair(now)
-    } else if (confirmedReversal595) {
-      entryColorFrame578 = result.optLong("frameId",-1L)
-      entryColorDirection578 = reversalObservation594
-      entryColorEpoch578 = marketEpoch
-      entryColorPair578 = currentPair(now)
     }
     entryReason580 = when {
       !channelDemo557 -> (channelReject564 ?: "EXECUTARE NECONFIRMATĂ").take(40)
       confirmedChannel557 -> "BREAKOUT • CONFIRMARE"
-      confirmedReversal595 -> "REVERSAL • CONFIRMARE"
       !scanValid558 -> "CADRU BREAKOUT NECONFIRMAT"
       !channelWatchActive558() -> "SCAN • CONFIRM BREAKOUT"
       breakoutSide601 !in listOf("BUY","SELL") -> "AȘTEPT STRĂPUNGERE"
