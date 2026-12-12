@@ -11,7 +11,11 @@ function breakoutLocalEvidence(bars,w,h){
   const ranges=past.map(c=>c.high-c.low).sort((a,b)=>a-b);
   const t=ranges[Math.floor(ranges.length/2)]*.25;
   if(!(t>0))return null;
-  const r=Math.max(...recent.map(c=>c.high)),s=Math.min(...recent.map(c=>c.low));
+  // Choose the closest repeatedly observed local level on the appropriate
+  // side of the opening price, rather than the widest recent extremes.
+  const highs=recent.map(c=>c.high).filter(v=>v>=live.open&&past.filter(c=>Math.abs(c.high-v)<=t).length>=2);
+  const lows=recent.map(c=>c.low).filter(v=>v<=live.open&&past.filter(c=>Math.abs(c.low-v)<=t).length>=2);
+  const r=highs.length?Math.min(...highs):NaN,s=lows.length?Math.max(...lows):NaN;
   const early=past.slice(0,3),late=past.slice(3);
   const up=Math.min(...late.map(c=>c.low))>Math.min(...early.map(c=>c.low));
   const down=Math.max(...late.map(c=>c.high))<Math.max(...early.map(c=>c.high));
