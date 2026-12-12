@@ -10,14 +10,7 @@ function breakoutLocalEvidence(bars,w,h){
   const ranges=past.map(c=>c.high-c.low).sort((a,b)=>a-b);
   const t=ranges[Math.floor(ranges.length/2)]*.25;
   if(!(t>0))return null;
-  const highs=[],lows=[];
-  for(let i=1;i<past.length-1;i++){
-    const c=past[i],a=past[i-1],b=past[i+1];
-    if(c.high>=a.high&&c.high>b.high)highs.push(c.high);
-    if(c.low<=a.low&&c.low<b.low)lows.push(c.low);
-  }
-  if(!highs.length&&!lows.length)return null;
-  const r=highs.length?Math.max(...highs):Math.max(...past.map(c=>c.high)),s=lows.length?Math.min(...lows):Math.min(...past.map(c=>c.low));
+  const r=Math.max(...recent.map(c=>c.high)),s=Math.min(...recent.map(c=>c.low));
   const early=past.slice(0,3),late=past.slice(3);
   const up=Math.min(...late.map(c=>c.low))>Math.min(...early.map(c=>c.low));
   const down=Math.max(...late.map(c=>c.high))<Math.max(...early.map(c=>c.high));
@@ -26,7 +19,7 @@ function breakoutLocalEvidence(bars,w,h){
   const buy=up&&resistance&&recent.filter(c=>c.high>=r-t&&c.close<=r+t).length>=2&&live.open<=r+t&&live.close>r+t;
   const sell=down&&support&&recent.filter(c=>c.low<=s+t&&c.close>=s-t).length>=2&&live.open>=s-t&&live.close<s-t;
   const zone=(v)=>({left:bars[0].x/w,right:live.x/w,top:-(v+t)/h,bottom:-(v-t)/h});
-  return {breakout601:true,side:buy?"BUY":sell?"SELL":"NONE",support:support?zone(s):null,resistance:resistance?zone(r):null};
+  return {breakout601:true,trend:up&&!down?"UP":down&&!up?"DOWN":"FLAT",side:buy?"BUY":sell?"SELL":"NONE",support:support?zone(s):null,resistance:resistance?zone(r):null};
 }
 function observeOnly600(url,frameId){
   const image=new Image();
