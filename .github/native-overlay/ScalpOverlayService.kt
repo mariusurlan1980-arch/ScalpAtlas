@@ -7913,7 +7913,8 @@ class ScalpOverlayService : Service() {
 
     if (confirmedSignal != "BUY" && confirmedSignal != "SELL") {
       val candidateStillFresh =
-        confirmedChannel557 && rawDirectionValid && !wickRejected && candidateDir != null &&
+        candidateStrategy == "BREAKOUT" && scanValid558 &&
+        breakoutSide601 == "NONE" && candidateDir != null &&
         candidateCount > 0 &&
         candidateLastSeenAt > 0L &&
         now - candidateLastSeenAt <= CANDIDATE_EVIDENCE_GRACE_MS &&
