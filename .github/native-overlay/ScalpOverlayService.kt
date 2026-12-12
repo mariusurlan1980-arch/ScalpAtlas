@@ -7627,7 +7627,7 @@ class ScalpOverlayService : Service() {
     recordChannelScan558(
       stairScanKey595,
       result.optLong("frameId",-1L),android.os.SystemClock.elapsedRealtime())
-    val rawSignal = if (channelWatchActive558() && scanValid558 && breakoutSide601 in listOf("BUY","SELL")) breakoutSide601 else "NONE"
+    val rawSignal = if (scanValid558 && breakoutSide601 in listOf("BUY","SELL")) breakoutSide601 else "NONE"
     val rawStrategy = if (rawSignal == "BUY" || rawSignal == "SELL") "BREAKOUT" else "NONE"
     val stairX582 = stair574?.optJSONObject("marker")?.optDouble("x",Double.NaN) ?: Double.NaN
     val channelKey557 = if (rawSignal != "NONE") currentPair(now)+":"+marketEpoch+":"+
@@ -7817,7 +7817,6 @@ class ScalpOverlayService : Service() {
       !channelDemo557 -> (channelReject564 ?: "EXECUTARE NECONFIRMATĂ").take(40)
       confirmedChannel557 -> "BREAKOUT • CONFIRMARE"
       !scanValid558 -> "CADRU BREAKOUT NECONFIRMAT"
-      !channelWatchActive558() -> "SCAN • CONFIRM BREAKOUT"
       breakoutSide601 !in listOf("BUY","SELL") -> "AȘTEPT STRĂPUNGERE"
       !rawDirectionValid || !sameOpticalDirection || !detected -> "DIRECȚIE OPTICĂ NECONFIRMATĂ"
       timeframe != "M5" -> "INTERVAL EXECUTARE NECONFIRMAT"
@@ -8276,10 +8275,7 @@ class ScalpOverlayService : Service() {
       // payout exact 92%, visible-pair and unique BUY/SELL checks as the former button.
       // If Android/WebView cannot prove them, NO ORDER is sent.
       val eligibleSignal547 =
-        ((activeStrategy == "BREAKOUT" && channelWatchActive558()) ||
-          (activeStrategy == "REVERSAL" && channelWatchActive558() &&
-            freshReversal594(now) && reversalObservation594 == activeSignal)) &&
-        (!continuationOnly596 || activeStrategy == "BREAKOUT") &&
+        activeStrategy == "BREAKOUT" &&
         selectedTimeframe == "M5" &&
         try { channelDisplayAllowed555() } catch (_: Throwable) { false }
       val freshShockForPreflight = entryFrameId > 0L && entryFrameId == frameCount &&
