@@ -2764,7 +2764,14 @@ class ScalpOverlayService : Service() {
     private var label = ""
     private var entryMarker = false
     private var stairPoints575: FloatArray? = null
+    private var breakoutZones601: List<FloatArray>? = null
+    fun showBreakout(rect: Rect, zones: List<FloatArray>) {
+      chart=Rect(rect)
+      breakoutZones601=zones.map { it.copyOf() }
+      invalidate()
+    }
     fun showGeometry(rect: Rect, geometry: FloatArray, caption: String, isEntry: Boolean, stairs: FloatArray? = null) {
+      breakoutZones601=null
       chart = Rect(rect)
       points = geometry.copyOf()
       label = caption
@@ -2784,6 +2791,15 @@ class ScalpOverlayService : Service() {
       fun y(i: Int) = top+points[i]*h
       canvas.save()
       canvas.clipRect(left,top,left+w,top+h)
+      breakoutZones601?.let { zones ->
+        paint.pathEffect=null
+        paint.color=Color.WHITE
+        paint.style=Paint.Style.STROKE
+        paint.strokeWidth=2f*density
+        for(z in zones) canvas.drawRect(left+z[0]*w,top+z[1]*h,left+z[2]*w,top+z[3]*h,paint)
+        canvas.restore()
+        return
+      }
       // 579: bright neutral white guide. Window alpha remains below the
       // Android obscured-touch limit; white can still mask overlapping candles.
       paint.color = Color.WHITE
@@ -2908,6 +2924,34 @@ class ScalpOverlayService : Service() {
       return
     }
     val observed = result.optJSONObject("channelObservation")
+    val breakout = observed?.optJSONObject("scaritaV1")
+    if (breakout?.optBoolean("breakout601",false) == true) {
+      val zones = listOfNotNull(breakout.optJSONObject("support"),breakout.optJSONObject("resistance"))
+      val geometry = zones.map { z -> listOf("left","top","right","bottom").map { z.optDouble(it,Double.NaN) } }
+        .filter { v -> v.all { it.isFinite() && it in 0.0..1.0 } && v[0]<v[2] && v[1]<v[3] }
+      if (geometry.isEmpty()) return clearChannelMarker555()
+      val rect = Rect(channelFrameRect555)
+      if (rect.width()<=0 || rect.height()<=0) return clearChannelMarker555()
+      val view = channelMarker555 ?: ChannelMarker555(this).also { next ->
+        next.isClickable=false
+        next.isFocusable=false
+        next.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        val params=WindowManager.LayoutParams(
+          WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT,
+          if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
+          WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+          PixelFormat.TRANSLUCENT).apply { gravity=Gravity.TOP or Gravity.START; alpha=.68f }
+        try { windowManager.addView(next,params) } catch (_: Throwable) { return }
+        channelMarker555=next
+      }
+      view.showBreakout(rect,geometry.map { v -> v.map { it.toFloat() }.toFloatArray() })
+      channelMarkerExpiry555=now+2500L
+      mainHandler.removeCallbacks(channelWatch555)
+      mainHandler.postDelayed(channelWatch555,250L)
+      return
+    }
+    clearChannelMarker555()
+    return
     val status = observed?.optString("status") ?: ""
     val variant = observed?.optString("variant","") ?: ""
     val channelDir = observed?.optString("direction","") ?: ""
@@ -7421,21 +7465,11 @@ class ScalpOverlayService : Service() {
     val payout = if (pairReady(now)) try {
       TouchTestService.readFxChartPayout(pair, TouchTestService.realFxAccountVisible())
     } catch (_: Throwable) { null } else null
-    val trend = when (evidence?.optString("trend")) {
-      "BUY" -> ScaritaMotor.Trend.ASC
-      "SELL" -> ScaritaMotor.Trend.DESC
-      else -> ScaritaMotor.Trend.NONE
-    }
-    val bodies = evidence?.optJSONArray("bodies")
-    val decision = ScaritaMotor.detectOptical(trend,
-      if (bodies != null && bodies.length() == 3) List(3) { bodies.optDouble(it,Double.NaN) } else emptyList(),
-      evidence?.optDouble("typicalBody",Double.NaN) ?: Double.NaN,payout)
+    val side = evidence?.optString("side","NONE") ?: "NONE"
     scaritaObservation600 = when {
-      payout != 92 -> if (payout == null) "V1 OBS • PAYOUT?" else "V1 OBS • PAYOUT RESPINS"
-      decision.action == ScaritaMotor.Action.OBSERVE_SIGNAL -> "V1 OBS • L2 " + decision.side
-      trend == ScaritaMotor.Trend.NONE -> "V1 OBS • FĂRĂ SCĂRIȚĂ"
-      decision.reason == "BODY_TOO_LONG" -> "V1 OBS • CORP LUNG"
-      else -> "V1 OBS • AȘTEPT L2"
+      evidence?.optBoolean("breakout601",false) != true -> "BREAKOUT • GRAFIC NECONFIRMAT"
+      side in listOf("BUY","SELL") -> "BREAKOUT OBS • "+side
+      else -> "BREAKOUT • AȘTEPT STRĂPUNGERE"
     }
     scaritaAt600=now
     scaritaEpoch600=marketEpoch
