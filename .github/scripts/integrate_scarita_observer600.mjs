@@ -3,7 +3,8 @@ import {Script} from "node:vm";
 
 // Read-only evidence based on the same contiguous optical candles.
 function scaritaEvidence600(bars,stair,w,h){
-  if(bars.length<13||!(w>0&&h>0))return null;
+  if(bars.length<7||!(w>0&&h>0))return null;
+  bars=bars.slice(-7);
   const past=bars.slice(0,-1),live=bars.at(-1),recent=past.slice(-3);
   if(!bars.every(c=>[c.open,c.close,c.high,c.low,c.x].every(Number.isFinite)))return null;
   const ranges=past.map(c=>c.high-c.low).sort((a,b)=>a-b);
@@ -18,8 +19,8 @@ function scaritaEvidence600(bars,stair,w,h){
   if(highs.length<2&&lows.length<2)return null;
   const r=Math.max(...highs),s=Math.min(...lows);
   const up=lows.length>=2&&lows.at(-1)>lows.at(-2),down=highs.length>=2&&highs.at(-1)<highs.at(-2);
-  const resistance=highs.filter(v=>Math.abs(v-r)<=t).length>=2;
-  const support=lows.filter(v=>Math.abs(v-s)<=t).length>=2;
+  const resistance=past.filter(c=>Math.abs(c.high-r)<=t).length>=2;
+  const support=past.filter(c=>Math.abs(c.low-s)<=t).length>=2;
   const buy=up&&resistance&&recent.filter(c=>c.high>=r-t&&c.close<=r+t).length>=2&&live.open<=r+t&&live.close>r+t;
   const sell=down&&support&&recent.filter(c=>c.low<=s+t&&c.close>=s-t).length>=2&&live.open>=s-t&&live.close<s-t;
   const zone=(v)=>({left:bars[0].x/w,right:live.x/w,top:-(v+t)/h,bottom:-(v-t)/h});
