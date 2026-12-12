@@ -4813,7 +4813,11 @@ class ScalpOverlayService : Service() {
               currentDwellPair549 == pair && currentPair(System.currentTimeMillis()) == pair &&
               channelDisplayAllowed555()) {
             channelWatchUntil558 = elapsed+300_000L
-            channelWatchDirection561 = if (channelScanKey558.endsWith(":BUY")) "ASC" else "DESC"
+            channelWatchDirection561 = when {
+              channelScanKey558.endsWith(":BUY") -> "ASC"
+              channelScanKey558.endsWith(":SELL") -> "DESC"
+              else -> "LOCAL"
+            }
             channelLastScan561 = "$pair • " + (if (channelScanKey558.contains(":REVERSAL:")) "REVERSAL " else "BREAKOUT ") + channelWatchDirection561
             resetChannelScan558()
             dwell(pair, channelWatchUntil558, retries)
@@ -7393,7 +7397,7 @@ class ScalpOverlayService : Service() {
     val side = evidence?.optString("side","NONE") ?: "NONE"
     scaritaObservation600 = when {
       evidence?.optBoolean("breakout601",false) != true -> "BREAKOUT • GRAFIC NECONFIRMAT"
-      side in listOf("BUY","SELL") -> "BREAKOUT OBS • "+side
+      side in listOf("BUY","SELL") -> "BREAKOUT OBS • "+side+" • FĂRĂ ORDIN"
       else -> "BREAKOUT • AȘTEPT STRĂPUNGERE"
     }
     scaritaAt600=now
