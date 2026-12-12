@@ -2765,7 +2765,9 @@ class ScalpOverlayService : Service() {
     private var entryMarker = false
     private var stairPoints575: FloatArray? = null
     private var breakoutZones601: List<FloatArray>? = null
-    fun showBreakout(rect: Rect, zones: List<FloatArray>) {
+    private var breakoutSide602 = "NONE"
+    fun showBreakout(rect: Rect, zones: List<FloatArray>, side: String) {
+      breakoutSide602=side
       chart=Rect(rect)
       breakoutZones601=zones.map { it.copyOf() }
       invalidate()
@@ -2796,7 +2798,20 @@ class ScalpOverlayService : Service() {
         paint.color=Color.WHITE
         paint.style=Paint.Style.STROKE
         paint.strokeWidth=2f*density
-        for(z in zones) canvas.drawRect(left+z[0]*w,top+z[1]*h,left+z[2]*w,top+z[3]*h,paint)
+        for(z in zones) {
+          val color=if(z[4]==1f) Color.rgb(220,38,38) else Color.rgb(22,163,74)
+          paint.color=color
+          paint.style=Paint.Style.FILL
+          paint.alpha=90
+          canvas.drawRect(left,top+z[1]*h,left+w,top+z[3]*h,paint)
+          paint.alpha=255
+          paint.style=Paint.Style.STROKE
+          canvas.drawRect(left,top+z[1]*h,left+w,top+z[3]*h,paint)
+          if ((breakoutSide602=="BUY" && z[4]==1f)||(breakoutSide602=="SELL" && z[4]==0f)) {
+            paint.color=if(breakoutSide602=="BUY") Color.GREEN else Color.RED
+            canvas.drawCircle(left+z[2]*w,top+(z[1]+z[3])*h/2f,14f*density,paint)
+          }
+        }
         canvas.restore()
         return
       }
@@ -2926,8 +2941,8 @@ class ScalpOverlayService : Service() {
     val observed = result.optJSONObject("channelObservation")
     val breakout = observed?.optJSONObject("scaritaV1")
     if (breakout?.optBoolean("breakout601",false) == true) {
-      val zones = listOfNotNull(breakout.optJSONObject("support"),breakout.optJSONObject("resistance"))
-      val geometry = zones.map { z -> listOf("left","top","right","bottom").map { z.optDouble(it,Double.NaN) } }
+      val zones = listOf("support","resistance").mapNotNull { key -> breakout.optJSONObject(key)?.let { key to it } }
+      val geometry = zones.map { (key,z) -> listOf("left","top","right","bottom").map { z.optDouble(it,Double.NaN) } + (if(key=="resistance") 1.0 else 0.0) }
         .filter { v -> v.all { it.isFinite() && it in 0.0..1.0 } && v[0]<v[2] && v[1]<v[3] }
       if (geometry.isEmpty()) return clearChannelMarker555()
       val rect = Rect(channelFrameRect555)
@@ -2944,7 +2959,7 @@ class ScalpOverlayService : Service() {
         try { windowManager.addView(next,params) } catch (_: Throwable) { return }
         channelMarker555=next
       }
-      view.showBreakout(rect,geometry.map { v -> v.map { it.toFloat() }.toFloatArray() })
+      view.showBreakout(rect,geometry.map { v -> v.map { it.toFloat() }.toFloatArray() },breakout.optString("side","NONE"))
       channelMarkerExpiry555=now+2500L
       mainHandler.removeCallbacks(channelWatch555)
       mainHandler.postDelayed(channelWatch555,250L)
@@ -7606,7 +7621,7 @@ class ScalpOverlayService : Service() {
         else -> channelReason561(scanStatus558,channel557?.optInt("count",0) ?: 0)
       }
     }
-    val stairScanKey595 = if (scanValid558) currentPair(now)+":"+marketEpoch+":"+stairDirection574 else ""
+    val stairScanKey595 = if (scanValid558) currentPair(now)+":"+marketEpoch+":BREAKOUT" else ""
     recordChannelScan558(
       stairScanKey595.ifEmpty { if (reversalScan595)
         currentPair(now)+":"+marketEpoch+":REVERSAL:"+reversalObservation594 else "" },
@@ -7615,7 +7630,7 @@ class ScalpOverlayService : Service() {
     val rawStrategy = if (rawSignal == "BUY" || rawSignal == "SELL") "BREAKOUT" else "NONE"
     val stairX582 = stair574?.optJSONObject("marker")?.optDouble("x",Double.NaN) ?: Double.NaN
     val channelKey557 = if (rawSignal != "NONE") currentPair(now)+":"+marketEpoch+":"+
-      (now / 300_000L)+":STAIRCASE:"+rawSignal+":"+Math.round(stairX582*100)
+      (now / 300_000L)+":BREAKOUT:"+rawSignal
       else if (reversalWatch595) currentPair(now)+":"+marketEpoch+":"+
         (now / 300_000L)+":REVERSAL:"+reversalObservation594+":"+
         Math.round(channel557?.optJSONObject("reversalOptical594")?.optDouble("extremeX",Double.NaN) ?: Double.NaN)
