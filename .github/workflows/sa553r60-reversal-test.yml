@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
+      - '.github/scripts/integrate_scarita_observer600.mjs'
       - '.github/native-overlay/ScalpOverlayService.kt'
       - 'scalp-atlas-new/shockNativeEngine.ts'
       - 'experiments/atlas70/**'
