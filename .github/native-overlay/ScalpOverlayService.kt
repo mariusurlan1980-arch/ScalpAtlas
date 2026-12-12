@@ -8434,7 +8434,7 @@ class ScalpOverlayService : Service() {
             "RECUPERARE DEMO • QUOTE / PAYOUT / SOLD NECONFIRMATE"
         } else if (!readyForDemo) {
           touchProbeStatus?.text =
-            "FĂRĂ ORDIN • CADRU/TF NECONFIRMAT • AȘTEPT SEMNAL NOU"
+            "BREAKOUT " + activeSignal + " • EXECUTOR RESPINS: CADRU/TF/BROKER"
         } else {
           // 419: CRITICAL ORDERING FIX. In 418 the prior-attempt marker was
           // committed BEFORE the broker preflight. If WebView rejected an
