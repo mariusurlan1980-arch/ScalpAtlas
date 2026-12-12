@@ -2,7 +2,7 @@ import {readFileSync,writeFileSync} from "node:fs";
 import {Script} from "node:vm";
 
 // Read-only evidence based on the same contiguous optical candles.
-function scaritaEvidence600(bars,stair,w,h){
+function breakoutLocalEvidence(bars,w,h){
   if(bars.length<7||!(w>0&&h>0))return null;
   bars=bars.slice(-7);
   const past=bars.slice(0,-1),live=bars.at(-1),recent=past.slice(-3);
@@ -52,11 +52,11 @@ if(!file)throw Error("Specify assembled HTML");
 let html=readFileSync(file,"utf8");
 const once=(a,b)=>{if(html.split(a).length!==2)throw Error("Unexpected anchor: "+a);html=html.replace(a,()=>b);};
 const anchor='const stairField574={...(stair574?{staircase:stair574}:{}),...(colors578?{twoCandle578:colors578}:{})};';
-once(anchor,anchor+'\n  stairField574.scaritaV1=scaritaEvidence600(bars,null,w,h);');
+once(anchor,anchor+'\n  stairField574.scaritaV1=breakoutLocalEvidence(bars,w,h);');
 const rescue='return thin.status==="WATCH"?{...thin,';
 once(rescue,rescue+'...(strict.scaritaV1?{scaritaV1:strict.scaritaV1}:{}),');
 const entry='  window.ScalpAtlasAnalyze=function';
-once(entry,scaritaEvidence600.toString()+'\n'+observeOnly600.toString()+'\n  window.ScaritaObserve600=observeOnly600;\n'+entry);
+once(entry,breakoutLocalEvidence.toString()+'\n'+observeOnly600.toString()+'\n  window.ScaritaObserve600=observeOnly600;\n'+entry);
 const script=html.match(/<script>([\s\S]*?)<\/script>/);
 if(!script)throw Error("Missing script");
 new Script(script[1]);
