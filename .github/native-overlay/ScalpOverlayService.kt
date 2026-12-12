@@ -7821,24 +7821,16 @@ class ScalpOverlayService : Service() {
       entryColorPair578 = currentPair(now)
     }
     entryReason580 = when {
-      !channelDemo557 -> (channelReject564 ?: "DEMO/PAYOUT NECONFIRMAT").take(40)
+      !channelDemo557 -> (channelReject564 ?: "EXECUTARE NECONFIRMATĂ").take(40)
+      confirmedChannel557 -> "BREAKOUT • CONFIRMARE"
       confirmedReversal595 -> "REVERSAL • CONFIRMARE"
-      reversalScan595 -> if (reversalWatch595) "REV • AȘTEPT RELUARE" else "SCAN • CONFIRM REV"
-      !stairGeometry582 -> if (scanStatus558 in listOf("WATCH","OBSERVED","NO_CHANNEL_SIGNAL","CHANNEL_OUTSIDE_FRAME"))
-        "FĂRĂ BREAKOUT CONFIRMATĂ" else channelReason561(scanStatus558,channel557?.optInt("count",0) ?: 0)
-      trendConflict587 -> "TREND GENERAL OPUS • FĂRĂ ORDIN"
       !scanValid558 -> "CADRU BREAKOUT NECONFIRMAT"
       !channelWatchActive558() -> "SCAN • CONFIRM BREAKOUT"
-      ordinal599 > 2 -> "BREAKOUT • VERIFICARE L" + ordinal599
-      !twoColors578 -> "AȘTEPT L2 • ACEEAȘI CULOARE"
-      !alignedStair578 -> "CULORI CONTRA SCĂRIȚEI"
-      colors578?.optBoolean("shortBodies597",false) != true -> "RESPINS: CORPURI PREA LUNGI / NECITITE"
-      ordinal599 != 2 -> "RETRAGERE / NUMĂR L2 NECONFIRMAT"
-      !entryWindow584 -> "FEREASTRĂ L2 NECONFIRMATĂ"
-      !sameOpticalDirection || !detected -> "CULOARE ACTIVĂ NECONFIRMATĂ"
-      !validLiveBody583(result) -> "CORP ACTIV / CALITATE OPTICĂ NECONFIRMATĂ"
+      breakoutSide601 !in listOf("BUY","SELL") -> "AȘTEPT STRĂPUNGERE"
+      !rawDirectionValid || !sameOpticalDirection || !detected -> "DIRECȚIE OPTICĂ NECONFIRMATĂ"
+      timeframe != "M5" -> "INTERVAL EXECUTARE NECONFIRMAT"
       opticalQuality < 75 -> "CALITATE OPTICĂ SUB 75%"
-      confirmedChannel557 -> "BREAKOUT • CONFIRMARE"
+      !validLiveBody583(result) -> "CORP ACTIV NECONFIRMAT"
       else -> "AȘTEPT CADRU VALID"
     }
     entryReasonFrame580 = result.optLong("frameId",-1L)
