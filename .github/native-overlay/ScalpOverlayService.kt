@@ -5614,8 +5614,8 @@ class ScalpOverlayService : Service() {
     tapTestButton552.layoutParams = LinearLayout.LayoutParams(-1, dp(24))
     tapTestButton552.textSize = 9f
     dockFooter553.addView(tapTestRow552, LinearLayout.LayoutParams(dp(88), dp(24)))
-    dockFooter553.addView(probeStatus, LinearLayout.LayoutParams(0, dp(26), 1f))
-    root.addView(dockFooter553, LinearLayout.LayoutParams(-1, dp(26)))
+    dockFooter553.addView(probeStatus, LinearLayout.LayoutParams(0, dp(42), 1f))
+    root.addView(dockFooter553, LinearLayout.LayoutParams(-1, dp(44)))
     val minimized = true
     fun applyCompactMode() {
       body.visibility = if (minimized || probeModeActive) View.GONE else View.VISIBLE
@@ -9033,7 +9033,8 @@ class ScalpOverlayService : Service() {
           realAccountIdentified || realAccountSafetyStop517 || accountRecheckPending)
           reason546 else if (freshReason580) entryReason580 else "AȘTEPT CADRU NOU"
         // Keep the safety reason and state visible; detailed counters remain in diagnostics.
-        touchProbeStatus?.text = state546 + "\n" + compactReason580
+        touchProbeStatus?.text = state546 + "\n" + compactReason580 + "\n" +
+          "BO: " + (if (freshReason580) entryReason580 else "CADRU NECONFIRMAT")
       }
       captureStatusText?.text = scanStatus
       setLiveCameraDotActive(scanStatus == "LIVE")
