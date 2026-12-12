@@ -40,6 +40,16 @@ function observeOnly600(url,frameId){
   };
   image.src=url;
 }
+
+// Deterministic local detector regression checks before HTML integration.
+const fixture=[[10,13,14,9],[13,16,17,12],[16,15,17,13],[15,17,18,14],[17,16,18,15],[16,17,18,15],[17,21,22,16]].map(([open,close,high,low],x)=>({open,close,high,low,x:x+1}));
+const mirror=fixture.map(c=>({...c,open:-c.open,close:-c.close,high:-c.low,low:-c.high}));
+const waiting=fixture.map((c,i)=>i===6?{...c,close:17,high:18}:c);
+for(const [bars,expected] of [[fixture,"BUY"],[mirror,"SELL"],[waiting,"NONE"]]){
+  const actual=breakoutLocalEvidence(bars,100,100)?.side;
+  if(actual!==expected)throw Error("BREAKOUT LOCAL regression: expected "+expected+" got "+actual);
+}
+
 const file=process.argv[2];
 if(!file)throw Error("Specify assembled HTML");
 let html=readFileSync(file,"utf8");
