@@ -7845,13 +7845,7 @@ class ScalpOverlayService : Service() {
     val rejectionText = entryReason580
     val expiry = 5 // five-minute DEMO alert timer, not an automatic broker order
     val directionMax = result.optInt("directionMax", 0)
-    val pattern = when {
-      confirmedShock -> "ȘOC • A DOUA LUMÂNARE"
-      confirmedScalp547 -> "SCALP TREND • M5"
-      confirmedChannel557 -> "BREAKOUT • M5 • DEMO"
-      confirmedReversal595 -> "REVERSAL • M5 • DEMO"
-      else -> "AȘTEAPTĂ SEMNAL"
-    }
+    val pattern = if (confirmedChannel557) "BREAKOUT • M5 • DEMO" else "AȘTEAPTĂ SEMNAL"
     val reason = result.optString("reason", "")
     val opticalCount = if (opticalGate) 1 else 0
 
