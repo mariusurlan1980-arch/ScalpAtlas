@@ -7632,9 +7632,6 @@ class ScalpOverlayService : Service() {
     val stairX582 = stair574?.optJSONObject("marker")?.optDouble("x",Double.NaN) ?: Double.NaN
     val channelKey557 = if (rawSignal != "NONE") currentPair(now)+":"+marketEpoch+":"+
       (now / 300_000L)+":BREAKOUT:"+rawSignal
-      else if (reversalWatch595) currentPair(now)+":"+marketEpoch+":"+
-        (now / 300_000L)+":REVERSAL:"+reversalObservation594+":"+
-        Math.round(channel557?.optJSONObject("reversalOptical594")?.optDouble("extremeX",Double.NaN) ?: Double.NaN)
       else ""
     val score = 0 // no unvalidated probability displayed
     val quality = result.optInt("quality", 0)
