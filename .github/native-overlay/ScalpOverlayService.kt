@@ -7580,9 +7580,8 @@ class ScalpOverlayService : Service() {
       (breakout601.optJSONObject("support")!=null || breakout601.optJSONObject("resistance")!=null) &&
       channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
       result.optLong("frameId",-1L)==frameCount && now-lastFrameAt in 0L..2500L
-    val freshContrary587 = stairGeometry582 && trendConflict587 && channelDemo557 &&
-      result.optLong("frameId",-1L)==channelFrameId555 &&
-      result.optLong("frameId",-1L)==frameCount && now-lastFrameAt in 0L..2500L
+    // BREAKOUT watch must not be invalidated by the retired staircase detector.
+    val freshContrary587 = false
     val elapsed587 = android.os.SystemClock.elapsedRealtime()
     if (channelWatchActive558() && freshContrary587) {
       if (contraryLast587 == 0L || elapsed587-contraryLast587 !in 0L..3000L)
