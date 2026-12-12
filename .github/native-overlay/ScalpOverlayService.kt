@@ -2932,7 +2932,7 @@ class ScalpOverlayService : Service() {
   }
 
   private fun updateChannelMarker555(result: JSONObject, now: Long) {
-    if (!channelDisplayAllowed555() ||
+    if (
         result.optLong("frameId",-1L) != channelFrameId555 ||
         now-lastFrameAt !in 0L..2500L) {
       clearChannelMarker555()
@@ -3780,7 +3780,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA • SCĂRIȚĂ"
+      text = "SA • BREAKOUT"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -5487,6 +5487,7 @@ class ScalpOverlayService : Service() {
     tapTestRow552.addView(tapTestButton552,
       LinearLayout.LayoutParams(-1, dp(27)))
     root.addView(tapTestRow552)
+    tapTestRow552.visibility = View.GONE
     // 510: LIVE capture requests an ongoing QT Demo auto-arm session; this
     // optional control may recheck readiness but must never toggle it OFF.
     // QT Real and unresolved/duplicate orders remain blocked.
@@ -5882,6 +5883,7 @@ class ScalpOverlayService : Service() {
                   lastAnalysisResultAt=now
                   resultCount+=1
                   showScarita600(payload.optJSONObject("evidence"),now)
+                  updateChannelMarker555(JSONObject().put("frameId",id).put("channelObservation",JSONObject().put("scaritaV1",payload.optJSONObject("evidence"))),now)
                 }
               } finally {
                 if(activeFrameId==id){activeFrameId=-1L;analysisBusy=false}
@@ -7412,6 +7414,7 @@ class ScalpOverlayService : Service() {
     val portrait=height>=width
     val top=(height*(if(portrait) 0.17f else 0.06f)).roundToInt().coerceIn(0,height-2)
     val bottom=(height*(if(portrait) 0.73f else 0.90f)).roundToInt().coerceIn(top+1,height)
+    channelFrameRect555.set(0,top,width,bottom)
     val crop=Bitmap.createBitmap(fullFrame,0,top,width,bottom-top)
     if(crop!==fullFrame)fullFrame.recycle()
     val chart=maskSelfOverlay(crop,width,top)
@@ -7427,6 +7430,7 @@ class ScalpOverlayService : Service() {
     lastFrameAt=now
     frameCount+=1
     val id=frameCount
+    channelFrameId555=id
     frameMarket=currentPair(now)
     frameMarketEpoch=marketEpoch
     activeFrameId=id
