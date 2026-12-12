@@ -7790,7 +7790,8 @@ class ScalpOverlayService : Service() {
     val confirmedChannel557 = rawStrategy == "BREAKOUT" &&
       rawDirectionValid && sameOpticalDirection && timeframe == "M5" &&
       detected && opticalQuality >= 75 && scanValid558 && channelDemo557 &&
-      validLiveBody583(result)
+      (if (rawSignal == "BUY") breakout601?.optJSONObject("resistance") != null
+       else breakout601?.optJSONObject("support") != null)
     val revEvidence595 = channel557?.optJSONObject("reversalEntry595")
     val revExtreme595 = channel557?.optJSONObject("reversalOptical594")?.optDouble("extremeX",Double.NaN) ?: Double.NaN
     val confirmedReversal595 = rawSignal == "NONE" && !continuationOnly596 && reversalWatch595 &&
@@ -7818,7 +7819,7 @@ class ScalpOverlayService : Service() {
       !rawDirectionValid || !sameOpticalDirection || !detected -> "DIRECȚIE OPTICĂ NECONFIRMATĂ"
       timeframe != "M5" -> "INTERVAL EXECUTARE NECONFIRMAT"
       opticalQuality < 75 -> "CALITATE OPTICĂ SUB 75%"
-      !validLiveBody583(result) -> "CORP ACTIV NECONFIRMAT"
+      (if (rawSignal == "BUY") breakout601?.optJSONObject("resistance") == null else breakout601?.optJSONObject("support") == null) -> "ZONĂ BREAKOUT NECONFIRMATĂ"
       else -> "AȘTEPT CADRU VALID"
     }
     entryReasonFrame580 = result.optLong("frameId",-1L)
