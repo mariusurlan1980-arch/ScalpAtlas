@@ -19,7 +19,7 @@ type Session = 'OFF' | 'STARTING' | 'ON';
 export default function App() {
   const [session, setSession] = useState<Session>('OFF');
   const [touchAccessStatus, setTouchAccessStatus] = useState('VERIFICARE…');
-  const [status, setStatus] = useState('Pregătit pentru capturare. Semnalele ȘOC necesită validarea datelor live.');
+  const [status, setStatus] = useState('Pregătit pentru analiza graficului.');
   const busy = useRef(false);
   const [installedBuild, setInstalledBuild] = useState('Se verifică versiunea instalată…');
   const [liveDiagnostics, setLiveDiagnostics] = useState('FLUX OPRIT · pornește LIVE pentru diagnostic');
@@ -84,7 +84,7 @@ export default function App() {
       const response = await NativeModules.ScalpOverlay.startOverlayMode();
       if (response === 'STARTED') {
         setSession('ON');
-        setStatus('Suprapunere pornită. Deschide Pocket Option pe DEMO.');
+        setStatus('Suprapunere pornită. Deschide graficul pentru analiză.');
       } else if (response === 'OVERLAY_PERMISSION_REQUIRED') {
         setSession('OFF');
         setStatus('Permite „Afișare peste alte aplicații”, apoi apasă din nou LIVE.');
@@ -120,7 +120,7 @@ export default function App() {
             <Text style={[styles.brand, styles.brandViolet]}>ALP </Text>
             <Text style={[styles.brand, styles.brandPink]}>ATLAS</Text>
           </View>
-          <Text style={styles.subtitle}>ȘOC  /  SUPRAPUNERE LIVE</Text>
+          <Text style={styles.subtitle}>BREAKOUT LOCAL  /  SUPRAPUNERE LIVE</Text>
         </View>
 
         <View style={styles.center}>
@@ -130,10 +130,10 @@ export default function App() {
           </View>
 
           <>
-          <Text style={styles.timeframe}>ȘOC<Text style={styles.accent}>.</Text></Text>
-          <Text style={styles.expiry}>M5  ·  M10  ·  M15  /  AUTO</Text>
+          <Text style={styles.timeframe}>SA<Text style={styles.accent}>.</Text></Text>
+          <Text style={styles.expiry}>TREND LOCAL  /  AUTO</Text>
           <Text style={styles.direction}>↗  BUY    ↘  SELL</Text>
-          <Text style={styles.muted}>O SINGURĂ LUMÂNARE</Text><Text style={styles.mutedDetail}>Retragere puternică  →  Revenire</Text>
+          <Text style={styles.muted}>ULTIMELE 7 LUMÂNĂRI</Text><Text style={styles.mutedDetail}>Suport  ·  Rezistență  ·  Străpungere</Text>
 
           <Pressable
             accessibilityRole="button"
