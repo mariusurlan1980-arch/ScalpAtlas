@@ -6,7 +6,8 @@ function breakoutLocalEvidence(bars,w,h){
   if(bars.length<7||!(w>0&&h>0))return null;
   bars=bars.slice(-7);
   const past=bars.slice(0,-1),live=bars.at(-1),recent=past.slice(-3);
-  if(!bars.every(c=>[c.open,c.close,c.high,c.low,c.x].every(Number.isFinite)))return null;
+  if(!bars.every(c=>[c.open,c.close,c.high,c.low,c.x].every(Number.isFinite)&&c.high>=Math.max(c.open,c.close)&&c.low<=Math.min(c.open,c.close)))return null;
+  if(!bars.every((c,i)=>i===0||c.x>bars[i-1].x))return null;
   const ranges=past.map(c=>c.high-c.low).sort((a,b)=>a-b);
   const t=ranges[Math.floor(ranges.length/2)]*.25;
   if(!(t>0))return null;
@@ -44,6 +45,8 @@ function observeOnly600(url,frameId){
 // Deterministic local detector regression checks before HTML integration.
 const fixture=[[10,13,14,9],[13,16,17,12],[16,15,17,13],[15,17,18,14],[17,16,18,15],[16,17,18,15],[17,21,22,16]].map(([open,close,high,low],x)=>({open,close,high,low,x:x+1}));
 const mirror=fixture.map(c=>({...c,open:-c.open,close:-c.close,high:-c.low,low:-c.high}));
+const invalid=fixture.map((c,i)=>i===6?{...c,high:c.close-1}:c);
+if(breakoutLocalEvidence(invalid,100,100)!==null)throw Error("Invalid OHLC accepted");
 const waiting=fixture.map((c,i)=>i===6?{...c,close:17,high:18}:c);
 for(const [bars,expected] of [[fixture,"BUY"],[mirror,"SELL"],[waiting,"NONE"]]){
   const actual=breakoutLocalEvidence(bars,100,100)?.side;
