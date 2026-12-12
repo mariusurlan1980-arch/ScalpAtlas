@@ -2856,8 +2856,7 @@ class ScalpOverlayService : Service() {
   private val channelWatch555 = object : Runnable {
     override fun run() {
       if (channelMarker555 == null) return
-      if (System.currentTimeMillis() > channelMarkerExpiry555 ||
-          !channelDisplayAllowed555()) clearChannelMarker555()
+      if (System.currentTimeMillis() > channelMarkerExpiry555) clearChannelMarker555()
       else mainHandler.postDelayed(this,250L)
     }
   }
@@ -5640,7 +5639,7 @@ class ScalpOverlayService : Service() {
       compactStatus.textSize = 10f
       // 552: one explicit, temporary diagnostic BUY control is visible.
       // Legacy SELL buttons remain hidden. It needs two deliberate taps.
-      tapTestRow552.visibility = View.VISIBLE // Permanent two-tap DEMO test.
+      tapTestRow552.visibility = View.GONE // Hide legacy diagnostic control.
       touchProbeToggle.visibility = View.GONE
       testBipControl.visibility = View.GONE
       brokerAutoRow.visibility = View.GONE // Session auto-arms after Android LIVE consent.
@@ -8648,13 +8647,12 @@ class ScalpOverlayService : Service() {
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
           activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • SCĂRIȚĂ")
-        freshStaircase574(now) -> staircaseLabel574
+        freshStaircase574(now) -> "SA • BREAKOUT"
         channelWatchActive558() -> "SA • WATCH " + channelWatchDirection561
         channelScanDeadline558 > android.os.SystemClock.elapsedRealtime() -> "SA • SCAN " + currentDwellPair549.take(17)
-        else -> "SA • SCĂRIȚĂ"
+        else -> "SA • BREAKOUT"
       }
-      staircaseScoreText576?.text = if (freshStaircase574(now) && staircaseScore576 in 0..100)
-        "SCĂRIȚĂ ${staircaseScore576}/100" else "SCĂRIȚĂ —/100"
+      staircaseScoreText576?.visibility = View.GONE
       val fibDemoDisplay592 = lastBrokerAccountStatus.contains("QT DEMO IDENTIFICAT") &&
         !lastBrokerAccountStatus.contains("QT REAL IDENTIFICAT")
       // Direction is a fresh, independent optical observation, not an order.
