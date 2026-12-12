@@ -11,6 +11,7 @@ object BreakoutMotor {
         val history = bars.dropLast(1).takeLast(24)
         val current = bars.last()
         val previous = history.last()
+        val inspection = history.takeLast(3)
         val scale = history.map { it.high-it.low }.sorted()[history.size/2]
         if (scale <= 0.0) return null
         val tolerance = scale * 0.25
@@ -23,11 +24,11 @@ object BreakoutMotor {
         val s = Zone(support-tolerance,support+tolerance)
         if (highs.count { kotlin.math.abs(it-resistance)<=tolerance } >= 2 &&
             lows.last()>lows[lows.lastIndex-1] && previous.close<=r.upper &&
-            previous.high>=r.lower && current.open<=r.upper && current.close>r.upper)
+            inspection.count { it.high>=r.lower && it.close<=r.upper } >= 2 && current.open<=r.upper && current.close>r.upper)
             return Signal("BUY",r)
         if (lows.count { kotlin.math.abs(it-support)<=tolerance } >= 2 &&
             highs.last()<highs[highs.lastIndex-1] && previous.close>=s.lower &&
-            previous.low<=s.upper && current.open>=s.lower && current.close<s.lower)
+            inspection.count { it.low<=s.upper && it.close>=s.lower } >= 2 && current.open>=s.lower && current.close<s.lower)
             return Signal("SELL",s)
         return null
     }
