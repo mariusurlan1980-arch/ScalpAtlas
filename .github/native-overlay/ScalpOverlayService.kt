@@ -5631,7 +5631,7 @@ class ScalpOverlayService : Service() {
       )
       martingaleStatusText?.visibility =
         if (minimized || CHART_ONLY_DEMO_462) View.GONE else View.VISIBLE
-      probeStatus.maxLines = 2
+      probeStatus.maxLines = 3
       probeStatus.ellipsize = android.text.TextUtils.TruncateAt.END
       probeStatus.setPadding(dp(2), dp(1), dp(2), dp(1))
       val rotationParams499 = fxButton.layoutParams
