@@ -17,8 +17,8 @@ function breakoutLocalEvidence(bars,w,h){
   const down=Math.max(...late.map(c=>c.high))<Math.max(...early.map(c=>c.high));
   const resistance=past.filter(c=>Math.abs(c.high-r)<=t).length>=2;
   const support=past.filter(c=>Math.abs(c.low-s)<=t).length>=2;
-  const buy=up&&resistance&&recent.filter(c=>c.high>=r-t&&c.close<=r+t).length>=2&&live.open<=r+t&&live.close>r+t;
-  const sell=down&&support&&recent.filter(c=>c.low<=s+t&&c.close>=s-t).length>=2&&live.open>=s-t&&live.close<s-t;
+  const buy=up&&resistance&&live.open<=r&&live.close>r;
+  const sell=down&&support&&live.open>=s&&live.close<s;
   const zone=(v)=>({left:bars[0].x/w,right:live.x/w,top:-(v+t)/h,bottom:-(v-t)/h});
   return {breakout601:true,trend:up&&!down?"UP":down&&!up?"DOWN":"FLAT",side:buy?"BUY":sell?"SELL":"NONE",support:support?zone(s):null,resistance:resistance?zone(r):null};
 }
@@ -47,6 +47,8 @@ const fixture=[[10,13,14,9],[13,16,17,12],[16,15,17,13],[15,17,18,14],[17,16,18,
 const mirror=fixture.map(c=>({...c,open:-c.open,close:-c.close,high:-c.low,low:-c.high}));
 const invalid=fixture.map((c,i)=>i===6?{...c,high:c.close-1}:c);
 if(breakoutLocalEvidence(invalid,100,100)!==null)throw Error("Invalid OHLC accepted");
+const shallow=fixture.map((c,i)=>i===6?{...c,close:18.1,high:19}:c);
+if(breakoutLocalEvidence(shallow,100,100)?.side!=="BUY")throw Error("Central line breakout rejected");
 const waiting=fixture.map((c,i)=>i===6?{...c,close:17,high:18}:c);
 for(const [bars,expected] of [[fixture,"BUY"],[mirror,"SELL"],[waiting,"NONE"]]){
   const actual=breakoutLocalEvidence(bars,100,100)?.side;
