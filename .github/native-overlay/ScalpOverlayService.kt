@@ -105,6 +105,7 @@ class ScalpOverlayService : Service() {
     // Fail closed before any candidate confirmation or audible alert.
     private const val MAX_ALERT_ANALYSIS_AGE_MS = 3000L
     private const val CONFIRMATION_SPACING_MS = 1500L
+    private const val BREAKOUT_CONFIRMATION_SPACING_611_MS = MIN_FRAME_INTERVAL_MS
     private const val REQUIRED_CONFIRMATIONS = 2
     // 428: moderated optical DEMO SHOCK; maintain two confirmations and broker safety.
     private const val SHOCK_MIN_DEPTH = 20
@@ -567,6 +568,8 @@ class ScalpOverlayService : Service() {
   private var candidateChannelKey557 = ""
   private var candidateCount = 0
   private var candidateLastAt = 0L
+  private var candidateFrame611 = -1L
+  private var candidateCapturedAt611 = 0L
   private var candidateLastSeenAt = 0L
   private var candidateStartedAt = 0L
   private var lockedDir: String? = null
@@ -5901,7 +5904,7 @@ class ScalpOverlayService : Service() {
                     now-lastFrameAt in 0L..2500L && !fxRotationNavigating) {
                   lastAnalysisResultAt=now
                   resultCount+=1
-                  showScarita600(payload.optJSONObject("evidence"),now)
+                  showScarita600(payload.optJSONObject("evidence"),now,observerOnlyReason611)
                   updateChannelMarker555(JSONObject().put("frameId",id).put("channelObservation",JSONObject().put("scaritaV1",payload.optJSONObject("evidence"))),now)
                 }
               } finally {
@@ -7407,13 +7410,15 @@ class ScalpOverlayService : Service() {
   }
   // V1 observation is isolated from activeSignal, entryColor and order authorization.
   private var scaritaObservation600 = ""
+  @Volatile private var observerOnlyReason611 = ""
   private var scaritaAt600 = 0L
   private var scaritaEpoch600 = -1L
-  private fun showScarita600(evidence: JSONObject?, now: Long) {
+  private fun showScarita600(evidence: JSONObject?, now: Long, observationBlocker611: String = "") {
     val side = evidence?.optString("side","NONE") ?: "NONE"
     scaritaObservation600 = when {
+      observationBlocker611.isNotBlank() -> "OBS • " + observationBlocker611
       evidence?.optBoolean("breakout601",false) != true -> "BREAKOUT • GRAFIC NECONFIRMAT"
-      side in listOf("BUY","SELL") -> "BREAKOUT OBS • "+side+" • FĂRĂ ORDIN"
+      side in listOf("BUY","SELL") -> "BREAKOUT • "+side+" • VERIFIC"
       else -> "BREAKOUT • AȘTEPT STRĂPUNGERE"
     }
     scaritaAt600=now
@@ -7424,6 +7429,14 @@ class ScalpOverlayService : Service() {
   // An unsupported or unconfirmed timeframe can be inspected visually, never
   // sent to the legacy entry handler. All its order and rotation guards remain.
   private fun captureScaritaOnly600(fullFrame: Bitmap, width: Int, height: Int, now: Long) {
+    observerOnlyReason611 = when {
+      realAccountSafetyStop517 -> "CONT REAL • BLOCAT"
+      manualTfConflict -> "TF DIFERIT • FĂRĂ ORDIN"
+      selectedTimeframe != "M5" -> "M5 NECONFIRMAT"
+      !pairReady(now) -> "PERECHE NECONFIRMATĂ"
+      tfAutomatic && (!tfVerified || now - confirmedTfAt > TF_STALE_MS) -> "TF OCR NECONFIRMAT"
+      else -> "CADRU DOAR OBSERVARE"
+    }
     resetSignalState()
     clearEntryColor578()
     val portrait=height>=width
@@ -7972,6 +7985,8 @@ class ScalpOverlayService : Service() {
       now - candidateLastSeenAt > CANDIDATE_EVIDENCE_GRACE_MS ||
       candidateStartedAt <= 0L ||
       now - candidateStartedAt > CANDIDATE_MAX_AGE_MS
+    val confirmationFrame611 = result.optLong("frameId", -1L)
+    val capturedAt611 = lastFrameAt
     if (candidateDir != confirmedSignal ||
         candidateStrategy != confirmedStrategy || candidateChannelKey557 != channelKey557 || candidateEvidenceExpired) {
       candidateChannelKey557 = channelKey557
@@ -7980,9 +7995,16 @@ class ScalpOverlayService : Service() {
       candidateCount = 1
       candidateLastAt = now
       candidateStartedAt = now
-    } else if (now - candidateLastAt >= CONFIRMATION_SPACING_MS) {
+      candidateFrame611 = confirmationFrame611
+      candidateCapturedAt611 = capturedAt611
+    } else if (confirmationFrame611 > candidateFrame611 &&
+        capturedAt611 - candidateCapturedAt611 >= (if (confirmedStrategy == "BREAKOUT")
+          BREAKOUT_CONFIRMATION_SPACING_611_MS else CONFIRMATION_SPACING_MS)) {
+      // The same callback or stale frame can never supply a second confirmation.
       candidateCount += 1
       candidateLastAt = now
+      candidateFrame611 = confirmationFrame611
+      candidateCapturedAt611 = capturedAt611
     }
     candidateLastSeenAt = now
 
@@ -7994,6 +8016,7 @@ class ScalpOverlayService : Service() {
       else "$confirmedSignal $progress/$REQUIRED_CONFIRMATIONS • SEMNAL CONFIRMAT"
     }
     if (candidateCount < REQUIRED_CONFIRMATIONS) {
+      entryReason580 = "$confirmedSignal $candidateCount/$REQUIRED_CONFIRMATIONS • AȘTEPT CADRU"
       updateOverlay(
         "AȘTEAPTĂ",
         "Candidat " + confirmedSignal + " " + candidateCount + "/" + REQUIRED_CONFIRMATIONS +
@@ -8003,6 +8026,7 @@ class ScalpOverlayService : Service() {
       return
     }
 
+    entryReason580 = "$confirmedSignal $REQUIRED_CONFIRMATIONS/$REQUIRED_CONFIRMATIONS • EXECUTOR"
     // SIGNAL LOCK v1.0.23
     // Blocarea direcției urmează fereastra indicativă a semnalului,
     // pentru a evita alerte contradictorii în câteva secunde.
