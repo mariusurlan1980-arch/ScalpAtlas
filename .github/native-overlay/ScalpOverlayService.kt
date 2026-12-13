@@ -2804,14 +2804,15 @@ class ScalpOverlayService : Service() {
           paint.alpha=255
           paint.style=Paint.Style.STROKE
           val mid=(z[1]+z[3])/2f
-          val half=maxOf((z[3]-z[1])/2f,0.025f)
+          val half=maxOf((z[3]-z[1])/2f,0.04f)
           val yTop=top+(mid-half).coerceIn(0f,1f)*h
           val yBottom=top+(mid+half).coerceIn(0f,1f)*h
           paint.style=Paint.Style.FILL
-          paint.alpha=90
+          paint.alpha=110
           canvas.drawRect(left,yTop,left+w,yBottom,paint)
           paint.alpha=255
           paint.style=Paint.Style.STROKE
+          paint.strokeWidth=3f*density
           canvas.drawRect(left,yTop,left+w,yBottom,paint)
           if ((breakoutSide602=="BUY" && z[4]==1f)||(breakoutSide602=="SELL" && z[4]==0f)) {
             paint.color=if(breakoutSide602=="BUY") Color.GREEN else Color.RED
