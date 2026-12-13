@@ -95,6 +95,8 @@ class TouchTestActivity : Activity() {
     add(requestBuy, 52)
     add(requestSell, 52)
 
+    val autoTest = button("TEST AUTOMAT LOCAL BUY / SELL", Color.rgb(43, 76, 104))
+    add(autoTest, 55)
     add(textView("ZONE DE TEST ÎN ACEASTĂ APLICAȚIE"), 48)
     val buy = button("ZONA TEST BUY", Color.rgb(4, 67, 40))
     val sell = button("ZONA TEST SELL", Color.rgb(92, 19, 35))
@@ -102,6 +104,23 @@ class TouchTestActivity : Activity() {
     add(sell, 75)
     buy.setOnClickListener { received("BUY") }
     sell.setOnClickListener { received("SELL") }
+    autoTest.setOnClickListener {
+      if (waitingFor == null && hasWindowFocus()) {
+        scroll.smoothScrollTo(0, sell.bottom)
+        buy.postDelayed({
+          if (hasWindowFocus() && buy.isShown && waitingFor == null) {
+            status.text = "TEST LOCAL: BUY"
+            buy.performClick()
+            sell.postDelayed({
+              if (hasWindowFocus() && sell.isShown && waitingFor == null) {
+                sell.performClick()
+                status.text = "TEST LOCAL BUY / SELL: evenimente UI executate (nu gest Android)."
+              }
+            }, 500L)
+          }
+        }, 500L)
+      }
+    }
     requestBuy.setOnClickListener { simulate("BUY", buy) }
     requestSell.setOnClickListener { simulate("SELL", sell) }
     add(textView("PĂSTREAZĂ ACCESIBILITATEA ACTIVĂ. Dacă sistemul o oprește după actualizare, doar Android poate cere reactivarea."), 95)
