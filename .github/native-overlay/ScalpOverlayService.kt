@@ -2773,6 +2773,13 @@ class ScalpOverlayService : Service() {
     private var stairPoints575: FloatArray? = null
     private var breakoutZones601: List<FloatArray>? = null
     private var breakoutSide602 = "NONE"
+    fun setBreakoutEntry615(side: String) {
+      breakoutSide602 = if (side in listOf("BUY","SELL")) side else "NONE"
+      invalidate()
+    }
+    fun clearBreakoutEntry615() {
+      if (breakoutSide602 != "NONE") { breakoutSide602 = "NONE"; invalidate() }
+    }
     fun showBreakout(rect: Rect, zones: List<FloatArray>, side: String) {
       breakoutSide602=side
       val previous = if (chart == rect) breakoutZones601.orEmpty() else emptyList()
@@ -2862,6 +2869,8 @@ class ScalpOverlayService : Service() {
   @Volatile private var channelFrameRect555 = Rect()
   @Volatile private var channelFrameId555 = -1L
   private var markerPair609 = ""
+  private var markerFreshAt615 = 0L
+  private var markerEpoch615 = -1L
   private val channelWatch555 = object : Runnable {
     override fun run() {
       if (channelMarker555 == null) return
@@ -2870,7 +2879,14 @@ class ScalpOverlayService : Service() {
           mediaProjection == null || overlayView?.visibility != View.VISIBLE ||
           TouchTestService.realFxAccountVisible() ||
           (pair.isNotBlank() && pair != "NEIDENTIFICAT" && pair != markerPair609)) clearChannelMarker555()
-      else mainHandler.postDelayed(this,250L)
+      else {
+        val now = System.currentTimeMillis()
+        if (!pairReady(now) || markerEpoch615 != marketEpoch ||
+            now-markerFreshAt615 !in 0L..2500L ||
+            (tfAutomatic && (!tfVerified || now-confirmedTfAt !in 0L..TF_STALE_MS)))
+          channelMarker555?.clearBreakoutEntry615()
+        mainHandler.postDelayed(this,250L)
+      }
     }
   }
 
@@ -2976,13 +2992,17 @@ class ScalpOverlayService : Service() {
         try { windowManager.addView(next,params) } catch (_: Throwable) { return }
         channelMarker555=next
       }
-      view.showBreakout(rect,geometry.map { v -> v.map { it.toFloat() }.toFloatArray() },breakout.optString("side","NONE"))
+      // Guide lines remain during OCR gaps. A colored entry marker does not.
+      markerFreshAt615 = lastFrameAt
+      markerEpoch615 = marketEpoch
+      view.showBreakout(rect,geometry.map { v -> v.map { it.toFloat() }.toFloatArray() },"NONE")
       channelMarkerExpiry555=Long.MAX_VALUE
       mainHandler.removeCallbacks(channelWatch555)
       mainHandler.postDelayed(channelWatch555,250L)
       return
     }
-    // Keep last verified geometry only until its existing expiry; do not renew on missing evidence.
+    // Keep guide lines, but never keep a stale entry marker.
+    channelMarker555?.clearBreakoutEntry615()
     return
   }
 
@@ -7922,6 +7942,8 @@ class ScalpOverlayService : Service() {
         lockedPair610 == currentPair(now) && lockedEpoch610 == marketEpoch &&
         confirmedSignal == currentLock && confirmedStrategy == activeStrategy &&
         freshEntryColor578(recheckFrame610, currentLock)
+      if (freshRecheck610 && markerPair609 == currentPair(now) && markerEpoch615 == marketEpoch &&
+          now-markerFreshAt615 in 0L..2500L) channelMarker555?.setBreakoutEntry615(currentLock)
       // Show the confirmed direction for the full five-minute display window.
       // The countdown is NOT a fresh entry invitation after the original BIP.
       updateOverlay(
@@ -8032,6 +8054,9 @@ class ScalpOverlayService : Service() {
     }
 
     entryReason580 = "$confirmedSignal $REQUIRED_CONFIRMATIONS/$REQUIRED_CONFIRMATIONS • EXECUTOR"
+    if (markerPair609 == currentPair(now) && markerEpoch615 == marketEpoch &&
+        now-markerFreshAt615 in 0L..2500L)
+      channelMarker555?.setBreakoutEntry615(confirmedSignal)
     // SIGNAL LOCK v1.0.23
     // Blocarea direcției urmează fereastra indicativă a semnalului,
     // pentru a evita alerte contradictorii în câteva secunde.
