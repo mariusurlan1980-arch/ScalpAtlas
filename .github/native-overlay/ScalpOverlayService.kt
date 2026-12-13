@@ -2801,19 +2801,12 @@ class ScalpOverlayService : Service() {
         for(z in zones) {
           val color=if(z[4]==1f) Color.RED else Color.GREEN
           paint.color=color
-          paint.alpha=255
+          paint.alpha=145
           paint.style=Paint.Style.STROKE
+          paint.strokeWidth=4f*density
           val mid=(z[1]+z[3])/2f
-          val half=maxOf((z[3]-z[1])/2f,0.04f)
-          val yTop=top+(mid-half).coerceIn(0f,1f)*h
-          val yBottom=top+(mid+half).coerceIn(0f,1f)*h
-          paint.style=Paint.Style.FILL
-          paint.alpha=110
-          canvas.drawRect(left,yTop,left+w,yBottom,paint)
-          paint.alpha=255
-          paint.style=Paint.Style.STROKE
-          paint.strokeWidth=3f*density
-          canvas.drawRect(left,yTop,left+w,yBottom,paint)
+          val lineY=top+mid.coerceIn(0f,1f)*h
+          canvas.drawLine(left,lineY,left+w,lineY,paint)
           if ((breakoutSide602=="BUY" && z[4]==1f)||(breakoutSide602=="SELL" && z[4]==0f)) {
             paint.color=if(breakoutSide602=="BUY") Color.GREEN else Color.RED
             canvas.drawCircle(left+z[2]*w,top+(z[1]+z[3])*h/2f,14f*density,paint)
