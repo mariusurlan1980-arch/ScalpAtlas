@@ -2799,14 +2799,11 @@ class ScalpOverlayService : Service() {
         paint.style=Paint.Style.STROKE
         paint.strokeWidth=2f*density
         for(z in zones) {
-          val color=if(z[4]==1f) Color.rgb(220,38,38) else Color.rgb(22,163,74)
+          val color=if(z[4]==1f) Color.RED else Color.GREEN
           paint.color=color
-          paint.style=Paint.Style.FILL
-          paint.alpha=90
-          canvas.drawRect(left,top+z[1]*h,left+w,top+z[3]*h,paint)
           paint.alpha=255
           paint.style=Paint.Style.STROKE
-          canvas.drawRect(left,top+z[1]*h,left+w,top+z[3]*h,paint)
+          canvas.drawLine(left,top+(z[1]+z[3])*h/2f,left+w,top+(z[1]+z[3])*h/2f,paint)
           if ((breakoutSide602=="BUY" && z[4]==1f)||(breakoutSide602=="SELL" && z[4]==0f)) {
             paint.color=if(breakoutSide602=="BUY") Color.GREEN else Color.RED
             canvas.drawCircle(left+z[2]*w,top+(z[1]+z[3])*h/2f,14f*density,paint)
@@ -2856,7 +2853,7 @@ class ScalpOverlayService : Service() {
   private val channelWatch555 = object : Runnable {
     override fun run() {
       if (channelMarker555 == null) return
-      if (fxRotationNavigating || historyPageVisible433 || System.currentTimeMillis() > channelMarkerExpiry555) clearChannelMarker555()
+      if (fxRotationNavigating || historyPageVisible433) clearChannelMarker555()
       else mainHandler.postDelayed(this,250L)
     }
   }
@@ -2959,7 +2956,7 @@ class ScalpOverlayService : Service() {
         channelMarker555=next
       }
       view.showBreakout(rect,geometry.map { v -> v.map { it.toFloat() }.toFloatArray() },breakout.optString("side","NONE"))
-      channelMarkerExpiry555=now+6000L
+      channelMarkerExpiry555=Long.MAX_VALUE
       mainHandler.removeCallbacks(channelWatch555)
       mainHandler.postDelayed(channelWatch555,250L)
       return
@@ -3249,11 +3246,12 @@ class ScalpOverlayService : Service() {
   private val winBadgeOcr553 by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
   private fun winVisualHold553(): Boolean =
-    moneyBurstView512 != null || android.os.SystemClock.elapsedRealtime() < winBadgePendingUntil553
+    false
 
   // Independent, passive chart observer for manual AND automated DEMO trades.
   // Never uses attempt flags, order timing, broker history, or any order gate.
   private fun observeChartWinVisual553(frame: Bitmap, capturedAt: Long) {
+    if (true) return // SA607: WIN animation disabled
     val now = android.os.SystemClock.elapsedRealtime()
     if (shuttingDown || mediaProjection == null || historyPageVisible433 ||
         fxRotationNavigating || realAccountSafetyStop517 ||
@@ -3327,6 +3325,7 @@ class ScalpOverlayService : Service() {
   }
 
   private fun showMoneyBurstOnVerifiedDemoWin553(positionId: String, positiveAmountCents: Long) {
+    if (true) return // SA607: WIN animation disabled
     if (Looper.myLooper() != Looper.getMainLooper()) {
       mainHandler.post { showMoneyBurstOnVerifiedDemoWin553(positionId, positiveAmountCents) }
       return
