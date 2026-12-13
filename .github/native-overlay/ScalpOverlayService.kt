@@ -475,6 +475,8 @@ class ScalpOverlayService : Service() {
   private var autoDemoLastPreflightAt = 0L
   // Read-only reason shown even while the advanced diagnostics are hidden.
   private var lastShockOrderStatus: String? = null
+  private var executorReject613 = ""
+  private var executorRejectLock613 = 0L
   private var autoDemoLastPreflightReason = "AȘTEAPTĂ VERIFICAREA"
   private var autoDemoArmed = false
   private var autoDemoMarket: String? = null
@@ -8042,6 +8044,8 @@ class ScalpOverlayService : Service() {
     lockedAt = now
     lockedPair610 = currentPair(now)
     lockedEpoch610 = marketEpoch
+    executorReject613 = ""
+    executorRejectLock613 = lockedAt
     lockedDir = confirmedSignal
     activeStrategy = confirmedStrategy
     // Count only published, two-stage-confirmed SHOCK signals, not raw candle colors.
@@ -8499,7 +8503,10 @@ class ScalpOverlayService : Service() {
         // next NEW verified SHOCK can be evaluated. No click in these paths.
         // Readiness failure before persistence or a gesture is not an order.
         // Retry only via freshRecheck610 in the original bounded entry window.
-        if (readyForDemo || closedHistoryInspectionInProgress) autoDemoLockedAt = lockedAt
+        // A read-only rejection has not consumed the signal. Only a position
+        // gate attempt or a history interlock consumes it; freshRecheck610
+        // still limits retries to new evidence within the original 5 seconds.
+        if (closedHistoryInspectionInProgress) autoDemoLockedAt = lockedAt
         // 424 does not yet have a broker-verified dynamic-stake order path.
         // Never submit a new fixed-1USD order after a verified DEMO loss:
         // preparing the next stake field is NOT permission to trade it.
@@ -8519,6 +8526,8 @@ class ScalpOverlayService : Service() {
             !brokerConnected -> "CADRE LIVE NECONFIRMATE"
             else -> "REVERIFIC EXECUTOR"
           }
+          executorReject613 = blocker612
+          executorRejectLock613 = lockedAt
           touchProbeStatus?.text = "BREAKOUT " + activeSignal + " • " + blocker612
         } else {
           // 419: CRITICAL ORDERING FIX. In 418 the prior-attempt marker was
@@ -8571,12 +8580,19 @@ class ScalpOverlayService : Service() {
           }
           if (!latestPreflight.startsWith("PREGĂTIT AUTO DEMO")) {
             autoDemoLastPreflightReason = latestPreflight.take(95)
+            executorReject613 = latestPreflight.take(95)
+            executorRejectLock613 = lockedAt
             touchProbeStatus?.text =
               "FĂRĂ ORDIN • PREFLIGHT: " + latestPreflight.take(90)
           } else if (!tradePositionGate.beginAttempt()) {
+            autoDemoLockedAt = lockedAt
+            executorReject613 = "POZIȚIE ANTERIOARĂ NECONFIRMATĂ"
+            executorRejectLock613 = lockedAt
             touchProbeStatus?.text =
               "FĂRĂ ORDIN NOU • POZIȚIE ANTERIOARĂ NECONFIRMATĂ"
           } else {
+            autoDemoLockedAt = lockedAt
+            executorReject613 = ""
             // Once an actual gesture MAY be attempted, persist the global
             // one-shot marker first. A crash must NEVER duplicate a trade.
             val saved = getSharedPreferences(
@@ -8594,6 +8610,8 @@ class ScalpOverlayService : Service() {
               .commit()
             if (!saved) {
               tradePositionGate.cancelBeforeDispatch()
+              executorReject613 = "NU POT SALVA BLOCAREA"
+              executorRejectLock613 = lockedAt
               touchProbeStatus?.text =
                 "FĂRĂ ORDIN • NU POT SALVA BLOCAREA • AȘTEPT ALT ȘOC"
             } else {
@@ -9081,6 +9099,9 @@ class ScalpOverlayService : Service() {
             "ORDIN: " + demoOrderVerificationStatus().take(72)
           demoDiagGestureChecks546 > 0 ->
             "ULTIMUL GEST: " + demoDiagLastGesture546.take(61)
+          executorReject613.isNotBlank() && executorRejectLock613 == lockedAt &&
+            lockedAt > 0L && lockedPair610 == currentPair(now) && lockedEpoch610 == marketEpoch ->
+            "EXECUTOR: " + executorReject613.take(75)
           lastShockOrderStatus != null && activeSignal != "NONE" ->
             "ULTIMUL SEMNAL: " + lastShockOrderStatus!!.take(61)
           !autoDemoArmed ->
