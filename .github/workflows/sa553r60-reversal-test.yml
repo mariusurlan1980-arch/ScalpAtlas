@@ -1,4 +1,4 @@
-name: SA613 BREAKOUT DEMO read-only preflight handoff
+name: SA614 BREAKOUT DEMO unified verified executor
 
 on:
   push:
@@ -73,10 +73,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.24'
+          expo['version']='3.3.25'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=613
+          expo['android']['versionCode']=614
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -424,17 +424,17 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='613'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='614'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-613-BREAKOUT-G24-TEST.apk
-          sha256sum ScalpAtlas-613-BREAKOUT-G24-TEST.apk > ScalpAtlas-613-SHA256.txt
+          cp "$APK" ScalpAtlas-614-BREAKOUT-G24-TEST.apk
+          sha256sum ScalpAtlas-614-BREAKOUT-G24-TEST.apk > ScalpAtlas-614-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-613-BREAKOUT-G24-TEST
+          name: ScalpAtlas-614-BREAKOUT-G24-TEST
           path: |
-            ScalpAtlas-613-BREAKOUT-G24-TEST.apk
-            ScalpAtlas-613-SHA256.txt
+            ScalpAtlas-614-BREAKOUT-G24-TEST.apk
+            ScalpAtlas-614-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7

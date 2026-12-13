@@ -8391,6 +8391,10 @@ class ScalpOverlayService : Service() {
             else -> try {
               val nextStake429 = if (CHART_ONLY_DEMO_462) null else desiredVerifiedDemoStake429(pair)
               when {
+                // A fresh confirmed signal goes directly to the single
+                // final read-only quote below, not through the preview again.
+                CHART_ONLY_DEMO_462 && freshShockForPreflight ->
+                  "PREGĂTIT AUTO DEMO • VERIFICARE FINALĂ"
                 CHART_ONLY_DEMO_462 ->
                   TouchTestService.inspectBrokerDemoOrder488(pair, currentOverlayBounds488())
                 nextStake429 == null -> "BLOCAT: REZULTAT / MIZĂ DEMO NECONFIRMATĂ"
@@ -8542,9 +8546,10 @@ class ScalpOverlayService : Service() {
           // A rejection before persistence never licenses an automatic retry
           // of the SAME SHOCK; only a different, new confirmed lock qualifies.
           val tradePair429 = expectedPair ?: "NEIDENTIFICAT"
-          val manualOrder = if (CHART_ONLY_DEMO_462) try {
-            TouchTestService.readBrokerDemoOrder476(tradePair429)
+          val brokerQuote614 = if (CHART_ONLY_DEMO_462) try {
+            TouchTestService.readBrokerDemoOrder488(tradePair429, currentOverlayBounds488())
           } catch (_: Exception) { null } else null
+          val manualOrder = brokerQuote614?.first
           val stake429 = if (CHART_ONLY_DEMO_462) manualOrder?.first
             else desiredVerifiedDemoStake429(tradePair429)
           val payout429 = if (CHART_ONLY_DEMO_462) manualOrder?.second
@@ -8558,16 +8563,15 @@ class ScalpOverlayService : Service() {
             when {
               !freshEntryColor578(entryFrameId,activeSignal) ->
                 "BLOCAT: CULOARE/CADRU EXPIRAT • FĂRĂ ORDIN"
-              !eligibleSignal547 || !channelDisplayAllowed555() || payout429 != 92 ->
+              CHART_ONLY_DEMO_462 && manualOrder == null ->
+                brokerQuote614?.second ?: "BLOCAT: CITIRE BROKER INDISPONIBILĂ"
+              !eligibleSignal547 || payout429 != 92 ->
                 "BLOCAT: CHANNEL / QT DEMO / PAYOUT 92% NECONFIRMAT"
-              CHART_ONLY_DEMO_462 && (manualOrder == null || package429 == null) ->
-                "BLOCAT: MIZĂ / PAYOUT / BROKER NECONFIRMATE"
-              CHART_ONLY_DEMO_462 &&
-                !TouchTestService.confirmedFiveMinuteDemoExpiry465() ->
-                "BLOCAT: TIMP QT DEMO NU ESTE 00:05:00"
+              CHART_ONLY_DEMO_462 && package429 == null ->
+                "BLOCAT: BROKER NECONFIRMAT"
               CHART_ONLY_DEMO_462 ->
-                TouchTestService.inspectBrokerDemoOrder488(tradePair429, currentOverlayBounds488())
-              !quoteMatches429 || package429 == null ->
+                brokerQuote614?.second ?: "BLOCAT: CITIRE BROKER INDISPONIBILĂ"
+              !channelDisplayAllowed555() || !quoteMatches429 || package429 == null ->
                 "BLOCAT: MIZĂ / PAYOUT / BROKER NECONFIRMATE"
               stake429 == 100L ->
                 TouchTestService.preflightOneDollarDemoOrder(tradePair429)
@@ -8635,7 +8639,7 @@ class ScalpOverlayService : Service() {
                 demoDiagLastGesture546 = "VERIFICARE ANDROID ÎN CURS"
                 val result = if (!freshEntryColor578(entryFrameId,activeSignal))
                   "PRECHECK_NO_GESTURE: CULOARE/CADRU EXPIRAT"
-                else if (CHART_ONLY_DEMO_462 && stake429 != 100L)
+                else if (CHART_ONLY_DEMO_462)
                   TouchTestService.pressVerifiedDemoStakeOnce429(
                     activeSignal, tradePair429, stake429!!, payout429!!
                   )
