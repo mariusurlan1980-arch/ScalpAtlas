@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {Simulator} from './simulator.mjs';
+const bars=[[10,13,14,9],[13,16,17,12],[16,15,17,13],[15,17,18,14],[17,16,18,15],[16,17,18,15],[17,21,22,16]].map(([open,close,high,low])=>({open,close,high,low}));
+const mirror=bars.map(c=>({open:-c.open,close:-c.close,high:-c.low,low:-c.high}));
+const s=new Simulator();
+assert.equal(s.evaluate(bars,'a',0).side,'BUY');
+assert.equal(s.evaluate(mirror,'b',1),null);
+assert.equal(s.close(299999),false);
+assert.equal(s.close(300000),true);
+assert.equal(s.evaluate(bars,'a',300000),null);
+assert.equal(s.evaluate(mirror,'b',300000).side,'SELL');
+console.log('PASS: local BUY, SELL, duplicate guard, five-minute lock');
