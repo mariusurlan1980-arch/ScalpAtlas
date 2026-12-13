@@ -6100,6 +6100,7 @@ class ScalpOverlayService : Service() {
     if (tfCropBusy || now - lastTfCropAttemptAt < 2_700L) return
     if (frame.width < 240 || frame.height < 450) return
     lastTfCropAttemptAt = now
+    val identityGeneration612 = chartIdentityGeneration560
     val left = (frame.width * 0.63f).toInt()
     val right = (frame.width * 0.98f).toInt()
     val top = (frame.height * 0.23f).toInt()
@@ -6116,7 +6117,9 @@ class ScalpOverlayService : Service() {
     tfCropBusy = true
     tfCropOcrRecognizer.process(InputImage.fromBitmap(enlarged, 0))
       .addOnSuccessListener { result ->
-        if (historyPageVisible433) return@addOnSuccessListener
+        if (historyPageVisible433 || fxRotationNavigating ||
+            identityGeneration612 != chartIdentityGeneration560 ||
+            System.currentTimeMillis() - now !in 0L..6000L) return@addOnSuccessListener
         // The crop excludes the expiry controls, app header, and broker orders.
         // Require a line beginning with the exact broker TF caption.
         val pattern = Regex("""(?i)^\s*M\s*(5|10|15)(?:\s+\d{1,2}:\d{2})?\s*$""")
@@ -8332,6 +8335,21 @@ class ScalpOverlayService : Service() {
         freshEntryColor578(entryFrameId,activeSignal) &&
         lockedAt > autoDemoEntryCycleStartedAt && lockedAt != autoDemoLockedAt &&
         now - lockedAt in 0L..4_000L
+      // Drop only the per-pair permit if the independently visible chart
+      // changed; never clear persisted attempted/position state here.
+      val currentExecutorPair612 = currentPair(now)
+      val visibleExecutorPair612 = if (!fxRotationNavigating &&
+        autoDemoSessionRequested && !autoDemoSessionConsumed)
+        TouchTestService.readVisibleDemoPair() else null
+      if (autoDemoArmed && !fxRotationNavigating &&
+          (autoDemoMarket != currentExecutorPair612 ||
+           (visibleExecutorPair612 != null && autoDemoMarket != visibleExecutorPair612))) {
+        autoDemoArmed = false
+        autoDemoMarket = null
+        autoDemoExpiry = 0L
+        autoDemoLastPreflightAt = 0L
+        autoDemoLastPreflightReason = "SINCRONIZEZ PERECHEA ACTUALĂ"
+      }
       if (!manualDemoDiagnosticActive552 &&
           !fxRotationNavigating && autoDemoSessionRequested && !autoDemoSessionConsumed && !autoDemoArmed &&
           tradePositionGate.state() == TradePositionGate.State.READY &&
@@ -8358,6 +8376,7 @@ class ScalpOverlayService : Service() {
                   "/" + MARKET_OCR_CONFIRMATIONS +
                   (if (marketVerified) " • STABILIZARE" else " • VERIFICARE")
               else "PERECHE OCR NECITITĂ • MĂRESC SELECTORUL"
+            visibleExecutorPair612 != pair -> "SINCRONIZEZ PERECHEA ACTUALĂ"
             !TouchTestService.isPreferredFxPair517(pair) ->
               "PERECHE FX NEACCEPTATĂ • FĂRĂ ORDINE"
             // Audible BIP is a preference, NOT an execution prerequisite.
@@ -8443,7 +8462,7 @@ class ScalpOverlayService : Service() {
           tradePositionGate.state() == TradePositionGate.State.READY &&
           TouchTestService.ready() && pairReady(now) &&
           !pairMismatch && !pairLostLong &&
-          seenPair == expectedPair &&
+          seenPair == expectedPair && visibleExecutorPair612 == expectedPair &&
           lastCapturedImageAt > 0L &&
           now - lastCapturedImageAt in 0L..3500L &&
           !manualTfConflict &&
@@ -8491,8 +8510,16 @@ class ScalpOverlayService : Service() {
           touchProbeStatus?.text =
             "RECUPERARE DEMO • QUOTE / PAYOUT / SOLD NECONFIRMATE"
         } else if (!readyForDemo) {
-          touchProbeStatus?.text =
-            "BREAKOUT " + activeSignal + " • AȘTEPT EXECUTOR / CADRU ACTUAL"
+          val blocker612 = when {
+            !tfReady -> "TF OCR NECONFIRMAT"
+            visibleExecutorPair612 != expectedPair || seenPair != expectedPair -> "PERECHE NESINCRONIZATĂ"
+            previousDemoUnresolved453 || tradePositionGate.state() != TradePositionGate.State.READY -> "ORDIN ANTERIOR NECONFIRMAT"
+            fxRotationTradePaused516 || brokerOpenTradeHint516 -> "INDICATOR POZIȚIE ACTIVĂ"
+            accountRecheckPending || realAccountSafetyStop517 -> "CONT NECONFIRMAT"
+            !brokerConnected -> "CADRE LIVE NECONFIRMATE"
+            else -> "REVERIFIC EXECUTOR"
+          }
+          touchProbeStatus?.text = "BREAKOUT " + activeSignal + " • " + blocker612
         } else {
           // 419: CRITICAL ORDERING FIX. In 418 the prior-attempt marker was
           // committed BEFORE the broker preflight. If WebView rejected an

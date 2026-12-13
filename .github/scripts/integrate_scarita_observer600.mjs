@@ -51,6 +51,7 @@ const fixture=[[10,13,14,9],[13,16,17,12],[16,15,17,13],[15,17,18,14],[17,16,18,
 const mirror=fixture.map(c=>({...c,open:-c.open,close:-c.close,high:-c.low,low:-c.high}));
 const invalid=fixture.map((c,i)=>i===6?{...c,high:c.close-1}:c);
 if(breakoutLocalEvidence(invalid,100,100)!==null)throw Error("Invalid OHLC accepted");
+if(breakoutLocalEvidence(fixture.slice(1),100,100)!==null)throw Error("Six-bar breakout accepted");
 const shallow=fixture.map((c,i)=>i===6?{...c,close:18.1,high:19}:c);
 if(breakoutLocalEvidence(shallow,100,100)?.side!=="BUY")throw Error("Central line breakout rejected");
 const waiting=fixture.map((c,i)=>i===6?{...c,close:17,high:18}:c);
@@ -63,10 +64,17 @@ const file=process.argv[2];
 if(!file)throw Error("Specify assembled HTML");
 let html=readFileSync(file,"utf8");
 const once=(a,b)=>{if(html.split(a).length!==2)throw Error("Unexpected anchor: "+a);html=html.replace(a,()=>b);};
+// BREAKOUT uses seven contiguous, strictly detected candles. The older
+// channel/staircase observers still require thirteen; only the local
+// breakout evidence is returned from the shorter strict suffix.
+once('if(recent.length<13)return {status:"INSUFFICIENT_CANDLES",count:recent.length};',
+     'if(recent.length<7)return {status:"INSUFFICIENT_CANDLES",count:recent.length};');
+once('if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length};',
+     'if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length,scaritaV1:thinHistory?null:breakoutLocalEvidence(bars,w,h)};');
 const anchor='const stairField574={...(stair574?{staircase:stair574}:{}),...(colors578?{twoCandle578:colors578}:{})};';
 once(anchor,anchor+'\n  stairField574.scaritaV1=breakoutLocalEvidence(bars,w,h);');
 const rescue='return thin.status==="WATCH"?{...thin,';
-once(rescue,rescue+'...(strict.scaritaV1?{scaritaV1:strict.scaritaV1}:{}),');
+once(rescue,'if(strict.scaritaV1&&(strict.scaritaV1.support||strict.scaritaV1.resistance))return strict;\n  '+rescue+'scaritaV1:thin.scaritaV1?{...thin.scaritaV1,side:"NONE"}:null,');
 const entry='  window.ScalpAtlasAnalyze=function';
 once(entry,breakoutLocalEvidence.toString()+'\n'+observeOnly600.toString()+'\n  window.ScaritaObserve600=observeOnly600;\n'+entry);
 const script=html.match(/<script>([\s\S]*?)<\/script>/);
