@@ -2782,9 +2782,8 @@ class ScalpOverlayService : Service() {
     }
     fun showBreakout(rect: Rect, zones: List<FloatArray>, side: String) {
       breakoutSide602=side
-      val previous = if (chart == rect) breakoutZones601.orEmpty() else emptyList()
       chart=Rect(rect)
-      breakoutZones601=(previous + zones).associateBy { it[4] }.values.map { it.copyOf() }
+      breakoutZones601=zones.take(1).map { it.copyOf() }
       invalidate()
     }
     fun showGeometry(rect: Rect, geometry: FloatArray, caption: String, isEntry: Boolean, stairs: FloatArray? = null) {
@@ -2814,7 +2813,7 @@ class ScalpOverlayService : Service() {
         paint.style=Paint.Style.STROKE
         paint.strokeWidth=2f*density
         for(z in zones) {
-          val color=if(z[4]==1f) Color.RED else Color.GREEN
+          val color=Color.WHITE
           paint.color=color
           paint.alpha=145
           paint.style=Paint.Style.STROKE
@@ -2822,7 +2821,7 @@ class ScalpOverlayService : Service() {
           val mid=(z[1]+z[3])/2f
           val lineY=top+mid.coerceIn(0f,1f)*h
           canvas.drawLine(left,lineY,left+w,lineY,paint)
-          if ((breakoutSide602=="BUY" && z[4]==1f)||(breakoutSide602=="SELL" && z[4]==0f)) {
+          if (breakoutSide602=="BUY" || breakoutSide602=="SELL") {
             paint.color=if(breakoutSide602=="BUY") Color.GREEN else Color.RED
             canvas.drawCircle(left+z[2]*w,top+(z[1]+z[3])*h/2f,14f*density,paint)
           }
@@ -2970,8 +2969,8 @@ class ScalpOverlayService : Service() {
     val observed = result.optJSONObject("channelObservation")
     val breakout = observed?.optJSONObject("scaritaV1")
     if (breakout?.optBoolean("breakout601",false) == true) {
-      val zones = listOf("support","resistance").mapNotNull { key -> breakout.optJSONObject(key)?.let { key to it } }
-      val geometry = zones.map { (key,z) -> listOf("left","top","right","bottom").map { z.optDouble(it,Double.NaN) } + (if(key=="resistance") 1.0 else 0.0) }
+      val zones = listOfNotNull(breakout.optJSONObject("level"))
+      val geometry = zones.map { z -> listOf("left","top","right","bottom").map { z.optDouble(it,Double.NaN) } + 0.0 }
         .filter { v -> v.all { it.isFinite() && it in 0.0..1.0 } && v[0]<v[2] && v[1]<v[3] }
       if (geometry.isEmpty()) return
       val rect = Rect(channelFrameRect555)
@@ -7631,7 +7630,7 @@ class ScalpOverlayService : Service() {
     val breakout601 = channel557?.optJSONObject("scaritaV1")
     val breakoutSide601 = breakout601?.optString("side","NONE") ?: "NONE"
     val scanValid558 = breakout601?.optBoolean("breakout601",false)==true &&
-      (breakout601.optJSONObject("support")!=null || breakout601.optJSONObject("resistance")!=null) &&
+      breakout601.optBoolean("singleLine616",false) && breakout601.optJSONObject("level")!=null &&
       channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
       result.optLong("frameId",-1L)==frameCount && now-lastFrameAt in 0L..2500L
     // BREAKOUT watch must not be invalidated by the retired staircase detector.
@@ -7844,8 +7843,7 @@ class ScalpOverlayService : Service() {
     val confirmedChannel557 = rawStrategy == "BREAKOUT" &&
       rawDirectionValid && sameOpticalDirection && timeframe == "M5" &&
       detected && opticalQuality >= 75 && scanValid558 && channelDemo557 &&
-      (if (rawSignal == "BUY") breakout601?.optJSONObject("resistance") != null
-       else breakout601?.optJSONObject("support") != null)
+      breakout601?.optJSONObject("level") != null
     val revEvidence595 = channel557?.optJSONObject("reversalEntry595")
     val revExtreme595 = channel557?.optJSONObject("reversalOptical594")?.optDouble("extremeX",Double.NaN) ?: Double.NaN
     val confirmedReversal595 = rawSignal == "NONE" && !continuationOnly596 && reversalWatch595 &&
@@ -7877,7 +7875,7 @@ class ScalpOverlayService : Service() {
       !rawDirectionValid || !sameOpticalDirection || !detected -> "DIRECȚIE OPTICĂ NECONFIRMATĂ"
       timeframe != "M5" -> "INTERVAL EXECUTARE NECONFIRMAT"
       opticalQuality < 75 -> "CALITATE OPTICĂ SUB 75%"
-      (if (rawSignal == "BUY") breakout601?.optJSONObject("resistance") == null else breakout601?.optJSONObject("support") == null) -> "ZONĂ BREAKOUT NECONFIRMATĂ"
+      breakout601?.optJSONObject("level") == null -> "LINIE BREAKOUT NECONFIRMATĂ"
       else -> "AȘTEPT CADRU VALID"
     }
     entryReasonFrame580 = result.optLong("frameId",-1L)

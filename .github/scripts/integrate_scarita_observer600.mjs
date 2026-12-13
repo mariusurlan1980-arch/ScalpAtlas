@@ -11,20 +11,19 @@ function breakoutLocalEvidence(bars,w,h){
   const ranges=past.map(c=>c.high-c.low).sort((a,b)=>a-b);
   const t=ranges[Math.floor(ranges.length/2)]*.25;
   if(!(t>0))return null;
-  // Choose the closest repeatedly observed local level on the appropriate
-  // side of the opening price, rather than the widest recent extremes.
-  const highs=recent.map(c=>c.high).filter(v=>v>=live.open&&past.filter(c=>Math.abs(c.high-v)<=t).length>=2);
-  const lows=recent.map(c=>c.low).filter(v=>v<=live.open&&past.filter(c=>Math.abs(c.low-v)<=t).length>=2);
-  const r=highs.length?Math.min(...highs):NaN,s=lows.length?Math.max(...lows):NaN;
-  const early=past.slice(0,3),late=past.slice(3);
-  const up=Math.min(...late.map(c=>c.low))>Math.min(...early.map(c=>c.low));
-  const down=Math.max(...late.map(c=>c.high))<Math.max(...early.map(c=>c.high));
-  const resistance=past.filter(c=>Math.abs(c.high-r)<=t).length>=2;
-  const support=past.filter(c=>Math.abs(c.low-s)<=t).length>=2;
-  const buy=up&&resistance&&live.open<=r&&live.close>r;
-  const sell=down&&support&&live.open>=s&&live.close<s;
-  const zone=(v)=>({left:bars[0].x/w,right:live.x/w,top:-(v+t)/h,bottom:-(v-t)/h});
-  return {breakout601:true,trend:up&&!down?"UP":down&&!up?"DOWN":"FLAT",side:buy?"BUY":sell?"SELL":"NONE",support:support?zone(s):null,resistance:resistance?zone(r):null};
+  // A single level determined exclusively from closed candles.
+  // Choose the closest repeatedly tested high or low to the last close.
+  // A forming candle cannot move the level by changing its direction.
+  const ref=past.at(-1).close;
+  const candidates=[...new Set(recent.flatMap(c=>[c.high,c.low]))]
+    .filter(v=>past.filter(c=>Math.abs(c.high-v)<=t||Math.abs(c.low-v)<=t).length>=2)
+    .sort((a,b)=>Math.abs(a-ref)-Math.abs(b-ref)||a-b);
+  if(!candidates.length)return null;
+  const v=candidates[0];
+  const buy=live.open<v&&live.close>v;
+  const sell=live.open>v&&live.close<v;
+  const level={left:bars[0].x/w,right:live.x/w,top:-(v+t)/h,bottom:-(v-t)/h};
+  return {breakout601:true,singleLine616:true,trend:"FLAT",side:buy?"BUY":sell?"SELL":"NONE",level};
 }
 function observeOnly600(url,frameId){
   const image=new Image();
@@ -55,6 +54,8 @@ if(breakoutLocalEvidence(fixture.slice(1),100,100)!==null)throw Error("Six-bar b
 const shallow=fixture.map((c,i)=>i===6?{...c,close:18.1,high:19}:c);
 if(breakoutLocalEvidence(shallow,100,100)?.side!=="BUY")throw Error("Central line breakout rejected");
 const waiting=fixture.map((c,i)=>i===6?{...c,close:17,high:18}:c);
+const reverse616=fixture.map((c,i)=>i===6?{...c,open:19,close:16,high:20,low:15}:c);
+if(breakoutLocalEvidence(reverse616,100,100)?.side!=="SELL"||JSON.stringify(breakoutLocalEvidence(reverse616,100,100)?.level)!==JSON.stringify(breakoutLocalEvidence(fixture,100,100)?.level))throw Error("Same level bidirectional regression");
 for(const [bars,expected] of [[fixture,"BUY"],[mirror,"SELL"],[waiting,"NONE"]]){
   const actual=breakoutLocalEvidence(bars,100,100)?.side;
   if(actual!==expected)throw Error("BREAKOUT LOCAL regression: expected "+expected+" got "+actual);
@@ -74,7 +75,7 @@ once('if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:b
 const anchor='const stairField574={...(stair574?{staircase:stair574}:{}),...(colors578?{twoCandle578:colors578}:{})};';
 once(anchor,anchor+'\n  stairField574.scaritaV1=breakoutLocalEvidence(bars,w,h);');
 const rescue='return thin.status==="WATCH"?{...thin,';
-once(rescue,'if(strict.scaritaV1&&(strict.scaritaV1.support||strict.scaritaV1.resistance))return strict;\n  '+rescue+'scaritaV1:thin.scaritaV1?{...thin.scaritaV1,side:"NONE"}:null,');
+once(rescue,'if(strict.scaritaV1?.level)return strict;\n  '+rescue+'scaritaV1:thin.scaritaV1?{...thin.scaritaV1,side:"NONE"}:null,');
 const entry='  window.ScalpAtlasAnalyze=function';
 once(entry,breakoutLocalEvidence.toString()+'\n'+observeOnly600.toString()+'\n  window.ScaritaObserve600=observeOnly600;\n'+entry);
 const script=html.match(/<script>([\s\S]*?)<\/script>/);
