@@ -617,7 +617,7 @@ class ScalpOverlayService : Service() {
     clearStaircase574()
     resetChannelScan558()
     candidateChannelKey557 = ""
-    clearChannelMarker555()
+    // Temporary OCR reset invalidates signals, not the last visual levels.
     observedShockPercent = 0
     observedShockAt = 0L
     observedShockDurationMs = 0L
@@ -2768,8 +2768,9 @@ class ScalpOverlayService : Service() {
     private var breakoutSide602 = "NONE"
     fun showBreakout(rect: Rect, zones: List<FloatArray>, side: String) {
       breakoutSide602=side
+      val previous = if (chart == rect) breakoutZones601.orEmpty() else emptyList()
       chart=Rect(rect)
-      breakoutZones601=zones.map { it.copyOf() }
+      breakoutZones601=(previous + zones).associateBy { it[4] }.values.map { it.copyOf() }
       invalidate()
     }
     fun showGeometry(rect: Rect, geometry: FloatArray, caption: String, isEntry: Boolean, stairs: FloatArray? = null) {
@@ -2853,10 +2854,15 @@ class ScalpOverlayService : Service() {
   private var channelCandidateSince555 = 0L
   @Volatile private var channelFrameRect555 = Rect()
   @Volatile private var channelFrameId555 = -1L
+  private var markerPair609 = ""
   private val channelWatch555 = object : Runnable {
     override fun run() {
       if (channelMarker555 == null) return
-      if (fxRotationNavigating || historyPageVisible433) clearChannelMarker555()
+      val pair = currentPair(System.currentTimeMillis())
+      if (fxRotationNavigating || historyPageVisible433 || shuttingDown ||
+          mediaProjection == null || overlayView?.visibility != View.VISIBLE ||
+          TouchTestService.realFxAccountVisible() ||
+          (pair.isNotBlank() && pair != "NEIDENTIFICAT" && pair != markerPair609)) clearChannelMarker555()
       else mainHandler.postDelayed(this,250L)
     }
   }
@@ -2895,6 +2901,7 @@ class ScalpOverlayService : Service() {
     mainHandler.removeCallbacks(channelWatch555)
     channelMarker555?.let { try { windowManager.removeView(it) } catch (_: Throwable) {} }
     channelMarker555 = null
+    markerPair609 = ""
     channelCandidateKey555 = ""
     channelCandidateSince555 = 0L
   }
@@ -2946,6 +2953,10 @@ class ScalpOverlayService : Service() {
       if (geometry.isEmpty()) return
       val rect = Rect(channelFrameRect555)
       if (rect.width()<=0 || rect.height()<=0) return clearChannelMarker555()
+      val pair = currentPair(now)
+      if (pair.isBlank() || pair == "NEIDENTIFICAT") return
+      if (markerPair609 != pair) clearChannelMarker555()
+      markerPair609 = pair
       val view = channelMarker555 ?: ChannelMarker555(this).also { next ->
         next.isClickable=false
         next.isFocusable=false
@@ -7481,7 +7492,7 @@ class ScalpOverlayService : Service() {
       return
     }
     try { updateChannelMarker555(result,now) }
-    catch (_: Throwable) { clearChannelMarker555() }
+    catch (_: Throwable) { /* retain last visual levels; signal checks remain independent */ }
     // 582: strict independent staircase is the only automated-entry structure.
     // Parallel channel A/B remains diagnostic only.
     val channel557 = result.optJSONObject("channelObservation")
