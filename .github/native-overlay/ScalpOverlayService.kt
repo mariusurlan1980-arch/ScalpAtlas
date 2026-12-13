@@ -572,6 +572,8 @@ class ScalpOverlayService : Service() {
   private var lockedDir: String? = null
   private var lockedUntil = 0L
   private var lockedAt = 0L
+  private var lockedPair610 = ""
+  private var lockedEpoch610 = -1L
   @Volatile private var selectedTimeframe = "M10"
   @Volatile private var tfAutomatic = true
   @Volatile private var tfVerified = false
@@ -7894,12 +7896,21 @@ class ScalpOverlayService : Service() {
     val currentLock = lockedDir
     if (currentLock != null && now < lockedUntil) {
       val seconds = max(0L, (lockedUntil - now) / 1000L)
+      // A missed initial callback may be retried only with new, independently
+      // confirmed same-market evidence inside the original five-second window.
+      val recheckFrame610 = result.optLong("frameId", -1L)
+      val freshRecheck610 = now - lockedAt in 0L..5000L &&
+        lockedAt > autoDemoEntryCycleStartedAt && lockedAt != autoDemoLockedAt &&
+        lockedPair610 == currentPair(now) && lockedEpoch610 == marketEpoch &&
+        confirmedSignal == currentLock && confirmedStrategy == activeStrategy &&
+        freshEntryColor578(recheckFrame610, currentLock)
       // Show the confirmed direction for the full five-minute display window.
       // The countdown is NOT a fresh entry invitation after the original BIP.
       updateOverlay(
         currentLock,
         "Semnal emis la BIP • afișare rămasă " + formatSeconds(seconds),
-        "Semnal anterior, NU intrare nouă • " + timeframe
+        "Semnal anterior, NU intrare nouă • " + timeframe,
+        entryFrameId = if (freshRecheck610) recheckFrame610 else -1L
       )
       return
     }
@@ -8002,6 +8013,8 @@ class ScalpOverlayService : Service() {
     // freshly published direction as an expired lock.
     lockedUntil = now + lockMinutes * 60_000L
     lockedAt = now
+    lockedPair610 = currentPair(now)
+    lockedEpoch610 = marketEpoch
     lockedDir = confirmedSignal
     activeStrategy = confirmedStrategy
     // Count only published, two-stage-confirmed SHOCK signals, not raw candle colors.
@@ -8416,6 +8429,8 @@ class ScalpOverlayService : Service() {
         val entryFrameCurrent = entryFrameId > 0L && entryFrameId == frameCount &&
           now - lastFrameAt in 0L..MAX_ALERT_ANALYSIS_AGE_MS
         val newShock = activeSignal != "NONE" && entryFrameCurrent &&
+          lockedPair610 == seenPair && lockedEpoch610 == marketEpoch &&
+          lockedAt > autoDemoEntryCycleStartedAt &&
           freshEntryColor578(entryFrameId,activeSignal) && eligibleSignal547 &&
           lockedAt > 0L && now - lockedAt in 0L..5000L &&
           lockedAt != autoDemoLockedAt
@@ -8439,7 +8454,9 @@ class ScalpOverlayService : Service() {
         // 408: A rejected optical/freshness check is NOT a broker order attempt.
         // Never replay this candle, but keep the DEMO session armed so the
         // next NEW verified SHOCK can be evaluated. No click in these paths.
-        autoDemoLockedAt = lockedAt
+        // Readiness failure before persistence or a gesture is not an order.
+        // Retry only via freshRecheck610 in the original bounded entry window.
+        if (readyForDemo || closedHistoryInspectionInProgress) autoDemoLockedAt = lockedAt
         // 424 does not yet have a broker-verified dynamic-stake order path.
         // Never submit a new fixed-1USD order after a verified DEMO loss:
         // preparing the next stake field is NOT permission to trade it.
@@ -8451,7 +8468,7 @@ class ScalpOverlayService : Service() {
             "RECUPERARE DEMO • QUOTE / PAYOUT / SOLD NECONFIRMATE"
         } else if (!readyForDemo) {
           touchProbeStatus?.text =
-            "BREAKOUT " + activeSignal + " • EXECUTOR RESPINS: CADRU/TF/BROKER"
+            "BREAKOUT " + activeSignal + " • AȘTEPT EXECUTOR / CADRU ACTUAL"
         } else {
           // 419: CRITICAL ORDERING FIX. In 418 the prior-attempt marker was
           // committed BEFORE the broker preflight. If WebView rejected an
