@@ -2803,7 +2803,16 @@ class ScalpOverlayService : Service() {
           paint.color=color
           paint.alpha=255
           paint.style=Paint.Style.STROKE
-          canvas.drawLine(left,top+(z[1]+z[3])*h/2f,left+w,top+(z[1]+z[3])*h/2f,paint)
+          val mid=(z[1]+z[3])/2f
+          val half=maxOf((z[3]-z[1])/2f,0.025f)
+          val yTop=top+(mid-half).coerceIn(0f,1f)*h
+          val yBottom=top+(mid+half).coerceIn(0f,1f)*h
+          paint.style=Paint.Style.FILL
+          paint.alpha=90
+          canvas.drawRect(left,yTop,left+w,yBottom,paint)
+          paint.alpha=255
+          paint.style=Paint.Style.STROKE
+          canvas.drawRect(left,yTop,left+w,yBottom,paint)
           if ((breakoutSide602=="BUY" && z[4]==1f)||(breakoutSide602=="SELL" && z[4]==0f)) {
             paint.color=if(breakoutSide602=="BUY") Color.GREEN else Color.RED
             canvas.drawCircle(left+z[2]*w,top+(z[1]+z[3])*h/2f,14f*density,paint)
@@ -7814,7 +7823,11 @@ class ScalpOverlayService : Service() {
     entryReason580 = when {
       !channelDemo557 -> (channelReject564 ?: "EXECUTARE NECONFIRMATĂ").take(40)
       confirmedChannel557 -> "BREAKOUT • CONFIRMARE"
-      !scanValid558 -> "CADRU BREAKOUT NECONFIRMAT"
+      breakout601?.optBoolean("breakout601",false)!=true -> "BREAKOUT: STRUCTURĂ NECITITĂ"
+      result.optLong("frameId",-1L)!=channelFrameId555 -> "BREAKOUT: CADRU GRAFIC DIFERIT"
+      result.optLong("frameId",-1L)!=frameCount -> "BREAKOUT: CADRU DEPĂȘIT"
+      now-lastFrameAt !in 0L..2500L -> "BREAKOUT: CADRU EXPIRAT"
+      !scanValid558 -> "BREAKOUT: ZONE NECONFIRMATE"
       breakoutSide601 !in listOf("BUY","SELL") -> "AȘTEPT STRĂPUNGERE"
       !rawDirectionValid || !sameOpticalDirection || !detected -> "DIRECȚIE OPTICĂ NECONFIRMATĂ"
       timeframe != "M5" -> "INTERVAL EXECUTARE NECONFIRMAT"
