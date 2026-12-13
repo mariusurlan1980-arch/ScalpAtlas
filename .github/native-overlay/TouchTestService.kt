@@ -2910,8 +2910,7 @@ open class TouchTestService : AccessibilityService() {
       return durations.size == 1 && durations.single() == "00:05:00"
     }
 
-    // Single read-only quote and diagnostic, including overlay obstruction.
-    fun readBrokerDemoOrder488(
+    private fun readBrokerDemoOrder488(
       expectedPair: String, overlayBounds: Rect?
     ): Pair<Pair<Long, Int>?, String> {
       if (!priorDemoGestureCooldownComplete()) return null to "BLOCAT: COOLDOWN DEMO 5 MIN"
@@ -3078,17 +3077,13 @@ open class TouchTestService : AccessibilityService() {
     ): String {
       if (side != "BUY" && side != "SELL")
         return "PRECHECK_NO_GESTURE: DIRECȚIE INVALIDĂ"
-      // Broker-stake mode verifies both actual targets, account, pair,
-      // amount, 92% payout, expiry and cooldown below, once before dispatch.
-      // Keep the older ledger-stake mode's independent preflight unchanged.
-      if (brokerPayout == null) {
-        val preflight = preflightVerifiedDemoStake429(expectedPair, stakeCents)
-        if (!preflight.startsWith("PREGĂTIT AUTO DEMO"))
-          return "PRECHECK_NO_GESTURE: " + preflight
-      } else if (brokerPayout != 92 || readVisibleDemoPair() != expectedPair ||
-          !confirmedFiveMinuteDemoExpiry465() || !priorDemoGestureCooldownComplete()) {
-        return "PRECHECK_NO_GESTURE: PERECHE / PAYOUT / TIMP / COOLDOWN NECONFIRMAT"
-      }
+      val preflight = if (brokerPayout == null)
+        preflightVerifiedDemoStake429(expectedPair, stakeCents)
+      else if (readBrokerDemoOrder476(expectedPair) == (stakeCents to brokerPayout))
+        "PREGĂTIT AUTO DEMO"
+      else "BLOCAT: SUMĂ / PAYOUT / TIMP DEMO SCHIMBATE"
+      if (!preflight.startsWith("PREGĂTIT AUTO DEMO"))
+        return "PRECHECK_NO_GESTURE: " + preflight
       val svc = connected ?: return "PRECHECK_NO_GESTURE: ACCESIBILITATE"
       val check = checkOneDollarDemoTarget(side, true, stakeCents.takeIf { brokerPayout == null })
       val target = check.target
@@ -3115,7 +3110,6 @@ open class TouchTestService : AccessibilityService() {
             else x <= metrics.widthPixels * .50f))
         return "PRECHECK_NO_GESTURE: ȚINTĂ NECONFIRMATĂ"
       if (svc.rootInActiveWindow?.packageName?.toString() != target.activePackage ||
-          other.target.activePackage != target.activePackage ||
           readVisibleDemoPair() != expectedPair ||
           (brokerPayout != null && (check.stakeCents != stakeCents ||
             other.stakeCents != stakeCents || check.payoutPercent != brokerPayout ||

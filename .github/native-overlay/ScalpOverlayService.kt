@@ -8546,10 +8546,9 @@ class ScalpOverlayService : Service() {
           // A rejection before persistence never licenses an automatic retry
           // of the SAME SHOCK; only a different, new confirmed lock qualifies.
           val tradePair429 = expectedPair ?: "NEIDENTIFICAT"
-          val brokerQuote614 = if (CHART_ONLY_DEMO_462) try {
-            TouchTestService.readBrokerDemoOrder488(tradePair429, currentOverlayBounds488())
+          val manualOrder = if (CHART_ONLY_DEMO_462) try {
+            TouchTestService.readBrokerDemoOrder476(tradePair429)
           } catch (_: Exception) { null } else null
-          val manualOrder = brokerQuote614?.first
           val stake429 = if (CHART_ONLY_DEMO_462) manualOrder?.first
             else desiredVerifiedDemoStake429(tradePair429)
           val payout429 = if (CHART_ONLY_DEMO_462) manualOrder?.second
@@ -8564,13 +8563,15 @@ class ScalpOverlayService : Service() {
               !freshEntryColor578(entryFrameId,activeSignal) ->
                 "BLOCAT: CULOARE/CADRU EXPIRAT • FĂRĂ ORDIN"
               CHART_ONLY_DEMO_462 && manualOrder == null ->
-                brokerQuote614?.second ?: "BLOCAT: CITIRE BROKER INDISPONIBILĂ"
+                TouchTestService.inspectBrokerDemoOrder488(tradePair429, currentOverlayBounds488()).let {
+                  if (it.startsWith("PREGĂTIT AUTO DEMO")) "BLOCAT: MIZĂ NECONFIRMATĂ" else it
+                }
               !eligibleSignal547 || payout429 != 92 ->
                 "BLOCAT: CHANNEL / QT DEMO / PAYOUT 92% NECONFIRMAT"
               CHART_ONLY_DEMO_462 && package429 == null ->
                 "BLOCAT: BROKER NECONFIRMAT"
               CHART_ONLY_DEMO_462 ->
-                brokerQuote614?.second ?: "BLOCAT: CITIRE BROKER INDISPONIBILĂ"
+                TouchTestService.inspectBrokerDemoOrder488(tradePair429, currentOverlayBounds488())
               !channelDisplayAllowed555() || !quoteMatches429 || package429 == null ->
                 "BLOCAT: MIZĂ / PAYOUT / BROKER NECONFIRMATE"
               stake429 == 100L ->
