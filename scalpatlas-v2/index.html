@@ -1,0 +1,9 @@
+<!doctype html><html lang="ro"><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"><style>body{background:#101820;color:white;font:18px sans-serif;padding:20px}button{padding:18px;width:100%;margin:8px 0;font-size:18px}#buy{color:#22c55e}#sell{color:#ef4444}</style><h1>ScalpAtlas V2</h1><p>SIMULATOR LOCAL • DATE SINTETICE</p><button id="toggle">AUTO OFF</button><p id="buy">BUY: 0</p><p id="sell">SELL: 0</p><p id="status">Oprit</p><p id="levels"></p><script type="module">
+import {Atlas} from './atlas.mjs';
+const a=new Atlas(), el=id=>document.getElementById(id);
+const bars=[[10,13,14,9],[13,16,17,12],[16,15,17,13],[15,17,18,14],[17,16,18,15],[16,17,18,15],[17,21,22,16]].map(([open,close,high,low])=>({open,close,high,low}));
+const mirror=bars.map(c=>({open:-c.open,close:-c.close,high:-c.low,low:-c.high}));
+let n=0,b=0,s=0;
+function tick(){if(!a.enabled)return;const r=a.scan('SIM',n%2?mirror:bars,String(n),performance.now());if(!r)return;if(r.order){n++;if(r.order.side==='BUY')b++;else s++;el('buy').textContent='BUY: '+b;el('sell').textContent='SELL: '+s;}el('status').textContent=r.active?'Poziție simulată '+r.active.side:'Scanare';el('levels').textContent='Suport: '+r.levels.support+' | Rezistență: '+r.levels.resistance;}
+el('toggle').onclick=()=>{a.setEnabled(!a.enabled);el('toggle').textContent=a.enabled?'AUTO ON':'AUTO OFF';el('status').textContent=a.enabled?'Scanare':'Oprit';tick();};setInterval(tick,10000);
+</script></html>
