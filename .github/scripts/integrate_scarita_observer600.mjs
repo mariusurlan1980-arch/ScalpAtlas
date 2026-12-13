@@ -20,10 +20,16 @@ function breakoutLocalEvidence(bars,w,h){
     .sort((a,b)=>Math.abs(a-ref)-Math.abs(b-ref)||a-b);
   if(!candidates.length)return null;
   const v=candidates[0];
-  const buy=live.open<v&&live.close>v;
-  const sell=live.open>v&&live.close<v;
+  // DEMO: the same tolerance used to draw the line bounds also limits
+  // the observable crossing distance. Never chase a candle beyond it.
+  const crossedUp=live.open<v&&live.close>v;
+  const crossedDown=live.open>v&&live.close<v;
+  const distance=Math.abs(live.close-v);
+  const late617=(crossedUp||crossedDown)&&distance>t;
+  const buy=crossedUp&&!late617;
+  const sell=crossedDown&&!late617;
   const level={left:bars[0].x/w,right:live.x/w,top:-(v+t)/h,bottom:-(v-t)/h};
-  return {breakout601:true,singleLine616:true,trend:"FLAT",side:buy?"BUY":sell?"SELL":"NONE",level};
+  return {breakout601:true,singleLine616:true,trend:"FLAT",side:buy?"BUY":sell?"SELL":"NONE",late617,level};
 }
 function observeOnly600(url,frameId){
   const image=new Image();
@@ -46,7 +52,7 @@ function observeOnly600(url,frameId){
 }
 
 // Deterministic local detector regression checks before HTML integration.
-const fixture=[[10,13,14,9],[13,16,17,12],[16,15,17,13],[15,17,18,14],[17,16,18,15],[16,17,18,15],[17,21,22,16]].map(([open,close,high,low],x)=>({open,close,high,low,x:x+1}));
+const fixture=[[10,13,14,9],[13,16,17,12],[16,15,17,13],[15,17,18,14],[17,16,18,15],[16,17,18,15],[17,18.5,19,16]].map(([open,close,high,low],x)=>({open,close,high,low,x:x+1}));
 const mirror=fixture.map(c=>({...c,open:-c.open,close:-c.close,high:-c.low,low:-c.high}));
 const invalid=fixture.map((c,i)=>i===6?{...c,high:c.close-1}:c);
 if(breakoutLocalEvidence(invalid,100,100)!==null)throw Error("Invalid OHLC accepted");
@@ -54,9 +60,18 @@ if(breakoutLocalEvidence(fixture.slice(1),100,100)!==null)throw Error("Six-bar b
 const shallow=fixture.map((c,i)=>i===6?{...c,close:18.1,high:19}:c);
 if(breakoutLocalEvidence(shallow,100,100)?.side!=="BUY")throw Error("Central line breakout rejected");
 const waiting=fixture.map((c,i)=>i===6?{...c,close:17,high:18}:c);
-const reverse616=fixture.map((c,i)=>i===6?{...c,open:19,close:16,high:20,low:15}:c);
+const reverse616=fixture.map((c,i)=>i===6?{...c,open:19,close:17.5,high:20,low:15}:c);
 if(breakoutLocalEvidence(reverse616,100,100)?.side!=="SELL"||JSON.stringify(breakoutLocalEvidence(reverse616,100,100)?.level)!==JSON.stringify(breakoutLocalEvidence(fixture,100,100)?.level))throw Error("Same level bidirectional regression");
-for(const [bars,expected] of [[fixture,"BUY"],[mirror,"SELL"],[waiting,"NONE"]]){
+const far617=fixture.map((c,i)=>i===6?{...c,close:21,high:22}:c);
+const farDown617=far617.map(c=>({...c,open:-c.open,close:-c.close,high:-c.low,low:-c.high}));
+const boundary617=fixture.map((c,i)=>i===6?{...c,close:19,high:20}:c);
+const touch617=fixture.map((c,i)=>i===6?{...c,close:18,high:19}:c);
+for(const bars of [far617,farDown617]){
+  const evidence=breakoutLocalEvidence(bars,100,100);
+  if(evidence?.side!=="NONE"||evidence?.late617!==true)throw Error("Late breakout accepted");
+}
+if(JSON.stringify(breakoutLocalEvidence(far617,100,100)?.level)!==JSON.stringify(breakoutLocalEvidence(fixture,100,100)?.level))throw Error("Late breakout moved line");
+for(const [bars,expected] of [[fixture,"BUY"],[mirror,"SELL"],[waiting,"NONE"],[boundary617,"BUY"],[touch617,"NONE"]]){
   const actual=breakoutLocalEvidence(bars,100,100)?.side;
   if(actual!==expected)throw Error("BREAKOUT LOCAL regression: expected "+expected+" got "+actual);
 }

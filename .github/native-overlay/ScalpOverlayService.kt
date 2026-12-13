@@ -7629,6 +7629,7 @@ class ScalpOverlayService : Service() {
     val trendConflict587 = dominantTrendOpposes587(stair574)
     val breakout601 = channel557?.optJSONObject("scaritaV1")
     val breakoutSide601 = breakout601?.optString("side","NONE") ?: "NONE"
+    val breakoutLate617 = breakout601?.optBoolean("late617",false) == true
     val scanValid558 = breakout601?.optBoolean("breakout601",false)==true &&
       breakout601.optBoolean("singleLine616",false) && breakout601.optJSONObject("level")!=null &&
       channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
@@ -7871,6 +7872,7 @@ class ScalpOverlayService : Service() {
       result.optLong("frameId",-1L)!=frameCount -> "BREAKOUT: CADRU DEPĂȘIT"
       now-lastFrameAt !in 0L..2500L -> "BREAKOUT: CADRU EXPIRAT"
       !scanValid558 -> "BREAKOUT: ZONE NECONFIRMATE"
+      breakoutLate617 -> "SEMNAL EXPIRAT • PREȚ DEPARTE DE LINIE"
       breakoutSide601 !in listOf("BUY","SELL") -> "AȘTEPT STRĂPUNGERE"
       !rawDirectionValid || !sameOpticalDirection || !detected -> "DIRECȚIE OPTICĂ NECONFIRMATĂ"
       timeframe != "M5" -> "INTERVAL EXECUTARE NECONFIRMAT"
@@ -7973,7 +7975,7 @@ class ScalpOverlayService : Service() {
     if (confirmedSignal != "BUY" && confirmedSignal != "SELL") {
       val candidateStillFresh =
         candidateStrategy == "BREAKOUT" && scanValid558 &&
-        breakoutSide601 == "NONE" && candidateDir != null &&
+        breakoutSide601 == "NONE" && !breakoutLate617 && candidateDir != null &&
         candidateCount > 0 &&
         candidateLastSeenAt > 0L &&
         now - candidateLastSeenAt <= CANDIDATE_EVIDENCE_GRACE_MS &&
@@ -9162,7 +9164,8 @@ class ScalpOverlayService : Service() {
           reason546 else if (freshReason580) entryReason580 else "AȘTEPT CADRU NOU"
         // Keep the safety reason and state visible; detailed counters remain in diagnostics.
         touchProbeStatus?.text = state546 + "\n" + compactReason580 + "\n" +
-          "BO: " + (if (freshReason580) entryReason580 else "CADRU NECONFIRMAT")
+          "BO: " + (if (autoDemoSessionConsumed) "ORDIN ÎN CURS / VERIFICARE"
+            else if (freshReason580) entryReason580 else "CADRU NECONFIRMAT")
       }
       captureStatusText?.text = scanStatus
       setLiveCameraDotActive(scanStatus == "LIVE")
