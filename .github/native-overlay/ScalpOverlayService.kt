@@ -138,37 +138,91 @@ class ScalpOverlayService : Service() {
   private var overlayView: View? = null
   @Volatile private var diagnosticRec566: DiagnosticRec566? = null
   private var diagnosticRecButton566: TextView? = null
+  private var diagnosticTradeRec618 = false
+  private var pendingTradeRec618: String? = null
+  private var pendingTradeDeadline618 = 0L
+
   private fun stopDiagnosticRec566() {
+    pendingTradeRec618 = null
+    pendingTradeDeadline618 = 0L
     val rec = diagnosticRec566 ?: return
     diagnosticRecButton566?.apply { text = "SALV"; isEnabled = false }
     rec.stop()
   }
+
   private fun toggleDiagnosticRec566() {
     if (diagnosticRec566 != null) { stopDiagnosticRec566(); return }
+    startDiagnosticRec566(90_000L, null)
+  }
+
+  private fun startTradeDiagnosticRec618(pair: String, side: String) {
+    // Diagnostic only: this is called after Android accepted the existing
+    // automatic DEMO gesture. It never authorizes or confirms an order.
+    if (shuttingDown || mediaProjection == null ||
+        side !in listOf("BUY","SELL")) return
+    val label = "AUTO_" + pair.replace(Regex("[^A-Za-z0-9_-]"), "_").take(40) + "_" + side
+    val duration = 305_000L // 5 minutes plus a 5-second settlement observation
+    val current = diagnosticRec566
+    if (current == null) {
+      startDiagnosticRec566(duration, label)
+    } else if (!diagnosticTradeRec618 && current.isAccepting() &&
+        current.extendForTrade618(duration, label)) {
+      // Preserve a manual clip's pre-entry frames, and record the full trade.
+      diagnosticTradeRec618 = true
+    } else {
+      // One encoder at a time; a new accepted gesture must get its own clip.
+      pendingTradeRec618 = label
+      pendingTradeDeadline618 = android.os.SystemClock.elapsedRealtime() + duration
+      diagnosticRecButton566?.apply { text = "SALV"; isEnabled = false }
+      current.stop()
+    }
+  }
+
+  private fun startDiagnosticRec566(durationMs: Long, label: String?) {
+    if (diagnosticRec566 != null || shuttingDown || durationMs <= 0L) return
     if (Build.VERSION.SDK_INT < 29 || mediaProjection == null ||
         !TouchTestService.demoFxAccountInForeground() ||
         TouchTestService.realFxAccountVisible()) {
-      Toast.makeText(this, "REC: pornește LIVE pe QT Demo", Toast.LENGTH_SHORT).show()
+      if (label == null) Toast.makeText(this, "REC: pornește LIVE pe QT Demo", Toast.LENGTH_SHORT).show()
       return
     }
-    val rec = DiagnosticRec566(applicationContext) { ok, message ->
+    diagnosticTradeRec618 = label != null
+    val rec = DiagnosticRec566(applicationContext, durationMs, label) { ok, message ->
       mainHandler.post {
+        val wasTrade = diagnosticTradeRec618
         diagnosticRec566 = null
+        diagnosticTradeRec618 = false
         diagnosticRecButton566?.apply {
           text = "REC"; isEnabled = true
           setTextColor(Color.rgb(185, 35, 45))
         }
-        Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
+        // Avoid a success toast over the chart on each automatic recording.
+        if (!shuttingDown && (!wasTrade || !ok))
+          Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
+        val next = pendingTradeRec618
+        val left = pendingTradeDeadline618 - android.os.SystemClock.elapsedRealtime()
+        pendingTradeRec618 = null
+        pendingTradeDeadline618 = 0L
+        if (!shuttingDown && next != null && left > 0L) {
+          try { startDiagnosticRec566(left, next) }
+          catch (e: Throwable) { android.util.Log.w("ScalpAtlasRec618", "Next REC failed", e) }
+        }
       }
     }
     diagnosticRec566 = rec
-    diagnosticRecButton566?.setTextColor(Color.rgb(205, 30, 45))
-    val started = android.os.SystemClock.elapsedRealtime()
+    diagnosticRecButton566?.apply {
+      isEnabled = true
+      setTextColor(Color.rgb(205, 30, 45))
+    }
     mainHandler.post(object : Runnable {
       override fun run() {
         if (diagnosticRec566 !== rec || !rec.isAccepting()) return
-        val left = (90_000L - (android.os.SystemClock.elapsedRealtime()-started)).coerceAtLeast(0L)
-        if (left == 0L) { stopDiagnosticRec566(); return }
+        val left = rec.remainingMs618()
+        if (left == 0L) {
+          diagnosticRecButton566?.apply { text = "SALV"; isEnabled = false }
+          rec.stop()
+          return
+        }
         diagnosticRecButton566?.text = "●"+((left+999L)/1000L)
         mainHandler.postDelayed(this, 1000L)
       }
@@ -3950,7 +4004,7 @@ class ScalpOverlayService : Service() {
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(185,35,45))
       setTypeface(typeface, android.graphics.Typeface.BOLD)
-      contentDescription = "Înregistrează diagnostic LIVE 90 secunde. Atinge din nou pentru salvare."
+      contentDescription = "REC manual 90 secunde. REC automat la gest DEMO: 5 minute și 5 secunde. Atinge pentru salvare."
       setOnClickListener { toggleDiagnosticRec566() }
     }
     header.addView(diagnosticRecButton566, LinearLayout.LayoutParams(dp(37), dp(28)))
@@ -8679,6 +8733,9 @@ class ScalpOverlayService : Service() {
                 demoDiagLastGesture546 = result.take(95)
                 if (result.contains("ACCEPTAT DE ANDROID") ||
                     result.contains("TRANSMIS • AȘTEPT ID OPEN")) {
+                  // Observe the existing accepted gesture without changing execution.
+                  try { startTradeDiagnosticRec618(tradePair429, activeSignal) }
+                  catch (e: Throwable) { android.util.Log.w("ScalpAtlasRec618", "Auto REC failed", e) }
                   if (bellEnabled) {
                     try { liveTest.onBeep(System.currentTimeMillis(), activeSignal, tradePair429) } catch (_: Throwable) {}
                     playBip(activeSignal)
@@ -9276,11 +9333,16 @@ class ScalpOverlayService : Service() {
  */
 private class DiagnosticRec566(
   private val context: Context,
+  durationMs: Long,
+  initialLabel: String?,
   private val finished: (Boolean,String)->Unit
 ) {
   private val worker = HandlerThread("ScalpAtlasRec566").apply { start() }
   private val handler = Handler(worker.looper)
   private val started = android.os.SystemClock.elapsedRealtime()
+  private val startedWall618 = System.currentTimeMillis()
+  @Volatile private var deadline618 = started + durationMs
+  @Volatile private var label618 = initialLabel
   private val pending = AtomicBoolean(false)
   @Volatile private var accepting = true
   private var lastSample = -1000L
@@ -9298,11 +9360,19 @@ private class DiagnosticRec566(
   private var pixels = IntArray(0)
   private val info = MediaCodec.BufferInfo()
   fun isAccepting() = accepting
+  fun remainingMs618() = (deadline618 - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+
+  @Synchronized fun extendForTrade618(durationMs: Long, label: String): Boolean {
+    if (!accepting) return false
+    deadline618 = android.os.SystemClock.elapsedRealtime() + durationMs
+    label618 = label
+    return true
+  }
 
   @Synchronized fun offer(source: Bitmap, verifiedDemo: ()->Boolean) {
     if (!accepting) return
     val elapsed = android.os.SystemClock.elapsedRealtime()-started
-    if (elapsed >= 90_000L) { stop(); return }
+    if (remainingMs618() == 0L) { stop(); return }
     if (elapsed-lastSample < 1000L || !pending.compareAndSet(false,true)) return
     lastSample = elapsed
     // Do not sample other apps, settings or a non-demo broker.
@@ -9435,7 +9505,7 @@ private class DiagnosticRec566(
         muxer?.release();muxer=null
         val file=temp ?: error("Fișier absent")
         val name="ScalpAtlas_REC_"+java.text.SimpleDateFormat("yyyyMMdd_HHmmss",java.util.Locale.US)
-          .format(java.util.Date())+".mp4"
+          .format(java.util.Date(startedWall618))+(label618?.let { "_"+it } ?: "")+".mp4"
         val values=ContentValues().apply {
           put(MediaStore.Video.Media.DISPLAY_NAME,name)
           put(MediaStore.Video.Media.MIME_TYPE,"video/mp4")
