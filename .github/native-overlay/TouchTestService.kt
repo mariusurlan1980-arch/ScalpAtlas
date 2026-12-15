@@ -139,7 +139,7 @@ open class TouchTestService : AccessibilityService() {
         ).any { info ->
           val serviceInfo = info.resolveInfo?.serviceInfo
           serviceInfo?.packageName == context.packageName &&
-            serviceInfo.name == TouchTestService581::class.java.name
+            serviceInfo.name == TouchTestService622::class.java.name
         }
         // Some OEMs omit a stopped or failed accessibility binding from
         // the active feedback list even though the user enabled it. Read the
@@ -149,7 +149,7 @@ open class TouchTestService : AccessibilityService() {
         ).orEmpty().split(':').any { flat ->
           val component = ComponentName.unflattenFromString(flat.trim())
           component?.packageName == context.packageName &&
-            component?.className == TouchTestService581::class.java.name
+            component?.className == TouchTestService622::class.java.name
         }
         if (enabled || enabledSetting)
           "ACCES DEJA PERMIS • SERVICIUL ANDROID NU ESTE CONECTAT"
@@ -3342,6 +3342,6 @@ open class TouchTestService : AccessibilityService() {
   }
 }
 
-// 581 recovery: one new explicitly user-authorized Android service component.
+// 622 recovery: fresh component registration; requires explicit user authorization.
 // Same implementation and safety gates; no automatic enable, no permission bypass.
-class TouchTestService581 : TouchTestService()
+class TouchTestService622 : TouchTestService()

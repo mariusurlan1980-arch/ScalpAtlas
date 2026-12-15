@@ -8998,7 +8998,7 @@ class ScalpOverlayService : Service() {
         accountRecheckPending -> "🤖 CONT ÎN VERIFICARE • ORDINE ÎN PAUZĂ"
         !TouchTestService.ready() -> if (TouchTestService.accessDiagnostic(this).startsWith("ACCES DEJA PERMIS"))
           "ACCES PERMIS • ANDROID NECONECTAT"
-        else "ACTIVEAZĂ SCALP ATLAS 567 ÎN ACCESIBILITATE"
+        else "ACTIVEAZĂ SCALP ATLAS 622 ÎN ACCESIBILITATE"
         !demoAccountIdentified -> "🤖 CONT NECONFIRMAT • ORDINE ÎN PAUZĂ"
         fxRotationTradePaused516 ->
           "ARMAT · TRADE ACTIV"
