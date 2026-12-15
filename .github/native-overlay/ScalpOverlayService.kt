@@ -107,6 +107,7 @@ class ScalpOverlayService : Service() {
     private const val CONFIRMATION_SPACING_MS = 1500L
     private const val BREAKOUT_CONFIRMATION_SPACING_611_MS = MIN_FRAME_INTERVAL_MS
     private const val REQUIRED_CONFIRMATIONS = 2
+    private const val ENTRY_WINDOW_624_MS = 2500L
     // 428: moderated optical DEMO SHOCK; maintain two confirmations and broker safety.
     private const val SHOCK_MIN_DEPTH = 20
     private const val SHOCK_MIN_RECOVERY = 20
@@ -2924,6 +2925,23 @@ class ScalpOverlayService : Service() {
   private var markerPair609 = ""
   private var markerFreshAt615 = 0L
   private var markerEpoch615 = -1L
+  private data class Line624(val center: Double, val radius: Double, val rect: Rect) {
+    fun matches(other: Line624): Boolean =
+      rect == other.rect && kotlin.math.abs(center-other.center) <= minOf(radius,other.radius)*0.5
+  }
+  private var markerFrame624 = -1L
+  private var markerLine624: Line624? = null
+  private var candidateLine624: Line624? = null
+  private var lockedLine624: Line624? = null
+  private var entryLine624: Line624? = null
+  private fun opticalLine624(level: JSONObject?, rect: Rect): Line624? {
+    if (level == null || rect.width() <= 0 || rect.height() <= 0) return null
+    val top = level.optDouble("top",Double.NaN)
+    val bottom = level.optDouble("bottom",Double.NaN)
+    if (!top.isFinite() || !bottom.isFinite() || top < 0.0 || bottom > 1.0 || top >= bottom) return null
+    return Line624(rect.top + (top+bottom)*0.5*rect.height(),
+      (bottom-top)*0.5*rect.height(), Rect(rect))
+  }
   private val channelWatch555 = object : Runnable {
     override fun run() {
       if (channelMarker555 == null) return
@@ -2978,6 +2996,8 @@ class ScalpOverlayService : Service() {
     channelMarker555?.let { try { windowManager.removeView(it) } catch (_: Throwable) {} }
     channelMarker555 = null
     markerPair609 = ""
+    markerFrame624 = -1L
+    markerLine624 = null
     channelCandidateKey555 = ""
     channelCandidateSince555 = 0L
   }
@@ -3049,6 +3069,8 @@ class ScalpOverlayService : Service() {
       markerFreshAt615 = lastFrameAt
       markerEpoch615 = marketEpoch
       view.showBreakout(rect,geometry.map { v -> v.map { it.toFloat() }.toFloatArray() },"NONE")
+      markerFrame624 = result.optLong("frameId",-1L)
+      markerLine624 = opticalLine624(zones.firstOrNull(),rect)
       channelMarkerExpiry555=Long.MAX_VALUE
       mainHandler.removeCallbacks(channelWatch555)
       mainHandler.postDelayed(channelWatch555,250L)
@@ -7474,13 +7496,21 @@ class ScalpOverlayService : Service() {
     entryReasonEpoch580 = -1L
     entryReasonPair580 = ""
     entryColorFrame578 = -1L
+    entryLine624 = null
     entryColorDirection578 = ""
     entryColorEpoch578 = -1L
     entryColorPair578 = ""
   }
   private fun freshEntryColor578(frame: Long, direction: String): Boolean {
     val now = System.currentTimeMillis()
-    return frame > 0L && frame == entryColorFrame578 && frame == frameCount &&
+    val line = entryLine624 ?: return false
+    val displayed = markerLine624 ?: return false
+    val locked = lockedLine624 ?: return false
+    return lockedAt > 0L && now-lockedAt in 0L..ENTRY_WINDOW_624_MS &&
+      channelMarker555 != null && markerFrame624 == frame &&
+      markerEpoch615 == marketEpoch && markerPair609 == currentPair(now) &&
+      line.matches(displayed) && line.matches(locked) &&
+      frame > 0L && frame == entryColorFrame578 && frame == frameCount &&
       frame == channelFrameId555 && direction in listOf("BUY","SELL") &&
       direction == entryColorDirection578 && entryColorEpoch578 == marketEpoch &&
       entryColorPair578 == currentPair(now) && now-lastFrameAt in 0L..2500L &&
@@ -7684,6 +7714,12 @@ class ScalpOverlayService : Service() {
     val breakout601 = channel557?.optJSONObject("scaritaV1")
     val breakoutSide601 = breakout601?.optString("side","NONE") ?: "NONE"
     val breakoutLate617 = breakout601?.optBoolean("late617",false) == true
+    val line624 = opticalLine624(breakout601?.optJSONObject("level"),channelFrameRect555)
+    val displayed624 = markerLine624
+    val lineAligned624 = line624 != null && displayed624 != null &&
+      markerFrame624 == result.optLong("frameId",-1L) &&
+      markerEpoch615 == marketEpoch && markerPair609 == currentPair(now) &&
+      channelMarker555 != null && line624.matches(displayed624)
     val scanValid558 = breakout601?.optBoolean("breakout601",false)==true &&
       breakout601.optBoolean("singleLine616",false) && breakout601.optJSONObject("level")!=null &&
       channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
@@ -7898,7 +7934,7 @@ class ScalpOverlayService : Service() {
     val confirmedChannel557 = rawStrategy == "BREAKOUT" &&
       rawDirectionValid && sameOpticalDirection && timeframe == "M5" &&
       detected && opticalQuality >= 75 && scanValid558 && channelDemo557 &&
-      breakout601?.optJSONObject("level") != null
+      lineAligned624
     val revEvidence595 = channel557?.optJSONObject("reversalEntry595")
     val revExtreme595 = channel557?.optJSONObject("reversalOptical594")?.optDouble("extremeX",Double.NaN) ?: Double.NaN
     val confirmedReversal595 = rawSignal == "NONE" && !continuationOnly596 && reversalWatch595 &&
@@ -7914,6 +7950,7 @@ class ScalpOverlayService : Service() {
       revEvidence595.optDouble("extremeX",Double.NaN) == revExtreme595
     if (confirmedChannel557) {
       entryColorFrame578 = result.optLong("frameId",-1L)
+      entryLine624 = line624
       entryColorDirection578 = rawSignal
       entryColorEpoch578 = marketEpoch
       entryColorPair578 = currentPair(now)
@@ -7927,6 +7964,7 @@ class ScalpOverlayService : Service() {
       now-lastFrameAt !in 0L..2500L -> "BREAKOUT: CADRU EXPIRAT"
       !scanValid558 -> "BREAKOUT: ZONE NECONFIRMATE"
       breakoutLate617 -> "SEMNAL EXPIRAT • PREȚ DEPARTE DE LINIE"
+      !lineAligned624 -> "LINIE / CADRU NESINCRONIZAT"
       breakoutSide601 !in listOf("BUY","SELL") -> "AȘTEPT STRĂPUNGERE"
       !rawDirectionValid || !sameOpticalDirection || !detected -> "DIRECȚIE OPTICĂ NECONFIRMATĂ"
       timeframe != "M5" -> "INTERVAL EXECUTARE NECONFIRMAT"
@@ -7991,11 +8029,14 @@ class ScalpOverlayService : Service() {
       // A missed initial callback may be retried only with new, independently
       // confirmed same-market evidence inside the original five-second window.
       val recheckFrame610 = result.optLong("frameId", -1L)
-      val freshRecheck610 = now - lockedAt in 0L..5000L &&
+      val freshRecheck610 = now - lockedAt in 0L..ENTRY_WINDOW_624_MS &&
         lockedAt > autoDemoEntryCycleStartedAt && lockedAt != autoDemoLockedAt &&
         lockedPair610 == currentPair(now) && lockedEpoch610 == marketEpoch &&
         confirmedSignal == currentLock && confirmedStrategy == activeStrategy &&
         freshEntryColor578(recheckFrame610, currentLock)
+      if (confirmedSignal != currentLock || !lineAligned624 ||
+          line624?.let { lockedLine624?.matches(it) } != true)
+        autoDemoLockedAt = lockedAt
       if (freshRecheck610 && markerPair609 == currentPair(now) && markerEpoch615 == marketEpoch &&
           now-markerFreshAt615 in 0L..2500L) channelMarker555?.setBreakoutEntry615(currentLock)
       // Show the confirmed direction for the full five-minute display window.
@@ -8027,25 +8068,8 @@ class ScalpOverlayService : Service() {
     }
 
     if (confirmedSignal != "BUY" && confirmedSignal != "SELL") {
-      val candidateStillFresh =
-        candidateStrategy == "BREAKOUT" && scanValid558 &&
-        breakoutSide601 == "NONE" && !breakoutLate617 && candidateDir != null &&
-        candidateCount > 0 &&
-        candidateLastSeenAt > 0L &&
-        now - candidateLastSeenAt <= CANDIDATE_EVIDENCE_GRACE_MS &&
-        candidateStartedAt > 0L &&
-        now - candidateStartedAt <= CANDIDATE_MAX_AGE_MS
-
-      if (candidateStillFresh) {
-        updateOverlay(
-          "AȘTEAPTĂ",
-          "Candidat " + candidateDir + " " + candidateCount + "/" + REQUIRED_CONFIRMATIONS +
-            " • fără bip până la confirmare",
-          timeframe + " • reverific direcția"
-        )
-        return
-      }
-
+      // A broken crossing must restart both confirmations.
+      candidateLine624 = null
       candidateDir = null
       candidateStrategy = null
       candidateCount = 0
@@ -8063,14 +8087,16 @@ class ScalpOverlayService : Service() {
 
     val candidateEvidenceExpired =
       candidateLastSeenAt <= 0L ||
-      now - candidateLastSeenAt > CANDIDATE_EVIDENCE_GRACE_MS ||
+      now - candidateLastSeenAt !in 0L..ENTRY_WINDOW_624_MS ||
       candidateStartedAt <= 0L ||
-      now - candidateStartedAt > CANDIDATE_MAX_AGE_MS
+      now - candidateStartedAt !in 0L..ENTRY_WINDOW_624_MS ||
+      line624?.let { candidateLine624?.matches(it) } != true
     val confirmationFrame611 = result.optLong("frameId", -1L)
     val capturedAt611 = lastFrameAt
     if (candidateDir != confirmedSignal ||
         candidateStrategy != confirmedStrategy || candidateChannelKey557 != channelKey557 || candidateEvidenceExpired) {
       candidateChannelKey557 = channelKey557
+      candidateLine624 = line624
       candidateDir = confirmedSignal
       candidateStrategy = confirmedStrategy
       candidateCount = 1
@@ -8123,6 +8149,7 @@ class ScalpOverlayService : Service() {
     lockedAt = now
     lockedPair610 = currentPair(now)
     lockedEpoch610 = marketEpoch
+    lockedLine624 = line624
     executorReject613 = ""
     executorRejectLock613 = lockedAt
     lockedDir = confirmedSignal
