@@ -26,10 +26,17 @@ function breakoutLocalEvidence(bars,w,h){
   const crossedDown=live.open>v&&live.close<v;
   const distance=Math.abs(live.close-v);
   const late617=(crossedUp||crossedDown)&&distance>t;
-  const buy=crossedUp&&!late617;
-  const sell=crossedDown&&!late617;
+  // SA621: veto a strongly opposing direction measured exclusively
+  // on the six closed optical candles; leave neutral structure eligible.
+  const changes=past.slice(1).map((c,i)=>c.close-past[i].close);
+  const net=past.at(-1).close-past[0].close;
+  const rising=changes.filter(d=>d>0).length>=4&&net>=4*t;
+  const falling=changes.filter(d=>d<0).length>=4&&net<=-4*t;
+  const opposing621=(crossedUp&&falling)||(crossedDown&&rising);
+  const buy=crossedUp&&!late617&&!opposing621;
+  const sell=crossedDown&&!late617&&!opposing621;
   const level={left:bars[0].x/w,right:live.x/w,top:-(v+t)/h,bottom:-(v-t)/h};
-  return {breakout601:true,singleLine616:true,trend:"FLAT",side:buy?"BUY":sell?"SELL":"NONE",late617,level};
+  return {breakout601:true,singleLine616:true,trend:rising?"UP":falling?"DOWN":"FLAT",side:buy?"BUY":sell?"SELL":"NONE",late617,opposing621,level};
 }
 function observeOnly600(url,frameId){
   const image=new Image();
@@ -75,6 +82,18 @@ for(const [bars,expected] of [[fixture,"BUY"],[mirror,"SELL"],[waiting,"NONE"],[
   const actual=breakoutLocalEvidence(bars,100,100)?.side;
   if(actual!==expected)throw Error("BREAKOUT LOCAL regression: expected "+expected+" got "+actual);
 }
+
+// Synthetic countertrend and aligned cases share the same closed candles.
+const falling621=[[25,25,26,23],[25,23,25,21],[23,21,23,19],[21,19,21,17],[19,18,19,16],[18,17,18,15],[16.5,17.5,18,16]].map(([open,close,high,low],x)=>({open,close,high,low,x:x+1}));
+const aligned621=falling621.map((c,i)=>i===6?{...c,open:17.5,close:16.5}:c);
+const rising621=falling621.map(c=>({...c,open:-c.open,close:-c.close,high:-c.low,low:-c.high}));
+const alignedUp621=aligned621.map(c=>({...c,open:-c.open,close:-c.close,high:-c.low,low:-c.high}));
+for(const bars of [falling621,rising621]){
+  const e=breakoutLocalEvidence(bars,100,100);
+  if(e?.side!=="NONE"||e?.opposing621!==true||e?.late617!==false)throw Error("Countertrend veto regression");
+}
+if(breakoutLocalEvidence(aligned621,100,100)?.side!=="SELL"||breakoutLocalEvidence(alignedUp621,100,100)?.side!=="BUY")throw Error("Aligned breakout rejected");
+if(JSON.stringify(breakoutLocalEvidence(falling621,100,100)?.level)!==JSON.stringify(breakoutLocalEvidence(aligned621,100,100)?.level))throw Error("Trend veto changed line");
 
 const file=process.argv[2];
 if(!file)throw Error("Specify assembled HTML");
