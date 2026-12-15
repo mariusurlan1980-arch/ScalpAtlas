@@ -125,81 +125,85 @@ for(const bars of [fixture,mixedRed625,doji625]){
 }
 
 function breakoutLocalEvidence(bars,w,h){
-  if(!Array.isArray(bars)||bars.length<5||!(w>0&&h>0))return null;
-  bars=bars.slice(-6);
+  if(!Array.isArray(bars)||bars.length<6||!(w>0&&h>0))return null;
+  bars=bars.slice(-9);
   if(!bars.every((c,i)=>c&&[c.open,c.close,c.high,c.low,c.x].every(Number.isFinite)&&c.high>=Math.max(c.open,c.close)&&c.low<=Math.min(c.open,c.close)&&(i===0||c.x>bars[i-1].x)))return null;
-  const live=bars.at(-1),resume=bars.at(-2),pullback=bars.at(-3);
+  const live=bars.at(-1),resume=bars.at(-2);
   const direction=resume.close>resume.open?1:resume.close<resume.open?-1:0;
-  if(!direction||direction*(pullback.close-pullback.open)>=0)return null;
-  let trend=null;
-  for(const n of [3,2]){
-    if(bars.length<n+3)continue;
-    const run=bars.slice(-n-3,-3);
-    if(run.every((c,i)=>direction*(c.close-c.open)>0&&(i===0||direction*(c.close-run[i-1].close)>0))){
-      trend=run;break;
+  if(!direction)return null;
+  const same=c=>direction*(c.close-c.open)>0;
+  const opposite=c=>direction*(c.close-c.open)<0;
+  let pattern=null;
+  for(const rn of [2,1]){
+    if(pattern)break;
+    const run=bars.slice(-rn-1,-1);
+    if(run.length!==rn||!run.every((c,i)=>same(c)&&(i===0||direction*(c.close-run[i-1].close)>0)))continue;
+    for(const pn of [3,2]){
+      if(pattern)break;
+      const pull=bars.slice(-rn-pn-1,-rn-1);
+      if(pull.length!==pn||!pull.every((c,i)=>opposite(c)&&(i===0||direction*(c.close-pull[i-1].close)<0)))continue;
+      for(const tn of [3,2]){
+        if(bars.length<tn+pn+rn+1)continue;
+        const trend=bars.slice(-rn-pn-tn-1,-rn-pn-1);
+        if(!trend.every((c,i)=>same(c)&&(i===0||direction*(c.close-trend[i-1].close)>0)))continue;
+        const end=trend.at(-1).close,advance=direction*(end-trend[0].open);
+        const extreme=direction===1?Math.min(...pull.map(c=>c.low)):Math.max(...pull.map(c=>c.high));
+        const depth=direction*(end-extreme);
+        if(!(advance>0&&depth>0&&depth<=advance*.6&&direction*(run[0].close-pull.at(-1).close)>0))continue;
+        pattern={trend,pull,run};break;
+      }
     }
   }
-  if(!trend)return null;
-  const end=trend.at(-1).close,advance=direction*(end-trend[0].open);
-  const depth=direction*(end-(direction===1?pullback.low:pullback.high));
-  // Local pullback must be real and shallow, not a reversal of the prior move.
-  if(!(advance>0&&depth>0&&depth<=advance*.6&&direction*(resume.close-pullback.close)>0))return null;
-  const closed=[...trend,pullback,resume],ranges=closed.map(c=>c.high-c.low).sort((a,b)=>a-b);
-  const t=ranges[Math.floor(ranges.length/2)]*.25;
+  if(!pattern)return null;
+  const {trend,pull,run}=pattern,closed=[...trend,...pull,...run];
+  const ranges=closed.map(c=>c.high-c.low).sort((a,b)=>a-b),t=ranges[Math.floor(ranges.length/2)]*.25;
   if(!(t>0))return null;
-  // No historic level search: only the last CLOSED resumption candle.
-  const v=direction===1?resume.high:resume.low;
+  // Only a closed resumption candle defines the local entry line.
+  const v=direction===1?Math.max(...run.map(c=>c.high)):Math.min(...run.map(c=>c.low));
   const crossed=direction*(live.open-v)<=0&&direction*(live.close-v)>0;
-  const sameColor=direction*(live.close-live.open)>0;
-  const distance=Math.abs(live.close-v),late617=crossed&&distance>t;
-  // A far-away level is not a displayed entry opportunity.
-  if(distance>t&&!crossed)return null;
-  if(late617)return null;
+  const sameColor=same(live),distance=Math.abs(live.close-v);
+  if(distance>t)return null;
   const side=crossed&&sameColor?(direction===1?"BUY":"SELL"):"NONE";
-  const level={left:resume.x/w,right:live.x/w,top:-(v+t)/h,bottom:-(v-t)/h};
-  return {breakout601:true,singleLine616:true,local627:true,trend:direction===1?"UP":"DOWN",side,late617:false,mixed625:!sameColor,window627:trend.length+3,level};
+  const level={left:run[0].x/w,right:live.x/w,top:-(v+t)/h,bottom:-(v-t)/h};
+  return {breakout601:true,singleLine616:true,local627:true,local628:true,trend:direction===1?"UP":"DOWN",side,late617:false,mixed625:!sameColor,window627:closed.length+1,pullback628:pull.length,resumption628:run.length,level};
 }
-function tests627(){
+function tests628(){
   const mk=rows=>rows.map(([open,close,high,low],x)=>({open,close,high,low,x:x+1}));
   const mirror=bars=>bars.map(c=>({...c,open:-c.open,close:-c.close,high:-c.low,low:-c.high}));
-  const buy=mk([[10,13,14,9],[13,16,17,12],[16,14.5,16.5,14],[14.5,16,17,14],[16,17.4,18,15.5]]);
-  const six=mk([[8,10,11,7],[10,13,14,9],[13,16,17,12],[16,14.5,16.5,14],[14.5,16,17,14],[16,17.4,18,15.5]]);
-  for(const [bars,n] of [[buy,5],[six,6]]){
+  const two=mk([[10,13,14,9],[13,16,17,12],[16,15,16.3,14.8],[15,14.5,15.2,14],[14.5,16,17,14],[16,17.4,18,15.5]]);
+  const three=mk([[8,10,11,7],[10,13,14,9],[13,16,17,12],[16,15.5,16.3,15],[15.5,15,15.7,14.8],[15,14.5,15.2,14],[14.5,15.5,16,14],[15.5,16,17,15],[16,17.4,18,15.5]]);
+  for(const [bars,pn,rn] of [[two,2,1],[three,3,2]]){
     const e=breakoutLocalEvidence(bars,100,100),s=breakoutLocalEvidence(mirror(bars),100,100);
-    if(e?.side!=="BUY"||s?.side!=="SELL"||e.window627!==n||s.window627!==n)throw Error("Local pattern rejected "+JSON.stringify([e,s]));
-    if(Math.abs(-(e.level.top+e.level.bottom)*50-bars.at(-2).high)>1e-8)throw Error("Line not at local high");
-    if(Math.abs(-(s.level.top+s.level.bottom)*50-mirror(bars).at(-2).low)>1e-8)throw Error("Line not at local low");
-    const variants=[
-      bars.map((c,i)=>i===bars.length-1?{...c,close:22,high:23}:c),
-      bars.map((c,i)=>i===bars.length-1?{...c,open:17.5,close:16.5,high:18,low:16}:c),
-      bars.map((c,i)=>i===bars.length-1?{...c,open:17.2,close:17.4,high:18,low:17}:c),
-      bars.map((c,i)=>i===bars.length-3?{...c,low:9}:c),
-      bars.map((c,i)=>i===bars.length-3?{...c,open:14,close:15}:c),
-      bars.map((c,i)=>i===bars.length-2?{...c,open:c.close}:c)
-    ];
-    for(const v of variants)for(const test of [v,mirror(v)])if(["BUY","SELL"].includes(breakoutLocalEvidence(test,100,100)?.side))throw Error("Invalid local entry accepted");
+    if(e?.side!=="BUY"||s?.side!=="SELL"||e.pullback628!==pn||s.pullback628!==pn||e.resumption628!==rn)throw Error("Local pattern rejected "+JSON.stringify([e,s]));
+    if(Math.abs(-(e.level.top+e.level.bottom)*50-17)>1e-8||Math.abs(-(s.level.top+s.level.bottom)*50+17)>1e-8)throw Error("Line not at local resumption extreme");
     const near=bars.map((c,i)=>i===bars.length-1?{...c,close:16.8}:c);
     const watch=breakoutLocalEvidence(near,100,100);
     if(watch?.side!=="NONE"||JSON.stringify(watch.level)!==JSON.stringify(e.level))throw Error("Watching moved level");
-    if(breakoutLocalEvidence(variants[0],100,100)!==null)throw Error("Far line displayed");
+    const late=bars.map((c,i)=>i===bars.length-1?{...c,close:22,high:23}:c);
+    if(breakoutLocalEvidence(late,100,100)!==null||breakoutLocalEvidence(mirror(late),100,100)!==null)throw Error("Far line displayed");
+    const gap=bars.map((c,i)=>i===bars.length-1?{...c,open:17.2,close:17.4,high:18,low:17}:c);
+    const red=bars.map((c,i)=>i===bars.length-1?{...c,open:17.5,close:16.5,high:18,low:16}:c);
+    const deep=bars.map((c,i)=>i===bars.length-rn-2?{...c,low:8}:c);
+    for(const v of [gap,red,deep])for(const test of [v,mirror(v)])if(["BUY","SELL"].includes(breakoutLocalEvidence(test,100,100)?.side))throw Error("Invalid entry accepted");
   }
-  if(breakoutLocalEvidence(buy.slice(1),100,100)!==null)throw Error("Short pattern accepted");
-  const old=mk([[50,55,90,49],...buy.map(c=>[c.open,c.close,c.high,c.low])]);
+  const short=mk([[10,13,14,9],[13,16,17,12],[16,14.5,16.5,14],[14.5,16,17,14],[16,17.4,18,15.5]]);
+  if(breakoutLocalEvidence(short,100,100)!==null)throw Error("One candle pullback accepted");
+  const old=mk([[50,55,90,49],...two.map(c=>[c.open,c.close,c.high,c.low])]);
   const e=breakoutLocalEvidence(old,100,100);
   if(e?.side!=="BUY"||Math.abs(-(e.level.top+e.level.bottom)*50-17)>1e-8)throw Error("Old level used");
-  return "local 2/3 trend candles, shallow pullback, 2 same-color resume candles, exact local level, late/mixed/deep/gap rejection passed";
+  return "SA628 local 2-3 pullback: symmetric BUY/SELL, stable local line, wait, late, gap, deep and old-level checks passed";
 }
-tests627();
+console.log(tests628());
 
 const file=process.argv[2];
 if(!file)throw Error("Specify assembled HTML");
 let html=readFileSync(file,"utf8");
 const once=(a,b)=>{if(html.split(a).length!==2)throw Error("Unexpected anchor: "+a);html=html.replace(a,()=>b);};
-// BREAKOUT uses a local 5-6 contiguous-candle continuation pattern. The older
+// BREAKOUT uses a local 6-9 contiguous-candle continuation pattern with 2-3 pullback candles. The older
 // channel/staircase observers still require thirteen; only the local
 // breakout evidence is returned from the shorter strict suffix.
 once('if(recent.length<13)return {status:"INSUFFICIENT_CANDLES",count:recent.length};',
-     'if(recent.length<5)return {status:"INSUFFICIENT_CANDLES",count:recent.length};');
+     'if(recent.length<6)return {status:"INSUFFICIENT_CANDLES",count:recent.length};');
 once('if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length};',
      'if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length,scaritaV1:thinHistory?null:breakoutLocalEvidence(bars,w,h)};');
 const anchor='const stairField574={...(stair574?{staircase:stair574}:{}),...(colors578?{twoCandle578:colors578}:{})};';
