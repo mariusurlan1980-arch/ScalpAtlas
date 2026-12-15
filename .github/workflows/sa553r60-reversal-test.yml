@@ -418,7 +418,17 @@ jobs:
       - name: Verify experimental APK and unchanged order safeguards
         run: |
           set -euo pipefail
-          git diff --exit-code dfdb609e2870174e2833e9d9a3164982b426302c HEAD -- .github/native-overlay/TradePositionGate.kt .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/TouchTestService.kt
+          git diff --exit-code dfdb609e2870174e2833e9d9a3164982b426302c HEAD -- .github/native-overlay/TradePositionGate.kt .github/native-overlay/BrokerAdapterRegistry.kt
+          python3 - <<'PY'
+          import pathlib, subprocess
+          p = ".github/native-overlay/TouchTestService.kt"
+          old = subprocess.check_output(["git", "show", "dfdb609e2870174e2833e9d9a3164982b426302c:" + p])
+          new = pathlib.Path(p).read_bytes()
+          assert new.count(b"TouchTestService622") == 3
+          assert b"TouchTestService581" not in new
+          normalized = new.replace(b"TouchTestService622", b"TouchTestService581").replace(b"// 622 recovery: fresh component registration; requires explicit user authorization.", b"// 581 recovery: one new explicitly user-authorized Android service component.")
+          assert normalized == old, "Unexpected accessibility execution or safeguard change"
+          PY
           APK="$(find scalp-atlas-new/android/app/build/outputs/apk/release -name '*.apk' | head -1)"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
