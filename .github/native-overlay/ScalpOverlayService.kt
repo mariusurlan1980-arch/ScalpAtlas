@@ -107,6 +107,7 @@ class ScalpOverlayService : Service() {
     private const val CONFIRMATION_SPACING_MS = 1500L
     private const val BREAKOUT_CONFIRMATION_SPACING_611_MS = MIN_FRAME_INTERVAL_MS
     private const val REQUIRED_CONFIRMATIONS = 2
+    private const val BREAKOUT_ENTRY_WINDOW_619_MS = 2500L
     // 428: moderated optical DEMO SHOCK; maintain two confirmations and broker safety.
     private const val SHOCK_MIN_DEPTH = 20
     private const val SHOCK_MIN_RECOVERY = 20
@@ -622,6 +623,23 @@ class ScalpOverlayService : Service() {
   private var candidateDir: String? = null
   private var candidateStrategy: String? = null
   private var candidateChannelKey557 = ""
+  private var candidateLevelCenter619 = Double.NaN
+  private var candidateLevelRadius619 = Double.NaN
+  private var candidateChartRect619 = Rect()
+  private var lockedLevelCenter619 = Double.NaN
+  private var lockedLevelRadius619 = Double.NaN
+  private var lockedChartRect619 = Rect()
+
+  // Compare the screen-space level on two fresh captures. This is a
+  // conservative optical consistency test, not a price-feed guarantee.
+  private fun sameBreakoutLevel619(
+    firstCenter: Double, firstRadius: Double, firstRect: Rect,
+    nextCenter: Double, nextRadius: Double, nextRect: Rect
+  ): Boolean =
+    firstCenter.isFinite() && nextCenter.isFinite() &&
+    firstRadius.isFinite() && nextRadius.isFinite() &&
+    firstRadius > 0.0 && nextRadius > 0.0 && firstRect == nextRect &&
+    kotlin.math.abs(firstCenter-nextCenter) <= minOf(firstRadius,nextRadius)*0.5
   private var candidateCount = 0
   private var candidateLastAt = 0L
   private var candidateFrame611 = -1L
@@ -7684,6 +7702,17 @@ class ScalpOverlayService : Service() {
     val breakout601 = channel557?.optJSONObject("scaritaV1")
     val breakoutSide601 = breakout601?.optString("side","NONE") ?: "NONE"
     val breakoutLate617 = breakout601?.optBoolean("late617",false) == true
+    val level619 = breakout601?.optJSONObject("level")
+    val top619 = level619?.optDouble("top",Double.NaN) ?: Double.NaN
+    val bottom619 = level619?.optDouble("bottom",Double.NaN) ?: Double.NaN
+    val chart619 = Rect(channelFrameRect555)
+    val levelValid619 = top619.isFinite() && bottom619.isFinite() &&
+      top619 >= 0.0 && bottom619 <= 1.0 && top619 < bottom619 &&
+      chart619.width() > 0 && chart619.height() > 0
+    val center619 = if (levelValid619)
+      chart619.top + (top619+bottom619)*0.5*chart619.height() else Double.NaN
+    val radius619 = if (levelValid619)
+      (bottom619-top619)*0.5*chart619.height() else Double.NaN
     val scanValid558 = breakout601?.optBoolean("breakout601",false)==true &&
       breakout601.optBoolean("singleLine616",false) && breakout601.optJSONObject("level")!=null &&
       channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
@@ -7895,10 +7924,13 @@ class ScalpOverlayService : Service() {
       stairState574 in listOf("STRUCTURE","RESUMPTION")
     val ordinal599 = colors578?.optInt("resumeOrdinal599",0) ?: 0
     val entryWindow584 = colors578?.optBoolean("entryWindow584",false) == true && ordinal599 == 2
+    // SA619: reject only a measured, clearly opposing optical direction.
+    // Unknown or neutral trend is not invented as a confirmation.
+    val opposing619 = independentlyOppositeTrend && observedTrendStrengthPercent > 50
     val confirmedChannel557 = rawStrategy == "BREAKOUT" &&
       rawDirectionValid && sameOpticalDirection && timeframe == "M5" &&
       detected && opticalQuality >= 75 && scanValid558 && channelDemo557 &&
-      breakout601?.optJSONObject("level") != null
+      levelValid619 && !opposing619
     val revEvidence595 = channel557?.optJSONObject("reversalEntry595")
     val revExtreme595 = channel557?.optJSONObject("reversalOptical594")?.optDouble("extremeX",Double.NaN) ?: Double.NaN
     val confirmedReversal595 = rawSignal == "NONE" && !continuationOnly596 && reversalWatch595 &&
@@ -7917,6 +7949,8 @@ class ScalpOverlayService : Service() {
       entryColorDirection578 = rawSignal
       entryColorEpoch578 = marketEpoch
       entryColorPair578 = currentPair(now)
+    } else {
+      clearEntryColor578()
     }
     entryReason580 = when {
       !channelDemo557 -> (channelReject564 ?: "EXECUTARE NECONFIRMATĂ").take(40)
@@ -7928,6 +7962,8 @@ class ScalpOverlayService : Service() {
       !scanValid558 -> "BREAKOUT: ZONE NECONFIRMATE"
       breakoutLate617 -> "SEMNAL EXPIRAT • PREȚ DEPARTE DE LINIE"
       breakoutSide601 !in listOf("BUY","SELL") -> "AȘTEPT STRĂPUNGERE"
+      !levelValid619 -> "LINIE OPTICĂ NECONFIRMATĂ"
+      opposing619 -> "BREAKOUT: TREND OPUS • FĂRĂ ORDIN"
       !rawDirectionValid || !sameOpticalDirection || !detected -> "DIRECȚIE OPTICĂ NECONFIRMATĂ"
       timeframe != "M5" -> "INTERVAL EXECUTARE NECONFIRMAT"
       opticalQuality < 75 -> "CALITATE OPTICĂ SUB 75%"
@@ -7991,10 +8027,12 @@ class ScalpOverlayService : Service() {
       // A missed initial callback may be retried only with new, independently
       // confirmed same-market evidence inside the original five-second window.
       val recheckFrame610 = result.optLong("frameId", -1L)
-      val freshRecheck610 = now - lockedAt in 0L..5000L &&
+      val freshRecheck610 = now - lockedAt in 0L..BREAKOUT_ENTRY_WINDOW_619_MS &&
         lockedAt > autoDemoEntryCycleStartedAt && lockedAt != autoDemoLockedAt &&
         lockedPair610 == currentPair(now) && lockedEpoch610 == marketEpoch &&
         confirmedSignal == currentLock && confirmedStrategy == activeStrategy &&
+        sameBreakoutLevel619(lockedLevelCenter619,lockedLevelRadius619,lockedChartRect619,
+          center619,radius619,chart619) &&
         freshEntryColor578(recheckFrame610, currentLock)
       if (freshRecheck610 && markerPair609 == currentPair(now) && markerEpoch615 == marketEpoch &&
           now-markerFreshAt615 in 0L..2500L) channelMarker555?.setBreakoutEntry615(currentLock)
@@ -8027,25 +8065,8 @@ class ScalpOverlayService : Service() {
     }
 
     if (confirmedSignal != "BUY" && confirmedSignal != "SELL") {
-      val candidateStillFresh =
-        candidateStrategy == "BREAKOUT" && scanValid558 &&
-        breakoutSide601 == "NONE" && !breakoutLate617 && candidateDir != null &&
-        candidateCount > 0 &&
-        candidateLastSeenAt > 0L &&
-        now - candidateLastSeenAt <= CANDIDATE_EVIDENCE_GRACE_MS &&
-        candidateStartedAt > 0L &&
-        now - candidateStartedAt <= CANDIDATE_MAX_AGE_MS
-
-      if (candidateStillFresh) {
-        updateOverlay(
-          "AȘTEAPTĂ",
-          "Candidat " + candidateDir + " " + candidateCount + "/" + REQUIRED_CONFIRMATIONS +
-            " • fără bip până la confirmare",
-          timeframe + " • reverific direcția"
-        )
-        return
-      }
-
+      // No grace for an interrupted breakout: both confirming frames
+      // must still agree. A lost signal starts a new candidate.
       candidateDir = null
       candidateStrategy = null
       candidateCount = 0
@@ -8063,14 +8084,19 @@ class ScalpOverlayService : Service() {
 
     val candidateEvidenceExpired =
       candidateLastSeenAt <= 0L ||
-      now - candidateLastSeenAt > CANDIDATE_EVIDENCE_GRACE_MS ||
+      now - candidateLastSeenAt !in 0L..BREAKOUT_ENTRY_WINDOW_619_MS ||
       candidateStartedAt <= 0L ||
-      now - candidateStartedAt > CANDIDATE_MAX_AGE_MS
+      now - candidateStartedAt !in 0L..BREAKOUT_ENTRY_WINDOW_619_MS ||
+      !sameBreakoutLevel619(candidateLevelCenter619,candidateLevelRadius619,
+        candidateChartRect619,center619,radius619,chart619)
     val confirmationFrame611 = result.optLong("frameId", -1L)
     val capturedAt611 = lastFrameAt
     if (candidateDir != confirmedSignal ||
         candidateStrategy != confirmedStrategy || candidateChannelKey557 != channelKey557 || candidateEvidenceExpired) {
       candidateChannelKey557 = channelKey557
+      candidateLevelCenter619 = center619
+      candidateLevelRadius619 = radius619
+      candidateChartRect619 = Rect(chart619)
       candidateDir = confirmedSignal
       candidateStrategy = confirmedStrategy
       candidateCount = 1
@@ -8123,6 +8149,9 @@ class ScalpOverlayService : Service() {
     lockedAt = now
     lockedPair610 = currentPair(now)
     lockedEpoch610 = marketEpoch
+    lockedLevelCenter619 = center619
+    lockedLevelRadius619 = radius619
+    lockedChartRect619 = Rect(chart619)
     executorReject613 = ""
     executorRejectLock613 = lockedAt
     lockedDir = confirmedSignal
