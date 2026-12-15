@@ -2,7 +2,7 @@ import {readFileSync,writeFileSync} from "node:fs";
 import {Script} from "node:vm";
 
 // Read-only evidence based on the same contiguous optical candles.
-function breakoutLocalEvidence(bars,w,h){
+function breakoutLocalEvidenceBase625(bars,w,h){
   if(bars.length<7||!(w>0&&h>0))return null;
   bars=bars.slice(-7);
   const past=bars.slice(0,-1),live=bars.at(-1),recent=past.slice(-3);
@@ -38,6 +38,18 @@ function breakoutLocalEvidence(bars,w,h){
   const level={left:bars[0].x/w,right:live.x/w,top:-(v+t)/h,bottom:-(v-t)/h};
   return {breakout601:true,singleLine616:true,trend:rising?"UP":falling?"DOWN":"FLAT",side:buy?"BUY":sell?"SELL":"NONE",late617,opposing621,level};
 }
+// SA625: require the two most recent CLOSED candles and the current
+// crossing candle to have the same strict direction. Doji is not a color.
+// Earlier candles still determine the breakout level, not entry color.
+function breakoutLocalEvidence(bars,w,h){
+  const evidence=breakoutLocalEvidenceBase625(bars,w,h);
+  if(!evidence)return null;
+  const entryCandles=bars.slice(-3);
+  const allGreen=entryCandles.every(c=>c.close>c.open);
+  const allRed=entryCandles.every(c=>c.close<c.open);
+  const mixed625=(evidence.side==="BUY"&&!allGreen)||(evidence.side==="SELL"&&!allRed);
+  return {...evidence,side:mixed625?"NONE":evidence.side,mixed625,entryColors625:allGreen?"GREEN":allRed?"RED":"MIXED"};
+}
 function observeOnly600(url,frameId){
   const image=new Image();
   image.onerror=()=>send({type:"OBS600",frameId,evidence:null});
@@ -62,24 +74,24 @@ function observeOnly600(url,frameId){
 const fixture=[[10,13,14,9],[13,16,17,12],[16,15,17,13],[15,17,18,14],[17,16,18,15],[16,17,18,15],[17,18.5,19,16]].map(([open,close,high,low],x)=>({open,close,high,low,x:x+1}));
 const mirror=fixture.map(c=>({...c,open:-c.open,close:-c.close,high:-c.low,low:-c.high}));
 const invalid=fixture.map((c,i)=>i===6?{...c,high:c.close-1}:c);
-if(breakoutLocalEvidence(invalid,100,100)!==null)throw Error("Invalid OHLC accepted");
-if(breakoutLocalEvidence(fixture.slice(1),100,100)!==null)throw Error("Six-bar breakout accepted");
+if(breakoutLocalEvidenceBase625(invalid,100,100)!==null)throw Error("Invalid OHLC accepted");
+if(breakoutLocalEvidenceBase625(fixture.slice(1),100,100)!==null)throw Error("Six-bar breakout accepted");
 const shallow=fixture.map((c,i)=>i===6?{...c,close:18.1,high:19}:c);
-if(breakoutLocalEvidence(shallow,100,100)?.side!=="BUY")throw Error("Central line breakout rejected");
+if(breakoutLocalEvidenceBase625(shallow,100,100)?.side!=="BUY")throw Error("Central line breakout rejected");
 const waiting=fixture.map((c,i)=>i===6?{...c,close:17,high:18}:c);
 const reverse616=fixture.map((c,i)=>i===6?{...c,open:19,close:17.5,high:20,low:15}:c);
-if(breakoutLocalEvidence(reverse616,100,100)?.side!=="SELL"||JSON.stringify(breakoutLocalEvidence(reverse616,100,100)?.level)!==JSON.stringify(breakoutLocalEvidence(fixture,100,100)?.level))throw Error("Same level bidirectional regression");
+if(breakoutLocalEvidenceBase625(reverse616,100,100)?.side!=="SELL"||JSON.stringify(breakoutLocalEvidenceBase625(reverse616,100,100)?.level)!==JSON.stringify(breakoutLocalEvidenceBase625(fixture,100,100)?.level))throw Error("Same level bidirectional regression");
 const far617=fixture.map((c,i)=>i===6?{...c,close:21,high:22}:c);
 const farDown617=far617.map(c=>({...c,open:-c.open,close:-c.close,high:-c.low,low:-c.high}));
 const boundary617=fixture.map((c,i)=>i===6?{...c,close:19,high:20}:c);
 const touch617=fixture.map((c,i)=>i===6?{...c,close:18,high:19}:c);
 for(const bars of [far617,farDown617]){
-  const evidence=breakoutLocalEvidence(bars,100,100);
+  const evidence=breakoutLocalEvidenceBase625(bars,100,100);
   if(evidence?.side!=="NONE"||evidence?.late617!==true)throw Error("Late breakout accepted");
 }
-if(JSON.stringify(breakoutLocalEvidence(far617,100,100)?.level)!==JSON.stringify(breakoutLocalEvidence(fixture,100,100)?.level))throw Error("Late breakout moved line");
+if(JSON.stringify(breakoutLocalEvidenceBase625(far617,100,100)?.level)!==JSON.stringify(breakoutLocalEvidenceBase625(fixture,100,100)?.level))throw Error("Late breakout moved line");
 for(const [bars,expected] of [[fixture,"BUY"],[mirror,"SELL"],[waiting,"NONE"],[boundary617,"BUY"],[touch617,"NONE"]]){
-  const actual=breakoutLocalEvidence(bars,100,100)?.side;
+  const actual=breakoutLocalEvidenceBase625(bars,100,100)?.side;
   if(actual!==expected)throw Error("BREAKOUT LOCAL regression: expected "+expected+" got "+actual);
 }
 
@@ -89,11 +101,28 @@ const aligned621=falling621.map((c,i)=>i===6?{...c,open:17.5,close:16.5}:c);
 const rising621=falling621.map(c=>({...c,open:-c.open,close:-c.close,high:-c.low,low:-c.high}));
 const alignedUp621=aligned621.map(c=>({...c,open:-c.open,close:-c.close,high:-c.low,low:-c.high}));
 for(const bars of [falling621,rising621]){
-  const e=breakoutLocalEvidence(bars,100,100);
+  const e=breakoutLocalEvidenceBase625(bars,100,100);
   if(e?.side!=="NONE"||e?.opposing621!==true||e?.late617!==false)throw Error("Countertrend veto regression");
 }
-if(breakoutLocalEvidence(aligned621,100,100)?.side!=="SELL"||breakoutLocalEvidence(alignedUp621,100,100)?.side!=="BUY")throw Error("Aligned breakout rejected");
-if(JSON.stringify(breakoutLocalEvidence(falling621,100,100)?.level)!==JSON.stringify(breakoutLocalEvidence(aligned621,100,100)?.level))throw Error("Trend veto changed line");
+if(breakoutLocalEvidenceBase625(aligned621,100,100)?.side!=="SELL"||breakoutLocalEvidenceBase625(alignedUp621,100,100)?.side!=="BUY")throw Error("Aligned breakout rejected");
+if(JSON.stringify(breakoutLocalEvidenceBase625(falling621,100,100)?.level)!==JSON.stringify(breakoutLocalEvidenceBase625(aligned621,100,100)?.level))throw Error("Trend veto changed line");
+
+// SA625 tests: preserve the old breakout geometry and reject mixed or
+// neutral entry colors, symmetrically for BUY and SELL.
+const green625=fixture.map((c,i)=>i===4?{...c,open:15}:c);
+const red625=green625.map(c=>({...c,open:-c.open,close:-c.close,high:-c.low,low:-c.high}));
+const doji625=green625.map((c,i)=>i===5?{...c,open:c.close}:c);
+const mixedRed625=fixture.map(c=>({...c,open:-c.open,close:-c.close,high:-c.low,low:-c.high}));
+for(const [bars,side] of [[green625,"BUY"],[red625,"SELL"]]){
+  const e=breakoutLocalEvidence(bars,100,100);
+  if(e?.side!==side||e?.mixed625!==false)throw Error("Same-color entry rejected: "+side);
+}
+for(const bars of [fixture,mixedRed625,doji625]){
+  const base=breakoutLocalEvidenceBase625(bars,100,100);
+  const e=breakoutLocalEvidence(bars,100,100);
+  if(!["BUY","SELL"].includes(base?.side)||e?.side!=="NONE"||e?.mixed625!==true)throw Error("Mixed or doji entry accepted");
+  if(JSON.stringify(e.level)!==JSON.stringify(base.level))throw Error("Color gate moved level");
+}
 
 const file=process.argv[2];
 if(!file)throw Error("Specify assembled HTML");
@@ -111,7 +140,7 @@ once(anchor,anchor+'\n  stairField574.scaritaV1=breakoutLocalEvidence(bars,w,h);
 const rescue='return thin.status==="WATCH"?{...thin,';
 once(rescue,'if(strict.scaritaV1?.level)return strict;\n  '+rescue+'scaritaV1:thin.scaritaV1?{...thin.scaritaV1,side:"NONE"}:null,');
 const entry='  window.ScalpAtlasAnalyze=function';
-once(entry,breakoutLocalEvidence.toString()+'\n'+observeOnly600.toString()+'\n  window.ScaritaObserve600=observeOnly600;\n'+entry);
+once(entry,breakoutLocalEvidenceBase625.toString()+'\n'+breakoutLocalEvidence.toString()+'\n'+observeOnly600.toString()+'\n  window.ScaritaObserve600=observeOnly600;\n'+entry);
 const script=html.match(/<script>([\s\S]*?)<\/script>/);
 if(!script)throw Error("Missing script");
 new Script(script[1]);
