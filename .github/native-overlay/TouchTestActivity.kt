@@ -65,8 +65,15 @@ class TouchTestActivity : Activity() {
       when {
         TouchTestService.ready() ->
           status.text = "ROBOT CONECTAT • ACCESIBILITATE ACTIVĂ • NU O REACTIVA"
-        diagnostic.startsWith("ACCES DEJA PERMIS") ->
-          status.text = "PERMISIUNE DEJA ACORDATĂ • SERVICIUL ANDROID NU ESTE CONECTAT. VERIFICĂ BATERIA / REPORNEȘTE APLICAȚIA, NU DEZACTIVA PERMISIUNEA."
+        diagnostic.startsWith("ACCES DEJA PERMIS") -> {
+          // Explicit user action: release the overlay/capture before opening
+          // system settings. Android alone can reconnect its service.
+          stopService(Intent(this, ScalpOverlayService::class.java))
+          returnFromAndroidSettings = true
+          ScalpOverlayService.setHiddenDuringAndroidSettings(true)
+          status.text = "ANDROID NECONECTAT • LIVE OPRIT • VERIFICĂ SCALP ATLAS 622"
+          startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
         else -> {
           // Hide the floating window over sensitive Android settings but
           // DO NOT stop the foreground LIVE service or its screen capture.
@@ -86,6 +93,14 @@ class TouchTestActivity : Activity() {
       val info = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
         Uri.parse("package:" + packageName))
       startActivity(info)
+    }
+    val battery = button("SETĂRI BATERIE / APLICAȚIE", Color.rgb(54, 76, 95))
+    add(battery, 55)
+    battery.setOnClickListener {
+      stopService(Intent(this, ScalpOverlayService::class.java))
+      returnFromAndroidSettings = true
+      ScalpOverlayService.setHiddenDuringAndroidSettings(true)
+      startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName)))
     }
     status = textView("Verific dacă serviciul de test este conectat…")
     add(status, 102)
@@ -119,7 +134,7 @@ class TouchTestActivity : Activity() {
         status.text = when {
           TouchTestService.ready() -> "ROBOT CONECTAT • ACCESIBILITATE ACTIVĂ"
           diagnostic.startsWith("ACCES DEJA PERMIS") ->
-            "ACCESIBILITATE ACORDATĂ • SERVICIU NECONECTAT TEMPORAR"
+            "ACCES ACORDAT • ANDROID NECONECTAT • FOLOSEȘTE VERIFICĂ / DESCHIDE ACCESIBILITATE"
           else -> diagnostic
         }
       }

@@ -65,6 +65,16 @@ class ScalpOverlayModule(
       return
     }
 
+    // Do not start a screen-capture overlay when Android has not bound the
+    // service. The user can test accessibility in the isolated test surface.
+    if (!TouchTestService.ready()) {
+      activity.runOnUiThread {
+        activity.startActivity(Intent(activity, TouchTestActivity::class.java))
+        promise.reject("ACCESS_NOT_CONNECTED", "Android nu a conectat accesibilitatea. Verifică testul fără LIVE.")
+      }
+      return
+    }
+
     if (!Settings.canDrawOverlays(reactContext)) {
       val intent = Intent(
         Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -184,7 +194,7 @@ class ScalpOverlayModule(
     promise.resolve(when {
       TouchTestService.ready() -> "CONECTAT • ACCESIBILITATE ACTIVĂ"
       diagnostic.startsWith("ACCES DEJA PERMIS") ->
-        "PERMISIUNE ACORDATĂ • NECONECTAT TEMPORAR • NU REACTIVA ACCESIBILITATEA"
+        "PERMISIUNE ACORDATĂ • ANDROID NECONECTAT • DESCHIDE TESTUL"
       else -> "NECONECTAT • " + diagnostic
     })
   }
