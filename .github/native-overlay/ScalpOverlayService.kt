@@ -3076,8 +3076,8 @@ class ScalpOverlayService : Service() {
       mainHandler.postDelayed(channelWatch555,250L)
       return
     }
-    // Keep guide lines, but never keep a stale entry marker.
-    channelMarker555?.clearBreakoutEntry615()
+    // SA627: without a current local structure, remove the old guide.
+    clearChannelMarker555()
     return
   }
 

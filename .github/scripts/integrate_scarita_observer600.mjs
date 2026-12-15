@@ -125,84 +125,85 @@ for(const bars of [fixture,mixedRed625,doji625]){
 }
 
 function breakoutLocalEvidence(bars,w,h){
-  if(!Array.isArray(bars)||bars.length<2||!(w>0&&h>0))return null;
-  bars=bars.slice(-10);
+  if(!Array.isArray(bars)||bars.length<5||!(w>0&&h>0))return null;
+  bars=bars.slice(-6);
   if(!bars.every((c,i)=>c&&[c.open,c.close,c.high,c.low,c.x].every(Number.isFinite)&&c.high>=Math.max(c.open,c.close)&&c.low<=Math.min(c.open,c.close)&&(i===0||c.x>bars[i-1].x)))return null;
-  const live=bars.at(-1),past=bars.slice(0,-1),prev=past.at(-1);
-  // One common tolerance across all windows, derived only from closed bars.
-  const ranges=past.map(c=>c.high-c.low).sort((a,b)=>a-b),t=ranges[Math.floor(ranges.length/2)]*.25;
+  const live=bars.at(-1),resume=bars.at(-2),pullback=bars.at(-3);
+  const direction=resume.close>resume.open?1:resume.close<resume.open?-1:0;
+  if(!direction||direction*(pullback.close-pullback.open)>=0)return null;
+  let trend=null;
+  for(const n of [3,2]){
+    if(bars.length<n+3)continue;
+    const run=bars.slice(-n-3,-3);
+    if(run.every((c,i)=>direction*(c.close-c.open)>0&&(i===0||direction*(c.close-run[i-1].close)>0))){
+      trend=run;break;
+    }
+  }
+  if(!trend)return null;
+  const end=trend.at(-1).close,advance=direction*(end-trend[0].open);
+  const depth=direction*(end-(direction===1?pullback.low:pullback.high));
+  // Local pullback must be real and shallow, not a reversal of the prior move.
+  if(!(advance>0&&depth>0&&depth<=advance*.6&&direction*(resume.close-pullback.close)>0))return null;
+  const closed=[...trend,pullback,resume],ranges=closed.map(c=>c.high-c.low).sort((a,b)=>a-b);
+  const t=ranges[Math.floor(ranges.length/2)]*.25;
   if(!(t>0))return null;
-  // Rank levels independently of the forming candle: strongest number of
-  // distinct closed-bar touches, then nearest previous close, then shortest
-  // sufficient window. A two-bar structure has only one historical touch.
-  let best=null;
-  for(let n=2;n<=bars.length;n++){
-    const closed=past.slice(-(n-1));
-    for(const v of new Set(closed.flatMap(c=>[c.high,c.low]))){
-      const touches=closed.filter(c=>Math.abs(c.high-v)<=t||Math.abs(c.low-v)<=t).length;
-      if(touches<(n===2?1:2))continue;
-      const d=Math.abs(v-prev.close);
-      if(!best||touches>best.touches||
-        touches===best.touches&&(d<best.d||d===best.d&&(n<best.n||n===best.n&&v<best.v)))
-        best={v,touches,d,n};
-    }
-  }
-  if(!best)return null;
-  const {v,n,touches}=best;
-  const crossedUp=live.open<v&&live.close>v,crossedDown=live.open>v&&live.close<v;
-  const late617=(crossedUp||crossedDown)&&Math.abs(live.close-v)>t;
-  // Keep the existing strong opposing-trend veto on the available recent
-  // history, independently of the selected level window.
-  const trendPast=past.slice(-6),changes=trendPast.slice(1).map((c,i)=>c.close-trendPast[i].close);
-  const net=trendPast.at(-1).close-trendPast[0].close;
-  const rising=changes.filter(d=>d>0).length>=4&&net>=4*t;
-  const falling=changes.filter(d=>d<0).length>=4&&net<=-4*t;
-  const opposing621=(crossedUp&&falling)||(crossedDown&&rising);
-  const green=prev.close>prev.open&&live.close>live.open,red=prev.close<prev.open&&live.close<live.open;
-  const mixed625=(crossedUp&&!green)||(crossedDown&&!red);
-  const buy=crossedUp&&!late617&&!opposing621&&green,sell=crossedDown&&!late617&&!opposing621&&red;
-  const level={left:bars[bars.length-n].x/w,right:live.x/w,top:-(v+t)/h,bottom:-(v-t)/h};
-  return {breakout601:true,singleLine616:true,trend:rising?"UP":falling?"DOWN":"FLAT",side:buy?"BUY":sell?"SELL":"NONE",late617,opposing621,mixed625,entryColors625:green?"GREEN":red?"RED":"MIXED",window626:n,touches626:touches,level};
+  // No historic level search: only the last CLOSED resumption candle.
+  const v=direction===1?resume.high:resume.low;
+  const crossed=direction*(live.open-v)<=0&&direction*(live.close-v)>0;
+  const sameColor=direction*(live.close-live.open)>0;
+  const distance=Math.abs(live.close-v),late617=crossed&&distance>t;
+  // A far-away level is not a displayed entry opportunity.
+  if(distance>t&&!crossed)return null;
+  if(late617)return null;
+  const side=crossed&&sameColor?(direction===1?"BUY":"SELL"):"NONE";
+  const level={left:resume.x/w,right:live.x/w,top:-(v+t)/h,bottom:-(v-t)/h};
+  return {breakout601:true,singleLine616:true,local627:true,trend:direction===1?"UP":"DOWN",side,late617:false,mixed625:!sameColor,window627:trend.length+3,level};
 }
-function tests626(){
-  const mk=(rows)=>rows.map(([open,close,high,low],x)=>({open,close,high,low,x:x+1}));
+function tests627(){
+  const mk=rows=>rows.map(([open,close,high,low],x)=>({open,close,high,low,x:x+1}));
   const mirror=bars=>bars.map(c=>({...c,open:-c.open,close:-c.close,high:-c.low,low:-c.high}));
-  const two=mk([[10,12,13,9],[12,13.4,14,11]]);
-  const three=mk([[10,11,13,9],[11,12,13,10],[12,13.4,14,11]]);
-  const ten=mk([...Array.from({length:9},(_,i)=>[10+i*.1,11+i*.1,13,8-i*.3]),[12,13.4,14,11]]);
-  for(const [bars,n] of [[two,2],[three,3],[ten,10]]){
-    const e=breakoutLocalEvidence(bars,100,100),m=breakoutLocalEvidence(mirror(bars),100,100);
-    if(e?.side!=="BUY"||m?.side!=="SELL"||e?.window626!==n||m?.window626!==n)throw Error("Dynamic window regression "+n+" "+JSON.stringify([e,m]));
-    const mixed=bars.map((c,i)=>i===bars.length-2?{...c,open:c.close+.1}:c);
-    const doji=bars.map((c,i)=>i===bars.length-2?{...c,open:c.close}:c);
-    const late=bars.map((c,i)=>i===bars.length-1?{...c,close:20,high:21}:c);
-    for(const b of [mixed,doji,late]){
-      const f=breakoutLocalEvidence(b,100,100);
-      if(f?.side!=="NONE"||breakoutLocalEvidence(mirror(b),100,100)?.side!=="NONE")throw Error("Mixed, doji or late accepted");
-      if(JSON.stringify(f.level)!==JSON.stringify(e.level))throw Error("Entry color or live move changed level");
-    }
+  const buy=mk([[10,13,14,9],[13,16,17,12],[16,14.5,16.5,14],[14.5,16,17,14],[16,17.4,18,15.5]]);
+  const six=mk([[8,10,11,7],[10,13,14,9],[13,16,17,12],[16,14.5,16.5,14],[14.5,16,17,14],[16,17.4,18,15.5]]);
+  for(const [bars,n] of [[buy,5],[six,6]]){
+    const e=breakoutLocalEvidence(bars,100,100),s=breakoutLocalEvidence(mirror(bars),100,100);
+    if(e?.side!=="BUY"||s?.side!=="SELL"||e.window627!==n||s.window627!==n)throw Error("Local pattern rejected "+JSON.stringify([e,s]));
+    if(Math.abs(-(e.level.top+e.level.bottom)*50-bars.at(-2).high)>1e-8)throw Error("Line not at local high");
+    if(Math.abs(-(s.level.top+s.level.bottom)*50-mirror(bars).at(-2).low)>1e-8)throw Error("Line not at local low");
+    const variants=[
+      bars.map((c,i)=>i===bars.length-1?{...c,close:22,high:23}:c),
+      bars.map((c,i)=>i===bars.length-1?{...c,open:17.5,close:16.5,high:18,low:16}:c),
+      bars.map((c,i)=>i===bars.length-1?{...c,open:17.2,close:17.4,high:18,low:17}:c),
+      bars.map((c,i)=>i===bars.length-3?{...c,low:9}:c),
+      bars.map((c,i)=>i===bars.length-3?{...c,open:14,close:15}:c),
+      bars.map((c,i)=>i===bars.length-2?{...c,open:c.close}:c)
+    ];
+    for(const v of variants)for(const test of [v,mirror(v)])if(["BUY","SELL"].includes(breakoutLocalEvidence(test,100,100)?.side))throw Error("Invalid local entry accepted");
+    const near=bars.map((c,i)=>i===bars.length-1?{...c,close:16.8}:c);
+    const watch=breakoutLocalEvidence(near,100,100);
+    if(watch?.side!=="NONE"||JSON.stringify(watch.level)!==JSON.stringify(e.level))throw Error("Watching moved level");
+    if(breakoutLocalEvidence(variants[0],100,100)!==null)throw Error("Far line displayed");
   }
-  for(let n=2;n<=10;n++){
-    const bars=ten.slice(-n),e=breakoutLocalEvidence(bars,100,100);
-    if(e?.side!=="BUY"||e.window626!==n)throw Error("Window not evaluated: "+n+" "+JSON.stringify(e));
-  }
-  return "windows 2-10, BUY/SELL symmetry, mixed/doji/late rejection and stable level passed";
+  if(breakoutLocalEvidence(buy.slice(1),100,100)!==null)throw Error("Short pattern accepted");
+  const old=mk([[50,55,90,49],...buy.map(c=>[c.open,c.close,c.high,c.low])]);
+  const e=breakoutLocalEvidence(old,100,100);
+  if(e?.side!=="BUY"||Math.abs(-(e.level.top+e.level.bottom)*50-17)>1e-8)throw Error("Old level used");
+  return "local 2/3 trend candles, shallow pullback, 2 same-color resume candles, exact local level, late/mixed/deep/gap rejection passed";
 }
-tests626();
+tests627();
 
 const file=process.argv[2];
 if(!file)throw Error("Specify assembled HTML");
 let html=readFileSync(file,"utf8");
 const once=(a,b)=>{if(html.split(a).length!==2)throw Error("Unexpected anchor: "+a);html=html.replace(a,()=>b);};
-// BREAKOUT uses 2-10 contiguous, strictly detected candles. The older
+// BREAKOUT uses a local 5-6 contiguous-candle continuation pattern. The older
 // channel/staircase observers still require thirteen; only the local
 // breakout evidence is returned from the shorter strict suffix.
 once('if(recent.length<13)return {status:"INSUFFICIENT_CANDLES",count:recent.length};',
-     'if(recent.length<2)return {status:"INSUFFICIENT_CANDLES",count:recent.length};');
+     'if(recent.length<5)return {status:"INSUFFICIENT_CANDLES",count:recent.length};');
 once('if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length};',
      'if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length,scaritaV1:thinHistory?null:breakoutLocalEvidence(bars,w,h)};');
 const anchor='const stairField574={...(stair574?{staircase:stair574}:{}),...(colors578?{twoCandle578:colors578}:{})};';
-once(anchor,anchor+'\n  stairField574.scaritaV1=breakoutLocalEvidence(bars,w,h);');
+once(anchor,anchor+'\n  stairField574.scaritaV1=thinHistory?null:breakoutLocalEvidence(bars,w,h);');
 const rescue='return thin.status==="WATCH"?{...thin,';
 once(rescue,'if(strict.scaritaV1?.level)return strict;\n  '+rescue+'scaritaV1:thin.scaritaV1?{...thin.scaritaV1,side:"NONE"}:null,');
 const entry='  window.ScalpAtlasAnalyze=function';
