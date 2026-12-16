@@ -448,7 +448,13 @@ jobs:
               prefix, rest = data.split(selector_start, 1)
               _, suffix = rest.split(selector_end, 1)
               return prefix, suffix
-          assert outside_selector(new) == outside_selector(approved), "Unexpected change outside FX selector"
+          # The reviewed SA633 diagnostic field sits immediately before the selector.
+          # Normalize only that exact declaration for the legacy boundary check;
+          # the later byte-for-byte reviewed patch still checks the entire file.
+          diagnostic633 = '    @Volatile var fxSelectorReason633 = "AȘTEPT SELECTOR"\n      private set\n\n'.encode("utf-8")
+          assert new.count(diagnostic633) == 1
+          assert diagnostic633 + selector_start in new
+          assert outside_selector(new.replace(diagnostic633, b"", 1)) == outside_selector(approved), "Unexpected change outside FX selector"
           assert b"val adjacentOtc = otcTokens.any" in new
           assert b"!target.refresh() || !accountFreeTarget629(target)" in new
           assert b"refreshedBounds == targetBounds" in new
