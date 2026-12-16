@@ -3036,51 +3036,9 @@ class ScalpOverlayService : Service() {
   }
 
   private fun updateChannelMarker555(result: JSONObject, now: Long) {
-    if (fxRotationNavigating || historyPageVisible433) { clearChannelMarker555(); return }
-    if (
-        result.optLong("frameId",-1L) != channelFrameId555 ||
-        now-lastFrameAt !in 0L..2500L) {
-      return
-    }
-    val observed = result.optJSONObject("channelObservation")
-    val breakout = observed?.optJSONObject("scaritaV1")
-    if (breakout?.optBoolean("breakout601",false) == true) {
-      val zones = listOfNotNull(breakout.optJSONObject("level"))
-      val geometry = zones.map { z -> listOf("left","top","right","bottom").map { z.optDouble(it,Double.NaN) } + 0.0 }
-        .filter { v -> v.all { it.isFinite() && it in 0.0..1.0 } && v[0]<v[2] && v[1]<v[3] }
-      if (geometry.isEmpty()) return clearChannelMarker555()
-      val rect = Rect(channelFrameRect555)
-      if (rect.width()<=0 || rect.height()<=0) return clearChannelMarker555()
-      val pair = currentPair(now)
-      if (pair.isBlank() || pair == "NEIDENTIFICAT") return
-      if (markerPair609 != pair) clearChannelMarker555()
-      markerPair609 = pair
-      val view = channelMarker555 ?: ChannelMarker555(this).also { next ->
-        next.isClickable=false
-        next.isFocusable=false
-        next.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        val params=WindowManager.LayoutParams(
-          WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT,
-          if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
-          WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-          PixelFormat.TRANSLUCENT).apply { gravity=Gravity.TOP or Gravity.START; alpha=.68f }
-        try { windowManager.addView(next,params) } catch (_: Throwable) { return }
-        channelMarker555=next
-      }
-      // Guide lines remain during OCR gaps. A colored entry marker does not.
-      markerFreshAt615 = lastFrameAt
-      markerEpoch615 = marketEpoch
-      view.showBreakout(rect,geometry.map { v -> v.map { it.toFloat() }.toFloatArray() },"NONE")
-      markerFrame624 = result.optLong("frameId",-1L)
-      markerLine624 = opticalLine624(zones.firstOrNull(),rect)
-      channelMarkerExpiry555=Long.MAX_VALUE
-      mainHandler.removeCallbacks(channelWatch555)
-      mainHandler.postDelayed(channelWatch555,250L)
-      return
-    }
-    // SA627: without a current local structure, remove the old guide.
+    // SA632: no chart guide. Preserve the old compact panel and the actual
+    // optical-level validation in the independent entry path.
     clearChannelMarker555()
-    return
   }
 
   private class TradeMoneyBurst512(context: Context, private val source: Rect) : View(context) {
@@ -5116,14 +5074,14 @@ class ScalpOverlayService : Service() {
           fxRotationNavigating = false
           fxButton.text = "SELECTOR NEDISPONIBIL • SCANEZ $pair • REIAU ROTATIA"
           verifyChart(pair, 12)
-        } else if (current == pair && TouchTestService.isPreferredFxPair517(pair) &&
-            currentPayout == null && TouchTestService.demoFxAccountInForeground() &&
+        } else if (current == pair && TouchTestService.demoFxAccountInForeground() &&
             !TouchTestService.realFxAccountVisible()) {
           // SA630: do not leave the optical scanner trapped in navigation.
           // Unknown payout remains ineligible for automatic orders.
           restoreOverlay()
           fxRotationNavigating = false
-          fxButton.text = "SCANEZ $pair • PAYOUT NECONFIRMAT • ORDINE ÎN PAUZĂ"
+          fxButton.text = "SELECTOR BLOCAT • " +
+            (currentPayout?.let { "$it%" } ?: "PAYOUT?") + " • ORDINE ÎN PAUZĂ"
           after(10_000L) {
             if (stopOnReal517() || pauseForTrade516()) return@after
             beginNavigation()

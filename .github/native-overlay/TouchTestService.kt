@@ -615,6 +615,7 @@ open class TouchTestService : AccessibilityService() {
       val matches = labels.filter { (node, bounds) ->
         bounds.centerY() in headerTop..headerBottom &&
           bounds.centerX() in 1..headerRight &&
+          bounds.right <= width * .53f &&
           bounds.height() <= height * .075f && matchesPair(node, bounds)
       }
       // 508 DEMO account safety: the previous fallback tapped raw screen

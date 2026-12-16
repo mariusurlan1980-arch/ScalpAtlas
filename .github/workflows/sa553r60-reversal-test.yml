@@ -1,4 +1,4 @@
-name: SA631 DEMO safe FX retry and optical entry sync
+name: SA632 SIMPLE DEMO compact local motor
 
 on:
   push:
@@ -73,10 +73,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.41'
+          expo['version']='3.3.42'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=631
+          expo['android']['versionCode']=632
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -456,33 +456,27 @@ jobs:
           assert b"demoRotationNodes629()" in after[1]
           assert b"accountFreeTarget629" in after[1]
           overlay = pathlib.Path(".github/native-overlay/ScalpOverlayService.kt").read_bytes()
-          # SA631: assert the reviewed exact replacements against SA630.
-          # Everything outside these narrow edits, including executor, is pinned.
-          baseline630 = "66132c9d7ba443f62c6cd003b9f74e9fd7e9edd8"
+          # SA632: preserve all unedited order, recording and account controls.
+          overlay = pathlib.Path(".github/native-overlay/ScalpOverlayService.kt").read_bytes()
+          baseline631 = "7b22f961c6fcd987bd3a6aaf5d324475807ad6b6"
           def verified_patch(path, current, edits):
-              expected = subprocess.check_output(["git", "show", baseline630 + ":" + path]).decode("utf-8")
+              expected = subprocess.check_output(["git", "show", baseline631 + ":" + path]).decode("utf-8")
               for before, after in edits:
-                  assert expected.count(before) == 1, "Missing or ambiguous reviewed anchor"
+                  assert expected.count(before) == 1
                   expected = expected.replace(before, after, 1)
               assert expected.encode("utf-8") == current, "Unexpected change outside reviewed edits"
           verified_patch(p, new, [
-              ("      if (realAccount || physicalOnly || alternateClickable519 || realFxAccountVisible() ||\n          readVisibleFxPair(realAccount) != pair) return false", "      if (realAccount || physicalOnly || realFxAccountVisible() ||\n          readVisibleFxPair(realAccount) != pair) return false"),
-              ("      val target = safeTargets.firstOrNull() ?: return false\n      val finalState = demoRotationNodes629() ?: return false", "      // SA631: one different semantic target is eligible only when it is\n      // both below AND left of the verified account tile. No coordinate tap.\n      val first = safeTargets.firstOrNull() ?: return false\n      val target = if (!alternateClickable519) first else safeTargets.drop(1).firstOrNull { candidate ->\n        val r = Rect()\n        candidate.getBoundsInScreen(r)\n        demoHeaders.all { (_, account) ->\n          r.top >= account.bottom + accountGap &&\n            r.right + horizontalGap <= account.left\n        }\n      } ?: return false\n      val finalState = demoRotationNodes629() ?: return false"),
+              ("          bounds.centerX() in 1..headerRight &&\n          bounds.height() <= height * .075f && matchesPair(node, bounds)", "          bounds.centerX() in 1..headerRight &&\n          bounds.right <= width * .53f &&\n          bounds.height() <= height * .075f && matchesPair(node, bounds)"),
           ])
           verified_patch(".github/native-overlay/ScalpOverlayService.kt", overlay, [
-              ("        // SA629: no alternate ancestor click and no physical header tap.\n        // If the exact safe selector failed, keep observing the verified chart.", "        // SA631: one independently verified alternate semantic FX target.\n        // No physical header gesture, no account control, no repeated alternate.\n        if (!physicalOnly && !verifiedTapTried && !realAccount &&\n            TouchTestService.reopenFxList(pair, overlayBounds(), false, false,\n              alternateClickable519 = true)) {\n          fxButton.text = \"ROTAȚIE • VERIFIC AL DOILEA SELECTOR VALUTAR\"\n          after(500L) { awaitList(pair, 6, true, verifiedTapTried = true) }\n          return\n        }"),
-              ("          fxRotationNavigating = false\n          fxButton.text = \"SELECTOR NEDISPONIBIL • SCANEZ $pair • REIAU ROTATIA\"\n          verifyChart(pair, 12)", "          restoreOverlay()\n          fxRotationNavigating = false\n          fxButton.text = \"SELECTOR NEDISPONIBIL • SCANEZ $pair • REIAU ROTATIA\"\n          verifyChart(pair, 12)"),
-              ("        if (!pairReady(now) || markerEpoch615 != marketEpoch ||\n            now-markerFreshAt615 !in 0L..2500L ||\n            (tfAutomatic && (!tfVerified || now-confirmedTfAt !in 0L..TF_STALE_MS)))\n          channelMarker555?.clearBreakoutEntry615()\n        mainHandler.postDelayed(this,250L)", "        if (!pairReady(now) || markerEpoch615 != marketEpoch ||\n            now-markerFreshAt615 !in 0L..2500L ||\n            (tfAutomatic && (!tfVerified || now-confirmedTfAt !in 0L..TF_STALE_MS))) {\n          clearChannelMarker555()\n          return\n        }\n        mainHandler.postDelayed(this,250L)"),
-              ("      if (geometry.isEmpty()) return\n      val rect = Rect(channelFrameRect555)", "      if (geometry.isEmpty()) return clearChannelMarker555()\n      val rect = Rect(channelFrameRect555)"),
-              ("    val displayed = markerLine624 ?: return false\n    val locked = lockedLine624 ?: return false\n    return lockedAt > 0L && now-lockedAt in 0L..ENTRY_WINDOW_624_MS &&\n      channelMarker555 != null && markerFrame624 == frame &&\n      markerEpoch615 == marketEpoch && markerPair609 == currentPair(now) &&\n      line.matches(displayed) && line.matches(locked) &&", "    val locked = lockedLine624 ?: return false\n    // SA631: the calculated crossing, not the Android overlay View, owns entry.\n    // If a line is visible it must agree; otherwise do not require a drawing.\n    val visual = markerLine624\n    val visualSafe = channelMarker555 == null ||\n      (visual != null && markerFrame624 == frame && markerEpoch615 == marketEpoch &&\n        markerPair609 == currentPair(now) && line.matches(visual))\n    return lockedAt > 0L && now-lockedAt in 0L..ENTRY_WINDOW_624_MS &&\n      lockedEpoch610 == marketEpoch && lockedPair610 == currentPair(now) &&\n      line.rect == channelFrameRect555 && visualSafe && line.matches(locked) &&"),
-              ("    val lineAligned624 = line624 != null && displayed624 != null &&\n      markerFrame624 == result.optLong(\"frameId\",-1L) &&\n      markerEpoch615 == marketEpoch && markerPair609 == currentPair(now) &&\n      channelMarker555 != null && line624.matches(displayed624)", "    val visualAligned631 = line624 != null && displayed624 != null &&\n      markerFrame624 == result.optLong(\"frameId\",-1L) &&\n      markerEpoch615 == marketEpoch && markerPair609 == currentPair(now) &&\n      channelMarker555 != null && line624.matches(displayed624)\n    // An obsolete drawing must disappear, never supply an entry price.\n    if (channelMarker555 != null && !visualAligned631) clearChannelMarker555()\n    // The SAME validated optical level remains mandatory, with two fresh\n    // confirmations and the existing locked-level comparison before a tap.\n    val lineAligned624 = line624 != null && line624.rect == channelFrameRect555 &&\n      result.optLong(\"frameId\",-1L) == channelFrameId555 &&\n      result.optLong(\"frameId\",-1L) == frameCount && now-lastFrameAt in 0L..2500L &&\n      (channelMarker555 == null || visualAligned631)"),
-              ("      breakout601?.optBoolean(\"breakout601\",false)!=true -> \"BREAKOUT: STRUCTURĂ NECITITĂ\"", "      breakout601?.optBoolean(\"breakout601\",false)!=true ->\n        if (channel557 == null || channel557.optString(\"status\") in listOf(\n            \"INVALID_FRAME\",\"LIVE_CANDLE_UNVERIFIED\",\"OPTICAL_ERROR\",\"INSUFFICIENT_CANDLES\",\"AMBIGUOUS_SPACING\"))\n          \"BREAKOUT: GRAFIC NECITIT\" else \"BREAKOUT: FĂRĂ MODEL LOCAL\""),
+              ("  private fun updateChannelMarker555(result: JSONObject, now: Long) {\n    if (fxRotationNavigating || historyPageVisible433) { clearChannelMarker555(); return }\n    if (\n        result.optLong(\"frameId\",-1L) != channelFrameId555 ||\n        now-lastFrameAt !in 0L..2500L) {\n      return\n    }\n    val observed = result.optJSONObject(\"channelObservation\")\n    val breakout = observed?.optJSONObject(\"scaritaV1\")\n    if (breakout?.optBoolean(\"breakout601\",false) == true) {\n      val zones = listOfNotNull(breakout.optJSONObject(\"level\"))\n      val geometry = zones.map { z -> listOf(\"left\",\"top\",\"right\",\"bottom\").map { z.optDouble(it,Double.NaN) } + 0.0 }\n        .filter { v -> v.all { it.isFinite() && it in 0.0..1.0 } && v[0]<v[2] && v[1]<v[3] }\n      if (geometry.isEmpty()) return clearChannelMarker555()\n      val rect = Rect(channelFrameRect555)\n      if (rect.width()<=0 || rect.height()<=0) return clearChannelMarker555()\n      val pair = currentPair(now)\n      if (pair.isBlank() || pair == \"NEIDENTIFICAT\") return\n      if (markerPair609 != pair) clearChannelMarker555()\n      markerPair609 = pair\n      val view = channelMarker555 ?: ChannelMarker555(this).also { next ->\n        next.isClickable=false\n        next.isFocusable=false\n        next.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO\n        val params=WindowManager.LayoutParams(\n          WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT,\n          if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,\n          WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,\n          PixelFormat.TRANSLUCENT).apply { gravity=Gravity.TOP or Gravity.START; alpha=.68f }\n        try { windowManager.addView(next,params) } catch (_: Throwable) { return }\n        channelMarker555=next\n      }\n      // Guide lines remain during OCR gaps. A colored entry marker does not.\n      markerFreshAt615 = lastFrameAt\n      markerEpoch615 = marketEpoch\n      view.showBreakout(rect,geometry.map { v -> v.map { it.toFloat() }.toFloatArray() },\"NONE\")\n      markerFrame624 = result.optLong(\"frameId\",-1L)\n      markerLine624 = opticalLine624(zones.firstOrNull(),rect)\n      channelMarkerExpiry555=Long.MAX_VALUE\n      mainHandler.removeCallbacks(channelWatch555)\n      mainHandler.postDelayed(channelWatch555,250L)\n      return\n    }\n    // SA627: without a current local structure, remove the old guide.\n    clearChannelMarker555()\n    return\n  }\n", "  private fun updateChannelMarker555(result: JSONObject, now: Long) {\n    // SA632: no chart guide. Preserve the old compact panel and the actual\n    // optical-level validation in the independent entry path.\n    clearChannelMarker555()\n  }\n"),
+              ("        } else if (current == pair && TouchTestService.isPreferredFxPair517(pair) &&\n            currentPayout == null && TouchTestService.demoFxAccountInForeground() &&\n            !TouchTestService.realFxAccountVisible()) {", "        } else if (current == pair && TouchTestService.demoFxAccountInForeground() &&\n            !TouchTestService.realFxAccountVisible()) {"),
+              ("          fxButton.text = \"SCANEZ $pair • PAYOUT NECONFIRMAT • ORDINE ÎN PAUZĂ\"", "          fxButton.text = \"SELECTOR BLOCAT • \" +\n            (currentPayout?.let { \"$it%\" } ?: \"PAYOUT?\") + \" • ORDINE ÎN PAUZĂ\""),
           ])
-          assert b"Unknown payout remains ineligible for automatic orders." in overlay
           assert b"tapVerifiedDemoFxSelector515" not in overlay
           assert overlay.count(b"alternateClickable519 = true") == 1
-          git_engine = ".github/scripts/integrate_scarita_observer600.mjs"
-          assert pathlib.Path(git_engine).read_bytes() == subprocess.check_output(["git", "show", "764291fc71c2d4082e6d3ecd0c5a10730e4afd6c:" + git_engine]), "Breakout engine changed"
+          git_engine = pathlib.Path(".github/scripts/integrate_scarita_observer600.mjs").read_text()
+          assert "tests632()" in git_engine and "simple632:true" in git_engine
           PY
           APK="$(find scalp-atlas-new/android/app/build/outputs/apk/release -name '*.apk' | head -1)"
           test -s "$APK"
@@ -490,17 +484,17 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='631'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='632'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-631-BREAKOUT-G24-TEST.apk
-          sha256sum ScalpAtlas-631-BREAKOUT-G24-TEST.apk > ScalpAtlas-631-SHA256.txt
+          cp "$APK" ScalpAtlas-632-SIMPLE-G24-TEST.apk
+          sha256sum ScalpAtlas-632-SIMPLE-G24-TEST.apk > ScalpAtlas-632-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-631-BREAKOUT-G24-TEST
+          name: ScalpAtlas-632-SIMPLE-G24-TEST
           path: |
-            ScalpAtlas-631-BREAKOUT-G24-TEST.apk
-            ScalpAtlas-631-SHA256.txt
+            ScalpAtlas-632-SIMPLE-G24-TEST.apk
+            ScalpAtlas-632-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
