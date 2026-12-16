@@ -426,8 +426,32 @@ jobs:
           new = pathlib.Path(p).read_bytes()
           assert new.count(b"TouchTestService622") == 3
           assert b"TouchTestService581" not in new
-          normalized = new.replace(b"TouchTestService622", b"TouchTestService581").replace(b"// 622 recovery: fresh component registration; requires explicit user authorization.", b"// 581 recovery: one new explicitly user-authorized Android service component.")
-          assert normalized == old, "Unexpected accessibility execution or safeguard change"
+          baseline = subprocess.check_output(["git", "show", "764291fc71c2d4082e6d3ecd0c5a10730e4afd6c:" + p])
+          normalized = baseline.replace(b"TouchTestService622", b"TouchTestService581").replace(b"// 622 recovery: fresh component registration; requires explicit user authorization.", b"// 581 recovery: one new explicitly user-authorized Android service component.")
+          assert normalized == old, "Baseline accessibility safeguards changed"
+          old_start = b"    /** Reopen the selector from the verified chart's instrument control. */"
+          new_start = b"    // SA629: rotation must use an active, unambiguous QT Demo window."
+          end = b"    // 454: Pocket Option's Motorola history layout"
+          def sections(data, start):
+              assert data.count(start) == 1 and data.count(end) == 1
+              prefix, rest = data.split(start, 1)
+              middle, suffix = rest.split(end, 1)
+              return prefix.rstrip(), start + middle, end + suffix
+          before = sections(baseline, old_start)
+          after = sections(new, new_start)
+          assert before[0] == after[0] and before[2] == after[2], "Non-rotation accessibility code changed"
+          approved = subprocess.check_output(["git", "show", "a7d5696424cb6e3b5efaf9d788e068cc34020b2d:" + p])
+          assert new == approved, "Unreviewed change to SA629 accessibility code"
+          assert b"tapVerifiedDemoFxSelector515" not in new
+          assert b"demoRotationNodes629()" in after[1]
+          assert b"accountFreeTarget629" in after[1]
+          overlay = pathlib.Path(".github/native-overlay/ScalpOverlayService.kt").read_bytes()
+          approved_overlay = subprocess.check_output(["git", "show", "a7d5696424cb6e3b5efaf9d788e068cc34020b2d:.github/native-overlay/ScalpOverlayService.kt"])
+          assert overlay == approved_overlay, "Unreviewed overlay change"
+          assert b"tapVerifiedDemoFxSelector515" not in overlay
+          assert b"alternateClickable519 = true" not in overlay
+          git_engine = ".github/scripts/integrate_scarita_observer600.mjs"
+          assert pathlib.Path(git_engine).read_bytes() == subprocess.check_output(["git", "show", "764291fc71c2d4082e6d3ecd0c5a10730e4afd6c:" + git_engine]), "Breakout engine changed"
           PY
           APK="$(find scalp-atlas-new/android/app/build/outputs/apk/release -name '*.apk' | head -1)"
           test -s "$APK"
