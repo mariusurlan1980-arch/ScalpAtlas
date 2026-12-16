@@ -5069,7 +5069,7 @@ class ScalpOverlayService : Service() {
       }
 
       fun awaitList(pair: String, checks: Int, physicalOnly: Boolean, verifiedTapTried: Boolean = false) {
-        if (stopOnReal517()) return
+        if (stopOnReal517() || pauseForTrade516()) return
         if (TouchTestService.fxListVisible(realAccount)) {
           select(pair)
           return
@@ -5084,6 +5084,15 @@ class ScalpOverlayService : Service() {
             TouchTestService.reopenFxList(pair, overlayBounds(), false, false,
               alternateClickable519 = true)) {
           fxButton.text = "ROTAȚIE • VERIFIC AL DOILEA SELECTOR VALUTAR"
+          after(500L) { awaitList(pair, 6, true, verifiedTapTried = false) }
+          return
+        }
+        // SA635: one verified narrow currency-label tap after semantic
+        // actions failed to visibly open the list. Never tap the account.
+        if (!verifiedTapTried && !realAccount &&
+            TouchTestService.reopenFxList(pair, overlayBounds(), false, false,
+              verifiedLabelTap635 = true)) {
+          fxButton.text = "ROTAȚIE • GEST VALUTAR VERIFICAT"
           after(500L) { awaitList(pair, 6, true, verifiedTapTried = true) }
           return
         }

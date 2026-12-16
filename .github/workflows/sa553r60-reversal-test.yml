@@ -1,4 +1,4 @@
-name: SA634 SIMPLE DEMO synchronize broker pair
+name: SA635 SIMPLE DEMO verified rotation recovery
 
 on:
   push:
@@ -73,10 +73,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.44'
+          expo['version']='3.3.45'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=634
+          expo['android']['versionCode']=635
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -462,30 +462,29 @@ jobs:
           assert b"demoRotationNodes629()" in after[1]
           assert b"accountFreeTarget629" in after[1]
           overlay = pathlib.Path(".github/native-overlay/ScalpOverlayService.kt").read_bytes()
-          # SA634: preserve all unedited order, recording and navigation controls.
-          overlay = pathlib.Path(".github/native-overlay/ScalpOverlayService.kt").read_bytes()
-          baseline633 = "8ba07dbf2088065113233773bb8faf965686655f"
+          # SA635: exact reviewed navigation-only edits; all other source pinned.
+          baseline634 = "c5cebfa47e07681890bd35e4f3d1fc265c99b688"
           def baseline_file(path):
-              return subprocess.check_output(["git", "show", baseline633 + ":" + path])
-          assert new == baseline_file(p), "Accessibility executor changed"
-          overlay_path = ".github/native-overlay/ScalpOverlayService.kt"
-          expected = baseline_file(overlay_path).decode("utf-8")
-          for before, after in [
-              ("  private fun currentPair(now: Long): String =\n    if (marketVerified && now - latestMarketAt <= MARKET_STALE_MS)\n      latestMarket else \"NEIDENTIFICAT\"", "  private fun currentPair(now: Long): String =\n    if (marketVerified && !marketLabelAmbiguous && !fxRotationNavigating &&\n        now - latestMarketAt in 0L..MARKET_STALE_MS)\n      latestMarket else \"NEIDENTIFICAT\""),
-              ("    marketVerified && !marketLabelAmbiguous &&\n      now - latestMarketAt <= MARKET_STALE_MS &&\n      now - marketStableAt >= MARKET_SETTLE_MS", "    marketVerified && !marketLabelAmbiguous && !fxRotationNavigating &&\n      now - latestMarketAt in 0L..MARKET_STALE_MS &&\n      now - marketStableAt >= MARKET_SETTLE_MS"),
-              ("        fxRotationNavigating = true\n        // 511: selector is not a chart.", "        fxRotationNavigating = true\n        // SA634: retire cached identity before changing instrument.\n        marketVerified = false\n        latestMarket = \"NEIDENTIFICAT\"\n        latestMarketAt = 0L\n        marketStableAt = 0L\n        pendingMarket = null\n        pendingMarketCount = 0\n        pendingMarketAt = 0L\n        pendingMarketSince = 0L\n        // 511: selector is not a chart."),
-              ("        val demo = TouchTestService.demoFxAccountInForeground() &&\n          !TouchTestService.realFxAccountVisible() && !TouchTestService.fxListVisible(false)\n        if (!demo || (visiblePair != null && visiblePair != pair) ||", "        val demo = TouchTestService.demoFxAccountInForeground() &&\n          !TouchTestService.realFxAccountVisible() && !TouchTestService.fxListVisible(false)\n        if (demo && visiblePair != null) {\n          if (visiblePair != pair) {\n            beginNavigation()\n            visited.remove(visiblePair)\n            verifyChart(visiblePair, 12)\n            return\n          }\n          recordVisiblePair(visiblePair, now)\n        }\n        if (!demo || (visiblePair != null && visiblePair != pair) ||"),
-              ("          val livePair559 = TouchTestService.readVisibleFxPair(false)\n          val livePayout559 = if (livePair559 == pair)", "          val livePair559 = TouchTestService.readVisibleFxPair(false)\n          if (livePair559 != null && livePair559 != pair &&\n              TouchTestService.demoFxAccountInForeground() &&\n              !TouchTestService.realFxAccountVisible() && !TouchTestService.fxListVisible(false)) {\n            beginNavigation()\n            visited.remove(livePair559)\n            verifyChart(livePair559, 12)\n            return\n          }\n          if (livePair559 == pair) recordVisiblePair(pair, System.currentTimeMillis())\n          val livePayout559 = if (livePair559 == pair)"),
-              ("  private fun recordVisiblePair(foundPair: String, observedAt: Long) {\n    // 433: Never accept a CLOSED trade row as the active market.\n    if (historyPageVisible433) return\n    val sameBase = foundPair.removeSuffix(\" OTC\") == latestMarket.removeSuffix(\" OTC\")\n    val ambiguousMode = marketVerified && sameBase && foundPair != latestMarket\n    if (foundPair != latestMarket && marketVerified) {\n      if (ambiguousMode) {\n        // Never send an alert on uncertain OTC/standard mode.\n        // Do not restart marketStableAt for a single missing OCR suffix.\n        marketLabelAmbiguous = true\n        resetSignalState()\n        updateOverlay(\"AȘTEAPTĂ\", \"Verific OTC / standard\",\n          \"Etichetă OCR neclară • fără bip\")\n      } else {\n        marketVerified = false\n        clearOnInstrumentChange()\n        updateOverlay(\"AȘTEAPTĂ\", \"Pereche schimbată • verific \" + foundPair,\n          \"BUY/SELL anterior anulat • aștept identificarea perechii\")\n      }\n    } else if (foundPair == latestMarket) {\n      marketLabelAmbiguous = false\n    }\n    if (pendingMarket != foundPair || observedAt - pendingMarketAt > 9_000L) {\n      pendingMarket = foundPair\n      pendingMarketCount = 1\n      pendingMarketSince = observedAt\n    } else {\n      pendingMarketCount += 1\n    }\n    pendingMarketAt = observedAt\n    // Four coherent observations for an OTC/standard mode change.\n    val modeSwitchReady = !ambiguousMode ||\n      (pendingMarketCount >= 4 && observedAt - pendingMarketSince >= 9_000L)\n    if (pendingMarketCount >= MARKET_OCR_CONFIRMATIONS && modeSwitchReady) {\n      if (!marketVerified || latestMarket != foundPair) {\n        latestMarket = foundPair\n        marketVerified = true\n        marketStableAt = observedAt\n        clearOnInstrumentChange()\n        updateOverlay(\"AȘTEAPTĂ\", \"Pereche \" + foundPair + \" confirmată\",\n          \"Analiză separată • aștept stabilizarea graficului\")\n      }\n      latestMarketAt = observedAt\n    }\n  }\n", "  private fun recordVisiblePair(foundPair: String, observedAt: Long) {\n    // SA634: the live broker selector, not OCR text or a requested pair,\n    // determines the current identity. Require two time-separated reads.\n    if (historyPageVisible433 || fxRotationNavigating ||\n        !TouchTestService.demoFxAccountInForeground() ||\n        TouchTestService.realFxAccountVisible() || TouchTestService.fxListVisible(false) ||\n        TouchTestService.readVisibleDemoPair() != foundPair) return\n    if (marketVerified && latestMarket != foundPair) {\n      marketVerified = false\n      latestMarket = \"NEIDENTIFICAT\"\n      latestMarketAt = 0L\n      marketStableAt = 0L\n      pendingMarket = null\n      pendingMarketCount = 0\n      pendingMarketAt = 0L\n      pendingMarketSince = 0L\n      autoDemoArmed = false\n      autoDemoMarket = null\n      chartIdentityGeneration560 += 1L\n      clearOnInstrumentChange()\n    }\n    if (marketVerified && latestMarket == foundPair) {\n      latestMarketAt = observedAt\n      marketLabelAmbiguous = false\n      return\n    }\n    if (pendingMarket != foundPair || observedAt - pendingMarketAt !in 0L..9_000L) {\n      pendingMarket = foundPair\n      pendingMarketCount = 1\n      pendingMarketSince = observedAt\n      pendingMarketAt = observedAt\n    } else if (observedAt - pendingMarketAt >= 400L) {\n      pendingMarketCount += 1\n      pendingMarketAt = observedAt\n    }\n    if (pendingMarketCount >= MARKET_OCR_CONFIRMATIONS) {\n      latestMarket = foundPair\n      marketVerified = true\n      marketStableAt = observedAt\n      latestMarketAt = observedAt\n      clearOnInstrumentChange()\n      updateOverlay(\"AȘTEAPTĂ\", \"Pereche \" + foundPair + \" confirmată\",\n        \"Selector broker confirmat • stabilizare\")\n    }\n  }\n"),
-              ("        if (visiblePairs.size == 1) {\n          recordVisiblePair(visiblePairs[0], observedAt)", "        if (accessibilityPair != null && TouchTestService.demoFxAccountInForeground() &&\n            !TouchTestService.fxListVisible(false) && !TouchTestService.realFxAccountVisible()) {\n          // OCR may have captured the previous chart. Read the actual current\n          // selector again inside recordVisiblePair; stale OCR cannot replace it.\n          recordVisiblePair(accessibilityPair, observedAt)\n        } else if (visiblePairs.size == 1) {\n          recordVisiblePair(visiblePairs[0], observedAt)"),
-          ]:
-              assert expected.count(before) == 1
-              expected = expected.replace(before, after, 1)
-          assert expected.encode("utf-8") == overlay, "Unexpected change outside identity synchronization"
+              return subprocess.check_output(["git", "show", baseline634 + ":" + path])
+          def verified_patch(path, current, edits):
+              expected = baseline_file(path).decode("utf-8")
+              for before, after in edits:
+                  assert expected.count(before) == 1
+                  expected = expected.replace(before, after, 1)
+              assert expected.encode("utf-8") == current, "Unexpected change outside reviewed navigation"
+          verified_patch(p, new, [
+              ("      alternateClickable519: Boolean = false): Boolean {\n      fun reject(reason: String): Boolean { fxSelectorReason633 = reason; return false }", "      alternateClickable519: Boolean = false, verifiedLabelTap635: Boolean = false): Boolean {\n      fun reject(reason: String): Boolean { fxSelectorReason633 = reason; return false }"),
+              ("      val safeTargets = ranked.filter { candidate ->", "      // SA635: recover the former navigation-only tap, but exclusively on\n      // the freshly verified currency label, never a stored screen point.\n      if (verifiedLabelTap635) {\n        val x = bounds.centerX()\n        val y = bounds.centerY()\n        if (bounds.width() < 20 || bounds.height() < 10 ||\n            bounds.left < width * .025f || bounds.right > width * .50f ||\n            x !in (width * .08f).toInt()..(width * .45f).toInt() ||\n            y !in (height * .12f).toInt()..(height * .24f).toInt() ||\n            Rect.intersects(bounds, overlayBounds) ||\n            demoHeaders.any { (_, account) ->\n              bounds.top < account.bottom + (height * .014f).toInt() ||\n                bounds.right + horizontalGap > account.left\n            }) return reject(\"GEST VALUTAR RESPINS • ZONĂ CONT\")\n        val latest = demoRotationNodes629() ?: return reject(\"DEMO NECONFIRMAT\")\n        if (latest.first !== svc || latest.second != root ||\n            readVisibleFxPair(false) != pair || realFxAccountVisible() ||\n            latest.third.any { (node, _) -> hasFxCurrencyHeader(node) } ||\n            latest.third.none { (node, rect) ->\n              rect == bounds && matchesPair(node, rect) && accountFreeTarget629(node)\n            }) return reject(\"ETICHETĂ SCHIMBATĂ\")\n        val accounts = latest.third.filter { (node, _) ->\n          listOfNotNull(node.text, node.contentDescription).any {\n            Regex(\"\"\"(?i)\\bQT\\s*Demo\\b\"\"\").containsMatchIn(it)\n          }\n        }\n        if (accounts.isEmpty() || accounts.any { (_, account) ->\n            bounds.top < account.bottom + (height * .014f).toInt() ||\n              bounds.right + horizontalGap > account.left\n          } || svc.rootInActiveWindow != root) return reject(\"CONT PREA APROAPE\")\n        val path = Path().apply { moveTo(x.toFloat(), y.toFloat()) }\n        val gesture = GestureDescription.Builder()\n          .addStroke(GestureDescription.StrokeDescription(path, 0L, 70L)).build()\n        val submitted = try {\n          svc.rootInActiveWindow == root && !realFxAccountVisible() &&\n            svc.dispatchGesture(gesture, null, Handler(Looper.getMainLooper()))\n        } catch (_: Throwable) { false }\n        fxSelectorReason633 = if (submitted) \"GEST VALUTAR VERIFICAT • AȘTEPT LISTA\"\n          else \"GEST VALUTAR REFUZAT\"\n        return submitted\n      }\n      val safeTargets = ranked.filter { candidate ->"),
+          ])
+          verified_patch(".github/native-overlay/ScalpOverlayService.kt", overlay, [
+              ("      fun awaitList(pair: String, checks: Int, physicalOnly: Boolean, verifiedTapTried: Boolean = false) {\n        if (stopOnReal517()) return", "      fun awaitList(pair: String, checks: Int, physicalOnly: Boolean, verifiedTapTried: Boolean = false) {\n        if (stopOnReal517() || pauseForTrade516()) return"),
+              ("          after(500L) { awaitList(pair, 6, true, verifiedTapTried = true) }\n          return\n        }\n        // If the selector cannot be opened safely,", "          after(500L) { awaitList(pair, 6, true, verifiedTapTried = false) }\n          return\n        }\n        // SA635: one verified narrow currency-label tap after semantic\n        // actions failed to visibly open the list. Never tap the account.\n        if (!verifiedTapTried && !realAccount &&\n            TouchTestService.reopenFxList(pair, overlayBounds(), false, false,\n              verifiedLabelTap635 = true)) {\n          fxButton.text = \"ROTAȚIE • GEST VALUTAR VERIFICAT\"\n          after(500L) { awaitList(pair, 6, true, verifiedTapTried = true) }\n          return\n        }\n        // If the selector cannot be opened safely,"),
+          ])
           git_engine = ".github/scripts/integrate_scarita_observer600.mjs"
           assert pathlib.Path(git_engine).read_bytes() == baseline_file(git_engine)
           assert b"tapVerifiedDemoFxSelector515" not in overlay
-          assert overlay.count(b"alternateClickable519 = true") == 1
+          assert overlay.count(b"verifiedLabelTap635 = true") == 1
+          assert b"readVisibleFxPair(false) != pair || realFxAccountVisible()" in new
           PY
           APK="$(find scalp-atlas-new/android/app/build/outputs/apk/release -name '*.apk' | head -1)"
           test -s "$APK"
@@ -493,17 +492,17 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='634'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='635'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-634-SIMPLE-G24-TEST.apk
-          sha256sum ScalpAtlas-634-SIMPLE-G24-TEST.apk > ScalpAtlas-634-SHA256.txt
+          cp "$APK" ScalpAtlas-635-SIMPLE-G24-TEST.apk
+          sha256sum ScalpAtlas-635-SIMPLE-G24-TEST.apk > ScalpAtlas-635-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-634-SIMPLE-G24-TEST
+          name: ScalpAtlas-635-SIMPLE-G24-TEST
           path: |
-            ScalpAtlas-634-SIMPLE-G24-TEST.apk
-            ScalpAtlas-634-SHA256.txt
+            ScalpAtlas-635-SIMPLE-G24-TEST.apk
+            ScalpAtlas-635-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7

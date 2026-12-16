@@ -574,7 +574,7 @@ open class TouchTestService : AccessibilityService() {
       private set
 
     fun reopenFxList(pair: String, overlayBounds: Rect, physicalOnly: Boolean, realAccount: Boolean,
-      alternateClickable519: Boolean = false): Boolean {
+      alternateClickable519: Boolean = false, verifiedLabelTap635: Boolean = false): Boolean {
       fun reject(reason: String): Boolean { fxSelectorReason633 = reason; return false }
       if (realAccount || physicalOnly || realFxAccountVisible()) return reject("CONT / GEST RESPINS")
       if (readVisibleFxPair(realAccount) != pair) return reject("PERECHE NECONFIRMATĂ")
@@ -695,6 +695,47 @@ open class TouchTestService : AccessibilityService() {
       if (demoHeaders.isEmpty()) return reject("POZIȚIA CONTULUI NECONFIRMATĂ")
       val accountGap = (height * .008f).toInt()
       val horizontalGap = (width * .025f).toInt()
+      // SA635: recover the former navigation-only tap, but exclusively on
+      // the freshly verified currency label, never a stored screen point.
+      if (verifiedLabelTap635) {
+        val x = bounds.centerX()
+        val y = bounds.centerY()
+        if (bounds.width() < 20 || bounds.height() < 10 ||
+            bounds.left < width * .025f || bounds.right > width * .50f ||
+            x !in (width * .08f).toInt()..(width * .45f).toInt() ||
+            y !in (height * .12f).toInt()..(height * .24f).toInt() ||
+            Rect.intersects(bounds, overlayBounds) ||
+            demoHeaders.any { (_, account) ->
+              bounds.top < account.bottom + (height * .014f).toInt() ||
+                bounds.right + horizontalGap > account.left
+            }) return reject("GEST VALUTAR RESPINS • ZONĂ CONT")
+        val latest = demoRotationNodes629() ?: return reject("DEMO NECONFIRMAT")
+        if (latest.first !== svc || latest.second != root ||
+            readVisibleFxPair(false) != pair || realFxAccountVisible() ||
+            latest.third.any { (node, _) -> hasFxCurrencyHeader(node) } ||
+            latest.third.none { (node, rect) ->
+              rect == bounds && matchesPair(node, rect) && accountFreeTarget629(node)
+            }) return reject("ETICHETĂ SCHIMBATĂ")
+        val accounts = latest.third.filter { (node, _) ->
+          listOfNotNull(node.text, node.contentDescription).any {
+            Regex("""(?i)\bQT\s*Demo\b""").containsMatchIn(it)
+          }
+        }
+        if (accounts.isEmpty() || accounts.any { (_, account) ->
+            bounds.top < account.bottom + (height * .014f).toInt() ||
+              bounds.right + horizontalGap > account.left
+          } || svc.rootInActiveWindow != root) return reject("CONT PREA APROAPE")
+        val path = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
+        val gesture = GestureDescription.Builder()
+          .addStroke(GestureDescription.StrokeDescription(path, 0L, 70L)).build()
+        val submitted = try {
+          svc.rootInActiveWindow == root && !realFxAccountVisible() &&
+            svc.dispatchGesture(gesture, null, Handler(Looper.getMainLooper()))
+        } catch (_: Throwable) { false }
+        fxSelectorReason633 = if (submitted) "GEST VALUTAR VERIFICAT • AȘTEPT LISTA"
+          else "GEST VALUTAR REFUZAT"
+        return submitted
+      }
       val safeTargets = ranked.filter { candidate ->
         val candidateBounds = Rect()
         candidate.getBoundsInScreen(candidateBounds)
