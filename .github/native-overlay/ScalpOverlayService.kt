@@ -724,12 +724,13 @@ class ScalpOverlayService : Service() {
   }
 
   private fun currentPair(now: Long): String =
-    if (marketVerified && now - latestMarketAt <= MARKET_STALE_MS)
+    if (marketVerified && !marketLabelAmbiguous && !fxRotationNavigating &&
+        now - latestMarketAt in 0L..MARKET_STALE_MS)
       latestMarket else "NEIDENTIFICAT"
 
   private fun pairReady(now: Long): Boolean =
-    marketVerified && !marketLabelAmbiguous &&
-      now - latestMarketAt <= MARKET_STALE_MS &&
+    marketVerified && !marketLabelAmbiguous && !fxRotationNavigating &&
+      now - latestMarketAt in 0L..MARKET_STALE_MS &&
       now - marketStableAt >= MARKET_SETTLE_MS
 
   private fun resetVisualBaseline() {
@@ -4695,6 +4696,15 @@ class ScalpOverlayService : Service() {
         reversed = false
         newPass = false
         fxRotationNavigating = true
+        // SA634: retire cached identity before changing instrument.
+        marketVerified = false
+        latestMarket = "NEIDENTIFICAT"
+        latestMarketAt = 0L
+        marketStableAt = 0L
+        pendingMarket = null
+        pendingMarketCount = 0
+        pendingMarketAt = 0L
+        pendingMarketSince = 0L
         // 511: selector is not a chart. Remove the previous pair's displayed
         // percentage immediately; only a NEW verified candle may refill it.
         observedShockPercent = 0
@@ -4809,6 +4819,15 @@ class ScalpOverlayService : Service() {
         val payout = if (visiblePair == pair) TouchTestService.readFxChartPayout(pair,false) else null
         val demo = TouchTestService.demoFxAccountInForeground() &&
           !TouchTestService.realFxAccountVisible() && !TouchTestService.fxListVisible(false)
+        if (demo && visiblePair != null) {
+          if (visiblePair != pair) {
+            beginNavigation()
+            visited.remove(visiblePair)
+            verifyChart(visiblePair, 12)
+            return
+          }
+          recordVisiblePair(visiblePair, now)
+        }
         if (!demo || (visiblePair != null && visiblePair != pair) ||
             (payout != null && payout != 92) || elapsed >= identityDeadline) {
           rejectedPairs.add(pair)
@@ -4844,6 +4863,15 @@ class ScalpOverlayService : Service() {
         if (payoutCheckAt559 == 0L || payoutClock559-payoutCheckAt559 >= 1_000L) {
           payoutCheckAt559 = payoutClock559
           val livePair559 = TouchTestService.readVisibleFxPair(false)
+          if (livePair559 != null && livePair559 != pair &&
+              TouchTestService.demoFxAccountInForeground() &&
+              !TouchTestService.realFxAccountVisible() && !TouchTestService.fxListVisible(false)) {
+            beginNavigation()
+            visited.remove(livePair559)
+            verifyChart(livePair559, 12)
+            return
+          }
+          if (livePair559 == pair) recordVisiblePair(pair, System.currentTimeMillis())
           val livePayout559 = if (livePair559 == pair)
             TouchTestService.readFxChartPayout(pair,false) else null
           if (livePayout559 == 92) payoutMissingSince559 = 0L
@@ -6202,48 +6230,48 @@ class ScalpOverlayService : Service() {
    * Never reuse the previous selected pair after a switch, and never assume OTC.
    */
   private fun recordVisiblePair(foundPair: String, observedAt: Long) {
-    // 433: Never accept a CLOSED trade row as the active market.
-    if (historyPageVisible433) return
-    val sameBase = foundPair.removeSuffix(" OTC") == latestMarket.removeSuffix(" OTC")
-    val ambiguousMode = marketVerified && sameBase && foundPair != latestMarket
-    if (foundPair != latestMarket && marketVerified) {
-      if (ambiguousMode) {
-        // Never send an alert on uncertain OTC/standard mode.
-        // Do not restart marketStableAt for a single missing OCR suffix.
-        marketLabelAmbiguous = true
-        resetSignalState()
-        updateOverlay("AȘTEAPTĂ", "Verific OTC / standard",
-          "Etichetă OCR neclară • fără bip")
-      } else {
-        marketVerified = false
-        clearOnInstrumentChange()
-        updateOverlay("AȘTEAPTĂ", "Pereche schimbată • verific " + foundPair,
-          "BUY/SELL anterior anulat • aștept identificarea perechii")
-      }
-    } else if (foundPair == latestMarket) {
-      marketLabelAmbiguous = false
+    // SA634: the live broker selector, not OCR text or a requested pair,
+    // determines the current identity. Require two time-separated reads.
+    if (historyPageVisible433 || fxRotationNavigating ||
+        !TouchTestService.demoFxAccountInForeground() ||
+        TouchTestService.realFxAccountVisible() || TouchTestService.fxListVisible(false) ||
+        TouchTestService.readVisibleDemoPair() != foundPair) return
+    if (marketVerified && latestMarket != foundPair) {
+      marketVerified = false
+      latestMarket = "NEIDENTIFICAT"
+      latestMarketAt = 0L
+      marketStableAt = 0L
+      pendingMarket = null
+      pendingMarketCount = 0
+      pendingMarketAt = 0L
+      pendingMarketSince = 0L
+      autoDemoArmed = false
+      autoDemoMarket = null
+      chartIdentityGeneration560 += 1L
+      clearOnInstrumentChange()
     }
-    if (pendingMarket != foundPair || observedAt - pendingMarketAt > 9_000L) {
+    if (marketVerified && latestMarket == foundPair) {
+      latestMarketAt = observedAt
+      marketLabelAmbiguous = false
+      return
+    }
+    if (pendingMarket != foundPair || observedAt - pendingMarketAt !in 0L..9_000L) {
       pendingMarket = foundPair
       pendingMarketCount = 1
       pendingMarketSince = observedAt
-    } else {
+      pendingMarketAt = observedAt
+    } else if (observedAt - pendingMarketAt >= 400L) {
       pendingMarketCount += 1
+      pendingMarketAt = observedAt
     }
-    pendingMarketAt = observedAt
-    // Four coherent observations for an OTC/standard mode change.
-    val modeSwitchReady = !ambiguousMode ||
-      (pendingMarketCount >= 4 && observedAt - pendingMarketSince >= 9_000L)
-    if (pendingMarketCount >= MARKET_OCR_CONFIRMATIONS && modeSwitchReady) {
-      if (!marketVerified || latestMarket != foundPair) {
-        latestMarket = foundPair
-        marketVerified = true
-        marketStableAt = observedAt
-        clearOnInstrumentChange()
-        updateOverlay("AȘTEAPTĂ", "Pereche " + foundPair + " confirmată",
-          "Analiză separată • aștept stabilizarea graficului")
-      }
+    if (pendingMarketCount >= MARKET_OCR_CONFIRMATIONS) {
+      latestMarket = foundPair
+      marketVerified = true
+      marketStableAt = observedAt
       latestMarketAt = observedAt
+      clearOnInstrumentChange()
+      updateOverlay("AȘTEAPTĂ", "Pereche " + foundPair + " confirmată",
+        "Selector broker confirmat • stabilizare")
     }
   }
 
@@ -6994,7 +7022,12 @@ class ScalpOverlayService : Service() {
         }
         // Reject conflicting instrument identities. If only the tiny header
         // was missed, try a 3x zoomed OCR of that same visible header.
-        if (visiblePairs.size == 1) {
+        if (accessibilityPair != null && TouchTestService.demoFxAccountInForeground() &&
+            !TouchTestService.fxListVisible(false) && !TouchTestService.realFxAccountVisible()) {
+          // OCR may have captured the previous chart. Read the actual current
+          // selector again inside recordVisiblePair; stale OCR cannot replace it.
+          recordVisiblePair(accessibilityPair, observedAt)
+        } else if (visiblePairs.size == 1) {
           recordVisiblePair(visiblePairs[0], observedAt)
         } else {
           // Retry the zoomed selector both when regular OCR sees no pair
