@@ -586,26 +586,36 @@ open class TouchTestService : AccessibilityService() {
       val headerTop = (height * .105f).toInt()
       val headerBottom = (height * .33f).toInt()
       val headerRight = (width * .60f).toInt()
+      // SA630: the chart reader already recognizes split pair/OTC labels.
+      // Apply the same explicit adjacent-OTC evidence to the selector.
       val selectorSuffix = Regex("""\s*(?:\+?\d{1,3}\s*%\s*)?[⌄▾▼]?\s*""")
+      val otcOnly = Regex("""(?i)^\s*\(?\s*O\s*T\s*C\s*\)?\s*$""")
+      val otcTokens = labels.filter { (node, r) ->
+        r.centerY() in headerTop..headerBottom && r.right <= width * .60f &&
+          listOfNotNull(node.text, node.contentDescription).any { otcOnly.matches(it.toString()) }
+      }.map { it.second }
+      fun matchesPair(node: AccessibilityNodeInfo, bounds: Rect): Boolean =
+        listOfNotNull(node.text, node.contentDescription).any { text ->
+          val label = text.toString().trim()
+          val match = fxPairLabel.find(label) ?: return@any false
+          val prefix = label.substring(0, match.range.first)
+          val base = match.groupValues[1].uppercase(java.util.Locale.ROOT) + "/" +
+            match.groupValues[2].uppercase(java.util.Locale.ROOT)
+          val adjacentOtc = otcTokens.any { token ->
+            kotlin.math.abs(token.centerY() - bounds.centerY()) <=
+              maxOf(bounds.height(), token.height(), (height * .024f).toInt()) &&
+              token.left >= bounds.left - (width * .015f).toInt() &&
+              token.left <= bounds.right + (width * .075f).toInt()
+          }
+          val otc = match.groupValues[3].isNotEmpty() || adjacentOtc
+          prefix.length <= 12 && prefix.none { it.isLetterOrDigit() } &&
+            selectorSuffix.matches(label.substring(match.range.last + 1)) &&
+            pair.equals(base + if (otc) " OTC" else "", true)
+        }
       val matches = labels.filter { (node, bounds) ->
         bounds.centerY() in headerTop..headerBottom &&
           bounds.centerX() in 1..headerRight &&
-          bounds.height() <= height * .075f &&
-          listOfNotNull(node.text, node.contentDescription).any { text ->
-            val label = text.toString().trim()
-            val match = fxPairLabel.find(label)
-            match != null &&
-              // 515: QT WebView may prefix this SAME selector label
-              // with flag emoji. Only a short non-alphanumeric prefix
-              // is allowed; never consume a balance or account label.
-              label.substring(0, match.range.first).let { prefix ->
-                prefix.length <= 12 && prefix.none { it.isLetterOrDigit() }
-              } &&
-              selectorSuffix.matches(label.substring(match.range.last + 1)) && pair.equals(
-              match.groupValues[1] + "/" + match.groupValues[2] +
-                if (match.groupValues[3].isNotEmpty()) " OTC" else "", true
-            )
-          }
+          bounds.height() <= height * .075f && matchesPair(node, bounds)
       }
       // 508 DEMO account safety: the previous fallback tapped raw screen
       // coordinates in the broker header. When the WebView changed layout,
@@ -693,8 +703,17 @@ open class TouchTestService : AccessibilityService() {
       }
       val target = safeTargets.firstOrNull() ?: return false
       val finalState = demoRotationNodes629() ?: return false
-      return finalState.first === svc && finalState.second == root &&
-        target.refresh() && accountFreeTarget629(target) &&
+      val targetBounds = Rect()
+      target.getBoundsInScreen(targetBounds)
+      if (finalState.first !== svc || finalState.second != root ||
+          !target.refresh() || !accountFreeTarget629(target) ||
+          finalState.third.none { (node, r) ->
+            targetBounds.contains(r.centerX(), r.centerY()) &&
+              matchesPair(node, r)
+          }) return false
+      val refreshedBounds = Rect()
+      target.getBoundsInScreen(refreshedBounds)
+      return refreshedBounds == targetBounds &&
         !realFxAccountVisible() && svc.rootInActiveWindow == root &&
         target.performAction(action)
     }

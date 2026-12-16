@@ -5106,6 +5106,19 @@ class ScalpOverlayService : Service() {
           fxRotationNavigating = false
           fxButton.text = "SELECTOR NEDISPONIBIL • SCANEZ $pair • REIAU ROTATIA"
           verifyChart(pair, 12)
+        } else if (current == pair && TouchTestService.isPreferredFxPair517(pair) &&
+            currentPayout == null && TouchTestService.demoFxAccountInForeground() &&
+            !TouchTestService.realFxAccountVisible()) {
+          // SA630: do not leave the optical scanner trapped in navigation.
+          // Unknown payout remains ineligible for automatic orders.
+          restoreOverlay()
+          fxRotationNavigating = false
+          fxButton.text = "SCANEZ $pair • PAYOUT NECONFIRMAT • ORDINE ÎN PAUZĂ"
+          after(10_000L) {
+            if (stopOnReal517() || pauseForTrade516()) return@after
+            beginNavigation()
+            openList(pair, false)
+          }
         } else {
           // Unknown or exotic chart: no order, no blind header tap.
           recoverNavigation(pair, "SELECTOR NECONFIRMAT • FĂRĂ TAP LÂNGĂ CONT")

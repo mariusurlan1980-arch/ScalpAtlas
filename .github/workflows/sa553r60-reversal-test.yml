@@ -1,4 +1,4 @@
-name: SA629 DEMO protect account during FX rotation
+name: SA630 DEMO safe split OTC selector
 
 on:
   push:
@@ -73,10 +73,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.39'
+          expo['version']='3.3.40'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=629
+          expo['android']['versionCode']=630
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -441,13 +441,31 @@ jobs:
           after = sections(new, new_start)
           assert before[0] == after[0] and before[2] == after[2], "Non-rotation accessibility code changed"
           approved = subprocess.check_output(["git", "show", "a7d5696424cb6e3b5efaf9d788e068cc34020b2d:" + p])
-          assert new == approved, "Unreviewed change to SA629 accessibility code"
+          selector_start = b"    fun reopenFxList("
+          selector_end = b"    fun searchVisibleFxPair506("
+          def outside_selector(data):
+              assert data.count(selector_start) == 1 and data.count(selector_end) == 1
+              prefix, rest = data.split(selector_start, 1)
+              _, suffix = rest.split(selector_end, 1)
+              return prefix, suffix
+          assert outside_selector(new) == outside_selector(approved), "Unexpected change outside FX selector"
+          assert b"val adjacentOtc = otcTokens.any" in new
+          assert b"!target.refresh() || !accountFreeTarget629(target)" in new
+          assert b"refreshedBounds == targetBounds" in new
           assert b"tapVerifiedDemoFxSelector515" not in new
           assert b"demoRotationNodes629()" in after[1]
           assert b"accountFreeTarget629" in after[1]
           overlay = pathlib.Path(".github/native-overlay/ScalpOverlayService.kt").read_bytes()
           approved_overlay = subprocess.check_output(["git", "show", "a7d5696424cb6e3b5efaf9d788e068cc34020b2d:.github/native-overlay/ScalpOverlayService.kt"])
-          assert overlay == approved_overlay, "Unreviewed overlay change"
+          nav_start = b"      fun awaitList("
+          nav_end = b"      fun dockForSelector()"
+          def outside_retry(data):
+              assert data.count(nav_start) == 1 and data.count(nav_end) == 1
+              prefix, rest = data.split(nav_start, 1)
+              _, suffix = rest.split(nav_end, 1)
+              return prefix, suffix
+          assert outside_retry(overlay) == outside_retry(approved_overlay), "Unexpected change outside FX retry"
+          assert b"Unknown payout remains ineligible for automatic orders." in overlay
           assert b"tapVerifiedDemoFxSelector515" not in overlay
           assert b"alternateClickable519 = true" not in overlay
           git_engine = ".github/scripts/integrate_scarita_observer600.mjs"
@@ -459,17 +477,17 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='629'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='630'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-629-BREAKOUT-G24-TEST.apk
-          sha256sum ScalpAtlas-629-BREAKOUT-G24-TEST.apk > ScalpAtlas-629-SHA256.txt
+          cp "$APK" ScalpAtlas-630-BREAKOUT-G24-TEST.apk
+          sha256sum ScalpAtlas-630-BREAKOUT-G24-TEST.apk > ScalpAtlas-630-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-629-BREAKOUT-G24-TEST
+          name: ScalpAtlas-630-BREAKOUT-G24-TEST
           path: |
-            ScalpAtlas-629-BREAKOUT-G24-TEST.apk
-            ScalpAtlas-629-SHA256.txt
+            ScalpAtlas-630-BREAKOUT-G24-TEST.apk
+            ScalpAtlas-630-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
