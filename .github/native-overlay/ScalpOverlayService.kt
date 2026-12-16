@@ -5072,7 +5072,7 @@ class ScalpOverlayService : Service() {
             !TouchTestService.realFxAccountVisible()) {
           restoreOverlay()
           fxRotationNavigating = false
-          fxButton.text = "SELECTOR NEDISPONIBIL • SCANEZ $pair • REIAU ROTATIA"
+          fxButton.text = "SELECTOR • " + TouchTestService.fxSelectorReason633
           verifyChart(pair, 12)
         } else if (current == pair && TouchTestService.demoFxAccountInForeground() &&
             !TouchTestService.realFxAccountVisible()) {
@@ -5080,8 +5080,7 @@ class ScalpOverlayService : Service() {
           // Unknown payout remains ineligible for automatic orders.
           restoreOverlay()
           fxRotationNavigating = false
-          fxButton.text = "SELECTOR BLOCAT • " +
-            (currentPayout?.let { "$it%" } ?: "PAYOUT?") + " • ORDINE ÎN PAUZĂ"
+          fxButton.text = "SELECTOR • " + TouchTestService.fxSelectorReason633
           after(10_000L) {
             if (stopOnReal517() || pauseForTrade516()) return@after
             beginNavigation()
@@ -5089,7 +5088,7 @@ class ScalpOverlayService : Service() {
           }
         } else {
           // Unknown or exotic chart: no order, no blind header tap.
-          recoverNavigation(pair, "SELECTOR NECONFIRMAT • FĂRĂ TAP LÂNGĂ CONT")
+          recoverNavigation(pair, TouchTestService.fxSelectorReason633)
         }
       }
 

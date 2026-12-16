@@ -570,13 +570,17 @@ open class TouchTestService : AccessibilityService() {
     }
 
     /** Reopen the selector from the verified chart's instrument control. */
+    @Volatile var fxSelectorReason633 = "AȘTEPT SELECTOR"
+      private set
+
     fun reopenFxList(pair: String, overlayBounds: Rect, physicalOnly: Boolean, realAccount: Boolean,
       alternateClickable519: Boolean = false): Boolean {
-      if (realAccount || physicalOnly || realFxAccountVisible() ||
-          readVisibleFxPair(realAccount) != pair) return false
-      val (svc, root, labels) = demoRotationNodes629() ?: return false
+      fun reject(reason: String): Boolean { fxSelectorReason633 = reason; return false }
+      if (realAccount || physicalOnly || realFxAccountVisible()) return reject("CONT / GEST RESPINS")
+      if (readVisibleFxPair(realAccount) != pair) return reject("PERECHE NECONFIRMATĂ")
+      val (svc, root, labels) = demoRotationNodes629() ?: return reject("DEMO / FEREASTRĂ NECONFIRMATĂ")
       if (svc.rootInActiveWindow != root ||
-          labels.any { (node, _) -> hasFxCurrencyHeader(node) }) return false
+          labels.any { (node, _) -> hasFxCurrencyHeader(node) }) return reject("FEREASTRĂ SCHIMBATĂ")
       val display = android.util.DisplayMetrics()
       val wm = svc.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
       @Suppress("DEPRECATION")
@@ -634,12 +638,12 @@ open class TouchTestService : AccessibilityService() {
       // separate/nonoverlapping labels, but do not reject one verified control.
       val bounds = distinctBounds.minByOrNull {
         it.width().toLong() * it.height().toLong()
-      } ?: return false
+      } ?: return reject("ETICHETĂ VALUTARĂ NECITITĂ")
       if (distinctBounds.any { other ->
           !Rect.intersects(bounds, other) ||
             kotlin.math.abs(bounds.centerY() - other.centerY()) > height * .030f ||
             other.right > width * .53f
-        }) return false
+        }) return reject("ETICHETE VALUTARE AMBIGUE")
       val action = AccessibilityNodeInfo.ACTION_CLICK
       val candidates = matches.flatMap { (pairNode, _) ->
         generateSequence(pairNode) { it.parent }.take(6).toList()
@@ -650,7 +654,7 @@ open class TouchTestService : AccessibilityService() {
             candidate.text?.toString(), candidate.contentDescription?.toString()
           )
           candidate.isVisibleToUser && candidate.isEnabled &&
-            candidate.isClickable && candidate.packageName == root.packageName &&
+            candidate.packageName == root.packageName &&
             candidate.actionList.any { it.id == action } &&
             !rect.isEmpty && rect.contains(bounds.centerX(), bounds.centerY()) &&
             rect.centerX() in 1 until (width * .50f).toInt() &&
@@ -688,7 +692,7 @@ open class TouchTestService : AccessibilityService() {
             Regex("""(?i)\bQT\s*Demo\b""").containsMatchIn(it)
           }
       }
-      if (demoHeaders.isEmpty()) return false
+      if (demoHeaders.isEmpty()) return reject("POZIȚIA CONTULUI NECONFIRMATĂ")
       val accountGap = (height * .008f).toInt()
       val horizontalGap = (width * .025f).toInt()
       val safeTargets = ranked.filter { candidate ->
@@ -704,7 +708,8 @@ open class TouchTestService : AccessibilityService() {
       }
       // SA631: one different semantic target is eligible only when it is
       // both below AND left of the verified account tile. No coordinate tap.
-      val first = safeTargets.firstOrNull() ?: return false
+      val first = safeTargets.firstOrNull() ?: return reject(
+        if (ranked.isEmpty()) "SELECTOR FĂRĂ ACȚIUNE ANDROID" else "SELECTOR PREA APROAPE DE CONT / MACHETĂ")
       val target = if (!alternateClickable519) first else safeTargets.drop(1).firstOrNull { candidate ->
         val r = Rect()
         candidate.getBoundsInScreen(r)
@@ -724,9 +729,12 @@ open class TouchTestService : AccessibilityService() {
           }) return false
       val refreshedBounds = Rect()
       target.getBoundsInScreen(refreshedBounds)
-      return refreshedBounds == targetBounds &&
+      val accepted = refreshedBounds == targetBounds &&
         !realFxAccountVisible() && svc.rootInActiveWindow == root &&
         target.performAction(action)
+      fxSelectorReason633 = if (accepted) "ANDROID A ACCEPTAT • AȘTEPT VALUTE"
+        else "ANDROID A REFUZAT SELECTORUL"
+      return accepted
     }
 
     /**

@@ -74,8 +74,10 @@ once('if(recent.length<13)return {status:"INSUFFICIENT_CANDLES",count:recent.len
      'if(recent.length<4)return {status:"INSUFFICIENT_CANDLES",count:recent.length};');
 once('if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length};',
      'if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length,scaritaV1:thinHistory?null:breakoutLocalEvidence(bars,w,h)};');
-const anchor='const stairField574={...(stair574?{staircase:stair574}:{}),...(colors578?{twoCandle578:colors578}:{})};';
-once(anchor,anchor+'\n  stairField574.scaritaV1=thinHistory?null:breakoutLocalEvidence(bars,w,h);');
+const anchor='const detectedStair582=thinHistory?null:detectStaircase574(bars,w,h);';
+once(anchor,'return {status:"SIMPLE632",count:bars.length,scaritaV1:thinHistory?null:breakoutLocalEvidence(bars,w,h)};\n  '+anchor);
+const smallGate='var smallVerified=smallColors&&smallColors.current===small.dir&&\n              smallColors.previous===small.previousCandleDirection&&\n              smallObservation.staircase&&smallObservation.staircase.strictCount582>=13;';
+once(smallGate,'var simple=smallObservation.scaritaV1;\n            var smallVerified=!!simple&&simple.simple632===true&&smallObservation.count>=4&&\n              (simple.trend==="UP"?"BUY":"SELL")===small.dir&&\n              small.previousCandleDirection!==small.dir;');
 const rescue='return thin.status==="WATCH"?{...thin,';
 once(rescue,'if(strict.scaritaV1?.level)return strict;\n  '+rescue+'scaritaV1:thin.scaritaV1?{...thin.scaritaV1,side:"NONE"}:null,');
 const entry='  window.ScalpAtlasAnalyze=function';
