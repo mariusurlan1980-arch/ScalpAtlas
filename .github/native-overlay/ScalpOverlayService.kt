@@ -5090,25 +5090,8 @@ class ScalpOverlayService : Service() {
           after(500L) { awaitList(pair, checks - 1, physicalOnly, verifiedTapTried) }
           return
         }
-        // 519: The WebView sometimes reports ACTION_CLICK successful without
-        // opening Valute. Retry exactly ONE different, small Accessibility
-        // clickable ancestor of the SAME, independently confirmed instrument.
-        // No physical tap, no touching the account chooser.
-        if (!physicalOnly && !realAccount &&
-            TouchTestService.reopenFxList(pair, overlayBounds(),
-              false, false, alternateClickable519 = true)) {
-          fxButton.text = "ROTAȚIE • A DOUA ÎNCERCARE SELECTOR • VERIFIC"
-          after(700L) { awaitList(pair, 4, true) }
-          return
-        }
-        // WebView may expose the exact pair label without a working click action.
-        // The guarded fallback verifies that label below the Demo account tile.
-        if (!verifiedTapTried && !realAccount &&
-            TouchTestService.tapVerifiedDemoFxSelector515(pair, overlayBounds())) {
-          fxButton.text = "ROTAȚIE • VERIFIC LISTA VALUTE"
-          after(500L) { awaitList(pair, 6, true, verifiedTapTried = true) }
-          return
-        }
+        // SA629: no alternate ancestor click and no physical header tap.
+        // If the exact safe selector failed, keep observing the verified chart.
         // If the selector cannot be opened safely, do not remain in a
         // permanent navigation state that silences SHOCK analysis. A verified
         // preferred QT Demo chart may continue receiving analysis; the next
