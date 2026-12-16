@@ -2954,8 +2954,10 @@ class ScalpOverlayService : Service() {
         val now = System.currentTimeMillis()
         if (!pairReady(now) || markerEpoch615 != marketEpoch ||
             now-markerFreshAt615 !in 0L..2500L ||
-            (tfAutomatic && (!tfVerified || now-confirmedTfAt !in 0L..TF_STALE_MS)))
-          channelMarker555?.clearBreakoutEntry615()
+            (tfAutomatic && (!tfVerified || now-confirmedTfAt !in 0L..TF_STALE_MS))) {
+          clearChannelMarker555()
+          return
+        }
         mainHandler.postDelayed(this,250L)
       }
     }
@@ -3046,7 +3048,7 @@ class ScalpOverlayService : Service() {
       val zones = listOfNotNull(breakout.optJSONObject("level"))
       val geometry = zones.map { z -> listOf("left","top","right","bottom").map { z.optDouble(it,Double.NaN) } + 0.0 }
         .filter { v -> v.all { it.isFinite() && it in 0.0..1.0 } && v[0]<v[2] && v[1]<v[3] }
-      if (geometry.isEmpty()) return
+      if (geometry.isEmpty()) return clearChannelMarker555()
       val rect = Rect(channelFrameRect555)
       if (rect.width()<=0 || rect.height()<=0) return clearChannelMarker555()
       val pair = currentPair(now)
@@ -5090,8 +5092,15 @@ class ScalpOverlayService : Service() {
           after(500L) { awaitList(pair, checks - 1, physicalOnly, verifiedTapTried) }
           return
         }
-        // SA629: no alternate ancestor click and no physical header tap.
-        // If the exact safe selector failed, keep observing the verified chart.
+        // SA631: one independently verified alternate semantic FX target.
+        // No physical header gesture, no account control, no repeated alternate.
+        if (!physicalOnly && !verifiedTapTried && !realAccount &&
+            TouchTestService.reopenFxList(pair, overlayBounds(), false, false,
+              alternateClickable519 = true)) {
+          fxButton.text = "ROTAȚIE • VERIFIC AL DOILEA SELECTOR VALUTAR"
+          after(500L) { awaitList(pair, 6, true, verifiedTapTried = true) }
+          return
+        }
         // If the selector cannot be opened safely, do not remain in a
         // permanent navigation state that silences SHOCK analysis. A verified
         // preferred QT Demo chart may continue receiving analysis; the next
@@ -5103,6 +5112,7 @@ class ScalpOverlayService : Service() {
         if (current == pair && TouchTestService.isPreferredFxPair517(pair) &&
             currentPayout != null && currentPayout == 92 &&
             !TouchTestService.realFxAccountVisible()) {
+          restoreOverlay()
           fxRotationNavigating = false
           fxButton.text = "SELECTOR NEDISPONIBIL • SCANEZ $pair • REIAU ROTATIA"
           verifyChart(pair, 12)
@@ -7500,12 +7510,16 @@ class ScalpOverlayService : Service() {
   private fun freshEntryColor578(frame: Long, direction: String): Boolean {
     val now = System.currentTimeMillis()
     val line = entryLine624 ?: return false
-    val displayed = markerLine624 ?: return false
     val locked = lockedLine624 ?: return false
+    // SA631: the calculated crossing, not the Android overlay View, owns entry.
+    // If a line is visible it must agree; otherwise do not require a drawing.
+    val visual = markerLine624
+    val visualSafe = channelMarker555 == null ||
+      (visual != null && markerFrame624 == frame && markerEpoch615 == marketEpoch &&
+        markerPair609 == currentPair(now) && line.matches(visual))
     return lockedAt > 0L && now-lockedAt in 0L..ENTRY_WINDOW_624_MS &&
-      channelMarker555 != null && markerFrame624 == frame &&
-      markerEpoch615 == marketEpoch && markerPair609 == currentPair(now) &&
-      line.matches(displayed) && line.matches(locked) &&
+      lockedEpoch610 == marketEpoch && lockedPair610 == currentPair(now) &&
+      line.rect == channelFrameRect555 && visualSafe && line.matches(locked) &&
       frame > 0L && frame == entryColorFrame578 && frame == frameCount &&
       frame == channelFrameId555 && direction in listOf("BUY","SELL") &&
       direction == entryColorDirection578 && entryColorEpoch578 == marketEpoch &&
@@ -7712,10 +7726,18 @@ class ScalpOverlayService : Service() {
     val breakoutLate617 = breakout601?.optBoolean("late617",false) == true
     val line624 = opticalLine624(breakout601?.optJSONObject("level"),channelFrameRect555)
     val displayed624 = markerLine624
-    val lineAligned624 = line624 != null && displayed624 != null &&
+    val visualAligned631 = line624 != null && displayed624 != null &&
       markerFrame624 == result.optLong("frameId",-1L) &&
       markerEpoch615 == marketEpoch && markerPair609 == currentPair(now) &&
       channelMarker555 != null && line624.matches(displayed624)
+    // An obsolete drawing must disappear, never supply an entry price.
+    if (channelMarker555 != null && !visualAligned631) clearChannelMarker555()
+    // The SAME validated optical level remains mandatory, with two fresh
+    // confirmations and the existing locked-level comparison before a tap.
+    val lineAligned624 = line624 != null && line624.rect == channelFrameRect555 &&
+      result.optLong("frameId",-1L) == channelFrameId555 &&
+      result.optLong("frameId",-1L) == frameCount && now-lastFrameAt in 0L..2500L &&
+      (channelMarker555 == null || visualAligned631)
     val scanValid558 = breakout601?.optBoolean("breakout601",false)==true &&
       breakout601.optBoolean("singleLine616",false) && breakout601.optJSONObject("level")!=null &&
       channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
@@ -7954,7 +7976,10 @@ class ScalpOverlayService : Service() {
     entryReason580 = when {
       !channelDemo557 -> (channelReject564 ?: "EXECUTARE NECONFIRMATĂ").take(40)
       confirmedChannel557 -> "BREAKOUT • CONFIRMARE"
-      breakout601?.optBoolean("breakout601",false)!=true -> "BREAKOUT: STRUCTURĂ NECITITĂ"
+      breakout601?.optBoolean("breakout601",false)!=true ->
+        if (channel557 == null || channel557.optString("status") in listOf(
+            "INVALID_FRAME","LIVE_CANDLE_UNVERIFIED","OPTICAL_ERROR","INSUFFICIENT_CANDLES","AMBIGUOUS_SPACING"))
+          "BREAKOUT: GRAFIC NECITIT" else "BREAKOUT: FĂRĂ MODEL LOCAL"
       result.optLong("frameId",-1L)!=channelFrameId555 -> "BREAKOUT: CADRU GRAFIC DIFERIT"
       result.optLong("frameId",-1L)!=frameCount -> "BREAKOUT: CADRU DEPĂȘIT"
       now-lastFrameAt !in 0L..2500L -> "BREAKOUT: CADRU EXPIRAT"

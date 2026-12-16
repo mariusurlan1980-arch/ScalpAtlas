@@ -572,7 +572,7 @@ open class TouchTestService : AccessibilityService() {
     /** Reopen the selector from the verified chart's instrument control. */
     fun reopenFxList(pair: String, overlayBounds: Rect, physicalOnly: Boolean, realAccount: Boolean,
       alternateClickable519: Boolean = false): Boolean {
-      if (realAccount || physicalOnly || alternateClickable519 || realFxAccountVisible() ||
+      if (realAccount || physicalOnly || realFxAccountVisible() ||
           readVisibleFxPair(realAccount) != pair) return false
       val (svc, root, labels) = demoRotationNodes629() ?: return false
       if (svc.rootInActiveWindow != root ||
@@ -701,7 +701,17 @@ open class TouchTestService : AccessibilityService() {
           !Rect.intersects(candidateBounds, overlayBounds) &&
           accountFreeTarget629(candidate)
       }
-      val target = safeTargets.firstOrNull() ?: return false
+      // SA631: one different semantic target is eligible only when it is
+      // both below AND left of the verified account tile. No coordinate tap.
+      val first = safeTargets.firstOrNull() ?: return false
+      val target = if (!alternateClickable519) first else safeTargets.drop(1).firstOrNull { candidate ->
+        val r = Rect()
+        candidate.getBoundsInScreen(r)
+        demoHeaders.all { (_, account) ->
+          r.top >= account.bottom + accountGap &&
+            r.right + horizontalGap <= account.left
+        }
+      } ?: return false
       val finalState = demoRotationNodes629() ?: return false
       val targetBounds = Rect()
       target.getBoundsInScreen(targetBounds)
