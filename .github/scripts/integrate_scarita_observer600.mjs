@@ -1,47 +1,62 @@
 import {readFileSync,writeFileSync} from "node:fs";
 import {Script} from "node:vm";
-// SA632: four contiguous optical candles; internal level only.
+// SA636: six context candles plus four local candles; internal level only.
 function breakoutLocalEvidence(bars,w,h){
-  if(!Array.isArray(bars)||bars.length<4||!(w>0&&h>0))return null;
-  const [a,b,p,l]=bars.slice(-4);
-  if(![a,b,p,l].every((c,i,all)=>c&&[c.open,c.close,c.high,c.low,c.x].every(Number.isFinite)&&
+  if(!Array.isArray(bars)||bars.length<10||!(w>0&&h>0))return null;
+  const recent=bars.slice(-10);
+  if(!recent.every((c,i,all)=>c&&[c.open,c.close,c.high,c.low,c.x].every(Number.isFinite)&&
     c.high>=Math.max(c.open,c.close)&&c.low<=Math.min(c.open,c.close)&&
     c.high>c.low&&(i===0||c.x>all[i-1].x)))return null;
+  const history=recent.slice(0,6);
+  const [a,b,p,l]=recent.slice(-4);
   const d=Math.sign(b.close-b.open);
   if(!d||d*(a.close-a.open)<=0||d*(b.close-a.close)<=0||d*(p.close-p.open)>=0)return null;
+  const median=values=>{const s=values.slice().sort((x,y)=>x-y);return (s[Math.floor((s.length-1)/2)]+s[Math.floor(s.length/2)])/2;};
+  const reference=median(history.map(c=>c.high-c.low));
+  if(!(reference>0))return null;
+  // SA636: broad trend must agree with the four-candle local continuation.
+  const shift=d*(median(history.slice(3).map(c=>c.close))-median(history.slice(0,3).map(c=>c.close)));
+  const steps=history.slice(1).filter((c,i)=>d*(c.close-history[i].close)>0).length;
+  if(shift<reference*.6||steps<3||d*(history[5].close-history[0].close)<reference*.5)return null;
   const advance=d*(b.close-a.open);
   const depth=d*(b.close-(d===1?p.low:p.high));
   if(!(advance>0&&depth>0&&depth<=advance*.6))return null;
-  const ranges=[a,b,p].map(c=>c.high-c.low).sort((x,y)=>x-y);
-  const typical=ranges[1],t=typical*.25,v=(p.open+p.close)/2;
+  const typical=median([a,b,p].map(c=>c.high-c.low)),t=typical*.25,v=(p.open+p.close)/2;
   if(!(t>0&&l.x<=w&&p.x>=0&&-(v+t)/h>=0&&-(v-t)/h<=1))return null;
   const size=d*(l.close-l.open),distance=d*(l.close-v);
-  const late617=distance>t||size>typical;
+  const extreme=d===1?Math.max(...history.map(c=>c.high)):Math.min(...history.map(c=>c.low));
+  // SA636: keep original expiry filter and reject already extended impulses.
+  const late617=distance>t||size>typical||size>reference*.8||
+    advance>reference*2.2||Math.abs(a.close-a.open)>reference*1.35||
+    Math.abs(b.close-b.open)>reference*1.35||d*(l.close-extreme)>reference*1.5;
   const crossed=d*(l.open-v)<=0&&distance>0;
   const side=crossed&&!late617&&size>0?(d===1?"BUY":"SELL"):"NONE";
   return {breakout601:true,singleLine616:true,simple632:true,trend:d===1?"UP":"DOWN",side,late617,
     level:{left:p.x/w,right:l.x/w,top:-(v+t)/h,bottom:-(v-t)/h}};
 }
-function tests632(){
-  const mk=rows=>rows.map(([open,close,high,low],i)=>({open,close,high,low,x:10+i*10}));
+function tests636(){
+  const mk=rows=>rows.map(([open,close,high,low],i)=>({open,close,high,low,x:5+i*10}));
   const mirror=bars=>bars.map(c=>({...c,open:-100-c.open,close:-100-c.close,high:-100-c.low,low:-100-c.high}));
-  const up=mk([[-60,-56,-55,-61],[-56,-52,-51,-57],[-52,-54,-51,-55],[-54,-52.7,-52,-55]]);
-  const down=mirror(up);
-  for(const [bars,side] of [[up,"BUY"],[down,"SELL"]]){
+  const up=mk([[-71,-69,-68,-73],[-69,-67,-66,-71],[-67,-65,-64,-69],[-65,-63,-62,-67],[-63,-61,-60,-65],[-61,-60,-59,-64],[-60,-56,-55,-61],[-56,-52,-51,-57],[-52,-54,-51,-55],[-54,-52.7,-52,-55]]);
+  const contrary=up.map((c,i)=>i<6?{...c,open:-100-c.open,close:-100-c.close,high:-100-c.low,low:-100-c.high}:c);
+  const flat=up.map((c,i)=>i<6?{...c,open:-65,close:-64,high:-62,low:-67}:c);
+  const late=up.map((c,i)=>i===9?{...c,close:-47,high:-46}:c);
+  const extended=up.map((c,i)=>i===6?{...c,open:-65,low:-66}:c);
+  const deep=up.map((c,i)=>i===8?{...c,low:-59}:c);
+  const wrong=up.map((c,i)=>i===6?{...c,open:-55}:c);
+  for(const [bars,side] of [[up,"BUY"],[mirror(up),"SELL"]]){
     const e=breakoutLocalEvidence(bars,100,100);
-    if(e?.side!==side)throw Error("SA632 valid resumption rejected "+JSON.stringify(e));
-    const wait=bars.map((c,i)=>i===3?{...c,close:c.open}:c);
+    if(e?.side!==side)throw Error("SA636 valid resumption rejected "+JSON.stringify(e));
+    const wait=bars.map((c,i)=>i===9?{...c,close:c.open}:c);
     const q=breakoutLocalEvidence(wait,100,100);
-    if(q?.side!=="NONE"||JSON.stringify(q.level)!==JSON.stringify(e.level))throw Error("SA632 wait moved level");
+    if(q?.side!=="NONE"||JSON.stringify(q.level)!==JSON.stringify(e.level))throw Error("SA636 wait moved level");
   }
-  const late=up.map((c,i)=>i===3?{...c,close:-47,high:-46}:c);
-  const deep=up.map((c,i)=>i===2?{...c,low:-59}:c);
-  const wrong=up.map((c,i)=>i===0?{...c,open:-55}:c);
-  for(const v of [late,deep,wrong,up.slice(1)])for(const bars of [v,mirror(v)])
-    if(["BUY","SELL"].includes(breakoutLocalEvidence(bars,100,100)?.side))throw Error("SA632 invalid entry accepted");
-  return "SA632 symmetric 4-candle local detector checks passed";
+  for(const v of [contrary,flat,late,extended,deep,wrong,up.slice(1)])for(const bars of [v,mirror(v)])
+    if(["BUY","SELL"].includes(breakoutLocalEvidence(bars,100,100)?.side))throw Error("SA636 invalid entry accepted");
+  if(breakoutLocalEvidence(extended,100,100)?.late617!==true)throw Error("SA636 extension not tagged");
+  return "SA636 symmetric trend, exhaustion and original local checks passed (19 assertions)";
 }
-console.log(tests632());
+console.log(tests636());
 
 function observeOnly600(url,frameId){
   const image=new Image();

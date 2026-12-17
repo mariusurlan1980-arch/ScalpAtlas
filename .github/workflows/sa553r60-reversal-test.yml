@@ -1,8 +1,8 @@
-name: SA635 SIMPLE DEMO verified rotation recovery
+name: SA636 SIMPLE DEMO trend and early entry
 
 on:
   push:
-    branches: [fix/sa607-original-visual]
+    branches: [fix/sa636-trend-entry]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa601-breakout
+  group: sa636-breakout
   cancel-in-progress: true
 
 permissions:
@@ -73,10 +73,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.45'
+          expo['version']='3.3.46'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=635
+          expo['android']['versionCode']=636
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -481,7 +481,16 @@ jobs:
               ("          after(500L) { awaitList(pair, 6, true, verifiedTapTried = true) }\n          return\n        }\n        // If the selector cannot be opened safely,", "          after(500L) { awaitList(pair, 6, true, verifiedTapTried = false) }\n          return\n        }\n        // SA635: one verified narrow currency-label tap after semantic\n        // actions failed to visibly open the list. Never tap the account.\n        if (!verifiedTapTried && !realAccount &&\n            TouchTestService.reopenFxList(pair, overlayBounds(), false, false,\n              verifiedLabelTap635 = true)) {\n          fxButton.text = \"ROTAȚIE • GEST VALUTAR VERIFICAT\"\n          after(500L) { awaitList(pair, 6, true, verifiedTapTried = true) }\n          return\n        }\n        // If the selector cannot be opened safely,"),
           ])
           git_engine = ".github/scripts/integrate_scarita_observer600.mjs"
-          assert pathlib.Path(git_engine).read_bytes() == baseline_file(git_engine)
+          base635 = "b9396e5b4947c5f8513d0848cf4d472ab246ae7e"
+          old_engine = subprocess.check_output(["git", "show", base635 + ":" + git_engine])
+          new_engine = pathlib.Path(git_engine).read_bytes()
+          anchor = b"function observeOnly600(url,frameId){"
+          assert old_engine.count(anchor) == new_engine.count(anchor) == 1
+          assert old_engine.split(anchor)[1] == new_engine.split(anchor)[1], "Non-detector integration changed"
+          assert old_engine.split(b"// SA632:",1)[0] == new_engine.split(b"// SA636:",1)[0]
+          assert b"console.log(tests636());" in new_engine
+          assert b"advance>reference*2.2" in new_engine
+          assert b"shift<reference*.6" in new_engine
           assert b"tapVerifiedDemoFxSelector515" not in overlay
           assert overlay.count(b"verifiedLabelTap635 = true") == 1
           assert b"readVisibleFxPair(false) != pair || realFxAccountVisible()" in new
@@ -492,17 +501,19 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='635'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='636'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-635-SIMPLE-G24-TEST.apk
-          sha256sum ScalpAtlas-635-SIMPLE-G24-TEST.apk > ScalpAtlas-635-SHA256.txt
+          grep -Fq 'advance>reference*2.2' /tmp/sa601-engine.html
+          grep -Fq 'shift<reference*.6' /tmp/sa601-engine.html
+          cp "$APK" ScalpAtlas-636-SIMPLE-G24-TEST.apk
+          sha256sum ScalpAtlas-636-SIMPLE-G24-TEST.apk > ScalpAtlas-636-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-635-SIMPLE-G24-TEST
+          name: ScalpAtlas-636-SIMPLE-G24-TEST
           path: |
-            ScalpAtlas-635-SIMPLE-G24-TEST.apk
-            ScalpAtlas-635-SHA256.txt
+            ScalpAtlas-636-SIMPLE-G24-TEST.apk
+            ScalpAtlas-636-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
