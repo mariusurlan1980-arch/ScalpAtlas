@@ -6,6 +6,8 @@ import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import com.facebook.react.bridge.ActivityEventListener
 import com.facebook.react.bridge.BaseActivityEventListener
@@ -32,6 +34,11 @@ class ScalpOverlayModule(
 
       if (resultCode != Activity.RESULT_OK || data == null) {
         promise?.reject("CAPTURE_DENIED", "Capturarea ecranului nu a fost permisă.")
+        return
+      }
+
+      if (!TouchTestService.ready()) {
+        promise?.resolve("ACCESS_NOT_CONNECTED")
         return
       }
 
@@ -65,36 +72,64 @@ class ScalpOverlayModule(
       return
     }
 
-    // Do not start a screen-capture overlay when Android has not bound the
-    // service. The user can test accessibility in the isolated test surface.
-    if (!TouchTestService.ready()) {
-      activity.runOnUiThread {
-        activity.startActivity(Intent(activity, TouchTestActivity::class.java))
-        promise.reject("ACCESS_NOT_CONNECTED", "Android nu a conectat accesibilitatea. Verifică testul fără LIVE.")
+    // Android alone binds accessibility. Give a pending bind a short chance,
+    // never grant it ourselves and never open the diagnostic activity on LIVE.
+    val handler = Handler(Looper.getMainLooper())
+    fun startWhenReady(remaining: Int) {
+      if (activity.isFinishing || activity.isDestroyed || reactContext.currentActivity !== activity) {
+        promise.reject("NO_ACTIVITY", "Redeschide ScalpAtlas.")
+        return
       }
-      return
-    }
-
-    if (!Settings.canDrawOverlays(reactContext)) {
-      val intent = Intent(
-        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-        Uri.parse("package:" + reactContext.packageName)
-      ).apply {
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      if (!TouchTestService.ready()) {
+        if (remaining > 0) {
+          handler.postDelayed({ startWhenReady(remaining - 1) }, 300L)
+        } else {
+          promise.resolve("ACCESS_NOT_CONNECTED")
+        }
+        return
       }
-      reactContext.startActivity(intent)
-      promise.resolve("OVERLAY_PERMISSION_REQUIRED")
+      if (!Settings.canDrawOverlays(reactContext)) {
+        val intent = Intent(
+          Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+          Uri.parse("package:" + reactContext.packageName)
+        ).apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        reactContext.startActivity(intent)
+        promise.resolve("OVERLAY_PERMISSION_REQUIRED")
+        return
+      }
+      if (capturePromise != null) {
+        promise.reject("BUSY", "Cererea pentru capturarea ecranului este deja deschisă.")
+        return
+      }
+      try {
+        val manager = reactContext.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        capturePromise = promise
+        activity.startActivityForResult(manager.createScreenCaptureIntent(), CAPTURE_REQUEST)
+      } catch (error: Throwable) {
+        capturePromise = null
+        promise.reject("CAPTURE_START_FAILED", "Nu pot porni captura Android.", error)
+      }
+    }
+    activity.runOnUiThread { startWhenReady(10) }
+  }
+
+  @ReactMethod
+  fun openAccessibilitySettings(promise: Promise) {
+    val activity = reactContext.currentActivity
+    if (activity == null) {
+      promise.reject("NO_ACTIVITY", "Redeschide ScalpAtlas.")
       return
     }
-
-    if (capturePromise != null) {
-      promise.reject("BUSY", "Cererea pentru capturarea ecranului este deja deschisă.")
-      return
+    activity.runOnUiThread {
+      try {
+        activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        promise.resolve("SETTINGS_OPENED")
+      } catch (error: Throwable) {
+        promise.reject("SETTINGS_ERROR", "Nu pot deschide accesibilitatea.", error)
+      }
     }
-
-    val manager = reactContext.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-    capturePromise = promise
-    activity.startActivityForResult(manager.createScreenCaptureIntent(), CAPTURE_REQUEST)
   }
 
   /**
@@ -194,7 +229,7 @@ class ScalpOverlayModule(
     promise.resolve(when {
       TouchTestService.ready() -> "CONECTAT • ACCESIBILITATE ACTIVĂ"
       diagnostic.startsWith("ACCES DEJA PERMIS") ->
-        "PERMISIUNE ACORDATĂ • ANDROID NECONECTAT • DESCHIDE TESTUL"
+        "PERMISIUNE ACORDATĂ • ANDROID NECONECTAT"
       else -> "NECONECTAT • " + diagnostic
     })
   }
