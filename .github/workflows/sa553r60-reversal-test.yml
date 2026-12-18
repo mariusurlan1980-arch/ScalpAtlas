@@ -1,8 +1,8 @@
-name: SA638 SIMPLE DEMO breakout continuation
+name: SA639 SIMPLE DEMO single pullback
 
 on:
   push:
-    branches: [fix/sa638-breakout-continuation]
+    branches: [fix/sa639-single-pullback]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa638-breakout
+  group: sa639-single-pullback
   cancel-in-progress: true
 
 permissions:
@@ -73,10 +73,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.48'
+          expo['version']='3.3.49'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=638
+          expo['android']['versionCode']=639
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -488,13 +488,12 @@ jobs:
           assert old_engine.count(anchor) == new_engine.count(anchor) == 1
           old_tail = old_engine.split(anchor)[1].decode("utf-8")
           new_tail = new_engine.split(anchor)[1].decode("utf-8")
-          before = "small.previousCandleDirection!==small.dir;"
-          after = "(simple.mode638===\"OPPOSITE_PULLBACK\"?small.previousCandleDirection!==small.dir:\\n              [\"SAME_WICK\",\"SAME_DIRECT\"].includes(simple.mode638)&&small.previousCandleDirection===small.dir);"
-          assert old_tail.count(before) == 1
-          assert old_tail.replace(before, after, 1) == new_tail, "Non-detector integration changed"
-          assert old_engine.split(b"// SA636:",1)[0] == new_engine.split(b"// SA638:",1)[0]
-          assert b"console.log(tests636());" in new_engine and b"console.log(tests638());" in new_engine
-          assert b"SAME_WICK" in new_engine and b"SAME_DIRECT" in new_engine
+          assert old_tail == new_tail, "Non-detector integration changed"
+          assert old_engine.split(b"// SA636:",1)[0] == new_engine.split(b"// SA639:",1)[0]
+          assert b"console.log(tests636());" in new_engine and b"console.log(tests639());" in new_engine
+          assert b"SAME_WICK" not in new_engine and b"SAME_DIRECT" not in new_engine
+          assert b"Math.abs(p.close-p.open)>reference*.8" in new_engine
+          assert b"d*(p.close-p.open)>=0" in new_engine
           assert b"advance>reference*2.2" in new_engine
           assert b"shift<reference*.6" in new_engine
           assert b"tapVerifiedDemoFxSelector515" not in overlay
@@ -507,21 +506,23 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='638'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='639'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
           grep -Fq 'advance>reference*2.2' /tmp/sa601-engine.html
           grep -Fq 'shift<reference*.6' /tmp/sa601-engine.html
-          grep -Fq 'SAME_WICK' /tmp/sa601-engine.html
-          grep -Fq 'SAME_DIRECT' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-638-SIMPLE-G24-TEST.apk
-          sha256sum ScalpAtlas-638-SIMPLE-G24-TEST.apk > ScalpAtlas-638-SHA256.txt
+          grep -Fq 'Math.abs(p.close-p.open)>reference*.8' /tmp/sa601-engine.html
+          grep -Fq 'd*(p.close-p.open)>=0' /tmp/sa601-engine.html
+          ! grep -Fq 'SAME_WICK' /tmp/sa601-engine.html
+          ! grep -Fq 'SAME_DIRECT' /tmp/sa601-engine.html
+          cp "$APK" ScalpAtlas-639-SIMPLE-G24-TEST.apk
+          sha256sum ScalpAtlas-639-SIMPLE-G24-TEST.apk > ScalpAtlas-639-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-638-SIMPLE-G24-TEST
+          name: ScalpAtlas-639-SIMPLE-G24-TEST
           path: |
-            ScalpAtlas-638-SIMPLE-G24-TEST.apk
-            ScalpAtlas-638-SHA256.txt
+            ScalpAtlas-639-SIMPLE-G24-TEST.apk
+            ScalpAtlas-639-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
