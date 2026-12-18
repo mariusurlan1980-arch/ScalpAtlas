@@ -1,6 +1,6 @@
 import {readFileSync,writeFileSync} from "node:fs";
 import {Script} from "node:vm";
-// SA641: one pattern: same-colour candles, small adverse wick pullback, early breakout.
+// SA643: same-colour local continuation breakout, candle shape is not an entry filter.
 function breakoutLocalEvidence(bars,w,h){
   if(!Array.isArray(bars)||bars.length<10||!(w>0&&h>0))return null;
   const recent=bars.slice(-10);
@@ -19,28 +19,21 @@ function breakoutLocalEvidence(bars,w,h){
   const steps=history.slice(1).filter((c,i)=>d*(c.close-history[i].close)>0).length;
   if(shift<reference*.6||steps<3||d*(history[5].close-history[0].close)<reference*.5)return null;
   const advance=d*(b.close-a.open);
-  const depth=d*(b.close-(d===1?p.low:p.high));
-  if(!(advance>0&&depth>0&&depth<=advance*.6))return null;
-  if(Math.abs(p.close-p.open)>reference*.8)return null;
-  const pBody=d*(p.close-p.open);
-  const wick=d*(p.open-(d===1?p.low:p.high));
-  const mode641="WICK_PULLBACK";
-  if(!(pBody>0&&d*(p.close-b.close)>0&&wick>=reference*.15&&depth>=reference*.15))return null;
+  if(!(advance>0&&d*(p.close-p.open)>0))return null;
+  const mode643="SAME_COLOR";
   const typical=median([a,b,p].map(c=>c.high-c.low)),t=typical*.25;
   const v=d===1?Math.max(a.high,b.high,p.high):Math.min(a.low,b.low,p.low);
   if(!(t>0&&l.x<=w&&p.x>=0&&-(v+t)/h>=0&&-(v-t)/h<=1))return null;
   const size=d*(l.close-l.open),distance=d*(l.close-v);
   const extreme=d===1?Math.max(...history.map(c=>c.high)):Math.min(...history.map(c=>c.low));
   // SA636: keep original expiry filter and reject already extended impulses.
-  const late617=distance>t||size>typical||size>reference*.8||
-    advance>reference*2.2||Math.abs(a.close-a.open)>reference*1.35||
-    Math.abs(b.close-b.open)>reference*1.35||d*(l.close-extreme)>reference*1.5;
+  const late617=distance>t||advance>reference*2.2||d*(l.close-extreme)>reference*1.5;
   const crossed=d*(l.open-v)<=0&&distance>0;
   const side=crossed&&!late617&&size>0?(d===1?"BUY":"SELL"):"NONE";
-  return {breakout601:true,singleLine616:true,simple632:true,trend:d===1?"UP":"DOWN",side,late617,mode641,
+  return {breakout601:true,singleLine616:true,simple632:true,trend:d===1?"UP":"DOWN",side,late617,mode643,
     level:{left:p.x/w,right:l.x/w,top:-(v+t)/h,bottom:-(v-t)/h}};
 }
-function tests641(){
+function tests643(){
   const mk=rows=>rows.map(([open,close,high,low],i)=>({open,close,high,low,x:5+i*10}));
   const mirror=bars=>bars.map(c=>({...c,open:-100-c.open,close:-100-c.close,high:-100-c.low,low:-100-c.high}));
   const hist=[[-71,-69,-68,-73],[-69,-67,-66,-71],[-67,-65,-64,-69],[-65,-63,-62,-67],[-63,-61,-60,-65],[-61,-60,-59,-64]];
@@ -54,25 +47,27 @@ function tests641(){
   const late=alter(9,{close:-47,high:-46});
   const wait=alter(9,{close:-53.5});
   const wrong=alter(9,{close:-54});
+  const doji=alter(8,{open:-53.5});
+  const wrongEarlier=alter(7,{open:-54});
   const noBreak=alter(9,{close:-53.2});
   const flat=wick.map((c,i)=>i<6?{...c,open:-65,close:-64,high:-62,low:-67}:c);
   const contrary=wick.map((c,i)=>i<6?mirror([c])[0]:c);
   let count=0;
-  const check=(v,msg)=>{if(!v)throw Error("SA641 "+msg);count++;};
-  for(const [sample,side] of [[wick,"BUY"],[mirror(wick),"SELL"]]){
+  const check=(v,msg)=>{if(!v)throw Error("SA643 "+msg);count++;};
+  for(const v of [wick,direct,shortWick,deep,large])for(const [sample,side] of [[v,"BUY"],[mirror(v),"SELL"]]){
     const q=breakoutLocalEvidence(sample,100,100);
-    check(q?.side===side&&q.mode641==="WICK_PULLBACK","valid "+side+" "+JSON.stringify(q));
+    check(q?.side===side&&q.mode643==="SAME_COLOR","valid "+side+" "+JSON.stringify(q));
   }
-  for(const [sample,label] of [[opposite,"opposite"],[direct,"direct"],[shortWick,"short wick"],[deep,"deep"],[large,"large"],[late,"late"],[wait,"wait"],[wrong,"wrong color"],[noBreak,"no breakout"],[flat,"flat"],[contrary,"contrary"],[wick.slice(1),"history"]]){
+  for(const [sample,label] of [[opposite,"opposite"],[late,"late"],[wait,"wait"],[wrong,"wrong color"],[doji,"doji"],[wrongEarlier,"earlier wrong color"],[noBreak,"no breakout"],[flat,"flat"],[contrary,"contrary"],[wick.slice(1),"history"]]){
     for(const bars of [sample,mirror(sample)])check(!["BUY","SELL"].includes(breakoutLocalEvidence(bars,100,100)?.side),"rejected "+label);
   }
   for(const [sample,waiting] of [[wick,wait],[mirror(wick),mirror(wait)]]){
     const q=breakoutLocalEvidence(sample,100,100),z=breakoutLocalEvidence(waiting,100,100);
     check(z?.side==="NONE"&&JSON.stringify(q.level)===JSON.stringify(z.level),"stable level");
   }
-  return "SA641 "+count+" symmetric checks passed";
+  return "SA643 "+count+" symmetric checks passed";
 }
-console.log(tests641());
+console.log(tests643());
 
 function observeOnly600(url,frameId){
   const image=new Image();
@@ -108,7 +103,7 @@ once('if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:b
 const anchor='const detectedStair582=thinHistory?null:detectStaircase574(bars,w,h);';
 once(anchor,'return {status:"SIMPLE632",count:bars.length,scaritaV1:thinHistory?null:breakoutLocalEvidence(bars,w,h)};\n  '+anchor);
 const smallGate='var smallVerified=smallColors&&smallColors.current===small.dir&&\n              smallColors.previous===small.previousCandleDirection&&\n              smallObservation.staircase&&smallObservation.staircase.strictCount582>=13;';
-once(smallGate,'var simple=smallObservation.scaritaV1;\n            var smallVerified=!!simple&&simple.simple632===true&&smallObservation.count>=4&&\n              (simple.trend==="UP"?"BUY":"SELL")===small.dir&&\n              simple.mode641==="WICK_PULLBACK"&&small.previousCandleDirection===small.dir;');
+once(smallGate,'var simple=smallObservation.scaritaV1;\n            var smallVerified=!!simple&&simple.simple632===true&&smallObservation.count>=4&&\n              (simple.trend==="UP"?"BUY":"SELL")===small.dir&&\n              simple.mode643==="SAME_COLOR"&&small.previousCandleDirection===small.dir;');
 const rescue='return thin.status==="WATCH"?{...thin,';
 once(rescue,'if(strict.scaritaV1?.level)return strict;\n  '+rescue+'scaritaV1:thin.scaritaV1?{...thin.scaritaV1,side:"NONE"}:null,');
 const entry='  window.ScalpAtlasAnalyze=function';
