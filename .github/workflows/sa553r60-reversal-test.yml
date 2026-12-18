@@ -1,8 +1,8 @@
-name: SA640 SIMPLE DEMO trend pullback wick
+name: SA641 SIMPLE DEMO same colour wick
 
 on:
   push:
-    branches: [fix/sa640-pullback-wick]
+    branches: [fix/sa641-same-color-wick]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa640-pullback-wick
+  group: sa641-same-color-wick
   cancel-in-progress: true
 
 permissions:
@@ -73,10 +73,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.50'
+          expo['version']='3.3.51'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=640
+          expo['android']['versionCode']=641
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -489,14 +489,14 @@ jobs:
           old_tail = old_engine.split(anchor)[1].decode("utf-8")
           new_tail = new_engine.split(anchor)[1].decode("utf-8")
           before = "small.previousCandleDirection!==small.dir;"
-          after = "(simple.mode640===\"OPPOSITE_PULLBACK\"?small.previousCandleDirection!==small.dir:\\n              simple.mode640===\"WICK_PULLBACK\"&&small.previousCandleDirection===small.dir);"
+          after = "simple.mode641===\"WICK_PULLBACK\"&&small.previousCandleDirection===small.dir;"
           assert old_tail.count(before) == 1
           assert old_tail.replace(before, after, 1) == new_tail, "Non-detector integration changed"
-          assert old_engine.split(b"// SA636:",1)[0] == new_engine.split(b"// SA640:",1)[0]
-          assert b"console.log(tests636());" in new_engine and b"console.log(tests640());" in new_engine
-          assert b"SAME_DIRECT" not in new_engine
+          assert old_engine.split(b"// SA636:",1)[0] == new_engine.split(b"// SA641:",1)[0]
+          assert b"console.log(tests641());" in new_engine
+          assert b"SAME_DIRECT" not in new_engine and b"OPPOSITE_PULLBACK" not in new_engine
           assert b"Math.abs(p.close-p.open)>reference*.8" in new_engine
-          assert b"wick>=reference*.15&&depth>=reference*.15" in new_engine
+          assert b"pBody>0&&d*(p.close-b.close)>0&&wick>=reference*.15&&depth>=reference*.15" in new_engine
           assert b"advance>reference*2.2" in new_engine
           assert b"shift<reference*.6" in new_engine
           assert b"tapVerifiedDemoFxSelector515" not in overlay
@@ -509,7 +509,7 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='640'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='641'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
           grep -Fq 'advance>reference*2.2' /tmp/sa601-engine.html
@@ -517,15 +517,17 @@ jobs:
           grep -Fq 'Math.abs(p.close-p.open)>reference*.8' /tmp/sa601-engine.html
           grep -Fq 'wick>=reference*.15&&depth>=reference*.15' /tmp/sa601-engine.html
           grep -Fq 'WICK_PULLBACK' /tmp/sa601-engine.html
+          grep -Fq 'pBody>0&&d*(p.close-b.close)>0&&wick>=reference*.15&&depth>=reference*.15' /tmp/sa601-engine.html
+          ! grep -Fq 'OPPOSITE_PULLBACK' /tmp/sa601-engine.html
           ! grep -Fq 'SAME_DIRECT' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-640-SIMPLE-G24-TEST.apk
-          sha256sum ScalpAtlas-640-SIMPLE-G24-TEST.apk > ScalpAtlas-640-SHA256.txt
+          cp "$APK" ScalpAtlas-641-SIMPLE-G24-TEST.apk
+          sha256sum ScalpAtlas-641-SIMPLE-G24-TEST.apk > ScalpAtlas-641-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-640-SIMPLE-G24-TEST
+          name: ScalpAtlas-641-SIMPLE-G24-TEST
           path: |
-            ScalpAtlas-640-SIMPLE-G24-TEST.apk
-            ScalpAtlas-640-SHA256.txt
+            ScalpAtlas-641-SIMPLE-G24-TEST.apk
+            ScalpAtlas-641-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
