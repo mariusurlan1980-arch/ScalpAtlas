@@ -1,73 +1,59 @@
 import {readFileSync,writeFileSync} from "node:fs";
 import {Script} from "node:vm";
-// SA643: same-colour local continuation breakout, candle shape is not an entry filter.
+// SA644: only previous and forming candles must match; local breakout with a late-entry window.
 function breakoutLocalEvidence(bars,w,h){
-  if(!Array.isArray(bars)||bars.length<10||!(w>0&&h>0))return null;
-  const recent=bars.slice(-10);
+  if(!Array.isArray(bars)||bars.length<4||!(w>0&&h>0))return null;
+  const recent=bars.slice(-4);
   if(!recent.every((c,i,all)=>c&&[c.open,c.close,c.high,c.low,c.x].every(Number.isFinite)&&
     c.high>=Math.max(c.open,c.close)&&c.low<=Math.min(c.open,c.close)&&
     c.high>c.low&&(i===0||c.x>all[i-1].x)))return null;
-  const history=recent.slice(0,6);
-  const [a,b,p,l]=recent.slice(-4);
-  const d=Math.sign(b.close-b.open);
-  if(!d||d*(a.close-a.open)<=0||d*(b.close-a.close)<=0)return null;
-  const median=values=>{const s=values.slice().sort((x,y)=>x-y);return (s[Math.floor((s.length-1)/2)]+s[Math.floor(s.length/2)])/2;};
-  const reference=median(history.map(c=>c.high-c.low));
-  if(!(reference>0))return null;
-  // SA636: broad trend must agree with the four-candle local continuation.
-  const shift=d*(median(history.slice(3).map(c=>c.close))-median(history.slice(0,3).map(c=>c.close)));
-  const steps=history.slice(1).filter((c,i)=>d*(c.close-history[i].close)>0).length;
-  if(shift<reference*.6||steps<3||d*(history[5].close-history[0].close)<reference*.5)return null;
-  const advance=d*(b.close-a.open);
-  if(!(advance>0&&d*(p.close-p.open)>0))return null;
-  const mode643="SAME_COLOR";
-  const typical=median([a,b,p].map(c=>c.high-c.low)),t=typical*.25;
+  const [a,b,p,l]=recent;
+  const d=Math.sign(p.close-p.open);
+  if(!d||d*(p.close-a.close)<=0)return null;
+  const ranges=[a,b,p].map(c=>c.high-c.low).sort((x,y)=>x-y);
+  const t=ranges[1]*.25;
   const v=d===1?Math.max(a.high,b.high,p.high):Math.min(a.low,b.low,p.low);
   if(!(t>0&&l.x<=w&&p.x>=0&&-(v+t)/h>=0&&-(v-t)/h<=1))return null;
   const size=d*(l.close-l.open),distance=d*(l.close-v);
-  const extreme=d===1?Math.max(...history.map(c=>c.high)):Math.min(...history.map(c=>c.low));
-  // SA636: keep original expiry filter and reject already extended impulses.
-  const late617=distance>t||advance>reference*2.2||d*(l.close-extreme)>reference*1.5;
+  const late617=distance>t;
   const crossed=d*(l.open-v)<=0&&distance>0;
   const side=crossed&&!late617&&size>0?(d===1?"BUY":"SELL"):"NONE";
-  return {breakout601:true,singleLine616:true,simple632:true,trend:d===1?"UP":"DOWN",side,late617,mode643,
+  const mode644="TWO_COLOR";
+  return {breakout601:true,singleLine616:true,simple632:true,trend:d===1?"UP":"DOWN",side,late617,mode644,
     level:{left:p.x/w,right:l.x/w,top:-(v+t)/h,bottom:-(v-t)/h}};
 }
-function tests643(){
-  const mk=rows=>rows.map(([open,close,high,low],i)=>({open,close,high,low,x:5+i*10}));
+function tests644(){
+  const mk=rows=>rows.map(([open,close,high,low],i)=>({open,close,high,low,x:10+i*20}));
   const mirror=bars=>bars.map(c=>({...c,open:-100-c.open,close:-100-c.close,high:-100-c.low,low:-100-c.high}));
-  const hist=[[-71,-69,-68,-73],[-69,-67,-66,-71],[-67,-65,-64,-69],[-65,-63,-62,-67],[-63,-61,-60,-65],[-61,-60,-59,-64]];
-  const wick=mk([...hist,[-60,-57,-56,-61],[-57,-55,-54,-58],[-55,-53.5,-53,-56.5],[-53.5,-52.5,-52.3,-54]]);
-  const alter=(i,patch)=>wick.map((c,j)=>i===j?{...c,...patch}:c);
-  const opposite=mk([...hist,[-60,-56,-55,-61],[-56,-52,-51,-57],[-52,-54,-51,-55],[-54,-52.7,-52,-55]]);
-  const direct=alter(8,{low:-55});
-  const shortWick=alter(8,{low:-55.2});
-  const deep=alter(8,{low:-62});
-  const large=alter(8,{open:-58,low:-59});
-  const late=alter(9,{close:-47,high:-46});
-  const wait=alter(9,{close:-53.5});
-  const wrong=alter(9,{close:-54});
-  const doji=alter(8,{open:-53.5});
-  const wrongEarlier=alter(7,{open:-54});
-  const noBreak=alter(9,{close:-53.2});
-  const flat=wick.map((c,i)=>i<6?{...c,open:-65,close:-64,high:-62,low:-67}:c);
-  const contrary=wick.map((c,i)=>i<6?mirror([c])[0]:c);
+  const valid=mk([[-65,-60,-59,-66],[-60,-61,-59.5,-62],[-61,-57,-56,-62],[-57,-55.5,-55.2,-57.5]]);
+  const alter=(i,patch)=>valid.map((c,j)=>i===j?{...c,...patch}:c);
+  const direct=alter(2,{low:-61,high:-57}).map((c,i)=>i===3?{...c,close:-56.5,high:-56.2}:c);
+  const large=alter(2,{open:-64,low:-65});
+  const small=alter(2,{open:-57.2});
+  const opposite=alter(2,{open:-56.5});
+  const wrong=alter(3,{open:-55,high:-54.8});
+  const wait=alter(3,{close:-57});
+  const noBreak=alter(3,{close:-56.2});
+  const late=alter(3,{close:-50,high:-49});
+  const gap=alter(3,{open:-55.8});
+  const trendAgainst=alter(0,{open:-54,close:-55,high:-53,low:-56});
+  const doji=alter(2,{open:-57});
   let count=0;
-  const check=(v,msg)=>{if(!v)throw Error("SA643 "+msg);count++;};
-  for(const v of [wick,direct,shortWick,deep,large])for(const [sample,side] of [[v,"BUY"],[mirror(v),"SELL"]]){
-    const q=breakoutLocalEvidence(sample,100,100);
-    check(q?.side===side&&q.mode643==="SAME_COLOR","valid "+side+" "+JSON.stringify(q));
-  }
-  for(const [sample,label] of [[opposite,"opposite"],[late,"late"],[wait,"wait"],[wrong,"wrong color"],[doji,"doji"],[wrongEarlier,"earlier wrong color"],[noBreak,"no breakout"],[flat,"flat"],[contrary,"contrary"],[wick.slice(1),"history"]]){
+  const check=(v,msg)=>{if(!v)throw Error("SA644 "+msg);count++;};
+  for(const [sample,label] of [[valid,"mixed history"],[direct,"no wick"],[large,"large body"],[small,"small body"]])
+    for(const [bars,side] of [[sample,"BUY"],[mirror(sample),"SELL"]]){
+      const q=breakoutLocalEvidence(bars,100,100);
+      check(q?.side===side&&q.mode644==="TWO_COLOR","accepted "+label+" "+JSON.stringify(q));
+    }
+  for(const [sample,label] of [[opposite,"opposite"],[wrong,"wrong color"],[wait,"wait"],[noBreak,"no breakout"],[late,"late"],[gap,"gap"],[trendAgainst,"opposing direction"],[doji,"doji"],[valid.slice(1),"history"]])
     for(const bars of [sample,mirror(sample)])check(!["BUY","SELL"].includes(breakoutLocalEvidence(bars,100,100)?.side),"rejected "+label);
-  }
-  for(const [sample,waiting] of [[wick,wait],[mirror(wick),mirror(wait)]]){
+  for(const [sample,waiting] of [[valid,wait],[mirror(valid),mirror(wait)]]){
     const q=breakoutLocalEvidence(sample,100,100),z=breakoutLocalEvidence(waiting,100,100);
     check(z?.side==="NONE"&&JSON.stringify(q.level)===JSON.stringify(z.level),"stable level");
   }
-  return "SA643 "+count+" symmetric checks passed";
+  return "SA644 "+count+" symmetric checks passed";
 }
-console.log(tests643());
+console.log(tests644());
 
 function observeOnly600(url,frameId){
   const image=new Image();
@@ -103,7 +89,7 @@ once('if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:b
 const anchor='const detectedStair582=thinHistory?null:detectStaircase574(bars,w,h);';
 once(anchor,'return {status:"SIMPLE632",count:bars.length,scaritaV1:thinHistory?null:breakoutLocalEvidence(bars,w,h)};\n  '+anchor);
 const smallGate='var smallVerified=smallColors&&smallColors.current===small.dir&&\n              smallColors.previous===small.previousCandleDirection&&\n              smallObservation.staircase&&smallObservation.staircase.strictCount582>=13;';
-once(smallGate,'var simple=smallObservation.scaritaV1;\n            var smallVerified=!!simple&&simple.simple632===true&&smallObservation.count>=4&&\n              (simple.trend==="UP"?"BUY":"SELL")===small.dir&&\n              simple.mode643==="SAME_COLOR"&&small.previousCandleDirection===small.dir;');
+once(smallGate,'var simple=smallObservation.scaritaV1;\n            var smallVerified=!!simple&&simple.simple632===true&&smallObservation.count>=4&&\n              (simple.trend==="UP"?"BUY":"SELL")===small.dir&&\n              simple.mode644==="TWO_COLOR"&&small.previousCandleDirection===small.dir;');
 const rescue='return thin.status==="WATCH"?{...thin,';
 once(rescue,'if(strict.scaritaV1?.level)return strict;\n  '+rescue+'scaritaV1:thin.scaritaV1?{...thin.scaritaV1,side:"NONE"}:null,');
 const entry='  window.ScalpAtlasAnalyze=function';
