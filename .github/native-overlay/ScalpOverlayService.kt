@@ -125,8 +125,8 @@ class ScalpOverlayService : Service() {
     // Do NOT change this to allow consecutive orders without settlement.
     private const val CHART_ONLY_DEMO_462 = true
     // 465: no hard count limit or extra 7-minute pause. The 5-minute
-    // broker gesture lock remains aligned to the verified 5-minute DEMO
-    // expiry; time alone never proves CLOSED and never triggers MG.
+    // broker gesture lock remains conservative at five minutes, even with
+    // SA646's 120-second order expiry; time alone never proves CLOSED.
     private const val DEMO_TEST_EXPIRY_MS_465 = 5 * 60_000L
     private const val TF_STALE_MS = 18000L
     private const val MARKET_STALE_MS = 12_000L
@@ -1593,8 +1593,8 @@ class ScalpOverlayService : Service() {
       return "465 • TIMP ORDIN NECUNOSCUT • NECESITĂ DOVADĂ"
     if (!TouchTestService.priorDemoGestureCooldownComplete())
       return "465 • TRADE ÎNCĂ ÎN COOLDOWN ANDROID • FĂRĂ ORDIN"
-    if (!TouchTestService.confirmedFiveMinuteDemoExpiry465())
-      return "465 • EXPIRARE 00:05:00 NECONFIRMATĂ • FĂRĂ ORDIN"
+    if (!TouchTestService.confirmedTwoMinuteDemoExpiry646())
+      return "465 • EXPIRARE 00:02:00 NECONFIRMATĂ • FĂRĂ ORDIN"
 
     // A real broker OPEN UUID, a previous verified LOSS, or an active MG
     // cycle from an older build requires broker proof before timed rearm.
@@ -8011,9 +8011,9 @@ class ScalpOverlayService : Service() {
         else scalpBlocker.take(75)
     }
     val rejectionText = entryReason580
-    val expiry = 5 // five-minute DEMO alert timer, not an automatic broker order
+    val expiry = 2 // SA646 broker expiry; signal and safety locks stay five minutes
     val directionMax = result.optInt("directionMax", 0)
-    val pattern = if (confirmedChannel557) "BREAKOUT • M5 • DEMO" else "AȘTEAPTĂ SEMNAL"
+    val pattern = if (confirmedChannel557) "BREAKOUT • M5 • 120 S • DEMO" else "AȘTEAPTĂ SEMNAL"
     val reason = result.optString("reason", "")
     val opticalCount = if (opticalGate) 1 else 0
 

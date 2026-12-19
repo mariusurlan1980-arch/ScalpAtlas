@@ -143,7 +143,7 @@ export default function App() {
 
           <>
           <Text style={styles.timeframe}>SA<Text style={styles.accent}>.</Text></Text>
-          <Text style={[styles.expiry, {marginBottom:30}]}>DEMO · M5 · 92%</Text>
+          <Text style={[styles.expiry, {marginBottom:30}]}>DEMO · M5 · 92% · 120 S</Text>
 
           <Pressable
             accessibilityRole="button"
@@ -181,7 +181,7 @@ export default function App() {
               </Pressable>
             )}
           </>}
-          <Text style={styles.footWarning}>Motor experimental · exclusiv Demo.</Text>
+          <Text style={styles.footWarning}>Setează Timp 00:02:00 în broker. Exclusiv Demo.</Text>
         </View>
       </View>
     </SafeAreaView>
