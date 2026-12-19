@@ -1,8 +1,8 @@
-name: SA646 SIMPLE DEMO expiry 120 seconds
+name: SA647 SIMPLE DEMO expiry 20 seconds
 
 on:
   push:
-    branches: [fix/sa646-expiry-120]
+    branches: [fix/sa647-expiry-20]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa646-expiry-120
+  group: sa647-expiry-20
   cancel-in-progress: true
 
 permissions:
@@ -74,10 +74,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.56'
+          expo['version']='3.3.57'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=646
+          expo['android']['versionCode']=647
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -432,10 +432,10 @@ jobs:
                   assert expected.count(before) == count, "Unexpected SA645 expiry anchor"
                   expected = expected.replace(before, after)
               actual = pathlib.Path(path).read_bytes()
-              assert actual == expected.encode("utf-8"), "Unexpected change beyond SA646 expiry"
+              assert actual == expected.encode("utf-8"), "Unexpected change beyond SA647 expiry"
               return baseline645
-          new = reviewed_duration(p, [["confirmedFiveMinuteDemoExpiry465","confirmedTwoMinuteDemoExpiry646",4],["00:05:00","00:02:00",3],["// switches the expiry. Only the explicitly displayed 5-minute","// switches the expiry. Only the explicitly displayed 2-minute",1]])
-          reviewed_duration(".github/templates/ScalpAtlasOneButtonOverlayApp.tsx", [["DEMO · M5 · 92%","DEMO · M5 · 92% · 120 S",1],["Motor experimental · exclusiv Demo.","Setează Timp 00:02:00 în broker. Exclusiv Demo.",1]])
+          new = reviewed_duration(p, [["confirmedFiveMinuteDemoExpiry465","confirmedTwentySecondDemoExpiry647",4],["00:05:00","00:00:20",3],["// switches the expiry. Only the explicitly displayed 5-minute","// switches the expiry. Only the explicitly displayed 20-second",1]])
+          reviewed_duration(".github/templates/ScalpAtlasOneButtonOverlayApp.tsx", [["DEMO · M5 · 92%","DEMO · M5 · 92% · 20 S",1],["Motor experimental · exclusiv Demo.","Setează Timp 00:00:20 în broker. Exclusiv Demo.",1]])
           assert new.count(b"TouchTestService622") == 3
           assert b"TouchTestService581" not in new
           baseline = subprocess.check_output(["git", "show", "764291fc71c2d4082e6d3ecd0c5a10730e4afd6c:" + p])
@@ -473,7 +473,7 @@ jobs:
           assert b"tapVerifiedDemoFxSelector515" not in new
           assert b"demoRotationNodes629()" in after[1]
           assert b"accountFreeTarget629" in after[1]
-          overlay = reviewed_duration(".github/native-overlay/ScalpOverlayService.kt", [["confirmedFiveMinuteDemoExpiry465()","confirmedTwoMinuteDemoExpiry646()",1],["465 • EXPIRARE 00:05:00 NECONFIRMATĂ","465 • EXPIRARE 00:02:00 NECONFIRMATĂ",1],["// broker gesture lock remains aligned to the verified 5-minute DEMO\n    // expiry; time alone never proves CLOSED and never triggers MG.","// broker gesture lock remains conservative at five minutes, even with\n    // SA646's 120-second order expiry; time alone never proves CLOSED.",1],["val expiry = 5 // five-minute DEMO alert timer, not an automatic broker order","val expiry = 2 // SA646 broker expiry; signal and safety locks stay five minutes",1],["\"BREAKOUT • M5 • DEMO\"","\"BREAKOUT • M5 • 120 S • DEMO\"",1]])
+          overlay = reviewed_duration(".github/native-overlay/ScalpOverlayService.kt", [["confirmedFiveMinuteDemoExpiry465()","confirmedTwentySecondDemoExpiry647()",1],["465 • EXPIRARE 00:05:00 NECONFIRMATĂ","465 • EXPIRARE 00:00:20 NECONFIRMATĂ",1],["// broker gesture lock remains aligned to the verified 5-minute DEMO\n    // expiry; time alone never proves CLOSED and never triggers MG.","// broker gesture lock remains conservative at five minutes, even with\n    // SA647's 20-second order expiry; time alone never proves CLOSED.",1],["expiry.toString() + \" min\"","expiry.toString() + \" sec\"",1],["val expiry = 5 // five-minute DEMO alert timer, not an automatic broker order","val expiry = 20 // SA647 broker expiry; signal and safety locks stay five minutes",1],["\"BREAKOUT • M5 • DEMO\"","\"BREAKOUT • M5 • 20 S • DEMO\"",1]])
           # SA635: exact reviewed navigation-only edits; all other source pinned.
           baseline634 = "c5cebfa47e07681890bd35e4f3d1fc265c99b688"
           def baseline_file(path):
@@ -525,7 +525,7 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='646'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='647'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
           grep -Fq 'const late617=distance>t||extended645' /tmp/sa601-engine.html
@@ -534,14 +534,14 @@ jobs:
           grep -Fq 'TWO_COLOR' /tmp/sa601-engine.html
           ! grep -Fq 'OPPOSITE_PULLBACK' /tmp/sa601-engine.html
           ! grep -Fq 'SAME_DIRECT' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-646-SIMPLE-G24-TEST.apk
-          sha256sum ScalpAtlas-646-SIMPLE-G24-TEST.apk > ScalpAtlas-646-SHA256.txt
+          cp "$APK" ScalpAtlas-647-SIMPLE-G24-TEST.apk
+          sha256sum ScalpAtlas-647-SIMPLE-G24-TEST.apk > ScalpAtlas-647-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-646-SIMPLE-G24-TEST
+          name: ScalpAtlas-647-SIMPLE-G24-TEST
           path: |
-            ScalpAtlas-646-SIMPLE-G24-TEST.apk
-            ScalpAtlas-646-SHA256.txt
+            ScalpAtlas-647-SIMPLE-G24-TEST.apk
+            ScalpAtlas-647-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7

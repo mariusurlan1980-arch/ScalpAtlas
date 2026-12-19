@@ -2873,7 +2873,7 @@ open class TouchTestService : AccessibilityService() {
      * does NOT establish that a previous broker order closed successfully.
      * If the timer is obscured or the broker theme changed, do not rearm.
      */
-    fun confirmedTwoMinuteDemoExpiry646(): Boolean {
+    fun confirmedTwentySecondDemoExpiry647(): Boolean {
       val svc = connected ?: return false
       val root = readOnlyBrokerRoot(svc) ?: return false
       val pkg = root.packageName?.toString().orEmpty()
@@ -2943,7 +2943,7 @@ open class TouchTestService : AccessibilityService() {
           .matchEntire(label.value.trim())?.groupValues?.get(1)
       }
       val durations = (values + combined).distinct()
-      return durations.size == 1 && durations.single() == "00:02:00"
+      return durations.size == 1 && durations.single() == "00:00:20"
     }
 
     private fun readBrokerDemoOrder488(
@@ -2954,8 +2954,8 @@ open class TouchTestService : AccessibilityService() {
       if (visiblePair551 != expectedPair) return null to
         (if (visiblePair551 == null) "BLOCAT: ANTET QT DEMO/FX NECITIT"
          else "BLOCAT: CER " + expectedPair.take(15) + " • VĂD " + visiblePair551.take(15))
-      if (!confirmedTwoMinuteDemoExpiry646())
-        return null to "BLOCAT: EXPIRARE DEMO 00:02:00 NECONFIRMATĂ"
+      if (!confirmedTwentySecondDemoExpiry647())
+        return null to "BLOCAT: EXPIRARE DEMO 00:00:20 NECONFIRMATĂ"
       val buy = checkOneDollarDemoTarget("BUY", true, null)
       val sell = checkOneDollarDemoTarget("SELL", true, null)
       val buyTarget = buy.target ?: return null to buy.reason
@@ -2986,10 +2986,10 @@ open class TouchTestService : AccessibilityService() {
 
     fun preflightOneDollarDemoOrder(expectedPair: String): String {
       // 465: the previous broker attempt can remain open if the user
-      // switches the expiry. Only the explicitly displayed 2-minute
+      // switches the expiry. Only the explicitly displayed 20-second
       // QT DEMO field may authorize the continuous $1 pilot.
-      if (!confirmedTwoMinuteDemoExpiry646())
-        return "BLOCAT: TIMP QT DEMO 00:02:00 NECONFIRMAT"
+      if (!confirmedTwentySecondDemoExpiry647())
+        return "BLOCAT: TIMP QT DEMO 00:00:20 NECONFIRMAT"
       // The readiness button MUST use the exact same Qt Demo / 1 USD /
       // payout exact 92% validators as the automatic one-shot click.
       // An optimistic preview must never claim that AUTO DEMO is ready
@@ -3149,7 +3149,7 @@ open class TouchTestService : AccessibilityService() {
           readVisibleDemoPair() != expectedPair ||
           (brokerPayout != null && (check.stakeCents != stakeCents ||
             other.stakeCents != stakeCents || check.payoutPercent != brokerPayout ||
-            other.payoutPercent != brokerPayout || !confirmedTwoMinuteDemoExpiry646())) ||
+            other.payoutPercent != brokerPayout || !confirmedTwentySecondDemoExpiry647())) ||
           (brokerPayout == null && stakeCents > 100L &&
             !DemoStakeEditor.verifiedExactDemoStakeReadOnly(svc, stakeCents)))
         return "PRECHECK_NO_GESTURE: BROKER / SUMĂ SCHIMBATĂ"

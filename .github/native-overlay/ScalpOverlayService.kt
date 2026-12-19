@@ -126,7 +126,7 @@ class ScalpOverlayService : Service() {
     private const val CHART_ONLY_DEMO_462 = true
     // 465: no hard count limit or extra 7-minute pause. The 5-minute
     // broker gesture lock remains conservative at five minutes, even with
-    // SA646's 120-second order expiry; time alone never proves CLOSED.
+    // SA647's 20-second order expiry; time alone never proves CLOSED.
     private const val DEMO_TEST_EXPIRY_MS_465 = 5 * 60_000L
     private const val TF_STALE_MS = 18000L
     private const val MARKET_STALE_MS = 12_000L
@@ -1593,8 +1593,8 @@ class ScalpOverlayService : Service() {
       return "465 • TIMP ORDIN NECUNOSCUT • NECESITĂ DOVADĂ"
     if (!TouchTestService.priorDemoGestureCooldownComplete())
       return "465 • TRADE ÎNCĂ ÎN COOLDOWN ANDROID • FĂRĂ ORDIN"
-    if (!TouchTestService.confirmedTwoMinuteDemoExpiry646())
-      return "465 • EXPIRARE 00:02:00 NECONFIRMATĂ • FĂRĂ ORDIN"
+    if (!TouchTestService.confirmedTwentySecondDemoExpiry647())
+      return "465 • EXPIRARE 00:00:20 NECONFIRMATĂ • FĂRĂ ORDIN"
 
     // A real broker OPEN UUID, a previous verified LOSS, or an active MG
     // cycle from an older build requires broker proof before timed rearm.
@@ -8011,9 +8011,9 @@ class ScalpOverlayService : Service() {
         else scalpBlocker.take(75)
     }
     val rejectionText = entryReason580
-    val expiry = 2 // SA646 broker expiry; signal and safety locks stay five minutes
+    val expiry = 20 // SA647 broker expiry; signal and safety locks stay five minutes
     val directionMax = result.optInt("directionMax", 0)
-    val pattern = if (confirmedChannel557) "BREAKOUT • M5 • 120 S • DEMO" else "AȘTEAPTĂ SEMNAL"
+    val pattern = if (confirmedChannel557) "BREAKOUT • M5 • 20 S • DEMO" else "AȘTEAPTĂ SEMNAL"
     val reason = result.optString("reason", "")
     val opticalCount = if (opticalGate) 1 else 0
 
@@ -8206,7 +8206,7 @@ class ScalpOverlayService : Service() {
     // Audio is emitted only after Android accepts the verified DEMO gesture.
     updateOverlay(
       confirmedSignal,
-      "Scor orientativ " + score + " • Durată " + if (expiry > 0) expiry.toString() + " min" else "—",
+      "Scor orientativ " + score + " • Durată " + if (expiry > 0) expiry.toString() + " sec" else "—",
       pattern + " • direcție estimată " + if (directionMax > 0) directionMax.toString() + " min" else timeframe,
       entryFrameId = result.optLong("frameId", -1L)
     )
