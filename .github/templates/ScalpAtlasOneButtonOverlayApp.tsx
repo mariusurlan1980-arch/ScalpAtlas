@@ -143,7 +143,7 @@ export default function App() {
 
           <>
           <Text style={styles.timeframe}>SA<Text style={styles.accent}>.</Text></Text>
-          <Text style={[styles.expiry, {marginBottom:30}]}>DEMO · M5 · 92% · 20 S</Text>
+          <Text style={[styles.expiry, {marginBottom:30}]}>SA648 · ATLAS IMPULS · M5 · 60 S</Text>
 
           <Pressable
             accessibilityRole="button"
@@ -181,7 +181,7 @@ export default function App() {
               </Pressable>
             )}
           </>}
-          <Text style={styles.footWarning}>Setează Timp 00:00:20 în broker. Exclusiv Demo.</Text>
+          <Text style={styles.footWarning}>Intrare la jumătatea M5. Setează Timp 00:01:00. Exclusiv Demo.</Text>
         </View>
       </View>
     </SafeAreaView>

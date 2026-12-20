@@ -126,7 +126,7 @@ class ScalpOverlayService : Service() {
     private const val CHART_ONLY_DEMO_462 = true
     // 465: no hard count limit or extra 7-minute pause. The 5-minute
     // broker gesture lock remains conservative at five minutes, even with
-    // SA647's 20-second order expiry; time alone never proves CLOSED.
+    // SA647's 60-second order expiry; time alone never proves CLOSED.
     private const val DEMO_TEST_EXPIRY_MS_465 = 5 * 60_000L
     private const val TF_STALE_MS = 18000L
     private const val MARKET_STALE_MS = 12_000L
@@ -1593,8 +1593,8 @@ class ScalpOverlayService : Service() {
       return "465 • TIMP ORDIN NECUNOSCUT • NECESITĂ DOVADĂ"
     if (!TouchTestService.priorDemoGestureCooldownComplete())
       return "465 • TRADE ÎNCĂ ÎN COOLDOWN ANDROID • FĂRĂ ORDIN"
-    if (!TouchTestService.confirmedTwentySecondDemoExpiry647())
-      return "465 • EXPIRARE 00:00:20 NECONFIRMATĂ • FĂRĂ ORDIN"
+    if (!TouchTestService.confirmedOneMinuteDemoExpiry648())
+      return "465 • EXPIRARE 00:01:00 NECONFIRMATĂ • FĂRĂ ORDIN"
 
     // A real broker OPEN UUID, a previous verified LOSS, or an active MG
     // cycle from an older build requires broker proof before timed rearm.
@@ -2027,7 +2027,7 @@ class ScalpOverlayService : Service() {
           if (explicitZero) {
             val tick = android.os.SystemClock.elapsedRealtime()
             // Count two POSITIVE reads at least 2 seconds apart, within a
-            // 20-second window. Transient unreadable accessibility frames
+            // 60-second window. Transient unreadable accessibility frames
             // are NOT a negative/empty-trade proof; neither reset a verified
             // first sample nor count as a second one. Any real account
             // change resets the sample below.
@@ -7948,7 +7948,8 @@ class ScalpOverlayService : Service() {
       stairState574 in listOf("STRUCTURE","RESUMPTION")
     val ordinal599 = colors578?.optInt("resumeOrdinal599",0) ?: 0
     val entryWindow584 = colors578?.optBoolean("entryWindow584",false) == true && ordinal599 == 2
-    val confirmedChannel557 = rawStrategy == "BREAKOUT" &&
+    val midpoint648 = TouchTestService.confirmedM5Midpoint648()
+    val confirmedChannel557 = midpoint648 && breakout601?.optBoolean("impuls648", false) == true && rawStrategy == "BREAKOUT" &&
       rawDirectionValid && sameOpticalDirection && timeframe == "M5" &&
       detected && opticalQuality >= 75 && scanValid558 && channelDemo557 &&
       lineAligned624
@@ -7974,7 +7975,8 @@ class ScalpOverlayService : Service() {
     }
     entryReason580 = when {
       !channelDemo557 -> (channelReject564 ?: "EXECUTARE NECONFIRMATĂ").take(40)
-      confirmedChannel557 -> "BREAKOUT • CONFIRMARE"
+      !midpoint648 -> "AȘTEPT JUMĂTATE M5 • CRONOMETRU NECONFIRMAT"
+      confirmedChannel557 -> "ATLAS IMPULS • CONFIRMARE"
       breakout601?.optBoolean("breakout601",false)!=true ->
         if (channel557 == null || channel557.optString("status") in listOf(
             "INVALID_FRAME","LIVE_CANDLE_UNVERIFIED","OPTICAL_ERROR","INSUFFICIENT_CANDLES","AMBIGUOUS_SPACING"))
@@ -8011,9 +8013,9 @@ class ScalpOverlayService : Service() {
         else scalpBlocker.take(75)
     }
     val rejectionText = entryReason580
-    val expiry = 20 // SA647 broker expiry; signal and safety locks stay five minutes
+    val expiry = 60 // SA648 broker expiry; signal and safety locks stay five minutes
     val directionMax = result.optInt("directionMax", 0)
-    val pattern = if (confirmedChannel557) "BREAKOUT • M5 • 20 S • DEMO" else "AȘTEAPTĂ SEMNAL"
+    val pattern = if (confirmedChannel557) "ATLAS IMPULS • M5 02:30 • EXPIRARE 60 S • DEMO" else "AȘTEAPTĂ SEMNAL"
     val reason = result.optString("reason", "")
     val opticalCount = if (opticalGate) 1 else 0
 
