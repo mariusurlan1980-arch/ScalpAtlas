@@ -399,15 +399,32 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
+          # Resolve Kotlin from its implementation module when the plugin marker
+          # is unavailable. Keep the requested version and official repositories.
+          cat > "$RUNNER_TEMP/sa650-plugins.init.gradle" <<'GRADLE'
+          settingsEvaluated { settings ->
+            settings.pluginManagement.repositories {
+              mavenCentral()
+              google()
+              gradlePluginPortal()
+            }
+            settings.pluginManagement.resolutionStrategy.eachPlugin {
+              if (requested.id.id.startsWith('org.jetbrains.kotlin.') && requested.version != null) {
+                useModule("org.jetbrains.kotlin:kotlin-gradle-plugin:${requested.version}")
+              }
+            }
+          }
+          GRADLE
           # Maven/JetBrains intermittently times out while fetching the
           # Kotlin compiler. Retry dependency resolution without relaxing any
           # Android APK, broker, or financial order safety verification.
           for attempt in 1 2 3 4; do
             echo "Gradle release build attempt $attempt/4"
             if ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a \
+              --init-script "$RUNNER_TEMP/sa650-plugins.init.gradle" \
               -Dorg.gradle.internal.http.connectionTimeout=180000 \
               -Dorg.gradle.internal.http.socketTimeout=180000 \
-              --no-daemon --stacktrace --console=plain; then
+              --no-daemon --stacktrace --info --console=plain; then
               echo "BUILD SUCCESSFUL (attempt $attempt)"
               exit 0
             fi
