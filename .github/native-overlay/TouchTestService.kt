@@ -3160,11 +3160,12 @@ open class TouchTestService : AccessibilityService() {
       side: String,
       expectedPair: String,
       stakeCents: Long,
-      brokerPayout: Int? = null
+      brokerPayout: Int? = null,
+      requireMidpoint648: Boolean = false
     ): String {
       if (side != "BUY" && side != "SELL")
         return "PRECHECK_NO_GESTURE: DIRECȚIE INVALIDĂ"
-      if (!confirmedM5Midpoint648())
+      if (requireMidpoint648 && (!confirmedM5Midpoint648() || !confirmedOneMinuteDemoExpiry648()))
         return "PRECHECK_NO_GESTURE: JUMĂTATE M5 NECONFIRMATĂ"
       val preflight = if (brokerPayout == null)
         preflightVerifiedDemoStake429(expectedPair, stakeCents)
@@ -3206,7 +3207,7 @@ open class TouchTestService : AccessibilityService() {
           (brokerPayout == null && stakeCents > 100L &&
             !DemoStakeEditor.verifiedExactDemoStakeReadOnly(svc, stakeCents)))
         return "PRECHECK_NO_GESTURE: BROKER / SUMĂ SCHIMBATĂ"
-      if (!confirmedM5Midpoint648())
+      if (requireMidpoint648 && (!confirmedM5Midpoint648() || !confirmedOneMinuteDemoExpiry648()))
         return "PRECHECK_NO_GESTURE: FEREASTRA M5 EXPIRATĂ"
       val store = svc.getSharedPreferences("scalp_demo_order_safety", Context.MODE_PRIVATE)
       val tick = android.os.SystemClock.elapsedRealtime()

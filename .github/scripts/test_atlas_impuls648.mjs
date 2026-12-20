@@ -15,6 +15,9 @@ assert(guard.includes('readVisibleDemoPair() == null || realFxAccountVisible()')
 assert(guard.includes('values.size == 1 && values.single() in 147..150'));
 const executor=touch.split('fun pressVerifiedDemoStakeOnce429(')[1].split('fun ')[0];
 assert.equal(executor.split('confirmedM5Midpoint648()').length-1,2);
+assert(executor.includes('requireMidpoint648: Boolean = false'));
+assert.equal(executor.split('requireMidpoint648 && (!confirmedM5Midpoint648() || !confirmedOneMinuteDemoExpiry648())').length-1,2);
+assert.equal(overlay.split('requireMidpoint648 = true').length-1,2);
 assert(executor.indexOf('FEREASTRA M5 EXPIRATĂ')<executor.indexOf('dispatchGesture'));
 // Exercise the exact Kotlin label regular expression using equivalent JS flags.
 const raw=guard.match(/Regex\("""\(\?i\)(.*?)"""\)/s)[1];

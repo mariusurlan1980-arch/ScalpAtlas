@@ -126,7 +126,7 @@ class ScalpOverlayService : Service() {
     private const val CHART_ONLY_DEMO_462 = true
     // 465: no hard count limit or extra 7-minute pause. The 5-minute
     // broker gesture lock remains conservative at five minutes, even with
-    // SA647's 60-second order expiry; time alone never proves CLOSED.
+    // SA648's 60-second order expiry; time alone never proves CLOSED.
     private const val DEMO_TEST_EXPIRY_MS_465 = 5 * 60_000L
     private const val TF_STALE_MS = 18000L
     private const val MARKET_STALE_MS = 12_000L
@@ -8770,14 +8770,14 @@ class ScalpOverlayService : Service() {
                   "PRECHECK_NO_GESTURE: CULOARE/CADRU EXPIRAT"
                 else if (CHART_ONLY_DEMO_462)
                   TouchTestService.pressVerifiedDemoStakeOnce429(
-                    activeSignal, tradePair429, stake429!!, payout429!!
+                    activeSignal, tradePair429, stake429!!, payout429!!, requireMidpoint648 = true
                   )
                 else if (stake429 == 100L)
                   TouchTestService.pressAutoOneDollarDemoOrderOnce(
                     activeSignal, tradePair429
                   )
                 else TouchTestService.pressVerifiedDemoStakeOnce429(
-                  activeSignal, tradePair429, stake429!!
+                  activeSignal, tradePair429, stake429!!, requireMidpoint648 = true
                 )
                 demoDiagLastGesture546 = result.take(95)
                 if (result.contains("ACCEPTAT DE ANDROID") ||
