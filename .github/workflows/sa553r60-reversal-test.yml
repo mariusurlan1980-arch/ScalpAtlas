@@ -433,12 +433,10 @@ jobs:
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='648'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          grep -Fq 'const late617=distance>t||extended645' /tmp/sa601-engine.html
-          grep -Fq 'const extended645=displacement>3*typical' /tmp/sa601-engine.html
-          grep -Fq 'const d=Math.sign(p.close-p.open)' /tmp/sa601-engine.html
-          grep -Fq 'TWO_COLOR' /tmp/sa601-engine.html
-          ! grep -Fq 'OPPOSITE_PULLBACK' /tmp/sa601-engine.html
-          ! grep -Fq 'SAME_DIRECT' /tmp/sa601-engine.html
+          grep -Fq 'impuls648:true' /tmp/sa601-engine.html
+          grep -Fq "mode644:'ATLAS_IMPULS'" /tmp/sa601-engine.html
+          grep -Fq 'Math.abs(body)>=1.5*reference' /tmp/sa601-engine.html
+          grep -Fq 'ratio>=.7' /tmp/sa601-engine.html
           cp "$APK" ScalpAtlas-648-ATLAS-IMPULS-G24-TEST.apk
           sha256sum ScalpAtlas-648-ATLAS-IMPULS-G24-TEST.apk > ScalpAtlas-648-SHA256.txt
       - uses: actions/upload-artifact@v4
