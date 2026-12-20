@@ -1,36 +1,52 @@
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 const detector=readFileSync('.github/scripts/integrate_scarita_observer600.mjs','utf8');
-runInNewContext(detector.slice(detector.indexOf('// SA648:'),detector.indexOf('function observeOnly600(')),{console});
+const context={console};
+runInNewContext(detector.slice(detector.indexOf('// SA649:'),detector.indexOf('function observeOnly600(')),context);
 const touch=readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
 const overlay=readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
 assert(touch.includes('durations.single() == "00:01:00"'));
-assert(!touch.includes('confirmedTwentySecondDemoExpiry647'));
+assert(!touch.includes('confirmedM5Midpoint648'));
+assert(!overlay.includes('confirmedM5Midpoint648'));
+assert(!overlay.includes('CRONOMETRU NECONFIRMAT'));
+assert(!overlay.includes('02:30'));
+assert(!overlay.includes('requireMidpoint648'));
+assert(overlay.includes('formingClose649.isFinite() && breakout601?.optBoolean("impuls648", false) == true'));
 assert(overlay.includes('val expiry = 60 // SA648 broker expiry'));
-assert(overlay.includes('midpoint648 && breakout601?.optBoolean("impuls648", false) == true'));
-const guard=touch.split('fun confirmedM5Midpoint648(): Boolean {')[1].split('fun confirmedOneMinuteDemoExpiry648')[0];
-assert(!guard.includes('System.currentTimeMillis'));
-assert(guard.includes('readVisibleDemoPair() == null || realFxAccountVisible()'));
-assert(guard.includes('values.size == 1 && values.single() in 147..150'));
 const executor=touch.split('fun pressVerifiedDemoStakeOnce429(')[1].split('fun ')[0];
-assert.equal(executor.split('confirmedM5Midpoint648()').length-1,2);
-assert(executor.includes('requireMidpoint648: Boolean = false'));
-assert.equal(executor.split('requireMidpoint648 && (!confirmedM5Midpoint648() || !confirmedOneMinuteDemoExpiry648())').length-1,2);
-assert.equal(overlay.split('requireMidpoint648 = true').length-1,2);
-assert(executor.indexOf('FEREASTRA M5 EXPIRATĂ')<executor.indexOf('dispatchGesture'));
-// Exercise the exact Kotlin label regular expression using equivalent JS flags.
-const raw=guard.match(/Regex\("""\(\?i\)(.*?)"""\)/s)[1];
-const label=new RegExp(raw,'i');
-const remaining=text=>{
- const m=label.exec(text.trim());
- if(!m)return null;
- const minutes=Number(m[1]),seconds=Number(m[2]);
- return minutes<=4&&seconds<60?minutes*60+seconds:null;
-};
-for(const text of ['M5 02:30','M5 · 02:29','m5: 02:28','M5 | 02:27']){
- const value=remaining(text);assert(value>=147&&value<=150);
+assert(executor.includes('requireExpiry649: Boolean = false'));
+assert.equal(executor.split('requireExpiry649 && !confirmedOneMinuteDemoExpiry648()').length-1,2);
+assert.equal(overlay.split('requireExpiry649 = true').length-1,2);
+assert(executor.indexOf('EXPIRARE 60 S SCHIMBATĂ')<executor.indexOf('dispatchGesture'));
+// Native confirmation must consume a distinct, spaced frame, and reset on no advance.
+assert(overlay.includes('confirmationFrame611 > candidateFrame611'));
+assert(overlay.includes('capturedAt611 - candidateCapturedAt611 >='));
+assert(overlay.includes('advance649 > 0.5 / channelFrameRect555.height().coerceAtLeast(1)'));
+assert(overlay.includes('if (advances649) candidateCount += 1 else {\n        candidateCount = 1'));
+// Real detector output: upward movement increases normalized close; mirrored
+// downward movement decreases it. Six completed reference bodies are held fixed.
+const rows=[[-70,-68,-67,-71],[-68,-66,-65,-69],[-66,-64,-63,-67],[-64,-66,-63,-67],[-66,-64,-63,-67],[-64,-62,-61,-65]];
+const frame=close=>[...rows,[-62,close,close+.5,-62.5]].map(([open,close,high,low],i)=>({open,close,high,low,x:5+i*12}));
+const mirror=bars=>bars.map(c=>({...c,open:-100-c.open,close:-100-c.close,high:-100-c.low,low:-100-c.high}));
+for(const [transform,side,d] of [[x=>x,'BUY',1],[mirror,'SELL',-1]]){
+ const first=context.breakoutLocalEvidence(transform(frame(-58.5)),100,100);
+ const moving=context.breakoutLocalEvidence(transform(frame(-58)),100,100);
+ const frozen=context.breakoutLocalEvidence(transform(frame(-58.5)),100,100);
+ const retreat=context.breakoutLocalEvidence(transform(frame(-58.8)),100,100);
+ for(const q of [first,moving,frozen,retreat]) assert.equal(q.side,side);
+ assert(d*(moving.formingClose649-first.formingClose649)>.005);
+ assert.equal(frozen.formingClose649,first.formingClose649);
+ assert(d*(retreat.formingClose649-first.formingClose649)<0);
 }
-for(const text of ['02:30','Time 00:01:00','M1 02:30','M5 02:60','M5 05:00','QT Real M5 02:30'])assert.equal(remaining(text),null);
-for(const text of ['M5 02:31','M5 02:26','M5 00:00'])assert(!(remaining(text)>=147&&remaining(text)<=150));
-console.log('SA648 expiry, native wiring and countdown parser checks passed; Android/device validation still required.');
+// Rotation, account restrictions, stake handling and position gates stay on the reviewed base.
+const base='6fb9712c0d210fe67dd96c648c26e3355ddbb5c8';
+for(const file of ['TradePositionGate.kt','BrokerAdapterRegistry.kt','DemoRecoveryLedger.kt','DemoStakeEditor.kt']){
+ const path='.github/native-overlay/'+file;
+ assert.deepEqual(readFileSync(path),execFileSync('git',['show',base+':'+path]));
+}
+const oldOverlay=execFileSync('git',['show',base+':.github/native-overlay/ScalpOverlayService.kt'],{encoding:'utf8'});
+const section=s=>s.split('    fun seekChart()')[1]?.split('  private fun ')[0];
+assert(section(oldOverlay));assert.equal(section(overlay),section(oldOverlay));
+console.log('SA649 body progression, removal of time gate, expiry, manual path and unchanged rotation/position checks passed. Device testing still required.');

@@ -1,6 +1,6 @@
 import {readFileSync,writeFileSync} from "node:fs";
 import {Script} from "node:vm";
-// SA648: single impulse strategy; time is independently verified by Android.
+// SA649: body-based impulse entry; no fixed candle countdown or future final body.
 function breakoutLocalEvidence(bars,w,h){
   if(!Array.isArray(bars)||bars.length<7||!(w>0&&h>0))return null;
   const recent=bars.slice(-7);
@@ -24,6 +24,7 @@ function breakoutLocalEvidence(bars,w,h){
   const side=trend&&impulse?(d===1?'BUY':'SELL'):'NONE';
   return {breakout601:true,singleLine616:true,simple632:true,impuls648:true,
     trend:d===1?'UP':'DOWN',side,late617:false,mode644:'ATLAS_IMPULS',
+    formingClose649:l.close/h,
     level:{left:p.x/w,right:l.x/w,top:-(v+t)/h,bottom:-(v-t)/h}};
 }
 function tests648(){
@@ -72,9 +73,8 @@ const file=process.argv[2];
 if(!file)throw Error("Specify assembled HTML");
 let html=readFileSync(file,"utf8");
 const once=(a,b)=>{if(html.split(a).length!==2)throw Error("Unexpected anchor: "+a);html=html.replace(a,()=>b);};
-// SIMPLE uses a local four-candle continuation pattern. The older
-// channel/staircase observers still require thirteen; only the local
-// breakout evidence is returned from the shorter strict suffix.
+// The impulse uses six completed candles and the current forming candle.
+// Legacy observers stay isolated from the sole active impulse strategy.
 once('if(recent.length<13)return {status:"INSUFFICIENT_CANDLES",count:recent.length};',
      'if(recent.length<7)return {status:"INSUFFICIENT_CANDLES",count:recent.length};');
 once('if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length};',
