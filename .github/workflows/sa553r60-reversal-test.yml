@@ -409,7 +409,7 @@ jobs:
               gradlePluginPortal()
             }
             settings.pluginManagement.resolutionStrategy.eachPlugin {
-              if (requested.id.id.startsWith('org.jetbrains.kotlin.') && requested.version != null) {
+              if (requested.id.id == 'org.jetbrains.kotlin.jvm' && requested.version != null) {
                 useModule("org.jetbrains.kotlin:kotlin-gradle-plugin:${requested.version}")
               }
             }
