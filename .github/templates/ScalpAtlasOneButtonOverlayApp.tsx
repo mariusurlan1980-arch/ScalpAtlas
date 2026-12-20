@@ -143,7 +143,7 @@ export default function App() {
 
           <>
           <Text style={styles.timeframe}>SA<Text style={styles.accent}>.</Text></Text>
-          <Text style={[styles.expiry, {marginBottom:30}]}>SA649 · ATLAS IMPULS · M5 · 60 S</Text>
+          <Text style={[styles.expiry, {marginBottom:30}]}>SA650 · ATLAS LINIE · M5 · 120 S</Text>
 
           <Pressable
             accessibilityRole="button"
@@ -181,7 +181,7 @@ export default function App() {
               </Pressable>
             )}
           </>}
-          <Text style={styles.footWarning}>Intrare pe corpul impulsului în formare. Timp 00:01:00. Exclusiv Demo.</Text>
+          <Text style={styles.footWarning}>Intrare aproape de linia albastră. Timp 00:02:00. Exclusiv Demo.</Text>
         </View>
       </View>
     </SafeAreaView>

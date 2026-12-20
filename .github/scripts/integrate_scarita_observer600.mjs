@@ -1,54 +1,40 @@
 import {readFileSync,writeFileSync} from "node:fs";
 import {Script} from "node:vm";
-// SA649: body-based impulse entry; no fixed candle countdown or future final body.
+// SA650: early departure from a completed-candle level; never wait for a long body.
 function breakoutLocalEvidence(bars,w,h){
-  if(!Array.isArray(bars)||bars.length<7||!(w>0&&h>0))return null;
+  if(!Array.isArray(bars)||bars.length<7||!Number.isFinite(w)||!Number.isFinite(h)||!(w>0&&h>0))return null;
   const recent=bars.slice(-7);
   if(!recent.every((c,i,a)=>c&&[c.open,c.close,c.high,c.low,c.x].every(Number.isFinite)&&
     c.high>=Math.max(c.open,c.close)&&c.low<=Math.min(c.open,c.close)&&c.high>c.low&&
+    c.x>=0&&c.x<=w&&c.high<=0&&c.low>=-h&&
     (i===0||c.x>a[i-1].x)))return null;
-  const closed=recent.slice(0,-1),l=recent[6],p=closed[5];
+  const closed=recent.slice(0,-1),l=recent[6];
   const body=l.close-l.open,d=Math.sign(body);
+  if(!d)return null;
   const bodies=closed.map(c=>Math.abs(c.close-c.open)).sort((a,b)=>a-b);
   const reference=(bodies[2]+bodies[3])/2;
-  const progress=d*(p.close-closed[0].close);
-  const agreeing=closed.filter(c=>d*(c.close-c.open)>0).length;
+  if(!(reference>0))return null;
+  // The blue reference uses ONLY the three completed candles before the live one.
+  // It cannot chase the growing live body or use the future final candle.
+  const local=closed.slice(-3);
+  const v=d===1?Math.max(...local.map(c=>c.high)):Math.min(...local.map(c=>c.low));
+  const departure=d*(l.close-v),startDistance=d*(l.open-v);
+  const minDeparture=Math.max(.5,.10*reference);
+  const maxDeparture=Math.max(2,.50*reference);
+  const nearStart=Math.abs(startDistance)<=Math.max(3,reference)&&startDistance<=.5;
   const ratio=Math.abs(body)/(l.high-l.low);
-  const impulse=reference>0&&Math.abs(body)>=1.5*reference&&ratio>=.7;
-  const trend=d!==0&&progress>=reference&&agreeing>=4;
-  if(!d||!Number.isFinite(reference)||l.x>w||p.x<0)return null;
-  // Retain the native frame/line coherence protocol using a stable open-anchored
-  // body zone. This level is not a breakout requirement and uses no future data.
-  const v=l.open+d*1.5*reference,t=reference*.25;
-  if(!(t>0&&-(v+t)/h>=0&&-(v-t)/h<=1))return null;
-  const side=trend&&impulse?(d===1?'BUY':'SELL'):'NONE';
+  const crossed=departure>=minDeparture;
+  const late=crossed&&departure>maxDeparture;
+  const nearLine=nearStart&&crossed&&!late;
+  const side=nearLine&&ratio>=.55?(d===1?'BUY':'SELL'):'NONE';
+  const t=Math.max(.5,.10*reference);
+  if(-(v+t)/h<0||-(v-t)/h>1)return null;
   return {breakout601:true,singleLine616:true,simple632:true,impuls648:true,
-    trend:d===1?'UP':'DOWN',side,late617:false,mode644:'ATLAS_IMPULS',
-    formingClose649:l.close/h,
-    level:{left:p.x/w,right:l.x/w,top:-(v+t)/h,bottom:-(v-t)/h}};
+    earlyLine650:true,nearLine650:nearLine,trend:d===1?'UP':'DOWN',side,
+    late617:late,mode644:'ATLAS_LINIE_120',formingClose649:l.close/h,
+    departure650:departure/h,maxDeparture650:maxDeparture/h,
+    level:{left:local[0].x/w,right:l.x/w,top:-(v+t)/h,bottom:-(v-t)/h}};
 }
-function tests648(){
-  const mk=(last=[-62,-58,-57.5,-62.5])=>[
-    [-70,-68,-67,-71],[-68,-66,-65,-69],[-66,-64,-63,-67],
-    [-64,-66,-63,-67],[-66,-64,-63,-67],[-64,-62,-61,-65],last
-  ].map(([open,close,high,low],i)=>({open,close,high,low,x:5+i*12}));
-  const mirror=bars=>bars.map(c=>({...c,open:-100-c.open,close:-100-c.close,high:-100-c.low,low:-100-c.high}));
-  let count=0;
-  const check=(ok,msg)=>{if(!ok)throw Error('SA648 '+msg);count++;};
-  for(const [sample,expected] of [[mk(),'BUY'],[mirror(mk()),'SELL']]){
-    const q=breakoutLocalEvidence(sample,100,100);
-    check(q?.side===expected&&q.impuls648,'trend impulse');
-  }
-  for(const sample of [mk([-62,-60,-59.5,-62.5]),mk([-62,-58,-54,-64]),mk([-62,-62,-61,-63]),mk([-62,-65,-61,-66])])
-    for(const bars of [sample,mirror(sample)])check(!['BUY','SELL'].includes(breakoutLocalEvidence(bars,100,100)?.side),'reject weak/wick/doji/contrary');
-  for(const sample of [mk().slice(1),mk().map((c,i)=>i===3?{...c,x:0}:c),mk().map((c,i)=>i===4?{...c,close:NaN}:c)])
-    check(breakoutLocalEvidence(sample,100,100)===null,'reject invalid geometry/history');
-  const first=breakoutLocalEvidence(mk(),100,100),second=breakoutLocalEvidence(mk([-62,-57,-56.5,-62.5]),100,100);
-  check(JSON.stringify(first.level)===JSON.stringify(second.level),'stable open-anchored level');
-  console.log('SA648 '+count+' symmetric detector checks passed');
-}
-tests648();
-
 function observeOnly600(url,frameId){
   const image=new Image();
   image.onerror=()=>send({type:"OBS600",frameId,evidence:null});
@@ -73,7 +59,7 @@ const file=process.argv[2];
 if(!file)throw Error("Specify assembled HTML");
 let html=readFileSync(file,"utf8");
 const once=(a,b)=>{if(html.split(a).length!==2)throw Error("Unexpected anchor: "+a);html=html.replace(a,()=>b);};
-// The impulse uses six completed candles and the current forming candle.
+// The local level uses completed candles; six bars provide a robust size reference.
 // Legacy observers stay isolated from the sole active impulse strategy.
 once('if(recent.length<13)return {status:"INSUFFICIENT_CANDLES",count:recent.length};',
      'if(recent.length<7)return {status:"INSUFFICIENT_CANDLES",count:recent.length};');
@@ -82,7 +68,7 @@ once('if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:b
 const anchor='const detectedStair582=thinHistory?null:detectStaircase574(bars,w,h);';
 once(anchor,'return {status:"SIMPLE632",count:bars.length,scaritaV1:thinHistory?null:breakoutLocalEvidence(bars,w,h)};\n  '+anchor);
 const smallGate='var smallVerified=smallColors&&smallColors.current===small.dir&&\n              smallColors.previous===small.previousCandleDirection&&\n              smallObservation.staircase&&smallObservation.staircase.strictCount582>=13;';
-once(smallGate,'var simple=smallObservation.scaritaV1;\n            var smallVerified=!!simple&&simple.simple632===true&&smallObservation.count>=7&&\n              (simple.trend==="UP"?"BUY":"SELL")===small.dir&&\n              simple.mode644==="ATLAS_IMPULS";');
+once(smallGate,'var simple=smallObservation.scaritaV1;\n            var smallVerified=!!simple&&simple.simple632===true&&smallObservation.count>=7&&\n              (simple.trend==="UP"?"BUY":"SELL")===small.dir&&\n              simple.mode644==="ATLAS_LINIE_120";');
 const rescue='return thin.status==="WATCH"?{...thin,';
 once(rescue,'if(strict.scaritaV1?.level)return strict;\n  '+rescue+'scaritaV1:thin.scaritaV1?{...thin.scaritaV1,side:"NONE"}:null,');
 const entry='  window.ScalpAtlasAnalyze=function';

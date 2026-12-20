@@ -126,7 +126,7 @@ class ScalpOverlayService : Service() {
     private const val CHART_ONLY_DEMO_462 = true
     // 465: no hard count limit or extra 7-minute pause. The 5-minute
     // broker gesture lock remains conservative at five minutes, even with
-    // SA648's 60-second order expiry; time alone never proves CLOSED.
+    // SA650's 120-second order expiry; time alone never proves CLOSED.
     private const val DEMO_TEST_EXPIRY_MS_465 = 5 * 60_000L
     private const val TF_STALE_MS = 18000L
     private const val MARKET_STALE_MS = 12_000L
@@ -1593,8 +1593,8 @@ class ScalpOverlayService : Service() {
       return "465 • TIMP ORDIN NECUNOSCUT • NECESITĂ DOVADĂ"
     if (!TouchTestService.priorDemoGestureCooldownComplete())
       return "465 • TRADE ÎNCĂ ÎN COOLDOWN ANDROID • FĂRĂ ORDIN"
-    if (!TouchTestService.confirmedOneMinuteDemoExpiry648())
-      return "465 • EXPIRARE 00:01:00 NECONFIRMATĂ • FĂRĂ ORDIN"
+    if (!TouchTestService.confirmedTwoMinuteDemoExpiry650())
+      return "465 • EXPIRARE 00:02:00 NECONFIRMATĂ • FĂRĂ ORDIN"
 
     // A real broker OPEN UUID, a previous verified LOSS, or an active MG
     // cycle from an older build requires broker proof before timed rearm.
@@ -2865,11 +2865,11 @@ class ScalpOverlayService : Service() {
       canvas.clipRect(left,top,left+w,top+h)
       breakoutZones601?.let { zones ->
         paint.pathEffect=null
-        paint.color=Color.WHITE
+        paint.color=Color.rgb(40, 145, 220)
         paint.style=Paint.Style.STROKE
         paint.strokeWidth=2f*density
         for(z in zones) {
-          val color=Color.WHITE
+          val color=Color.rgb(40, 145, 220)
           paint.color=color
           paint.alpha=145
           paint.style=Paint.Style.STROKE
@@ -3856,7 +3856,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA • ATLAS IMPULS"
+      text = "SA • ATLAS LINIE"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -7536,8 +7536,8 @@ class ScalpOverlayService : Service() {
     scaritaObservation600 = when {
       observationBlocker611.isNotBlank() -> "OBS • " + observationBlocker611
       evidence?.optBoolean("breakout601",false) != true -> "BREAKOUT • GRAFIC NECONFIRMAT"
-      side in listOf("BUY","SELL") -> "ATLAS IMPULS • "+side+" • VERIFIC"
-      else -> "ATLAS IMPULS • AȘTEPT CORP LUNG"
+      side in listOf("BUY","SELL") -> "ATLAS LINIE • "+side+" • VERIFIC"
+      else -> "ATLAS LINIE • AȘTEPT PLECARE DE LA LINIE"
     }
     scaritaAt600=now
     scaritaEpoch600=marketEpoch
@@ -7950,7 +7950,10 @@ class ScalpOverlayService : Service() {
     val ordinal599 = colors578?.optInt("resumeOrdinal599",0) ?: 0
     val entryWindow584 = colors578?.optBoolean("entryWindow584",false) == true && ordinal599 == 2
     val formingClose649 = breakout601?.optDouble("formingClose649", Double.NaN) ?: Double.NaN
-    val confirmedChannel557 = formingClose649.isFinite() && breakout601?.optBoolean("impuls648", false) == true && rawStrategy == "BREAKOUT" &&
+    val confirmedChannel557 = formingClose649.isFinite() &&
+      breakout601?.optBoolean("earlyLine650", false) == true &&
+      breakout601.optBoolean("nearLine650", false) && !breakoutLate617 &&
+      breakout601.optBoolean("impuls648", false) && rawStrategy == "BREAKOUT" &&
       rawDirectionValid && sameOpticalDirection && timeframe == "M5" &&
       detected && opticalQuality >= 75 && scanValid558 && channelDemo557 &&
       lineAligned624
@@ -7976,7 +7979,7 @@ class ScalpOverlayService : Service() {
     }
     entryReason580 = when {
       !channelDemo557 -> (channelReject564 ?: "EXECUTARE NECONFIRMATĂ").take(40)
-      confirmedChannel557 -> "ATLAS IMPULS • CONFIRMARE"
+      confirmedChannel557 -> "ATLAS LINIE • CONFIRMARE"
       breakout601?.optBoolean("breakout601",false)!=true ->
         if (channel557 == null || channel557.optString("status") in listOf(
             "INVALID_FRAME","LIVE_CANDLE_UNVERIFIED","OPTICAL_ERROR","INSUFFICIENT_CANDLES","AMBIGUOUS_SPACING"))
@@ -7987,7 +7990,7 @@ class ScalpOverlayService : Service() {
       !scanValid558 -> "BREAKOUT: ZONE NECONFIRMATE"
       breakoutLate617 -> "SEMNAL EXPIRAT • PREȚ DEPARTE DE LINIE"
       !lineAligned624 -> "LINIE / CADRU NESINCRONIZAT"
-      breakoutSide601 !in listOf("BUY","SELL") -> "AȘTEPT IMPULS ÎN FORMARE"
+      breakoutSide601 !in listOf("BUY","SELL") -> "AȘTEPT PLECARE DE LA LINIE"
       !rawDirectionValid || !sameOpticalDirection || !detected -> "DIRECȚIE OPTICĂ NECONFIRMATĂ"
       timeframe != "M5" -> "INTERVAL EXECUTARE NECONFIRMAT"
       opticalQuality < 75 -> "CALITATE OPTICĂ SUB 75%"
@@ -8013,9 +8016,9 @@ class ScalpOverlayService : Service() {
         else scalpBlocker.take(75)
     }
     val rejectionText = entryReason580
-    val expiry = 60 // SA648 broker expiry; signal and safety locks stay five minutes
+    val expiry = 120 // SA650 broker expiry; signal and safety locks stay five minutes
     val directionMax = result.optInt("directionMax", 0)
-    val pattern = if (confirmedChannel557) "ATLAS IMPULS • CORP ÎN FORMARE • EXPIRARE 60 S • DEMO" else "AȘTEAPTĂ SEMNAL"
+    val pattern = if (confirmedChannel557) "ATLAS LINIE • INTRARE LÂNGĂ LINIE • EXPIRARE 120 S • DEMO" else "AȘTEAPTĂ SEMNAL"
     val reason = result.optString("reason", "")
     val opticalCount = if (opticalGate) 1 else 0
 
@@ -8869,11 +8872,11 @@ class ScalpOverlayService : Service() {
       compactStatusText?.text = when {
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
-          activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • ATLAS IMPULS")
-        freshStaircase574(now) -> "SA • ATLAS IMPULS"
+          activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • ATLAS LINIE")
+        freshStaircase574(now) -> "SA • ATLAS LINIE"
         channelWatchActive558() -> "SA • WATCH " + channelWatchDirection561
         channelScanDeadline558 > android.os.SystemClock.elapsedRealtime() -> "SA • SCAN " + currentDwellPair549.take(17)
-        else -> "SA • ATLAS IMPULS"
+        else -> "SA • ATLAS LINIE"
       }
       staircaseScoreText576?.visibility = View.GONE
       val fibDemoDisplay592 = lastBrokerAccountStatus.contains("QT DEMO IDENTIFICAT") &&
