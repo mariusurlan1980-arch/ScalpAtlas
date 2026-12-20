@@ -1,8 +1,8 @@
-name: SA648 ATLAS IMPULS midpoint M5 expiry 60 seconds
+name: SA649 ATLAS IMPULS body entry expiry 60 seconds
 
 on:
   push:
-    branches: [feature/sa648-atlas-impuls-60s]
+    branches: [feature/sa649-impuls-body-60s]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa648-atlas-impuls-60s
+  group: sa649-impuls-body-60s
   cancel-in-progress: true
 
 permissions:
@@ -76,10 +76,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.58'
+          expo['version']='3.3.59'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=648
+          expo['android']['versionCode']=649
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -430,21 +430,22 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='648'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='649'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
           grep -Fq 'impuls648:true' /tmp/sa601-engine.html
           grep -Fq "mode644:'ATLAS_IMPULS'" /tmp/sa601-engine.html
           grep -Fq 'Math.abs(body)>=1.5*reference' /tmp/sa601-engine.html
           grep -Fq 'ratio>=.7' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-648-ATLAS-IMPULS-G24-TEST.apk
-          sha256sum ScalpAtlas-648-ATLAS-IMPULS-G24-TEST.apk > ScalpAtlas-648-SHA256.txt
+          grep -Fq 'formingClose649:l.close/h' /tmp/sa601-engine.html
+          cp "$APK" ScalpAtlas-649-ATLAS-IMPULS-G24-TEST.apk
+          sha256sum ScalpAtlas-649-ATLAS-IMPULS-G24-TEST.apk > ScalpAtlas-649-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-648-ATLAS-IMPULS-G24-TEST
+          name: ScalpAtlas-649-ATLAS-IMPULS-G24-TEST
           path: |
-            ScalpAtlas-648-ATLAS-IMPULS-G24-TEST.apk
-            ScalpAtlas-648-SHA256.txt
+            ScalpAtlas-649-ATLAS-IMPULS-G24-TEST.apk
+            ScalpAtlas-649-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7

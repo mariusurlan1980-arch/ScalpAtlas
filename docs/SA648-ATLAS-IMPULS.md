@@ -1,36 +1,37 @@
-# SA648 – ATLAS IMPULS (experimental QT Demo)
+# SA649 – ATLAS IMPULS: forming-body entry, 60-second QT Demo expiry
 
-Based on SA647 commit 88e76e157b8a202c8b933e6f2534a94c7bf9c333.
+Based on the compiled SA648 revision 6fb9712c0d210fe67dd96c648c26e3355ddbb5c8.
 
-The user's selected midpoint is temporal: 150 seconds into M5. Candidate confirmation
-is allowed only at a broker candle countdown of 02:30 through 02:27, to accommodate
-two independent fresh frames. Broker order expiry must read exactly 00:01:00.
-No device-clock approximation is used. Neither the old five-minute signal lock nor
-the position lock is shortened. Rotation, payout 92%, account restrictions, single
-active-position protection and no-martingale behavior are retained.
+## Behavior
 
-Initial experimental impulse definition: six completed bars establish direction
+The user clarified with marked screenshots that “middle of the candle” refers to
+price movement during formation, not elapsed M5 time. The previous 02:30 countdown
+requirement was a mistaken interpretation and is removed entirely. This is a body
+size proxy, NOT the unknowable midpoint of a candle's future final body.
+
+The initial detector stays the same: six completed bars establish direction
 (at least four matching bodies and net movement of at least one median body).
-The forming body must agree with that direction, be at least 1.5 times the median
-of those six bodies, and occupy at least 70% of its current high-low range.
-These are implementation thresholds, not empirically validated trading parameters.
-The old breakout condition is replaced; its internal evidence transport is reused
-for frame and level coherence. A stable open-anchored threshold line is diagnostic.
+The forming body must agree with that direction, reach at least 1.5 times the
+median body of those six bars, and occupy at least 70% of its current high-low
+range. Two distinct fresh frames must show further movement in that direction
+by more than half a source-chart pixel; a frozen or retreating body restarts the
+confirmation. No final candle size or future price is used.
 
-## Important validation gap
+Actual broker order duration must still display exactly 00:01:00 and is checked
+again before an automated gesture. The clock of the M5 candle is irrelevant to
+entry. Existing rotation, QT Demo-only account checks, payout 92%, single-position
+protection, explicit manual test button and five-minute safety locks are retained.
+Internal BREAKOUT transport keys remain solely for compatibility; the sole entry
+detector is ATLAS IMPULS. User-facing waiting text identifies the impulse.
 
-The passive midpoint reader currently requires an accessibility label such as
-`M5 02:30` within the chart region (25–63% of screen height), in the broker's own
-window. Isolated times, order expiry values, ambiguous labels, real accounts and
-unreadable layouts fail closed. There is NO evidence yet that the user's broker
-exposes this combined label. Until verified on a real device this candidate may
-correctly produce no entries. A successful CI build does not close this gap.
+## Validation and limits
 
-## Validation
+`node .github/scripts/test_atlas_impuls648.mjs` exercises the detector, symmetric
+BUY/SELL motion, frozen/retreating frame evidence, absence of the old clock gate,
+expiry enforcement, manual path and unchanged rotation/position safeguards.
+The workflow assembles the actual optical HTML and compiles Android versionCode
+649 / versionName 3.3.59 with the existing package and certificate.
 
-Run `node .github/scripts/test_atlas_impuls648.mjs` for symmetric detector checks,
-expiry/native wiring checks and clock parser cases. Assemble the HTML through the
-existing optical integration chain to verify all injection anchors and JS syntax.
-The SA648 branch workflow additionally compiles Android, verifies package identity,
-versionCode 648 and the pre-existing signing certificate, then uploads a candidate
-artifact. It does not publish a release or claim successful broker orders/profit.
+The available 90-second video and marked stills do not validate historical signal
+accuracy or 60-second outcomes for the marked forming impulses. These thresholds
+remain experimental. No device-confirmed order or profitability is claimed.
