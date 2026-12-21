@@ -2873,7 +2873,58 @@ open class TouchTestService : AccessibilityService() {
      * does NOT establish that a previous broker order closed successfully.
      * If the timer is obscured or the broker theme changed, do not rearm.
      */
-    fun confirmedTwentySecondDemoExpiry647(): Boolean {
+    /** Read only an explicitly M5-labeled candle countdown in the chart.
+     * Never infer candle phase from the phone clock, order expiry or session age.
+     * Unknown/ambiguous accessibility layouts must block the candidate.
+     */
+    fun confirmedM5Midpoint648(): Boolean {
+      val svc = connected ?: return false
+      val root = readOnlyBrokerRoot(svc) ?: return false
+      val pkg = root.packageName?.toString().orEmpty()
+      if (!BrokerAdapterRegistry.hasDemoExecutor(pkg) ||
+          readVisibleDemoPair() == null || realFxAccountVisible()) return false
+      val metrics = android.util.DisplayMetrics()
+      try {
+        val wm = svc.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
+        @Suppress("DEPRECATION")
+        wm.defaultDisplay.getRealMetrics(metrics)
+      } catch (_: Throwable) { return false }
+      val values = mutableSetOf<Int>()
+      val queue = ArrayDeque<AccessibilityNodeInfo>()
+      queue.add(root)
+      var scanned = 0
+      while (queue.isNotEmpty() && scanned++ < 350) {
+        val node = queue.removeFirst()
+        if (node.isVisibleToUser && node.packageName?.toString() == pkg) {
+          val bounds = Rect()
+          node.getBoundsInScreen(bounds)
+          // Exclude account header, bottom order expiry tile, history and overlays.
+          if (bounds.left >= 0 && bounds.right <= metrics.widthPixels &&
+              bounds.top >= metrics.heightPixels * .25f &&
+              bounds.bottom <= metrics.heightPixels * .63f &&
+              bounds.width() <= metrics.widthPixels * .5f) {
+            for (label in listOfNotNull(node.text, node.contentDescription)) {
+              // The explicit M5 prefix is mandatory: an isolated 02:30 may
+              // belong to an order timer and cannot establish the candle age.
+              val match = Regex("""(?i)^M5\s*[·:|]?\s*(\d{2}):(\d{2})$""")
+                .matchEntire(label.toString().trim()) ?: continue
+              val minutes = match.groupValues[1].toIntOrNull() ?: return false
+              val seconds = match.groupValues[2].toIntOrNull() ?: return false
+              if (minutes !in 0..4 || seconds !in 0..59) return false
+              values.add(minutes * 60 + seconds)
+            }
+          }
+        }
+        for (i in 0 until node.childCount.coerceAtMost(35))
+          node.getChild(i)?.let(queue::addLast)
+      }
+      // A three-second window accommodates two independent fresh-frame reads.
+      // The timer is read again immediately before the broker gesture.
+      return queue.isEmpty() && values.size == 1 && values.single() in 147..150 &&
+        svc.rootInActiveWindow == root
+    }
+
+    fun confirmedOneMinuteDemoExpiry648(): Boolean {
       val svc = connected ?: return false
       val root = readOnlyBrokerRoot(svc) ?: return false
       val pkg = root.packageName?.toString().orEmpty()
@@ -2943,7 +2994,7 @@ open class TouchTestService : AccessibilityService() {
           .matchEntire(label.value.trim())?.groupValues?.get(1)
       }
       val durations = (values + combined).distinct()
-      return durations.size == 1 && durations.single() == "00:00:20"
+      return durations.size == 1 && durations.single() == "00:01:00"
     }
 
     private fun readBrokerDemoOrder488(
@@ -2954,8 +3005,8 @@ open class TouchTestService : AccessibilityService() {
       if (visiblePair551 != expectedPair) return null to
         (if (visiblePair551 == null) "BLOCAT: ANTET QT DEMO/FX NECITIT"
          else "BLOCAT: CER " + expectedPair.take(15) + " • VĂD " + visiblePair551.take(15))
-      if (!confirmedTwentySecondDemoExpiry647())
-        return null to "BLOCAT: EXPIRARE DEMO 00:00:20 NECONFIRMATĂ"
+      if (!confirmedOneMinuteDemoExpiry648())
+        return null to "BLOCAT: EXPIRARE DEMO 00:01:00 NECONFIRMATĂ"
       val buy = checkOneDollarDemoTarget("BUY", true, null)
       val sell = checkOneDollarDemoTarget("SELL", true, null)
       val buyTarget = buy.target ?: return null to buy.reason
@@ -2986,10 +3037,10 @@ open class TouchTestService : AccessibilityService() {
 
     fun preflightOneDollarDemoOrder(expectedPair: String): String {
       // 465: the previous broker attempt can remain open if the user
-      // switches the expiry. Only the explicitly displayed 20-second
+      // switches the expiry. Only the explicitly displayed 60-second
       // QT DEMO field may authorize the continuous $1 pilot.
-      if (!confirmedTwentySecondDemoExpiry647())
-        return "BLOCAT: TIMP QT DEMO 00:00:20 NECONFIRMAT"
+      if (!confirmedOneMinuteDemoExpiry648())
+        return "BLOCAT: TIMP QT DEMO 00:01:00 NECONFIRMAT"
       // The readiness button MUST use the exact same Qt Demo / 1 USD /
       // payout exact 92% validators as the automatic one-shot click.
       // An optimistic preview must never claim that AUTO DEMO is ready
@@ -3109,10 +3160,13 @@ open class TouchTestService : AccessibilityService() {
       side: String,
       expectedPair: String,
       stakeCents: Long,
-      brokerPayout: Int? = null
+      brokerPayout: Int? = null,
+      requireMidpoint648: Boolean = false
     ): String {
       if (side != "BUY" && side != "SELL")
         return "PRECHECK_NO_GESTURE: DIRECȚIE INVALIDĂ"
+      if (requireMidpoint648 && (!confirmedM5Midpoint648() || !confirmedOneMinuteDemoExpiry648()))
+        return "PRECHECK_NO_GESTURE: JUMĂTATE M5 NECONFIRMATĂ"
       val preflight = if (brokerPayout == null)
         preflightVerifiedDemoStake429(expectedPair, stakeCents)
       else if (readBrokerDemoOrder476(expectedPair) == (stakeCents to brokerPayout))
@@ -3149,10 +3203,12 @@ open class TouchTestService : AccessibilityService() {
           readVisibleDemoPair() != expectedPair ||
           (brokerPayout != null && (check.stakeCents != stakeCents ||
             other.stakeCents != stakeCents || check.payoutPercent != brokerPayout ||
-            other.payoutPercent != brokerPayout || !confirmedTwentySecondDemoExpiry647())) ||
+            other.payoutPercent != brokerPayout || !confirmedOneMinuteDemoExpiry648())) ||
           (brokerPayout == null && stakeCents > 100L &&
             !DemoStakeEditor.verifiedExactDemoStakeReadOnly(svc, stakeCents)))
         return "PRECHECK_NO_GESTURE: BROKER / SUMĂ SCHIMBATĂ"
+      if (requireMidpoint648 && (!confirmedM5Midpoint648() || !confirmedOneMinuteDemoExpiry648()))
+        return "PRECHECK_NO_GESTURE: FEREASTRA M5 EXPIRATĂ"
       val store = svc.getSharedPreferences("scalp_demo_order_safety", Context.MODE_PRIVATE)
       val tick = android.os.SystemClock.elapsedRealtime()
       val last = store.getLong("lastAcceptedAt", 0L)
