@@ -2873,7 +2873,7 @@ open class TouchTestService : AccessibilityService() {
      * does NOT establish that a previous broker order closed successfully.
      * If the timer is obscured or the broker theme changed, do not rearm.
      */
-    fun confirmedTwoMinuteDemoExpiry650(): Boolean {
+    fun confirmedThreeMinuteDemoExpiry651(): Boolean {
       val svc = connected ?: return false
       val root = readOnlyBrokerRoot(svc) ?: return false
       val pkg = root.packageName?.toString().orEmpty()
@@ -2943,7 +2943,7 @@ open class TouchTestService : AccessibilityService() {
           .matchEntire(label.value.trim())?.groupValues?.get(1)
       }
       val durations = (values + combined).distinct()
-      return durations.size == 1 && durations.single() == "00:02:00"
+      return durations.size == 1 && durations.single() == "00:03:00"
     }
 
     private fun readBrokerDemoOrder488(
@@ -2954,8 +2954,8 @@ open class TouchTestService : AccessibilityService() {
       if (visiblePair551 != expectedPair) return null to
         (if (visiblePair551 == null) "BLOCAT: ANTET QT DEMO/FX NECITIT"
          else "BLOCAT: CER " + expectedPair.take(15) + " • VĂD " + visiblePair551.take(15))
-      if (!confirmedTwoMinuteDemoExpiry650())
-        return null to "BLOCAT: EXPIRARE DEMO 00:02:00 NECONFIRMATĂ"
+      if (!confirmedThreeMinuteDemoExpiry651())
+        return null to "BLOCAT: EXPIRARE DEMO 00:03:00 NECONFIRMATĂ"
       val buy = checkOneDollarDemoTarget("BUY", true, null)
       val sell = checkOneDollarDemoTarget("SELL", true, null)
       val buyTarget = buy.target ?: return null to buy.reason
@@ -2986,10 +2986,10 @@ open class TouchTestService : AccessibilityService() {
 
     fun preflightOneDollarDemoOrder(expectedPair: String): String {
       // 465: the previous broker attempt can remain open if the user
-      // switches the expiry. Only the explicitly displayed 120-second
+      // switches the expiry. Only the explicitly displayed 180-second
       // QT DEMO field may authorize the continuous $1 pilot.
-      if (!confirmedTwoMinuteDemoExpiry650())
-        return "BLOCAT: TIMP QT DEMO 00:02:00 NECONFIRMAT"
+      if (!confirmedThreeMinuteDemoExpiry651())
+        return "BLOCAT: TIMP QT DEMO 00:03:00 NECONFIRMAT"
       // The readiness button MUST use the exact same Qt Demo / 1 USD /
       // payout exact 92% validators as the automatic one-shot click.
       // An optimistic preview must never claim that AUTO DEMO is ready
@@ -3114,8 +3114,8 @@ open class TouchTestService : AccessibilityService() {
     ): String {
       if (side != "BUY" && side != "SELL")
         return "PRECHECK_NO_GESTURE: DIRECȚIE INVALIDĂ"
-      if (requireExpiry649 && !confirmedTwoMinuteDemoExpiry650())
-        return "PRECHECK_NO_GESTURE: EXPIRARE 120 S NECONFIRMATĂ"
+      if (requireExpiry649 && !confirmedThreeMinuteDemoExpiry651())
+        return "PRECHECK_NO_GESTURE: EXPIRARE 180 S NECONFIRMATĂ"
       val preflight = if (brokerPayout == null)
         preflightVerifiedDemoStake429(expectedPair, stakeCents)
       else if (readBrokerDemoOrder476(expectedPair) == (stakeCents to brokerPayout))
@@ -3152,12 +3152,12 @@ open class TouchTestService : AccessibilityService() {
           readVisibleDemoPair() != expectedPair ||
           (brokerPayout != null && (check.stakeCents != stakeCents ||
             other.stakeCents != stakeCents || check.payoutPercent != brokerPayout ||
-            other.payoutPercent != brokerPayout || !confirmedTwoMinuteDemoExpiry650())) ||
+            other.payoutPercent != brokerPayout || !confirmedThreeMinuteDemoExpiry651())) ||
           (brokerPayout == null && stakeCents > 100L &&
             !DemoStakeEditor.verifiedExactDemoStakeReadOnly(svc, stakeCents)))
         return "PRECHECK_NO_GESTURE: BROKER / SUMĂ SCHIMBATĂ"
-      if (requireExpiry649 && !confirmedTwoMinuteDemoExpiry650())
-        return "PRECHECK_NO_GESTURE: EXPIRARE 120 S SCHIMBATĂ"
+      if (requireExpiry649 && !confirmedThreeMinuteDemoExpiry651())
+        return "PRECHECK_NO_GESTURE: EXPIRARE 180 S SCHIMBATĂ"
       val store = svc.getSharedPreferences("scalp_demo_order_safety", Context.MODE_PRIVATE)
       val tick = android.os.SystemClock.elapsedRealtime()
       val last = store.getLong("lastAcceptedAt", 0L)
