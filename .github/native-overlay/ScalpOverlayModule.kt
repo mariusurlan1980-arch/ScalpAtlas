@@ -132,6 +132,24 @@ class ScalpOverlayModule(
     }
   }
 
+  @ReactMethod
+  fun openAppSettings(promise: Promise) {
+    val activity = reactContext.currentActivity
+    if (activity == null) {
+      promise.reject("NO_ACTIVITY", "Redeschide ScalpAtlas.")
+      return
+    }
+    activity.runOnUiThread {
+      try {
+        activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+          Uri.parse("package:" + reactContext.packageName)))
+        promise.resolve("SETTINGS_OPENED")
+      } catch (error: Throwable) {
+        promise.reject("SETTINGS_ERROR", "Nu pot deschide informațiile aplicației.", error)
+      }
+    }
+  }
+
   /**
    * Expose the ACTUAL installed versionCode to the main screen.
    * This detects stale APKs and accidentally opened duplicate apps without

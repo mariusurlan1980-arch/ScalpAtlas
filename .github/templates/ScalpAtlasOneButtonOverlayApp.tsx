@@ -8,6 +8,7 @@ import {
   Platform,
   Pressable,
   SafeAreaView,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -22,7 +23,6 @@ export default function App() {
   const [status, setStatus] = useState('Pregătit pentru analiza graficului.');
   const busy = useRef(false);
   const [details, setDetails] = useState(false);
-  const [needsAccess, setNeedsAccess] = useState(false);
   const [installedBuild, setInstalledBuild] = useState('Se verifică versiunea instalată…');
   const [liveDiagnostics, setLiveDiagnostics] = useState('FLUX OPRIT · pornește LIVE pentru diagnostic');
 
@@ -83,14 +83,12 @@ export default function App() {
       }
       setSession('STARTING');
       setStatus('Verific conexiunea Android…');
-      setNeedsAccess(false);
       const response = await NativeModules.ScalpOverlay.startOverlayMode();
       if (response === 'STARTED') {
         setSession('ON');
         setStatus('Suprapunere pornită. Deschide graficul pentru analiză.');
       } else if (response === 'ACCESS_NOT_CONNECTED') {
         setSession('OFF');
-        setNeedsAccess(true);
         setStatus('Android nu a conectat accesibilitatea. Poți reîncerca LIVE sau verifica setarea.');
       } else if (response === 'OVERLAY_PERMISSION_REQUIRED') {
         setSession('OFF');
@@ -121,11 +119,16 @@ export default function App() {
     catch { setStatus('Nu pot deschide setările Android.'); }
   }
 
+  async function openAppSettings() {
+    try { await NativeModules.ScalpOverlay.openAppSettings(); }
+    catch { setStatus('Nu pot deschide informațiile aplicației.'); }
+  }
+
   const active = session === 'ON';
   return (
     <SafeAreaView style={styles.root}>
       <StatusBar style="light" />
-      <View style={styles.page}>
+      <ScrollView contentContainerStyle={styles.page}>
         <View style={styles.header}>
           <View style={styles.titleRow}>
             <Text style={[styles.brand, styles.brandCyan]}>SC</Text>
@@ -143,7 +146,7 @@ export default function App() {
 
           <>
           <Text style={styles.timeframe}>SA<Text style={styles.accent}>.</Text></Text>
-          <Text style={[styles.expiry, {marginBottom:30}]}>SA651 · ATLAS LINIE · M5 · 180 S</Text>
+          <Text style={[styles.expiry, {marginBottom:30}]}>SA652 · ATLAS LINIE · M5 · 180 S</Text>
 
           <Pressable
             accessibilityRole="button"
@@ -159,11 +162,17 @@ export default function App() {
           </Pressable>
 
           <Text style={styles.status}>{status}</Text>
-          {needsAccess && session === 'OFF' && !touchAccessStatus.startsWith('CONECTAT') && (
+          {session === 'OFF' && !touchAccessStatus.startsWith('CONECTAT') && (
             <Pressable accessibilityRole="button" onPress={() => { void openAccessibility(); }} style={styles.testButton}>
               <Text style={styles.testButtonText}>VERIFICĂ ACCESIBILITATEA</Text>
             </Pressable>
           )}
+          {session === 'OFF' && !touchAccessStatus.startsWith('CONECTAT') && <>
+            <Pressable accessibilityRole="button" onPress={() => { void openAppSettings(); }} style={styles.testButton}>
+              <Text style={styles.testButtonText}>INFORMAȚII APLICAȚIE / PERMISIUNI</Text>
+            </Pressable>
+            <Text style={styles.touchAccess}>Dacă Android afișează „Setare restricționată”, verifică meniul din Informații aplicație. Permisiunea se acordă în Android.</Text>
+          </>}
           <Text style={styles.touchAccess}>{touchAccessStatus.startsWith('CONECTAT') ? 'ANDROID CONECTAT' : 'ANDROID NECONECTAT / ÎN VERIFICARE'}</Text>
                     </>
         </View>
@@ -183,7 +192,7 @@ export default function App() {
           </>}
           <Text style={styles.footWarning}>Intrare aproape de linia albastră. Timp 00:03:00. Exclusiv Demo.</Text>
         </View>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -193,7 +202,7 @@ const styles = StyleSheet.create({
   testButton: {borderWidth:1,borderColor:'#53c7de',borderRadius:10,padding:15,marginTop:8},
   touchAccess: {fontSize:10,color:'#e3bd83',textAlign:'center',marginTop:6},
   testButtonText: {color:'#53c7de',fontWeight:'bold',textAlign:'center'},
-  page: {flex:1,paddingHorizontal:26,justifyContent:'space-between',paddingBottom:26},
+  page: {flexGrow:1,paddingHorizontal:26,justifyContent:'space-between',paddingBottom:26},
   header: {paddingTop:42,alignItems:'center'},
   titleRow: {flexDirection:'row',justifyContent:'center'},
   brand: {fontSize:31,fontWeight:'900',letterSpacing:1.1},
