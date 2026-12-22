@@ -40,16 +40,16 @@ for(const [transform,side,d] of [[x=>x,'BUY',1],[mirror,'SELL',-1]]){
 }
 for(const bad of [frame().slice(1),frame().map((c,i)=>i===4?{...c,close:NaN}:c),frame().map((c,i)=>i===4?{...c,x:0}:c),frame().map((c,i)=>i===4?{...c,low:-101}:c)])assert.equal(detect(bad,100,100),null);
 assert.equal(detect(frame(),Infinity,100),null);
-assert(touch.includes('durations.size == 1 && durations.single() == "00:02:00"'));
+assert(touch.includes('durations.size == 1 && durations.single() == "00:03:00"'));
 assert(!touch.includes('confirmedOneMinuteDemoExpiry648'));
 assert(!overlay.includes('confirmedM5Midpoint648'));
 assert(!overlay.includes('AȘTEPT CORP LUNG'));
 assert(overlay.includes('breakout601.optBoolean("nearLine650", false) && !breakoutLate617'));
-assert(overlay.includes('val expiry = 120 // SA650 broker expiry'));
+assert(overlay.includes('val expiry = 180 // SA651 broker expiry'));
 const executor=touch.split('fun pressVerifiedDemoStakeOnce429(')[1].split('fun ')[0];
-assert.equal(executor.split('requireExpiry649 && !confirmedTwoMinuteDemoExpiry650()').length-1,2);
+assert.equal(executor.split('requireExpiry649 && !confirmedThreeMinuteDemoExpiry651()').length-1,2);
 assert.equal(overlay.split('requireExpiry649 = true').length-1,2);
-assert(executor.indexOf('EXPIRARE 120 S SCHIMBATĂ')<executor.indexOf('dispatchGesture'));
+assert(executor.indexOf('EXPIRARE 180 S SCHIMBATĂ')<executor.indexOf('dispatchGesture'));
 assert(overlay.includes('confirmationFrame611 > candidateFrame611'));
 assert(overlay.includes('capturedAt611 - candidateCapturedAt611 >='));
 assert(overlay.includes('advance649 > 0.5 / channelFrameRect555.height().coerceAtLeast(1)'));
@@ -63,4 +63,4 @@ for(const file of ['TradePositionGate.kt','BrokerAdapterRegistry.kt','DemoRecove
 const oldOverlay=execFileSync('git',['show',base+':.github/native-overlay/ScalpOverlayService.kt'],{encoding:'utf8'});
 const section=s=>s.split('    fun seekChart()')[1]?.split('  private fun ')[0];
 assert(section(oldOverlay));assert.equal(section(overlay),section(oldOverlay));
-console.log('PASS SA650: symmetric early entry, fixed completed-candle line, late/gap/wick rejection, two-frame progression, 120s expiry, original rotation and position protections.');
+console.log('PASS SA651: symmetric early entry, fixed completed-candle line, late/gap/wick rejection, two-frame progression, 180s expiry, original rotation and position protections.');
