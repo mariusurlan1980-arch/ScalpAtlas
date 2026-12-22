@@ -103,6 +103,9 @@ jobs:
           p.write_text(s,encoding='utf-8')
           PY
 
+      - name: Verify preserved 180-second strategy
+        run: node .github/scripts/test_atlas_impuls648.mjs
+
       - name: Install dependencies
         working-directory: scalp-atlas-new
         run: |
