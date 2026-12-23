@@ -1,4 +1,4 @@
-// Kept at the existing workflow path; covers the SA650 replacement strategy.
+// SA701: preserve optical geometry and validate first-crossing timing.
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {execFileSync} from 'node:child_process';
@@ -13,7 +13,14 @@ const rows=[[-70,-68,-67,-71],[-68,-66,-65,-69],[-66,-64,-63,-67],[-64,-66,-63,-
 const frame=(last=[-62,-60.4,-60.2,-62.2])=>[...rows,last].map(([open,close,high,low],i)=>({open,close,high,low,x:5+i*12}));
 const mirror=bars=>bars.map(c=>({...c,open:-100-c.open,close:-100-c.close,high:-100-c.low,low:-100-c.high}));
 for(const [transform,side,d] of [[x=>x,'BUY',1],[mirror,'SELL',-1]]){
+ const approaching=detect(transform(frame([-62,-61.1,-60.9,-62.2])),100,100);
+ assert.equal(approaching.side,'NONE');
+ assert(approaching.approach701&&approaching.departure650<0);
  const first=detect(transform(frame()),100,100);
+ assert(!first.approach701 && first.departure650>=first.minDeparture701);
+ assert.equal(first.formingOpen701,approaching.formingOpen701);
+ assert.equal(first.formingX701,approaching.formingX701);
+ assert.equal(JSON.stringify(first.level),JSON.stringify(approaching.level));
  const moving=detect(transform(frame([-62,-59.7,-59.5,-62.2])),100,100);
  const frozen=detect(transform(frame()),100,100);
  const retreat=detect(transform(frame([-62,-60.6,-60.4,-62.2])),100,100);
@@ -50,10 +57,18 @@ const executor=touch.split('fun pressVerifiedDemoStakeOnce429(')[1].split('fun '
 assert.equal(executor.split('requireExpiry649 && !confirmedThreeMinuteDemoExpiry651()').length-1,2);
 assert.equal(overlay.split('requireExpiry649 = true').length-1,2);
 assert(executor.indexOf('EXPIRARE 180 S SCHIMBATĂ')<executor.indexOf('dispatchGesture'));
-assert(overlay.includes('confirmationFrame611 > candidateFrame611'));
-assert(overlay.includes('capturedAt611 - candidateCapturedAt611 >='));
-assert(overlay.includes('advance649 > 0.5 / channelFrameRect555.height().coerceAtLeast(1)'));
-assert(overlay.includes('if (advances649) candidateCount += 1 else {\n        candidateCount = 1'));
+assert(overlay.includes('previous.approaching && previous.departure <= 0.0'));
+assert(overlay.includes('departure >= minDeparture && previous.side == side'));
+assert(overlay.includes('previous.pair == pair && previous.epoch == epoch'));
+assert(overlay.includes('frame == previous.frame + 1L'));
+assert(overlay.includes('capturedAt - previous.capturedAt in 1L..2500L'));
+assert(overlay.includes('line.matches(previous.line)'));
+assert(overlay.includes('previousCrossing701 = sample701'));
+assert(overlay.includes('confirmedChannel557 = newCrossing701 &&'));
+assert(!overlay.includes('if (advances649) candidateCount += 1'));
+assert(!overlay.includes('freshRecheck610'));
+assert(overlay.includes('autoDemoLockedAt = lockedAt'));
+assert(overlay.includes('previousCrossing701 = null'));
 assert(overlay.includes('val color=Color.rgb(40, 145, 220)'));
 const base='0eab6f155cb752d5cc28022b27e674746b988337';
 for(const file of ['TradePositionGate.kt','BrokerAdapterRegistry.kt','DemoRecoveryLedger.kt','DemoStakeEditor.kt']){
@@ -63,4 +78,4 @@ for(const file of ['TradePositionGate.kt','BrokerAdapterRegistry.kt','DemoRecove
 const oldOverlay=execFileSync('git',['show',base+':.github/native-overlay/ScalpOverlayService.kt'],{encoding:'utf8'});
 const section=s=>s.split('    fun seekChart()')[1]?.split('  private fun ')[0];
 assert(section(oldOverlay));assert.equal(section(overlay),section(oldOverlay));
-console.log('PASS SA651: symmetric early entry, fixed completed-candle line, late/gap/wick rejection, two-frame progression, 180s expiry, original rotation and position protections.');
+console.log('PASS SA701: symmetric approach/crossing evidence, fixed line, late/gap/wick rejection, first-crossing wiring, 180s expiry, original rotation and position protections.');

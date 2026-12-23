@@ -33,6 +33,8 @@ function breakoutLocalEvidence(bars,w,h){
     earlyLine650:true,nearLine650:nearLine,trend:d===1?'UP':'DOWN',side,
     late617:late,mode644:'ATLAS_LINIE_120',formingClose649:l.close/h,
     departure650:departure/h,maxDeparture650:maxDeparture/h,
+    approach701:nearStart&&departure<=0&&departure>=-Math.max(3,reference),
+    minDeparture701:minDeparture/h,formingOpen701:l.open/h,formingX701:l.x/w,
     level:{left:local[0].x/w,right:l.x/w,top:-(v+t)/h,bottom:-(v-t)/h}};
 }
 function observeOnly600(url,frameId){

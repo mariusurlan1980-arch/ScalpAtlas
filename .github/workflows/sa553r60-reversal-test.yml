@@ -1,8 +1,8 @@
-name: SA652 ATLAS LINIE expiry 180 seconds
+name: SA701 ATLAS LINIE crossing DEMO 180 seconds
 
 on:
   push:
-    branches: [feature/sa652-activation]
+    branches: [feature/sa701-first-crossing-demo]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa652-activation
+  group: sa701-first-crossing-demo
   cancel-in-progress: true
 
 permissions:
@@ -76,10 +76,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.62'
+          expo['version']='3.3.63'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=652
+          expo['android']['versionCode']=701
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -450,7 +450,7 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='652'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='701'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
           grep -Fq 'impuls648:true' /tmp/sa601-engine.html
@@ -458,14 +458,16 @@ jobs:
           grep -Fq 'earlyLine650:true' /tmp/sa601-engine.html
           grep -Fq 'nearLine650:nearLine' /tmp/sa601-engine.html
           grep -Fq 'formingClose649:l.close/h' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-652-LINIE-180S-G24-TEST.apk
-          sha256sum ScalpAtlas-652-LINIE-180S-G24-TEST.apk > ScalpAtlas-652-SHA256.txt
+          grep -Fq 'approach701:nearStart' /tmp/sa601-engine.html
+          grep -Fq 'minDeparture701:minDeparture/h' /tmp/sa601-engine.html
+          cp "$APK" ScalpAtlas-701-STRAPUNGERE-180S-G24-DEMO.apk
+          sha256sum ScalpAtlas-701-STRAPUNGERE-180S-G24-DEMO.apk > ScalpAtlas-701-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-652-LINIE-180S-G24-TEST
+          name: ScalpAtlas-701-STRAPUNGERE-180S-G24-DEMO
           path: |
-            ScalpAtlas-652-LINIE-180S-G24-TEST.apk
-            ScalpAtlas-652-SHA256.txt
+            ScalpAtlas-701-STRAPUNGERE-180S-G24-DEMO.apk
+            ScalpAtlas-701-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7

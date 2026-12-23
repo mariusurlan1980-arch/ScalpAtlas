@@ -676,6 +676,7 @@ class ScalpOverlayService : Service() {
    */
   private fun resetSignalState() {
     clearEntryColor578()
+    previousCrossing701 = null
     clearStaircase574()
     resetChannelScan558()
     candidateChannelKey557 = ""
@@ -2932,8 +2933,25 @@ class ScalpOverlayService : Service() {
   }
   private var markerFrame624 = -1L
   private var markerLine624: Line624? = null
-  private var candidateLine624: Line624? = null
-  private var candidateClose649 = Double.NaN
+  // SA701: one fresh optical sample on the approach side, consumed by the first
+  // valid crossing. A chart already beyond its reference never creates an entry.
+  private data class CrossingSample701(
+    val line: Line624, val frame: Long, val capturedAt: Long,
+    val pair: String, val epoch: Long, val side: String,
+    val open: Double, val x: Double, val departure: Double,
+    val minDeparture: Double, val approaching: Boolean
+  ) {
+    fun crossesFrom(previous: CrossingSample701): Boolean =
+      previous.approaching && previous.departure <= 0.0 &&
+      departure >= minDeparture && previous.side == side &&
+      previous.pair == pair && previous.epoch == epoch &&
+      frame == previous.frame + 1L &&
+      capturedAt - previous.capturedAt in 1L..2500L &&
+      line.matches(previous.line) &&
+      kotlin.math.abs(open - previous.open) <= 1.0 / line.rect.height().coerceAtLeast(1) &&
+      kotlin.math.abs(x - previous.x) <= 2.0 / line.rect.width().coerceAtLeast(1)
+  }
+  private var previousCrossing701: CrossingSample701? = null
   private var lockedLine624: Line624? = null
   private var entryLine624: Line624? = null
   private fun opticalLine624(level: JSONObject?, rect: Rect): Line624? {
@@ -7732,8 +7750,8 @@ class ScalpOverlayService : Service() {
       channelMarker555 != null && line624.matches(displayed624)
     // An obsolete drawing must disappear, never supply an entry price.
     if (channelMarker555 != null && !visualAligned631) clearChannelMarker555()
-    // The SAME validated optical level remains mandatory, with two fresh
-    // confirmations and the existing locked-level comparison before a tap.
+    // The same optical level is mandatory on approach and crossing frames,
+    // with the existing locked-level comparison before a tap.
     val lineAligned624 = line624 != null && line624.rect == channelFrameRect555 &&
       result.optLong("frameId",-1L) == channelFrameId555 &&
       result.optLong("frameId",-1L) == frameCount && now-lastFrameAt in 0L..2500L &&
@@ -7950,7 +7968,31 @@ class ScalpOverlayService : Service() {
     val ordinal599 = colors578?.optInt("resumeOrdinal599",0) ?: 0
     val entryWindow584 = colors578?.optBoolean("entryWindow584",false) == true && ordinal599 == 2
     val formingClose649 = breakout601?.optDouble("formingClose649", Double.NaN) ?: Double.NaN
-    val confirmedChannel557 = formingClose649.isFinite() &&
+    val breakoutDirection701 = when (breakout601?.optString("trend")) {
+      "UP" -> "BUY"
+      "DOWN" -> "SELL"
+      else -> "NONE"
+    }
+    val opening701 = breakout601?.optDouble("formingOpen701", Double.NaN) ?: Double.NaN
+    val x701 = breakout601?.optDouble("formingX701", Double.NaN) ?: Double.NaN
+    val departure701 = breakout601?.optDouble("departure650", Double.NaN) ?: Double.NaN
+    val minimum701 = breakout601?.optDouble("minDeparture701", Double.NaN) ?: Double.NaN
+    val sample701 = if (line624 != null && scanValid558 && lineAligned624 &&
+      timeframe == "M5" && detected && opticalQuality >= 75 &&
+      observed == breakoutDirection701 && breakoutDirection701 in listOf("BUY","SELL") &&
+      opening701.isFinite() && x701 in 0.0..1.0 &&
+      departure701.isFinite() && minimum701.isFinite() && minimum701 > 0.0 &&
+      formingClose649.isFinite()) {
+      CrossingSample701(line624, result.optLong("frameId",-1L), lastFrameAt,
+        currentPair(now), marketEpoch, breakoutDirection701, opening701, x701,
+        departure701, minimum701, breakout601?.optBoolean("approach701", false) == true)
+    } else null
+    val newCrossing701 = sample701?.let { current ->
+      previousCrossing701?.let { current.crossesFrom(it) } == true
+    } == true
+    // Replace, rather than retaining stale evidence when an unreadable frame arrives.
+    previousCrossing701 = sample701
+    val confirmedChannel557 = newCrossing701 && formingClose649.isFinite() &&
       breakout601?.optBoolean("earlyLine650", false) == true &&
       breakout601.optBoolean("nearLine650", false) && !breakoutLate617 &&
       breakout601.optBoolean("impuls648", false) && rawStrategy == "BREAKOUT" &&
@@ -7979,7 +8021,7 @@ class ScalpOverlayService : Service() {
     }
     entryReason580 = when {
       !channelDemo557 -> (channelReject564 ?: "EXECUTARE NECONFIRMATĂ").take(40)
-      confirmedChannel557 -> "ATLAS LINIE • CONFIRMARE"
+      confirmedChannel557 -> "ATLAS LINIE • STRĂPUNGERE"
       breakout601?.optBoolean("breakout601",false)!=true ->
         if (channel557 == null || channel557.optString("status") in listOf(
             "INVALID_FRAME","LIVE_CANDLE_UNVERIFIED","OPTICAL_ERROR","INSUFFICIENT_CANDLES","AMBIGUOUS_SPACING"))
@@ -7995,6 +8037,7 @@ class ScalpOverlayService : Service() {
       timeframe != "M5" -> "INTERVAL EXECUTARE NECONFIRMAT"
       opticalQuality < 75 -> "CALITATE OPTICĂ SUB 75%"
       breakout601?.optJSONObject("level") == null -> "LINIE BREAKOUT NECONFIRMATĂ"
+      !newCrossing701 -> "AȘTEPT O STRĂPUNGERE NOUĂ"
       else -> "AȘTEPT CADRU VALID"
     }
     entryReasonFrame580 = result.optLong("frameId",-1L)
@@ -8018,7 +8061,7 @@ class ScalpOverlayService : Service() {
     val rejectionText = entryReason580
     val expiry = 180 // SA651 broker expiry; signal and safety locks stay five minutes
     val directionMax = result.optInt("directionMax", 0)
-    val pattern = if (confirmedChannel557) "ATLAS LINIE • INTRARE LÂNGĂ LINIE • EXPIRARE 180 S • DEMO" else "AȘTEAPTĂ SEMNAL"
+    val pattern = if (confirmedChannel557) "ATLAS LINIE • STRĂPUNGERE • EXPIRARE 180 S • DEMO" else "AȘTEAPTĂ SEMNAL"
     val reason = result.optString("reason", "")
     val opticalCount = if (opticalGate) 1 else 0
 
@@ -8051,26 +8094,16 @@ class ScalpOverlayService : Service() {
     val currentLock = lockedDir
     if (currentLock != null && now < lockedUntil) {
       val seconds = max(0L, (lockedUntil - now) / 1000L)
-      // A missed initial callback may be retried only with new, independently
-      // confirmed same-market evidence inside the original five-second window.
-      val recheckFrame610 = result.optLong("frameId", -1L)
-      val freshRecheck610 = now - lockedAt in 0L..ENTRY_WINDOW_624_MS &&
-        lockedAt > autoDemoEntryCycleStartedAt && lockedAt != autoDemoLockedAt &&
-        lockedPair610 == currentPair(now) && lockedEpoch610 == marketEpoch &&
-        confirmedSignal == currentLock && confirmedStrategy == activeStrategy &&
-        freshEntryColor578(recheckFrame610, currentLock)
-      if (confirmedSignal != currentLock || !lineAligned624 ||
-          line624?.let { lockedLine624?.matches(it) } != true)
-        autoDemoLockedAt = lockedAt
-      if (freshRecheck610 && markerPair609 == currentPair(now) && markerEpoch615 == marketEpoch &&
-          now-markerFreshAt615 in 0L..2500L) channelMarker555?.setBreakoutEntry615(currentLock)
+      // SA701: an entry belongs only to its crossing frame. Never retry
+      // an expired or missed crossing on later frames during this lock.
+      autoDemoLockedAt = lockedAt
       // Show the confirmed direction for the full five-minute display window.
       // The countdown is NOT a fresh entry invitation after the original BIP.
       updateOverlay(
         currentLock,
         "Semnal emis la BIP • afișare rămasă " + formatSeconds(seconds),
         "Semnal anterior, NU intrare nouă • " + timeframe,
-        entryFrameId = if (freshRecheck610) recheckFrame610 else -1L
+        entryFrameId = -1L
       )
       return
     }
@@ -8093,15 +8126,18 @@ class ScalpOverlayService : Service() {
     }
 
     if (confirmedSignal != "BUY" && confirmedSignal != "SELL") {
-      // A broken crossing must restart both confirmations.
-      candidateLine624 = null
-      candidateClose649 = Double.NaN
+      // No new crossing: no candidate and no order.
       candidateDir = null
       candidateStrategy = null
       candidateCount = 0
       candidateLastAt = 0L
       candidateLastSeenAt = 0L
       candidateStartedAt = 0L
+      if (sample701?.approaching == true) {
+        candidateCount = 1
+        candidateLastSeenAt = now
+        candidateStartedAt = now
+      }
       updateOverlay(
         "AȘTEAPTĂ",
         if (rejectionText.isNotBlank()) rejectionText else if (reason.isNotBlank()) reason else "Analiza graficului este neconcludentă",
@@ -8111,65 +8147,13 @@ class ScalpOverlayService : Service() {
       return
     }
 
-    val candidateEvidenceExpired =
-      candidateLastSeenAt <= 0L ||
-      now - candidateLastSeenAt !in 0L..ENTRY_WINDOW_624_MS ||
-      candidateStartedAt <= 0L ||
-      now - candidateStartedAt !in 0L..ENTRY_WINDOW_624_MS ||
-      line624?.let { candidateLine624?.matches(it) } != true
-    val confirmationFrame611 = result.optLong("frameId", -1L)
-    val capturedAt611 = lastFrameAt
-    if (candidateDir != confirmedSignal ||
-        candidateStrategy != confirmedStrategy || candidateChannelKey557 != channelKey557 || candidateEvidenceExpired) {
-      candidateChannelKey557 = channelKey557
-      candidateLine624 = line624
-      candidateClose649 = formingClose649
-      candidateDir = confirmedSignal
-      candidateStrategy = confirmedStrategy
-      candidateCount = 1
-      candidateLastAt = now
-      candidateStartedAt = now
-      candidateFrame611 = confirmationFrame611
-      candidateCapturedAt611 = capturedAt611
-    } else if (confirmationFrame611 > candidateFrame611 &&
-        capturedAt611 - candidateCapturedAt611 >= (if (confirmedStrategy == "BREAKOUT")
-          BREAKOUT_CONFIRMATION_SPACING_611_MS else CONFIRMATION_SPACING_MS)) {
-      // SA649: a new frame must also show further movement in the impulse
-      // direction. A frozen body or a retreat never supplies confirmation #2.
-      val advance649 = (if (confirmedSignal == "BUY") 1.0 else -1.0) *
-        (formingClose649 - candidateClose649)
-      val advances649 = candidateClose649.isFinite() &&
-        advance649 > 0.5 / channelFrameRect555.height().coerceAtLeast(1)
-      if (advances649) candidateCount += 1 else {
-        candidateCount = 1
-        candidateStartedAt = now
-      }
-      candidateClose649 = formingClose649
-      candidateLastAt = now
-      candidateFrame611 = confirmationFrame611
-      candidateCapturedAt611 = capturedAt611
-    }
-    candidateLastSeenAt = now
-
+    // The approach frame plus crossing frame are the two optical observations.
+    // Dispatch this frame; do not require a THIRD frame further beyond the line.
+    entryReason580 = "$confirmedSignal • STRĂPUNGERE • EXECUTOR"
     if (robotArmedContinuously513 &&
         lastBrokerAccountStatus.startsWith("QT DEMO IDENTIFICAT")) {
-      val progress = candidateCount.coerceAtMost(REQUIRED_CONFIRMATIONS)
-      lastShockOrderStatus = if (progress < REQUIRED_CONFIRMATIONS)
-        "$confirmedSignal $progress/$REQUIRED_CONFIRMATIONS • AȘTEPT CONFIRMAREA"
-      else "$confirmedSignal $progress/$REQUIRED_CONFIRMATIONS • SEMNAL CONFIRMAT"
+      lastShockOrderStatus = "$confirmedSignal • STRĂPUNGERE CONFIRMATĂ"
     }
-    if (candidateCount < REQUIRED_CONFIRMATIONS) {
-      entryReason580 = "$confirmedSignal $candidateCount/$REQUIRED_CONFIRMATIONS • AȘTEPT CADRU"
-      updateOverlay(
-        "AȘTEAPTĂ",
-        "Candidat " + confirmedSignal + " " + candidateCount + "/" + REQUIRED_CONFIRMATIONS +
-          " • fără bip până la confirmare",
-        pattern + " • " + timeframe
-      )
-      return
-    }
-
-    entryReason580 = "$confirmedSignal $REQUIRED_CONFIRMATIONS/$REQUIRED_CONFIRMATIONS • EXECUTOR"
     if (markerPair609 == currentPair(now) && markerEpoch615 == marketEpoch &&
         now-markerFreshAt615 in 0L..2500L)
       channelMarker555?.setBreakoutEntry615(confirmedSignal)
@@ -8648,10 +8632,8 @@ class ScalpOverlayService : Service() {
         // Never replay this candle, but keep the DEMO session armed so the
         // next NEW verified SHOCK can be evaluated. No click in these paths.
         // Readiness failure before persistence or a gesture is not an order.
-        // Retry only via freshRecheck610 in the original bounded entry window.
-        // A read-only rejection has not consumed the signal. Only a position
-        // gate attempt or a history interlock consumes it; freshRecheck610
-        // still limits retries to new evidence within the original 5 seconds.
+        // SA701: if the crossing-frame preflight fails, skip it. The next
+        // independently observed crossing may qualify after the existing lock.
         if (closedHistoryInspectionInProgress) autoDemoLockedAt = lockedAt
         // 424 does not yet have a broker-verified dynamic-stake order path.
         // Never submit a new fixed-1USD order after a verified DEMO loss:
