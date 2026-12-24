@@ -4,7 +4,41 @@ import java.math.BigDecimal;
 public final class CandleForceCoreTest {
     private static void check(boolean yes,String message){if(!yes)throw new AssertionError(message);}
     private static BigDecimal p(int t){return new BigDecimal("1.23400").add(BigDecimal.valueOf(t,5));}
+    // Synthetic screen matching the inset geometry seen in 25356, not a reconstruction
+    // of the missing raw Android image. Test actual production locator.
+    private static void syntheticBadge(int[] pixels,int w,int x1,int x2,int y1,int h) {
+        for(int y=y1;y<y1+h;y++)for(int x=x1;x<x2;x++)
+            if((x>=x1+2&&x<x2-2)||(y>=y1+2&&y<y1+h-2))pixels[y*w+x]=0xff436489;
+        for(int y=y1+5;y<y1+h-4;y++)for(int x=x1+7;x<x2-6;x+=5)pixels[y*w+x]=0xffeeeeee;
+    }
+    private static void geometryTests() {
+        int fw=480,fh=966,xoff=312,yoff=145,w=fw-xoff,h=540;
+        int[] roi=new int[w*h];
+        java.util.Arrays.fill(roi,0xff222838);
+        // Full label ends at 95% of frame width, not 96%; the left blue line is thin.
+        for(int x=0;x<w;x++)roi[120*w+x]=0xff436489;
+        syntheticBadge(roi,w,70,143,110,23);
+        CandleForceCore.BadgeDetection b=CandleForceCore.findQuoteBadge(roi,w,h,xoff,yoff,fw,fh);
+        check(b.found()&&b.left==382&&b.right==455&&b.top==255,"inset price badge");
+        java.util.Arrays.fill(roi,0xff222838);
+        syntheticBadge(roi,w,83,166,110,23);
+        b=CandleForceCore.findQuoteBadge(roi,w,h,xoff,yoff,fw,fh);
+        check(b.found()&&b.right==478,"edge price badge");
+        syntheticBadge(roi,w,70,143,250,23);
+        b=CandleForceCore.findQuoteBadge(roi,w,h,xoff,yoff,fw,fh);
+        check(!b.found()&&b.candidates==2,"ambiguous blue badges rejected");
+        java.util.Arrays.fill(roi,0xff222838);
+        for(int x=0;x<w;x++)roi[120*w+x]=0xff436489;
+        check(!CandleForceCore.findQuoteBadge(roi,w,h,xoff,yoff,fw,fh).found(),"thin line not price");
+        java.util.Arrays.fill(roi,0xff222838);
+        for(int y=110;y<133;y++)for(int x=70;x<143;x++)roi[y*w+x]=0xff999999;
+        check(!CandleForceCore.findQuoteBadge(roi,w,h,xoff,yoff,fw,fh).found(),"grey price-axis text not price");
+        check(new BigDecimal("0.0076789").equals(CandleForceCore.agreePrice("0.0076789","0 . 0076789")),"matching renderings");
+        check(CandleForceCore.agreePrice("0.0076789","0.0076788")==null,"contradictory renderings fail closed");
+        check(new BigDecimal("0.0076789").equals(CandleForceCore.agreePrice("","0.0076789")),"one readable rendering for observation");
+    }
     public static void main(String[] args) {
+        geometryTests();
         check(CandleForceCore.parsePrice("0.0076394").equals(new BigDecimal("0.0076394")),"quote");
         check(CandleForceCore.parsePrice("92%")==null,"reject payout");
         check(CandleForceCore.parsePrice("00:03")==null,"reject timer");
