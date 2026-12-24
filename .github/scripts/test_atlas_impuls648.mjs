@@ -58,7 +58,15 @@ if(process.env.SA702_LOCAL_SOURCE_ONLY!=='1'){
  // SA703 adds exactly one metadata cleanup for manual diagnostics in
  // this broad legacy section; all remaining bytes must stay identical.
  const allowed703='          .remove("expectedExpiryMs703")\n';
- assert.equal(section(overlay).split(allowed703).length,2);
- assert.equal(section(overlay).replace(allowed703,''),section(oldOverlay));
+ const baseline703=execFileSync('git',['show','ddeb218e8458c0e7907eae0c78cda5c67038f468:.github/native-overlay/ScalpOverlayService.kt'],{encoding:'utf8'});
+ assert.equal(section(baseline703).split(allowed703).length,2);
+ assert.equal(section(baseline703).replace(allowed703,''),section(oldOverlay));
+ // SA704 deliberately modifies only the scan/watch and selector-round
+ // functions. Preserve all remaining legacy rotation/diagnostic bytes.
+ const normalize704=s=>section(s)
+   .replace('        extraSweep704 = false\n        clearSearchNext704 = false\n','')
+   .replace(/      fun dwell\(pair: String, deadline: Long, retries: Int\) \{[\s\S]*?(?=      fun recoverNavigation\()/,'<SA704-dwell>\n')
+   .replace(/      fun searchUnvisited506\(previous: String\?\) \{[\s\S]*?(?=    fxButton.setOnClickListener)/,'<SA704-selector-round>\n');
+ assert.equal(normalize704(overlay),normalize704(baseline703));
 }
 console.log('PASS SA702: BUY and SELL continuation, opposite impulses rejected, lateral/late/wick/invalid-frame rejection, 20 closed bars, 180 s signal marker, original safety wiring.');

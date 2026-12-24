@@ -338,6 +338,25 @@ class ScalpOverlayService : Service() {
   private var contraryStart587 = 0L
   private var contraryLast587 = 0L
   private var channelWatchUntil558 = 0L
+  // SA704: observation only, never order authorization.
+  private var nearWatchLast704 = 0L
+  private val nearWatchLimit704 = 20_000L
+  private val nearWatchGrace704 = 4_000L
+
+  // Distance is measured in the existing optical body's scale, not a time
+  // prediction. Only a genuine approach, or a fresh valid crossing, can
+  // justify an extended watch. Entry validation remains SA702 unchanged.
+  private fun nearReference704(evidence: JSONObject?): Boolean {
+    if (evidence == null || !evidence.optBoolean("trend702",false) ||
+        evidence.optBoolean("late617",false)) return false
+    val departure = evidence.optDouble("departure650",Double.NaN)
+    val maxDeparture = evidence.optDouble("maxDeparture650",Double.NaN)
+    if (!departure.isFinite() || !maxDeparture.isFinite() || maxDeparture <= 0.0) return false
+    val side = evidence.optString("side","NONE")
+    if (side in listOf("BUY","SELL")) return departure in 0.0..maxDeparture
+    return evidence.optBoolean("approach701",false) &&
+      departure in (-2.0*maxDeparture)..0.0
+  }
   private var channelScanKey558 = ""
   private var channelScanFirst558 = 0L
   private var channelScanLast558 = 0L
@@ -357,6 +376,7 @@ class ScalpOverlayService : Service() {
     resetChannelScan558()
     channelScanDeadline558 = 0L
     channelWatchUntil558 = 0L
+    nearWatchLast704 = 0L
   }
   private fun channelWatchActive558(): Boolean {
     val elapsed = android.os.SystemClock.elapsedRealtime()
@@ -366,7 +386,7 @@ class ScalpOverlayService : Service() {
   private fun recordChannelScan558(key: String, frame: Long, elapsed: Long) {
     if (channelScanDeadline558 <= 0L || elapsed > channelScanDeadline558 ||
         channelWatchUntil558 > 0L) return
-    if (key.isEmpty()) { return } // A missing frame is not proof that the observed zone vanished.
+    if (key.isEmpty()) { resetChannelScan558(); return } // No fresh near-line evidence, no extended watch.
     if (frame == channelScanFrame558) return
     if (key != channelScanKey558 || elapsed-channelScanLast558 > 6_000L) {
       resetChannelScan558()
@@ -3228,6 +3248,13 @@ class ScalpOverlayService : Service() {
     }
     if(signalMarkerUntil702>0L)clearChannelMarker555()
     if(!pairReady(now)||channelChartReject564()!=null) return
+    // Keep the original marker available on every SA702 eligible approach or
+    // crossing. Far-away trend geometry alone is not an actionable zone.
+    val approachOrCross704 = evidence?.optBoolean("approach701",false)==true ||
+      evidence?.optString("side","NONE") in listOf("BUY","SELL")
+    if (!approachOrCross704 || evidence?.optBoolean("late617",false)==true) {
+      clearChannelMarker555();return
+    }
     val geometry=trendGeometry702(evidence,rect)?:return
     val visual=opticalLine624(evidence?.optJSONObject("level"),rect)?:return
     var marker=channelMarker555
@@ -4614,7 +4641,7 @@ class ScalpOverlayService : Service() {
     // 1 USD, adequate demo balance, and a unique clickable trade button exist.
     // Verify account and exactly 1 USD without starting a transaction.
     // The current fail-closed error is shown verbatim to diagnose WebView nodes.
-    val fxButton = localButton("SCAN 10 S • CHANNEL 5 MIN", Color.rgb(71, 88, 118))
+    val fxButton = localButton("SCAN 10 S • WATCH 20 S", Color.rgb(71, 88, 118))
     fxRotationStatusButton513 = fxButton
     // 502: the robot is continuous; the large draggable status bar must NOT
     // silently turn FX rotation off on an accidental tap or tiny drag.
@@ -4642,6 +4669,9 @@ class ScalpOverlayService : Service() {
       val scrollHistory = mutableSetOf<List<String>>()
       var reversed = false
       var newPass = false
+      // One extra two-way sweep before recycling the accessible pair set.
+      var extraSweep704 = false
+      var clearSearchNext704 = false
       var lastChartPair: String? = null
       var recoveryAttempts = 0
       var originalOverlayY: Int? = null
@@ -4887,6 +4917,8 @@ class ScalpOverlayService : Service() {
         pendingSearch506 = null
         searchChecks506 = 0
         selectorRecovery507 = 0
+        extraSweep704 = false
+        clearSearchNext704 = false
         scrollHistory.clear()
         recoveryAttempts = 0
         lastChartPair = null
@@ -5129,10 +5161,11 @@ class ScalpOverlayService : Service() {
         if (channelWatchUntil558 == 0L) {
           val elapsed = android.os.SystemClock.elapsedRealtime()
           if (channelScanQualified558 && elapsed <= channelScanDeadline558+250L &&
-              elapsed-channelScanLast558 in 0L..6000L &&
+              elapsed-channelScanLast558 in 0L..2500L &&
+              nearWatchLast704 > 0L && elapsed-nearWatchLast704 in 0L..2500L &&
               currentDwellPair549 == pair && currentPair(System.currentTimeMillis()) == pair &&
               channelDisplayAllowed555()) {
-            channelWatchUntil558 = elapsed+300_000L
+            channelWatchUntil558 = elapsed+nearWatchLimit704
             channelWatchDirection561 = when {
               channelScanKey558.endsWith(":BUY") -> "ASC"
               channelScanKey558.endsWith(":SELL") -> "DESC"
@@ -5144,7 +5177,7 @@ class ScalpOverlayService : Service() {
             return
           }
           if (remaining > 0L) {
-            fxButton.text = "SCAN ${(remaining+999L)/1000L}S • $channelScanReason561"
+            fxButton.text = "SCAN ${(remaining+999L)/1000L}S • ${scannedEligiblePairs.size}/${maxOf(scannedEligiblePairs.size,eligibleSeen505.size)} • $channelScanReason561"
             after(minOf(remaining,250L)) { dwell(pair,deadline,retries) }
             return
           }
@@ -5154,7 +5187,20 @@ class ScalpOverlayService : Service() {
           openList(pair,false)
           return
         }
-        // 587: leave an invalidated WATCH early only on sustained, fresh opposite trend.
+        // SA704: leave a stale or distant zone before spending the full 20 s.
+        // The active-trade pause above, independently verified position gate
+        // and a just-confirmed crossing continue to take precedence.
+        val nearWatchAge704 = payoutClock559-nearWatchLast704
+        val recentCross704 = lockedAt > 0L && System.currentTimeMillis()-lockedAt in 0L..5000L
+        if (remaining > 0L && (nearWatchLast704<=0L || nearWatchAge704 !in 0L..nearWatchGrace704) &&
+            !recentCross704 && !tradeBusy() && !winVisualHold553() &&
+            currentDwellPair549 == pair && TouchTestService.readVisibleFxPair(false) == pair) {
+          channelLastScan561 = "$pair • ZONĂ DEPARTE / NECONFIRMATĂ • SAR"
+          beginNavigation()
+          openList(pair,false)
+          return
+        }
+        // 587: leave an invalidated WATCH early on sustained, fresh opposite trend.
         // No order or active-trade guard is relaxed; beginNavigation clears all evidence.
         if (remaining > 0L && contraryStart587 > 0L &&
             payoutClock559-contraryStart587 >= 10_000L &&
@@ -5173,16 +5219,12 @@ class ScalpOverlayService : Service() {
           after(minOf(remaining, 1_000L)) { dwell(pair, deadline, retries) }
           return
         }
-        // 556: no unbounded extension after the five-minute observation.
-        // Allow a few seconds ONLY if an already confirmed fresh SHOCK or
-        // candidate is being verified, to avoid aborting order preflight.
+        // SA704: no further observation extension. Only a just-confirmed
+        // signal gets up to five seconds for its existing preflight.
         val now = System.currentTimeMillis()
         val recentSignal = lockedAt > 0L && now - lockedAt in 0L..5000L
-        val liveCandidate = candidateCount > 0 &&
-          now - candidateLastSeenAt in 0L..CANDIDATE_EVIDENCE_GRACE_MS &&
-          now - candidateStartedAt in 0L..CANDIDATE_MAX_AGE_MS
-        if ((recentSignal || liveCandidate) && remaining > -5_000L) {
-          fxButton.text = "$pair • CONFIRM ȘOC"
+        if (recentSignal && remaining > -5_000L) {
+          fxButton.text = "$pair • CONFIRM STRĂPUNGERE"
           after(minOf(750L, 5_000L + remaining)) { dwell(pair, deadline, retries) }
           return
         }
@@ -5392,12 +5434,17 @@ class ScalpOverlayService : Service() {
           } catch (_: Exception) { false }
           if (searchSet) {
             pendingSearch506 = target
+            clearSearchNext704 = true
             searchChecks506 = 0
             scrollHistory.clear()
             fxButton.text = "ROTAȚIE • CAUT DIRECT " + target
             after(900L) { select(previous) }
             return
           }
+          // A failed exact search is skipped for this round, not forever.
+          rejectedPairs.add(target)
+          after(500L) { select(previous) }
+          return
         }
         // No verified search control or every attempted target failed.
         // Do not spin forever with the broker selector covering the chart.
@@ -5462,6 +5509,16 @@ class ScalpOverlayService : Service() {
           }
           return
         }
+        if (clearSearchNext704) {
+          clearSearchNext704 = false
+          if (TouchTestService.clearVisibleFxSearch(realAccount)) {
+            scrollHistory.clear()
+            reversed = false
+            forward = true
+            after(750L) { select(previous) }
+            return
+          }
+        }
         val result = TouchTestService.navigateOpenFxList(
           visited + rejectedPairs, true, forward, overlayBounds(),
           scrollHistory = scrollHistory, observedEligible = eligibleSeen505,
@@ -5489,22 +5546,29 @@ class ScalpOverlayService : Service() {
             after(0L) { select(previous) }
           }
           result.endOfList && !newPass -> {
-            // 505: 503/504 unconditionally forgot the visited set here.
-            // When the selector stalled after exposing only a small subset,
-            // that re-selected the same 5-7 pairs indefinitely. Recycle the
-            // round only after seeing at least 3 DISTINCT scroll viewports
-            // and no unprocessed eligible rows from those views. Otherwise
-            // keep every visited pair excluded and retry list exploration.
+            // A fixed pair count is not evidence that the broker list is exhausted.
+            // First try all discovered rows, then make one more bounded two-way
+            // exploratory pass with all prior pairs still excluded. No promise
+            // of total broker inventory: inaccessible rows cannot be guessed.
             val unexplored505 = eligibleSeen505.any {
               it !in visited && it !in rejectedPairs
             }
-            if ((scannedEligiblePairs.size < 10 && viewportsSeen505.size < 3) ||
-                unexplored505) {
-              fxButton.text = "ROTAȚIE • LISTĂ INCOMPLETĂ " +
-                visited.size + "/" + eligibleSeen505.size + " • CAUT DIRECT"
+            if (unexplored505) {
+              fxButton.text = "ROTAȚIE • MAI CAUT " +
+                scannedEligiblePairs.size + "/" + eligibleSeen505.size
               searchUnvisited506(previous)
+            } else if (!extraSweep704) {
+              extraSweep704 = true
+              reversed = false
+              forward = true
+              scrollHistory.clear()
+              fxButton.text = "ROTAȚIE • VERIFIC RESTUL LISTEI"
+              after(500L) { select(previous) }
             } else {
+              val accessible704 = eligibleSeen505.size
+              val scanned704 = scannedEligiblePairs.size
               newPass = true
+              extraSweep704 = false
               reversed = false
               forward = true
               visited.clear()
@@ -5517,7 +5581,7 @@ class ScalpOverlayService : Service() {
               searchChecks506 = 0
               previous?.let { visited.add(it) }
               scrollHistory.clear()
-              fxButton.text = "ROTAȚIE • TUR COMPLET • ÎNCEP TUR NOU"
+              fxButton.text = "ROTAȚIE • $scanned704/$accessible704 ACCESIBILE • TUR NOU"
               after(0L) { select(previous) }
             }
           }
@@ -7959,6 +8023,10 @@ class ScalpOverlayService : Service() {
       breakout601.optBoolean("singleLine616",false) && breakout601.optJSONObject("level")!=null &&
       channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
       result.optLong("frameId",-1L)==frameCount && now-lastFrameAt in 0L..2500L
+    val watchNear704 = scanValid558 && nearReference704(breakout601)
+    val watchElapsed704 = android.os.SystemClock.elapsedRealtime()
+    if (watchNear704 && !fxRotationNavigating && currentDwellPair549==currentPair(now))
+      nearWatchLast704 = watchElapsed704
     // Only the current trend detector can invalidate the WATCH, not the retired staircase.
     val freshContrary587 = scanValid558 &&
       ((channelWatchDirection561=="ASC" && breakout601?.optString("trend")=="DOWN") ||
@@ -7996,7 +8064,8 @@ class ScalpOverlayService : Service() {
       channelScanFrames561 += 1
       channelScanReason561 = when {
         !channelDemo557 -> channelReject564 ?: "DEMO/PAYOUT NECONFIRMAT"
-        scanValid558 -> "BREAKOUT • CONFIRM"
+        watchNear704 -> "APROAPE DE LINIE"
+        scanValid558 -> "TREND • PREȚ DEPARTE"
         reversalScan595 -> "REVERSAL • CONFIRM"
         trendConflict587 -> "TRENDURI OPUSE • SAR"
         stairGeometry582 -> "CADRU BREAKOUT NECONFIRMAT"
@@ -8004,7 +8073,7 @@ class ScalpOverlayService : Service() {
         else -> channelReason561(scanStatus558,channel557?.optInt("count",0) ?: 0)
       }
     }
-    val stairScanKey595 = if (scanValid558) currentPair(now)+":"+marketEpoch+":BREAKOUT:"+
+    val stairScanKey595 = if (watchNear704) currentPair(now)+":"+marketEpoch+":BREAKOUT:"+
       (if (breakout601?.optString("trend")=="UP") "BUY" else "SELL") else ""
     recordChannelScan558(
       stairScanKey595,
