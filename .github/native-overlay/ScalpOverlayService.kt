@@ -7953,54 +7953,23 @@ class ScalpOverlayService : Service() {
       TouchTestService.readVisibleDemoPair()==pair
   }
 
-  // Strict active-quote badge detector. Scan the right edge, find a single
-  // medium-blue filled rectangle, bridge white-number gaps, and reject
-  // ordinary grey price-axis labels or a one-pixel price line.
+  // SA715: a real price badge can be inset in an Android capture. Scan the
+  // full right chart band, not a narrow strip at a hardcoded frame edge.
+  @Volatile private var cfBadgeDiagnostic715="0/0"
   private fun cfPriceBadge713(frame: Bitmap): Rect? {
-    val w=frame.width; val h=frame.height
-    if(w<240 || h<450 || h<w) return null
-    val left=(w*.87f).toInt(); val right=(w*.985f).toInt()
-    val top=(h*.175f).toInt(); val bottom=(h*.715f).toInt()
-    val sw=right-left;val sh=bottom-top
-    if(sw<12 || sh<20)return null
+    val w=frame.width;val h=frame.height
+    if(w<240 || h<450 || h<w){cfBadgeDiagnostic715="DIM";return null}
+    val x0=(w*.65f).toInt()
+    val y0=(h*.135f).toInt()
+    val y1=(h*.735f).toInt()
+    val sw=w-x0;val sh=y1-y0
     val px=IntArray(sw*sh)
-    frame.getPixels(px,0,sw,left,top,sw,sh)
-    val intervals=mutableListOf<Triple<Int,Int,Int>>()
-    var start=-1;var last=-1;var count=0
-    val bridge=max(2,(h*.012f).toInt())
-    for(y in 0 until sh) {
-      var blue=0;var seen=0
-      for(x in 0 until sw step 2){
-        val c=px[y*sw+x];seen++
-        if(CandleForceCore.isBlue(Color.red(c),Color.green(c),Color.blue(c)))blue++
-      }
-      if(blue*100<seen*55)continue
-      if(start<0 || y-last>bridge) {
-        if(start>=0)intervals.add(Triple(start,last,count))
-        start=y;count=0
-      }
-      last=y;count++
-    }
-    if(start>=0)intervals.add(Triple(start,last,count))
-    val accepted=intervals.filter { (a,b,n)->
-      val ht=b-a+1
-      ht in max(7,(h*.008f).toInt())..max(10,(h*.034f).toInt()) &&
-        n>=max(5,(h*.005f).toInt()) && n*100>=ht*40
-    }
-    if(accepted.size!=1)return null
-    val band=accepted.single()
-    val y1=top+band.first;val y2=top+band.second+1
-    // SA714: derive the left/right boundary from the badge itself. Do not
-    // include the timer, grey axis labels or the neighboring chart.
-    val scanLeft=(w*.72f).toInt()
-    val bw=w-scanLeft;val bh=y2-y1
-    val strip=IntArray(bw*bh)
-    frame.getPixels(strip,0,bw,scanLeft,y1,bw,bh)
-    val span=CandleForceCore.findBadgeSpan(strip,bw,bh) ?: return null
-    val x1=(scanLeft+span[0]-2).coerceAtLeast(scanLeft)
-    val x2=(scanLeft+span[1]+2).coerceAtMost(w)
-    if(x2-x1 < w*.065f || x2-x1 > w*.25f || x2<w*.96f)return null
-    return Rect(x1,(y1-1).coerceAtLeast(0),x2,(y2+1).coerceAtMost(h))
+    frame.getPixels(px,0,sw,x0,y0,sw,sh)
+    val b=CandleForceCore.findQuoteBadge(px,sw,sh,x0,y0,w,h)
+    cfBadgeDiagnostic715="${b.bands}/${b.candidates}"
+    if(!b.found())return null
+    return Rect((b.left-2).coerceAtLeast(0),(b.top-2).coerceAtLeast(0),
+      (b.right+2).coerceAtMost(w),(b.bottom+2).coerceAtMost(h))
   }
 
   // Different contrast curves for the blue live badge and the slate timer.
@@ -8025,9 +7994,9 @@ class ScalpOverlayService : Service() {
       cfStatus713="CF • VERIFIC M5 ȘI QT DEMO"
       return
     }
-    val badge=try{cfPriceBadge713(frame)}catch(_:Throwable){null}
+    val badge=try{cfPriceBadge713(frame)}catch(_:Throwable){cfBadgeDiagnostic715="ERR";null}
     if(badge==null){
-      if(wall-cfLastAccepted713>2500L)cfStatus713="CF • ETICHETĂ PREȚ NECITITĂ"
+      if(wall-cfLastAccepted713>2500L)cfStatus713="CF • ETICHETĂ B/C "+cfBadgeDiagnostic715
       return
     }
     val epoch=marketEpoch
@@ -8038,19 +8007,28 @@ class ScalpOverlayService : Service() {
       (badge.top-frame.height*.022f).toInt().coerceAtLeast(0),
       badge.left,(badge.bottom+frame.height*.025f).toInt().coerceAtMost(frame.height))
     val pad=24
-    val priceBottom=pad+badge.height()*scale
-    val timerTop=priceBottom+pad*2
+    val priceHeight=badge.height()*scale
+    val priceWidth=badge.width()*scale
+    val rawTop=pad
+    val rawBottom=rawTop+priceHeight
+    val monoTop=rawBottom+pad*2
+    val monoBottom=monoTop+priceHeight
+    val timerTop=monoBottom+pad*2
     val crop=try{
       val priceImage=cfMonochrome714(frame,badge,scale,true)
-      val timerImage=cfMonochrome714(frame,timerArea,scale,false)
       try {
-        val c=Bitmap.createBitmap(max(priceImage.width,timerImage.width)+2*pad,
-          timerTop+timerImage.height+pad,Bitmap.Config.ARGB_8888)
-        val canvas=Canvas(c);canvas.drawColor(Color.WHITE)
-        canvas.drawBitmap(priceImage,pad.toFloat(),pad.toFloat(),null)
-        canvas.drawBitmap(timerImage,pad.toFloat(),timerTop.toFloat(),null)
-        c
-      } finally {priceImage.recycle();timerImage.recycle()}
+        val timerImage=cfMonochrome714(frame,timerArea,scale,false)
+        try {
+          val c=Bitmap.createBitmap(max(priceImage.width,timerImage.width)+2*pad,
+            timerTop+timerImage.height+pad,Bitmap.Config.ARGB_8888)
+          val canvas=Canvas(c);canvas.drawColor(Color.WHITE)
+          // Both images are from the same exact badge and capture timestamp.
+          canvas.drawBitmap(frame,badge,Rect(pad,rawTop,pad+priceWidth,rawBottom),Paint(Paint.FILTER_BITMAP_FLAG))
+          canvas.drawBitmap(priceImage,pad.toFloat(),monoTop.toFloat(),null)
+          canvas.drawBitmap(timerImage,pad.toFloat(),timerTop.toFloat(),null)
+          c
+        } finally {timerImage.recycle()}
+      } finally {priceImage.recycle()}
     }catch(_:Throwable){cfStatus713="CF • CADRU OCR NECITIBIL";return}
     cfBusy713=true
     try { cfRecognizer713.process(InputImage.fromBitmap(crop,0))
@@ -8063,25 +8041,26 @@ class ScalpOverlayService : Service() {
           return@addOnSuccessListener
         }
         val lines=result.textBlocks.flatMap{it.lines}
-        val priceLines=lines.filter { line ->
-          val box=line.boundingBox ?: return@filter false
-          box.centerY() in 0..priceBottom+pad/2
-        }.sortedBy{it.boundingBox?.left ?: 0}
-        val centers=priceLines.mapNotNull{it.boundingBox?.centerY()}
-        // A single horizontal label can be split into several OCR fragments.
-        // Require the entire label to parse; never replace letters with digits,
-        // guess a separator, or select a convenient substring.
-        val sameRow=centers.isNotEmpty() &&
-          (centers.maxOrNull()!!-centers.minOrNull()!!) <= max(8,badge.height()*scale/5)
-        val raw=priceLines.joinToString(" "){it.text}
-        val quote=if(sameRow)CandleForceCore.parsePrice(raw) else null
+        fun readLabel(top:Int,bottom:Int):String {
+          val priceLines=lines.filter { line ->
+            val box=line.boundingBox ?: return@filter false
+            box.centerY() in (top-pad/2)..(bottom+pad/2)
+          }.sortedBy{it.boundingBox?.left ?: 0}
+          val centers=priceLines.mapNotNull{it.boundingBox?.centerY()}
+          if(centers.isEmpty() || (centers.maxOrNull()!!-centers.minOrNull()!!) > max(8,priceHeight/5))return ""
+          return priceLines.joinToString(" "){it.text}
+        }
+        val raw=readLabel(rawTop,rawBottom)
+        val mono=readLabel(monoTop,monoBottom)
+        // Never guess or prefer one of two contradictory decimal prices.
+        val quote=CandleForceCore.agreePrice(raw,mono)
         val timerLines=lines.filter{(it.boundingBox?.centerY() ?: -1)>=timerTop}
         val timers=timerLines.flatMap{line->listOf(line.text)+line.elements.map{it.text}}
           .map{CandleForceCore.parseCountdown(it)}.filter{it>=0}.distinct()
         if(quote==null){
           if(now-cfLastAccepted713>2500L) {
-            val diagnostic=raw.filter{it.isLetterOrDigit() || it=='.' || it==',' || it==':'}.take(15)
-            cfStatus713="CF • OCR PREȚ NECITIT ["+diagnostic.ifEmpty{"gol"}+"]"
+            fun short(s:String)=s.filter{it.isLetterOrDigit() || it=='.' || it==',' || it==':'}.take(10).ifEmpty{"-"}
+            cfStatus713="CF • OCR A:"+short(raw)+" B:"+short(mono)
           }
           return@addOnSuccessListener
         }
@@ -9210,7 +9189,7 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713){
-        compactStatusText?.text="CF 180 • OBSERVARE 714"
+        compactStatusText?.text="CF 180 • OBSERVARE 715"
         fibObservationView592?.text="CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         signalText?.text="OBS"
