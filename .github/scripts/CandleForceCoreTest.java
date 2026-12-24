@@ -81,11 +81,33 @@ public final class CandleForceCoreTest {
         check(diag.rowCount()==1&&diag.quoteCount()==0,"rate-limited diagnostic never adds quote");
         diag.ingest("X/Y",1,1000,1000,p(1),92,-1);
         check(diag.csvSnapshot().contains("WAIT_BASELINE_60S;M5_TIMER_UNREADABLE"),"missing timer reason");
-        diag.ingest("X/Y",1,2000,2000,p(2),92,1);
-        diag.ingest("X/Y",1,3000,3000,p(3),92,300);
-        check(diag.csvSnapshot().contains("M5_BODY_OBSERVED"),"body after observed boundary");
-        diag.ingest("X/Y",1,6500,6500,p(6),92,297);
-        check(diag.csvSnapshot().contains("DATA_GAP_MS=3500;M5_OPEN_NOT_OBSERVED"),"gap reason and body reset");
+        diag.ingest("X/Y",1,2000,2000,p(2),92,2);
+        diag.ingest("X/Y",1,3000,3000,p(3),92,1);
+        diag.ingest("X/Y",1,4000,4000,p(4),92,300);
+        check(diag.csvSnapshot().contains("M5_BODY_OBSERVED"),"body after verified observed boundary");
+        diag.ingest("X/Y",1,5000,5000,p(5),92,-1);
+        diag.ingest("X/Y",1,6000,6000,p(6),92,298);
+        String[] observed=diag.csvSnapshot().split("\n");
+        check(!observed[observed.length-1].split(",",-1)[20].isEmpty(),"body restored after one missing timer");
+        diag.ingest("X/Y",1,9500,9500,p(9),92,295);
+        check(diag.csvSnapshot().contains("DATA_GAP_MS=3500;M5_TIMER_UNREADABLE"),"gap reason and body reset");
+        check(diag.csvSnapshot().contains("BASELINE_REMAINING_MS=60000"),"explicit baseline recovery time");
+        CandleForceCore stuck=new CandleForceCore();
+        for(int t=0;t<=6;t++)stuck.ingest("X/Y",1,t*1000L,t*1000L,p(t),92,t==0?181:180);
+        String[] frozen=stuck.csvSnapshot().split("\n");
+        check(frozen[frozen.length-1].split(",",-1)[6].isEmpty(),"static expiry field is not accepted as M5");
+        CandleForceCore unknownOpen=new CandleForceCore();
+        for(int t=0;t<=4;t++)unknownOpen.ingest("X/Y",1,t*1000L,t*1000L,p(t),92,180-t);
+        check(!unknownOpen.csvSnapshot().contains("M5_BODY_OBSERVED"),"no body without observed boundary");
+        // Replay the ten gap lengths found in the user's CSV without importing quotes.
+        CandleForceCore gaps=new CandleForceCore();
+        long tick=0;
+        for(int gap:new int[]{2663,3056,3158,3375,3841,3897,4023,4391,6926,9691}){
+            for(int t=0;t<45;t++){gaps.ingest("X/Y",1,tick,tick,p(t),92,-1);tick+=1000;}
+            tick+=gap-1000;
+        }
+        gaps.ingest("X/Y",1,tick,tick,p(1),92,-1);
+        check(!gaps.csvSnapshot().contains("ENTRY,"),"gaps cannot manufacture a virtual entry");
         check(!diag.csvSnapshot().contains("ENTRY,"),"short sequence not eligible");
         check(payout.csvSnapshot().contains("PAYOUT_NOT_92"),"baseline payout rejection reason");
         check(e.csvSnapshot().contains("HYPOTHETICAL_ENTRY"),"baseline eligibility recorded");

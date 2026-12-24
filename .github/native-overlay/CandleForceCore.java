@@ -17,6 +17,9 @@ public final class CandleForceCore {
     private String pair = "", lastStatus = "CF • AȘTEPT PREȚ";
     private long identity = -1, nextBaseline = -1;
     private BigDecimal observedOpen = null;
+    private int lastTimer = -1;
+    private long lastTimerTick = -1, lastTimerChangeTick = -1;
+    private boolean timerConfirmed = false;
     private int wins=0, losses=0, ties=0, unknown=0, quotes=0;
     private final java.util.HashMap<String,Long> diagnosticAt = new java.util.HashMap<>();
 
@@ -215,6 +218,7 @@ public final class CandleForceCore {
             }
         }
         history.clear();pending.clear();observedOpen=null;nextBaseline=-1;
+        lastTimer=-1;lastTimerTick=-1;lastTimerChangeTick=-1;timerConfirmed=false;
         lastStatus="CF • "+why;
     }
     public synchronized String ingest(String instrument,long epoch,long wall,long tick,BigDecimal price,int payout,int countdown) {
@@ -238,15 +242,48 @@ public final class CandleForceCore {
             diagnostic(instrument,wall,tick,"PRICE_FORMAT_CHANGED");
             invalidate("FORMAT PREȚ SCHIMBAT");return lastStatus;
         }
-        if(countdown<0 || (prev!=null && prev.left<0)) observedOpen=null;
-        if(prev!=null && prev.left>=0 && prev.left<=3 && countdown>=297 && countdown<=300) observedOpen=price;
-        else if(prev!=null && countdown>=0 && prev.left>=0 && countdown>prev.left+2) observedOpen=null;
+        // Only a temporally plausible broker countdown is usable. Missing OCR is
+        // not an M5 rollover; a body is never guessed from wall clock or a 60s window.
+        final int rawCountdown=countdown;
+        boolean timerInconsistent=false;
+        if(countdown>=0 && countdown<=300) {
+            if(lastTimer>=0) {
+                long timerGap=tick-lastTimerTick;
+                boolean rollover=lastTimer<=3 && countdown>=297 && countdown<=300 &&
+                    timerGap>0 && timerGap<=MAX_GAP_MS &&
+                    Math.abs(lastTimer+300-countdown-timerGap/1000d)<=1.5;
+                double seconds=timerGap/1000d;
+                boolean sameCandle=timerGap>0 && timerGap<=MAX_GAP_MS &&
+                    countdown<=lastTimer && Math.abs(lastTimer-countdown-seconds)<=1.25;
+                if(rollover) {
+                    // First observed price after the verified M5 boundary,
+                    // not the broker's exact OHLC open.
+                    if(timerConfirmed) observedOpen=price;
+                    else observedOpen=null;
+                    timerConfirmed=true;
+                } else if(sameCandle) {
+                    if(countdown<lastTimer) timerConfirmed=true;
+                    else if(lastTimerChangeTick>=0 && tick-lastTimerChangeTick>MAX_GAP_MS) {
+                        observedOpen=null;timerConfirmed=false;timerInconsistent=true;
+                    }
+                } else {
+                    observedOpen=null;timerConfirmed=false;timerInconsistent=true;
+                }
+            }
+            if(lastTimer!=countdown) lastTimerChangeTick=tick;
+            lastTimer=countdown;lastTimerTick=tick;
+        } else {
+            if(lastTimerTick<0 || tick-lastTimerTick>MAX_GAP_MS) {
+                observedOpen=null;lastTimer=-1;lastTimerTick=-1;lastTimerChangeTick=-1;timerConfirmed=false;
+            }
+        }
+        if(!timerConfirmed || timerInconsistent || countdown>300) countdown=-1;
         Q q=new Q(wall,tick,price,payout,countdown);
         history.addLast(q); quotes++;
         while(!history.isEmpty() && tick-history.peekFirst().tick>65000) history.removeFirst();
         W w5=window(tick,5000), w15=window(tick,15000),w30=window(tick,30000);
         W w60=window(tick,60000);
-        String body=observedOpen==null?"":fmt(bps(price.subtract(observedOpen),observedOpen));
+        String body=observedOpen==null||countdown<0?"":fmt(bps(price.subtract(observedOpen),observedOpen));
         double acceleration=Double.NaN;
         if(w5!=null) {
             Q base=null, older=null;
@@ -274,9 +311,12 @@ public final class CandleForceCore {
         else if(payout!=92) reason="PAYOUT_NOT_92";
         else if(w60.velocity==0) reason="ZERO_VELOCITY_60S";
         else reason="HYPOTHETICAL_ENTRY";
+        long baselineRemaining=nextBaseline<0?60000:Math.max(0,nextBaseline-tick);
         r[23]=csv(reason+
             (gapMs>MAX_GAP_MS?";DATA_GAP_MS="+gapMs:"")+
-            (countdown<0?";M5_TIMER_UNREADABLE":observedOpen==null?";M5_OPEN_NOT_OBSERVED":";M5_BODY_OBSERVED"));
+            (countdown<0?";M5_TIMER_UNREADABLE":observedOpen==null?";M5_OPEN_NOT_OBSERVED":";M5_BODY_OBSERVED")+
+            (rawCountdown>=0&&countdown<0?(timerInconsistent?";M5_TIMER_INCONSISTENT":";M5_TIMER_CONFIRMING"):"")+
+            (reason.equals("WAIT_BASELINE_60S")?";BASELINE_REMAINING_MS="+baselineRemaining:""));
         row(String.join(",",r));
         // Test the same unvalidated 60s reference rule on LIVE observations.
         // Overlapping hypothetical results are not actual trades or executable P&L.

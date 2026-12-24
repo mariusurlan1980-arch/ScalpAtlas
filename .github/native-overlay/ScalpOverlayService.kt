@@ -8026,10 +8026,12 @@ class ScalpOverlayService : Service() {
 
   private fun cfFrame713(frame: Bitmap, wall: Long) {
     if(!cfResearch713 || cfCore713.full())return
-    if(cfBusy713 || wall-cfLastAttempt713<650L)return
-    cfLastAttempt713=wall
+    val attemptTick=android.os.SystemClock.elapsedRealtime()
+    if(cfBusy713 || attemptTick-cfLastAttempt713<350L)return
+    cfLastAttempt713=attemptTick
     val pair=currentPair(wall)
     if(!cfIdentity713(wall,pair)){
+      cfDiagnostic717(pair,wall,attemptTick,"IDENTITY_M5_DEMO_PAIR_UNCONFIRMED")
       cfCore713.invalidate("M5 / DEMO / PERECHE NECONFIRMATĂ")
       cfStatus713="CF • VERIFIC M5 ȘI QT DEMO"
       return
@@ -8044,10 +8046,13 @@ class ScalpOverlayService : Service() {
     val generation=chartIdentityGeneration560
     val tick=android.os.SystemClock.elapsedRealtime()
     val scale=(420f/badge.width()).roundToInt().coerceIn(2,6)
-    val timerArea=Rect((badge.left-frame.width*.24f).toInt().coerceAtLeast(0),
-      max((frame.height*.12f).toInt(),(badge.top-frame.height*.035f).toInt()),
-      badge.left,(badge.bottom+frame.height*.038f).toInt().coerceAtMost((frame.height*.78f).toInt()))
-    val timerScale=scale.coerceAtMost(4)
+    // SA718: previous crop excluded everything under/right of the price
+    // badge. Include the immediate chart neighbourhood, never the order controls.
+    val timerArea=Rect((badge.left-frame.width*.28f).toInt().coerceAtLeast(0),
+      max((frame.height*.135f).toInt(),(badge.top-frame.height*.055f).toInt()),
+      (badge.right+frame.width*.04f).toInt().coerceAtMost(frame.width),
+      (badge.bottom+frame.height*.060f).toInt().coerceAtMost((frame.height*.735f).toInt()))
+    val timerScale=(640f/timerArea.width()).roundToInt().coerceIn(2,3)
     val pad=24
     val priceHeight=badge.height()*scale
     val priceWidth=badge.width()*scale
@@ -8080,9 +8085,15 @@ class ScalpOverlayService : Service() {
       .addOnSuccessListener { result ->
         try {
         val now=System.currentTimeMillis()
-        if(now-wall !in 0L..2500L || epoch!=marketEpoch ||
-            generation!=chartIdentityGeneration560 || !cfIdentity713(now,pair)){
+        if(epoch!=marketEpoch || generation!=chartIdentityGeneration560 || !cfIdentity713(now,pair)){
           cfCore713.invalidate("CADRU EXPIRAT / ALTĂ PERECHE")
+          return@addOnSuccessListener
+        }
+        // A slow OCR result is discarded, not a quote and not an identity change.
+        // The core still enforces the unchanged maximum 2500 ms quote gap.
+        val ocrAge=android.os.SystemClock.elapsedRealtime()-tick
+        if(ocrAge !in 0L..2500L){
+          cfDiagnostic717(pair,wall,tick,"OCR_FRAME_EXPIRED_MS="+ocrAge)
           return@addOnSuccessListener
         }
         val lines=result.textBlocks.flatMap{it.lines}
@@ -8111,6 +8122,7 @@ class ScalpOverlayService : Service() {
           return@addOnSuccessListener
         }
         if(timers.size>1)cfDiagnostic717(pair,wall,tick,"M5_TIMER_AMBIGUOUS")
+        else if(timers.isEmpty())cfDiagnostic717(pair,wall,tick,"M5_TIMER_NO_OCR_CANDIDATE")
         val payout=TouchTestService.readFxChartPayout(pair,false) ?: -1
         val before=cfCore713.quoteCount()
         cfStatus713=cfCore713.ingest(pair,epoch,wall,tick,quote,
@@ -8306,7 +8318,8 @@ class ScalpOverlayService : Service() {
         errorCount += 1
         updateOverlay("AȘTEAPTĂ", "Motor întârziat", "Rezultat expirat • reiau analiza")
       }
-      if ((!cfResearch713 && (!analyzerReady || analysisBusy)) || now - lastFrameAt < MIN_FRAME_INTERVAL_MS) return
+      if ((!cfResearch713 && (!analyzerReady || analysisBusy)) ||
+          now - lastFrameAt < (if(cfResearch713) 350L else MIN_FRAME_INTERVAL_MS)) return
 
       val plane = image.planes.firstOrNull() ?: return
       val buffer = plane.buffer
@@ -9367,7 +9380,7 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713){
-        compactStatusText?.text="CF 180 • OBSERVARE 717"
+        compactStatusText?.text="CF 180 • OBSERVARE 718"
         fibObservationView592?.text="CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         signalText?.text="OBS"
