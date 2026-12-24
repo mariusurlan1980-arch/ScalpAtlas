@@ -755,6 +755,7 @@ class ScalpOverlayService : Service() {
   private fun resetSignalState() {
     clearEntryColor578()
     previousCrossing701 = null
+    previousResume712 = null
     clearStaircase574()
     resetChannelScan558()
     candidateChannelKey557 = ""
@@ -3248,6 +3249,19 @@ class ScalpOverlayService : Service() {
       kotlin.math.abs(x - previous.x) <= 2.0 / line.rect.width().coerceAtLeast(1)
   }
   private var previousCrossing701: CrossingSample701? = null
+  // SA712: independent consecutive-frame confirmation of one forming continuation candle.
+  private data class ResumeSample712(
+    val frame: Long, val at: Long, val pair: String, val epoch: Long,
+    val side: String, val x: Double, val open: Double, val width: Double, val height: Double
+  ) {
+    fun confirms(previous: ResumeSample712): Boolean =
+      frame == previous.frame + 1L && at-previous.at in 700L..3500L &&
+      pair == previous.pair && epoch == previous.epoch && side == previous.side &&
+      width == previous.width && height == previous.height &&
+      kotlin.math.abs(x-previous.x) <= 2.0/width &&
+      kotlin.math.abs(open-previous.open) <= 2.0/height
+  }
+  private var previousResume712: ResumeSample712? = null
   private var patternWatchFrame709 = -1L
   private var patternWatchPair709 = ""
   private var patternWatchEpoch709 = -1L
@@ -8179,7 +8193,10 @@ class ScalpOverlayService : Service() {
   private fun handleResult(result: JSONObject) {
     clearEntryColor578()
     val now = System.currentTimeMillis()
-    if (result.optString("timeframe", "") != selectedTimeframe) return
+    if (result.optString("timeframe", "") != selectedTimeframe) {
+      previousResume712 = null
+      return
+    }
     val analysisAgeMs = now - lastFrameAt
     if (lastFrameAt <= 0L || analysisAgeMs < 0L ||
         analysisAgeMs > MAX_ALERT_ANALYSIS_AGE_MS) {
@@ -8373,6 +8390,7 @@ class ScalpOverlayService : Service() {
       channelScanReason561 = when {
         !channelDemo557 -> channelReject564 ?: "DEMO/PAYOUT NECONFIRMAT"
         watchZone707 -> "TREND • AȘTEPT RELUAREA"
+        freshPattern709 && phase709=="REJECT" -> "RETRAGERE MARE / MODEL INVALID • SAR"
         freshPattern709 && phase709=="LATE" -> "RELUARE TÂRZIE • SAR"
         reversalScan595 -> "REVERSAL • CONFIRM"
         trendConflict587 -> "TRENDURI OPUSE • SAR"
@@ -8553,13 +8571,27 @@ class ScalpOverlayService : Service() {
     val formingX709=breakout601?.optDouble("formingX",Double.NaN) ?: Double.NaN
     val formingOpen709=breakout601?.optDouble("formingOpen",Double.NaN) ?: Double.NaN
     val last709=lastPatternSignal709[currentPair(now)] ?: 0L
-    val confirmedChannel557 = freshPattern709 && phase709=="ENTRY" &&
+    val eligibleResume712 = freshPattern709 && phase709=="ENTRY" &&
+      breakout601?.optBoolean("shallow712",false)==true &&
+      ((breakout601?.optDouble("retraceBodyRatio712",Double.NaN) ?: Double.NaN) in 0.0..0.65) &&
+      ((breakout601?.optDouble("retraceDepthRatio712",Double.NaN) ?: Double.NaN) in 0.0..0.30) &&
+      (breakout601?.optDouble("recovery712",Double.NaN) ?: Double.NaN)>=0.80 &&
       rawDirectionValid && sameOpticalDirection && validLiveBody583(result) &&
       breakout601?.optString("trend")==expectedTrend709 &&
       breakout601?.optString("previous")==expectedPrevious709 &&
       result.optString("previousCandleDirection")==expectedPrevious709 &&
       formingX709 in 0.0..1.0 && formingOpen709 in -1.0..0.0 &&
       (last709==0L || now-last709>=300_000L)
+    val width712 = breakout601?.optDouble("chartWidth712",Double.NaN) ?: Double.NaN
+    val height712 = breakout601?.optDouble("chartHeight712",Double.NaN) ?: Double.NaN
+    val currentResume712 = if (eligibleResume712 && width712 in 150.0..4096.0 && height712 in 100.0..4096.0)
+      ResumeSample712(frameCount,lastFrameAt,currentPair(now),marketEpoch,rawSignal,
+        formingX709,formingOpen709,width712,height712) else null
+    val confirmedChannel557 = currentResume712 != null && previousResume712?.let {
+      currentResume712.confirms(it)
+    } == true
+    // Any invalid, stale, changed or nonconsecutive frame cannot carry a confirmation forward.
+    previousResume712 = if (confirmedChannel557) null else currentResume712
     previousCrossing701=null
     val revEvidence595 = channel557?.optJSONObject("reversalEntry595")
     val revExtreme595 = channel557?.optJSONObject("reversalOptical594")?.optDouble("extremeX",Double.NaN) ?: Double.NaN
@@ -8585,8 +8617,10 @@ class ScalpOverlayService : Service() {
       !channelDemo557 -> (channelReject564 ?: "EXECUTARE NECONFIRMATĂ").take(40)
       confirmedChannel557 -> "TREND • RELUARE CONFIRMATĂ"
       !freshPattern709 -> "AȘTEPT 3+ LUMÂNĂRI ȘI RETRAGERE"
+      phase709=="REJECT" -> "RETRAGERE MARE / MODEL INVALID • SAR"
       phase709=="LATE" -> "RELUARE TÂRZIE • FĂRĂ INTRARE"
-      phase709=="WATCH" -> "RETRAGERE • AȘTEPT PRIMA RELUARE"
+      eligibleResume712 -> "RELUARE 1/2 • AȘTEPT CADRUL 2"
+      phase709=="WATCH" -> "RETRAGERE MICĂ • AȘTEPT RELUARE"
       else -> "RELUARE / CADRU NECONFIRMAT"
     }
     entryReasonFrame580 = result.optLong("frameId",-1L)
@@ -8696,8 +8730,8 @@ class ScalpOverlayService : Service() {
       return
     }
 
-    // The approach frame plus crossing frame are the two optical observations.
-    // Dispatch this frame; do not require a THIRD frame further beyond the line.
+    // SA712: the second consecutive matching continuation frame is the only
+    // eligible dispatch frame; the unchanged executor checks its freshness.
     entryReason580 = "$confirmedSignal • RELUARE • EXECUTOR"
     lastPatternSignal709[currentPair(now)]=now
     if (robotArmedContinuously513 &&

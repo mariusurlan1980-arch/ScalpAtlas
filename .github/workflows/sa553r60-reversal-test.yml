@@ -1,8 +1,8 @@
-name: SA711 ALINA WIN DEMO 180 seconds
+name: SA712 SHALLOW PULLBACK DEMO 180 seconds
 
 on:
   push:
-    branches: [feature/sa711-alina-win-demo]
+    branches: [feature/sa712-shallow-pullback-demo]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -15,6 +15,7 @@ on:
       - '.github/scripts/test_sa709_clean_candle.mjs'
       - '.github/scripts/test_sa710_audio.mjs'
       - '.github/scripts/test_sa711_win.mjs'
+      - '.github/scripts/test_sa712_shallow.mjs'
       - '.github/native-overlay/alina/**'
       - '.github/native-overlay/TouchTestService.kt'
       - '.github/scripts/integrate_scarita_observer600.mjs'
@@ -29,7 +30,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa711-alina-win-demo
+  group: sa712-shallow-pullback-demo
   cancel-in-progress: true
 
 permissions:
@@ -85,10 +86,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.73'
+          expo['version']='3.3.74'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=711
+          expo['android']['versionCode']=712
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -117,6 +118,7 @@ jobs:
           node .github/scripts/test_sa709_clean_candle.mjs
           node .github/scripts/test_sa710_audio.mjs
           node .github/scripts/test_sa711_win.mjs
+          node .github/scripts/test_sa712_shallow.mjs
 
       - name: Install dependencies
         working-directory: scalp-atlas-new
@@ -459,13 +461,14 @@ jobs:
           node .github/scripts/test_sa709_clean_candle.mjs
           node .github/scripts/test_sa710_audio.mjs
           node .github/scripts/test_sa711_win.mjs
+          node .github/scripts/test_sa712_shallow.mjs
           APK="$(find scalp-atlas-new/android/app/build/outputs/apk/release -name '*.apk' | head -1)"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='711'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='712'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'function cleanCandlePattern709' /tmp/sa601-engine.html
           grep -Fq 'CLEAN_CANDLE_709' /tmp/sa601-engine.html
@@ -490,14 +493,14 @@ jobs:
                   assert len(matches)==1, f'{clip.name}: exact audio missing or duplicated: {matches}'
                   print(f'PASS APK audio {clip.name} -> {matches[0]} {expected}')
           PY710
-          cp "$APK" ScalpAtlas-711-ALINA-WIN-180S-G24-DEMO.apk
-          sha256sum ScalpAtlas-711-ALINA-WIN-180S-G24-DEMO.apk > ScalpAtlas-711-SHA256.txt
+          cp "$APK" ScalpAtlas-712-SHALLOW-ALINA-180S-G24-DEMO.apk
+          sha256sum ScalpAtlas-712-SHALLOW-ALINA-180S-G24-DEMO.apk > ScalpAtlas-712-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-711-ALINA-WIN-180S-G24-DEMO
+          name: ScalpAtlas-712-SHALLOW-ALINA-180S-G24-DEMO
           path: |
-            ScalpAtlas-711-ALINA-WIN-180S-G24-DEMO.apk
-            ScalpAtlas-711-SHA256.txt
+            ScalpAtlas-712-SHALLOW-ALINA-180S-G24-DEMO.apk
+            ScalpAtlas-712-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7

@@ -1,6 +1,7 @@
 import {readFileSync,writeFileSync} from "node:fs";
 import {Script} from "node:vm";
-// SA709: exactly one opposite closed candle after >=3 clean consecutive trend candles.
+// SA709: three or more consecutive trend candles, one closed shallow retracement.
+// SA712: reject a deep retreat (including wicks); require a substantial but still early recovery.
 function cleanCandlePattern709(bars,w,h) {
   if(!Array.isArray(bars)||bars.length<4||!Number.isFinite(w)||!Number.isFinite(h)||w<150||h<100)return null;
   const recent=bars.slice(-31),median=a=>{const b=[...a].sort((x,y)=>x-y);return b[Math.floor(b.length/2)];};
@@ -22,23 +23,40 @@ function cleanCandlePattern709(bars,w,h) {
     if(run.length<3||!run.slice(1).every((c,j)=>d*(c.close-run[j].close)>0))return null;
     return {run,ref:median(run.map(body)),net:d*(run.at(-1).close-run[0].open)};
   };
+  const shallow=(p,r,d)=>{
+    if(!p||p.net<=0||p.ref<=0)return null;
+    const lastTrend=p.run.at(-1),extreme=d===1?r.low:r.high;
+    const depth=Math.max(0,d*(lastTrend.close-extreme));
+    const contiguous=Math.abs(r.open-lastTrend.close)<=Math.max(2,.15*p.ref);
+    return {bodyRatio:body(r)/p.ref,depthRatio:depth/p.net,
+      valid:contiguous&&body(r)<=.65*p.ref&&depth<=.30*p.net&&depth<=1.15*p.ref&&
+        d*(r.close-p.run[0].open)>0};
+  };
   const last=closed.at(-1),d=-color(last);
   if(d){
-    const p=impulse(closed.length-2,d);
-    if(p&&p.net>0&&body(last)<p.net&&d*(last.close-p.run[0].open)>0){
-      const size=body(live),maxEarly=Math.max(3,.75*p.ref);
-      const side=d===1?'BUY':'SELL';
-      const phase=color(live)===d&&size>=3&&size<=maxEarly?'ENTRY':
-        size<=maxEarly?'WATCH':'LATE';
-      return {mode:'CLEAN_CANDLE_709',trend:d===1?'UP':'DOWN',phase,side:phase==='ENTRY'?side:'NONE',
-        run:p.run.length,formingX:live.x/w,formingOpen:live.open/h,bodyPx:size,
-        previous:d===1?'SELL':'BUY'};
+    const p=impulse(closed.length-2,d),r=shallow(p,last,d);
+    if(r){
+      const trend=d===1?'UP':'DOWN',side=d===1?'BUY':'SELL';
+      const base={mode:'CLEAN_CANDLE_709',trend,run:p.run.length,formingX:live.x/w,formingOpen:live.open/h,
+        chartWidth712:w,chartHeight712:h,previous:d===1?'SELL':'BUY',
+        shallow712:r.valid,retraceBodyRatio712:r.bodyRatio,retraceDepthRatio712:r.depthRatio};
+      if(!r.valid)return {...base,phase:'REJECT',side:'NONE',reason712:'DEEP_PULLBACK'};
+      if(Math.abs(live.open-last.close)>Math.max(2,.15*p.ref))return {...base,phase:'REJECT',side:'NONE',reason712:'GAP'};
+      const size=body(live),maxEarly=Math.max(3,.75*p.ref),minRecovery=Math.max(3,.40*p.ref,.80*body(last));
+      const recovery=d*(live.close-last.close)/body(last);
+      const adverse=d===1?last.low-live.low:live.high-last.high;
+      const cleanBody=size/(live.high-live.low)>=.50;
+      const aligned=color(live)===d;
+      const phase=aligned&&size>maxEarly?'LATE':
+        aligned&&size>=minRecovery&&recovery>=.80&&cleanBody&&adverse<=Math.max(1,.10*p.ref)?'ENTRY':'WATCH';
+      return {...base,phase,side:phase==='ENTRY'?side:'NONE',bodyPx:size,recovery712:recovery};
     }
   }
-  // The opposite candle is still forming: watch, never execute yet.
+  // The opposite candle is still forming: watch only while it remains shallow.
   const trend=-color(live),p=trend?impulse(closed.length-1,trend):null;
-  if(p&&p.net>0&&body(live)<p.net&&trend*(live.close-p.run[0].open)>0)
-    return {mode:'CLEAN_CANDLE_709',trend:trend===1?'UP':'DOWN',phase:'WATCH',side:'NONE',run:p.run.length};
+  const r=trend?shallow(p,live,trend):null;
+  if(r)return {mode:'CLEAN_CANDLE_709',trend:trend===1?'UP':'DOWN',phase:r.valid?'WATCH':'REJECT',side:'NONE',run:p.run.length,
+    shallow712:r.valid,retraceBodyRatio712:r.bodyRatio,retraceDepthRatio712:r.depthRatio,reason712:r.valid?'':'DEEP_PULLBACK'};
   return null;
 }
 // SA702: the completed-candle structure, not the live candle colour, chooses direction.
