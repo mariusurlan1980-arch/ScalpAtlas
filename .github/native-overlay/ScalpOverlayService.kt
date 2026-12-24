@@ -2891,13 +2891,15 @@ class ScalpOverlayService : Service() {
     private var diagonal702: FloatArray? = null
     private var trend702 = "NONE"
     private var stale702 = false
-    fun showTrend702(rect: Rect, zone: FloatArray, diagonal: FloatArray, trend: String, entry: String, stale: Boolean = false) {
+    private var near705 = false
+    fun showTrend702(rect: Rect, zone: FloatArray, diagonal: FloatArray, trend: String, entry: String, stale: Boolean = false, near: Boolean = false) {
       chart=Rect(rect)
       breakoutZones601=listOf(zone.copyOf())
       diagonal702=diagonal.copyOf()
       trend702=trend
       breakoutSide602=entry
       stale702=stale
+      near705=near
       invalidate()
     }
     fun setBreakoutEntry615(side: String) {
@@ -2952,13 +2954,13 @@ class ScalpOverlayService : Service() {
             // A minimum DISPLAY height only makes the frame visible; the exact
             // price level is still the thin horizontal centre line.
             val lineY=top+((z[1]+z[3])/2f)*h
-            val half=maxOf((z[3]-z[1])*h/2f,10f*density)
+            val half=maxOf((z[3]-z[1])*h/2f,14f*density)
             val zoneLeft=(left+z[0]*w-7f*density).coerceIn(left,left+w)
             val zoneRight=(left+z[2]*w+7f*density).coerceIn(left,left+w)
             paint.color=if(trend702=="UP") Color.rgb(96,255,240) else Color.rgb(255,136,224)
             paint.alpha=255
-            paint.strokeWidth=3.5f*density
-            paint.pathEffect=android.graphics.DashPathEffect(floatArrayOf(11f*density,4f*density),0f)
+            paint.strokeWidth=5f*density
+            paint.pathEffect=android.graphics.DashPathEffect(floatArrayOf(16f*density,4f*density),0f)
             canvas.drawRect(zoneLeft,(lineY-half).coerceAtLeast(top),zoneRight,(lineY+half).coerceAtMost(top+h),paint)
             paint.pathEffect=null
             paint.color=Color.WHITE
@@ -2976,17 +2978,28 @@ class ScalpOverlayService : Service() {
         paint.color=if(trend702=="UP") Color.rgb(96,255,240) else Color.rgb(255,136,224)
         paint.alpha=255
         paint.style=Paint.Style.FILL
-        paint.textSize=14f*density
+        paint.textSize=16f*density
         paint.isFakeBoldText=true
         paint.textAlign=Paint.Align.LEFT
+        val direction=if(trend702=="UP") "BUY" else "SELL"
         val caption=when {
-          stale702 -> "$breakoutSide602 • ISTORIC • poziție neconfirmată"
+          stale702 -> "$breakoutSide602 • ISTORIC"
           breakoutSide602 in listOf("BUY","SELL") -> "$breakoutSide602 • SEMNAL ANTERIOR"
-          trend702=="UP" -> "TREND ASCENDENT • BUY"
-          else -> "TREND DESCENDENT • SELL"
+          near705 -> "$direction • ZONĂ APROAPE"
+          else -> "$direction • ZONĂ OBSERVATĂ"
         }
-        // Text sits in the upper chart margin, outside the marker geometry.
-        canvas.drawText(caption,left+12f*density,top+20f*density,paint)
+        // Label the actual zone, not a detached header. Keep it inside the chart.
+        val z=zones.firstOrNull()
+        val tx=if(stale702 || z==null) left+12f*density else
+          (left+z[0]*w-7f*density).coerceIn(left+5f*density,
+            maxOf(left+5f*density,left+w-paint.measureText(caption)-5f*density))
+        val yLevel=if(z==null) top else top+(z[1]+z[3])*h/2f
+        val halfHeight=if(z==null) 14f*density else maxOf((z[3]-z[1])*h/2f,14f*density)
+        val above=yLevel-halfHeight-6f*density
+        val ty=if(stale702 || z==null) top+20f*density else
+          (if(above>=top+18f*density) above else yLevel+halfHeight+20f*density)
+            .coerceIn(top+18f*density,maxOf(top+18f*density,top+h-5f*density))
+        canvas.drawText(caption,tx,ty,paint)
         paint.isFakeBoldText=false
         canvas.restore()
         return
@@ -3038,6 +3051,8 @@ class ScalpOverlayService : Service() {
   }
   private var markerFrame624 = -1L
   private var markerLine624: Line624? = null
+  // SA705: a display-only zone is not the entry reference.
+  private var markerPreviewLine705: Line624? = null
   // Display history is independent of the order gate. Maintain a signal for 3 min,
   // but never draw a fabricated price level after unverified scroll or autoscaling.
   private data class TrendMarker702(val rect: Rect, val zone: FloatArray, val diagonal: FloatArray,
@@ -3185,6 +3200,7 @@ class ScalpOverlayService : Service() {
     markerPair609 = ""
     markerFrame624 = -1L
     markerLine624 = null
+    markerPreviewLine705 = null
     trendMarker702 = null
     signalMarkerUntil702 = 0L
     channelCandidateKey555 = ""
@@ -3244,19 +3260,21 @@ class ScalpOverlayService : Service() {
       if(aligned!=null)markerFreshAt615=now
       // Historic drawing cannot authorize another entry.
       markerFrame624=-1L;markerLine624=null
+      markerPreviewLine705=null
       return
     }
     if(signalMarkerUntil702>0L)clearChannelMarker555()
-    if(!pairReady(now)||channelChartReject564()!=null) return
-    // Keep the original marker available on every SA702 eligible approach or
-    // crossing. Far-away trend geometry alone is not an actionable zone.
+    if(!pairReady(now)||channelChartReject564()!=null) { clearChannelMarker555();return }
+    // SA705: render every verified, not-invalidated structural zone before the
+    // approach, without allowing its display-only reference to authorize entry.
     val approachOrCross704 = evidence?.optBoolean("approach701",false)==true ||
       evidence?.optString("side","NONE") in listOf("BUY","SELL")
-    if (!approachOrCross704 || evidence?.optBoolean("late617",false)==true) {
+    if (evidence?.optBoolean("breakout601",false)!=true ||
+        evidence.optBoolean("singleLine616",false)!=true || evidence.optBoolean("late617",false)) {
       clearChannelMarker555();return
     }
-    val geometry=trendGeometry702(evidence,rect)?:return
-    val visual=opticalLine624(evidence?.optJSONObject("level"),rect)?:return
+    val geometry=trendGeometry702(evidence,rect)?:run { clearChannelMarker555();return }
+    val visual=opticalLine624(evidence.optJSONObject("level"),rect)?:run { clearChannelMarker555();return }
     var marker=channelMarker555
     if(marker==null) {
       val view=ChannelMarker555(this)
@@ -3266,13 +3284,15 @@ class ScalpOverlayService : Service() {
         WindowManager.LayoutParams.MATCH_PARENT,
         if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O)WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
         WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-        PixelFormat.TRANSLUCENT).apply {gravity=Gravity.TOP or Gravity.START;alpha=.65f}
+        PixelFormat.TRANSLUCENT).apply {gravity=Gravity.TOP or Gravity.START;alpha=.75f}
       try{windowManager.addView(view,params)}catch(_:Throwable){return}
       marker=view;channelMarker555=view
     }
     trendMarker702=geometry
-    markerPair609=pair;markerEpoch615=marketEpoch;markerFrame624=frame;markerFreshAt615=now;markerLine624=visual
-    marker?.showTrend702(rect,geometry.zone,geometry.diagonal,geometry.trend,"NONE")
+    markerPair609=pair;markerEpoch615=marketEpoch;markerFrame624=frame;markerFreshAt615=now
+    markerPreviewLine705=visual
+    markerLine624=if(approachOrCross704) visual else null
+    marker?.showTrend702(rect,geometry.zone,geometry.diagonal,geometry.trend,"NONE",near=nearReference704(evidence))
     mainHandler.removeCallbacks(channelWatch555);mainHandler.postDelayed(channelWatch555,250L)
   }
   private fun pinTrendSignal702(side:String) {
@@ -4898,7 +4918,7 @@ class ScalpOverlayService : Service() {
           after(if (dockForSelector()) 350L else 0L) { select(current) }
         } else {
           fxButton.text = "ROTAȚIE • VERIFIC M5"
-          verifyChart(checkNotNull(pair), 12)
+          verifyChart(checkNotNull(pair), 4)
         }
       }
 
@@ -4969,12 +4989,12 @@ class ScalpOverlayService : Service() {
         clearOnInstrumentChange()
       }
 
-      fun verifyChart(pair: String, checks: Int) {
-        if (stopOnReal517()) return
+      fun verifyChart(pair: String, checks: Int, allowAlternate705: Boolean = true) {
+        if (stopOnReal517() || pauseForTrade516()) return
         // 505: never spend another 30-second dwell on a pair already visited
         // in the current round, including after an ambiguous selector tap.
         // This is rotation-only; it cannot authorize a broker order.
-        if (fxRotationNavigating && pair in visited) {
+        if (fxRotationNavigating && (pair in visited || pair in rejectedPairs)) {
           fxButton.text = "ROTAȚIE • SAR PERECHE DEJA ANALIZATĂ"
           beginNavigation()
           openList(pair, false)
@@ -4986,12 +5006,28 @@ class ScalpOverlayService : Service() {
           lastFxRotationMismatch548 = if (chartPair548 == null)
             "AȘTEPT CITIREA PERECHII ÎN BROKER"
           else "CERUT: " + pair.take(18) + " • VĂZUT: " + chartPair548.take(18)
-          if (checks > 0) after(750L) { verifyChart(pair, checks - 1) }
+          if (checks > 0) after(750L) { verifyChart(pair, checks - 1, allowAlternate705) }
           else {
             // 585: do not repeatedly select a target that never became the visible chart.
             // Exclude only for this selector round; all order and account guards remain.
             rejectedPairs.add(pair)
-            recoverNavigation(pair, "PERECHE NECONFIRMATĂ • SAR")
+            // The wrong target is excluded for this round. If an independently
+            // confirmed eligible alternative actually opened, scan THAT chart
+            // (never the requested identity); otherwise leave/read-only recover.
+            if (chartPair548 != null && TouchTestService.demoFxAccountInForeground() &&
+                !TouchTestService.realFxAccountVisible() && !TouchTestService.fxListVisible(false)) {
+              if (allowAlternate705 && chartPair548 !in visited && chartPair548 !in rejectedPairs &&
+                  TouchTestService.isPreferredFxPair517(chartPair548) &&
+                  TouchTestService.readFxChartPayout(chartPair548,false)==92) {
+                beginNavigation()
+                verifyChart(chartPair548, 0, false)
+              } else {
+                visited.add(chartPair548)
+                beginNavigation()
+                openList(chartPair548,false)
+              }
+            } else if (TouchTestService.fxListVisible(false)) select(pair)
+            else recoverNavigation(pair, "PERECHE NECONFIRMATĂ • SAR")
           }
           return
         }
@@ -5008,7 +5044,7 @@ class ScalpOverlayService : Service() {
         }
         if (payout == null) {
           lastFxRotationMismatch548 = "PAYOUT 92% NECITIT PE " + pair.take(24)
-          if (checks > 0) after(750L) { verifyChart(pair, checks - 1) }
+          if (checks > 0) after(750L) { verifyChart(pair, checks - 1, allowAlternate705) }
           else {
             visited.add(pair)
             rejectedPairs.add(pair)
@@ -5050,13 +5086,14 @@ class ScalpOverlayService : Service() {
         lastShockReject549 = "AȘTEAPTĂ DATE"
         lastTrendReject549 = "AȘTEAPTĂ DATE"
         visited.add(pair)
-        scannedEligiblePairs.add(pair)
+        // Count only charts that reach the actual analysis phase.
+        eligibleSeen505.add(pair)
         // 560: separate identity stabilization from the ten seconds of analysis.
         payoutCheckAt559 = 0L
         payoutMissingSince559 = 0L
         clearChannelPhase558()
         chartIdentityGeneration560 += 1L
-        waitForScanIdentity560(pair,android.os.SystemClock.elapsedRealtime()+12_000L)
+        waitForScanIdentity560(pair,android.os.SystemClock.elapsedRealtime()+9_000L)
       }
 
       fun waitForScanIdentity560(pair: String, identityDeadline: Long) {
@@ -5071,7 +5108,7 @@ class ScalpOverlayService : Service() {
           if (visiblePair != pair) {
             beginNavigation()
             visited.remove(visiblePair)
-            verifyChart(visiblePair, 12)
+            verifyChart(visiblePair, 4)
             return
           }
           recordVisiblePair(visiblePair, now)
@@ -5116,7 +5153,7 @@ class ScalpOverlayService : Service() {
               !TouchTestService.realFxAccountVisible() && !TouchTestService.fxListVisible(false)) {
             beginNavigation()
             visited.remove(livePair559)
-            verifyChart(livePair559, 12)
+            verifyChart(livePair559, 4)
             return
           }
           if (livePair559 == pair) recordVisiblePair(pair, System.currentTimeMillis())
@@ -5158,6 +5195,7 @@ class ScalpOverlayService : Service() {
           after(minOf(remaining,1_000L)) { dwell(pair,deadline,retries) }
           return
         }
+        if (pairAnalysisFrames549>0) scannedEligiblePairs.add(pair)
         if (channelWatchUntil558 == 0L) {
           val elapsed = android.os.SystemClock.elapsedRealtime()
           if (channelScanQualified558 && elapsed <= channelScanDeadline558+250L &&
@@ -5253,9 +5291,9 @@ class ScalpOverlayService : Service() {
         // Preserve visited pairs, and re-read the foreground broker before any action.
         fxRotationNavigating = true
         val delay = when (recoveryAttempts) {
-          0 -> 3_000L
-          1 -> 5_000L
-          else -> 10_000L
+          0 -> 1_000L
+          1 -> 2_000L
+          else -> 5_000L
         }
         recoveryAttempts = (recoveryAttempts + 1).coerceAtMost(2)
         fxButton.text = "REÎNCERC ÎN ${delay / 1000} S • $reason"
@@ -5278,7 +5316,7 @@ class ScalpOverlayService : Service() {
               recoverNavigation(previous, "QT DEMO / PERECHE NECONFIRMATĂ")
             } else if (current != previous && current != lastChartPair && current !in visited) {
               restoreOverlay()
-              verifyChart(current, 12)
+              verifyChart(current, 4)
             } else {
               visited.add(current)
               beginNavigation()
@@ -5323,7 +5361,7 @@ class ScalpOverlayService : Service() {
           awaitList(pair, 0, physicalOnly)
           return
         }
-        after(500L) { awaitList(pair, 6, physicalOnly) }
+        after(500L) { awaitList(pair, 3, physicalOnly) }
       }
 
       fun awaitList(pair: String, checks: Int, physicalOnly: Boolean, verifiedTapTried: Boolean = false) {
@@ -5342,7 +5380,7 @@ class ScalpOverlayService : Service() {
             TouchTestService.reopenFxList(pair, overlayBounds(), false, false,
               alternateClickable519 = true)) {
           fxButton.text = "ROTAȚIE • VERIFIC AL DOILEA SELECTOR VALUTAR"
-          after(500L) { awaitList(pair, 6, true, verifiedTapTried = false) }
+          after(500L) { awaitList(pair, 3, true, verifiedTapTried = false) }
           return
         }
         // SA635: one verified narrow currency-label tap after semantic
@@ -5351,7 +5389,7 @@ class ScalpOverlayService : Service() {
             TouchTestService.reopenFxList(pair, overlayBounds(), false, false,
               verifiedLabelTap635 = true)) {
           fxButton.text = "ROTAȚIE • GEST VALUTAR VERIFICAT"
-          after(500L) { awaitList(pair, 6, true, verifiedTapTried = true) }
+          after(500L) { awaitList(pair, 3, true, verifiedTapTried = true) }
           return
         }
         // If the selector cannot be opened safely, do not remain in a
@@ -5368,7 +5406,7 @@ class ScalpOverlayService : Service() {
           restoreOverlay()
           fxRotationNavigating = false
           fxButton.text = "SELECTOR • " + TouchTestService.fxSelectorReason633
-          verifyChart(pair, 12)
+          verifyChart(pair, 4)
         } else if (current == pair && TouchTestService.demoFxAccountInForeground() &&
             !TouchTestService.realFxAccountVisible()) {
           // SA630: do not leave the optical scanner trapped in navigation.
@@ -5404,13 +5442,13 @@ class ScalpOverlayService : Service() {
         if (stopOnReal517() || pauseForTrade516()) return
         if (!TouchTestService.fxListVisible(realAccount)) {
           restoreOverlay()
-          verifyChart(pair, 12)
+          verifyChart(pair, 4)
           return
         }
         val retry = if (retryTap) TouchTestService.navigateOpenFxList(
           emptySet(), false, forward, overlayBounds(), pair, realAccount = realAccount) else null
         if (retry?.pair == pair) {
-          after(1_250L) { confirmSelection(pair, previous, false) }
+          after(850L) { confirmSelection(pair, previous, false) }
         } else {
           rejectedPairs.add(pair)
           fxButton.text = "ROTAȚIE • ÎNCERC ALTĂ PERECHE"
@@ -5419,7 +5457,7 @@ class ScalpOverlayService : Service() {
       }
 
       fun searchUnvisited506(previous: String?) {
-        if (stopOnReal517()) return
+        if (stopOnReal517() || pauseForTrade516()) return
         // 506: a full two-way list pass discovered unvisited pairs but cannot
         // scroll to them. Use the unique QT selector search field for ONE
         // specific exact 92% pair, never a generic tap or broker order.
@@ -5483,14 +5521,14 @@ class ScalpOverlayService : Service() {
           // may be selected; never treat a search hit as confirmed chart.
           val found506 = TouchTestService.navigateOpenFxList(
             visited + rejectedPairs, false, forward, overlayBounds(),
-            onlyPair = seeking506, realAccount = realAccount, allowSearchVariant = true)
+            onlyPair = seeking506, realAccount = realAccount)
           val selectedPair = found506.pair
           if (selectedPair != null) {
             pendingSearch506 = null
             searchChecks506 = 0
             fxButton.text = "ROTAȚIE • VERIFIC " + selectedPair
             after(1_250L) { confirmSelection(selectedPair, previous, true) }
-          } else if (searchChecks506++ < 4) {
+          } else if (searchChecks506++ < 2) {
             after(750L) { select(previous) }
           } else {
             pendingSearch506 = null
@@ -5593,7 +5631,12 @@ class ScalpOverlayService : Service() {
             }
             if (current == null || current != previous || current in rejectedPairs)
               recoverNavigation(previous, "NICIO ALTĂ PERECHE EXACT 92%")
-            else after(1_250L) { confirmSelection(current, previous, false) }
+            else {
+              // No alternate currency in this pass. Allow a new observation
+              // of the current verified pair rather than bouncing into the list.
+              visited.remove(current)
+              after(850L) { confirmSelection(current, previous, false) }
+            }
           }
           else -> recoverNavigation(previous, result.message)
         }
@@ -8010,8 +8053,14 @@ class ScalpOverlayService : Service() {
       markerFrame624 == result.optLong("frameId",-1L) &&
       markerEpoch615 == marketEpoch && markerPair609 == currentPair(now) &&
       channelMarker555 != null && line624.matches(displayed624)
-    // An obsolete drawing must disappear, never supply an entry price.
-    if (channelMarker555 != null && !visualAligned631 && signalMarkerUntil702==0L) clearChannelMarker555()
+    // Observation and entry use distinct references. A fresh preview may be
+    // visible while markerLine624 remains null: no approach, no order.
+    val preview705=markerPreviewLine705
+    val previewAligned705=line624!=null && preview705!=null &&
+      markerFrame624==result.optLong("frameId",-1L) && markerFrame624==frameCount &&
+      markerEpoch615==marketEpoch && markerPair609==currentPair(now) &&
+      now-lastFrameAt in 0L..2500L && line624.matches(preview705) && channelMarker555!=null
+    if (channelMarker555 != null && !previewAligned705 && signalMarkerUntil702==0L) clearChannelMarker555()
     // The same optical level is mandatory on approach and crossing frames,
     // with the existing locked-level comparison before a tap.
     val lineAligned624 = line624 != null && line624.rect == channelFrameRect555 &&
@@ -8065,6 +8114,7 @@ class ScalpOverlayService : Service() {
       channelScanReason561 = when {
         !channelDemo557 -> channelReject564 ?: "DEMO/PAYOUT NECONFIRMAT"
         watchNear704 -> "APROAPE DE LINIE"
+        scanValid558 && previewAligned705 -> "ZONĂ OBS • PREȚ DEPARTE"
         scanValid558 -> "TREND • PREȚ DEPARTE"
         reversalScan595 -> "REVERSAL • CONFIRM"
         trendConflict587 -> "TRENDURI OPUSE • SAR"
@@ -8303,6 +8353,7 @@ class ScalpOverlayService : Service() {
       now-lastFrameAt !in 0L..2500L -> "BREAKOUT: CADRU EXPIRAT"
       !scanValid558 -> "BREAKOUT: ZONE NECONFIRMATE"
       breakoutLate617 -> "SEMNAL EXPIRAT • PREȚ DEPARTE DE LINIE"
+      previewAligned705 && breakoutSide601 !in listOf("BUY","SELL") -> "ZONĂ OBSERVATĂ • AȘTEPT APROPIEREA"
       !lineAligned624 -> "LINIE / CADRU NESINCRONIZAT"
       breakoutSide601 !in listOf("BUY","SELL") -> "AȘTEPT PLECARE DE LA LINIE"
       !rawDirectionValid || !sameOpticalDirection || !detected -> "DIRECȚIE OPTICĂ NECONFIRMATĂ"

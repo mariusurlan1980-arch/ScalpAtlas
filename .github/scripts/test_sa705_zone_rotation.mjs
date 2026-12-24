@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+const o=readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
+const src=readFileSync('.github/scripts/integrate_scarita_observer600.mjs','utf8');
+const ctx={};runInNewContext(src.slice(src.indexOf('// SA702:'),src.indexOf('function observeOnly600(')),ctx);
+const detect=ctx.breakoutLocalEvidence;
+const closes=[-88,-86,-84,-82,-80,-83,-85,-82,-79,-76,-74,-72,-75,-77,-74,-71,-68,-66,-69,-71,-69,-67];
+const frame=(live,cs=closes)=>[...cs.map((c,i)=>{const open=i?cs[i-1]:c-2;return {open,close:c,high:Math.max(c,open)+.7,low:Math.min(c,open)-.7,x:5+i*7}}),{open:-67,close:live,high:Math.max(-67,live)+.2,low:Math.min(-67,live)-.2,x:5+cs.length*7}];
+const mirror=bars=>bars.map(c=>({...c,open:-100-c.open,close:-100-c.close,high:-100-c.low,low:-100-c.high}));
+const marker=o.split('private fun updateChannelMarker555(')[1].split('private fun pinTrendSignal702(')[0];
+assert(marker.includes('markerPreviewLine705=visual'));
+assert(marker.includes('markerLine624=if(approachOrCross704) visual else null'));
+assert(!marker.includes('if (!approachOrCross704'));
+assert(marker.includes('evidence.optBoolean("late617",false)'));
+assert(marker.includes('trendGeometry702(evidence,rect)?:run { clearChannelMarker555();return }'));
+assert(o.includes('!previewAligned705 && signalMarkerUntil702==0L'));
+assert(o.includes('val displayed624 = markerLine624'));
+assert(o.includes('val visual = markerLine624'));
+assert(o.includes('val visualAligned631 = line624 != null && displayed624 != null'));
+assert(o.includes('previewAligned705 && breakoutSide601 !in listOf("BUY","SELL")'));
+for(const [transform,trend,side] of [[x=>x,'UP','BUY'],[mirror,'DOWN','SELL']]){
+ const far=detect(transform(frame(-72)),200,100),approach=detect(transform(frame(-66)),200,100),cross=detect(transform(frame(-64.7)),200,100),late=detect(transform(frame(-63)),200,100);
+ assert(far.trend702&&far.breakout601&&far.singleLine616&&!far.late617);
+ assert.equal(far.trend,trend);assert.equal(far.side,'NONE');assert.equal(far.approach701,false);
+ assert.deepEqual(far.level,approach.level);
+ assert.equal(approach.approach701,true);assert.equal(cross.side,side);assert(late.late617);
+ // This exercises real detector outputs; drawing/authorization separation
+ // is checked structurally above, not a claim of instrumented Android testing.
+}
+assert(o.includes('strokeWidth=5f*density'));
+assert(o.includes('alpha=.75f'));
+assert(o.includes('ZONĂ OBSERVATĂ'));
+assert(o.includes('ZONĂ APROAPE'));
+const verify=o.split('      fun verifyChart(')[1].split('      fun waitForScanIdentity560(')[0];
+assert(verify.includes('stopOnReal517() || pauseForTrade516()'));
+assert(verify.includes('rejectedPairs.add(pair)'));
+assert(verify.includes('chartPair548 !in visited && chartPair548 !in rejectedPairs'));
+assert(verify.includes('TouchTestService.readFxChartPayout(chartPair548,false)==92'));
+assert(verify.includes('verifyChart(chartPair548, 0, false)'));
+assert(verify.includes('openList(chartPair548,false)'));
+assert(verify.includes('elapsedRealtime()+9_000L'));
+assert(!/verifyChart\([^\n]*, 12\)/.test(o));
+assert(o.includes('MARKET_SETTLE_MS = 6_000L'));
+assert(o.includes('MARKET_OCR_CONFIRMATIONS = 2'));
+assert(o.includes('if (pairAnalysisFrames549>0) scannedEligiblePairs.add(pair)'));
+const select=o.split('      fun select(previous: String?, rowChecks: Int = 5) {')[1].split('    fxButton.setOnClickListener')[0];
+assert(select.includes('searchChecks506++ < 2'));
+assert(!select.includes('allowSearchVariant = true'));
+assert(select.includes('visited + rejectedPairs, true, forward'));
+assert(select.includes('else if (!extraSweep704)'));
+assert(!select.includes('scannedEligiblePairs.size < 10'));
+assert(o.includes('awaitList(pair, 3, physicalOnly)'));
+assert(o.includes('channelScanDeadline558 = android.os.SystemClock.elapsedRealtime()+10_000L'));
+assert(o.includes('nearWatchLimit704 = 20_000L'));
+console.log('PASS SA705: real mirrored detector preview fixtures, separate entry reference, stale/late zone rejection, visible marker, bounded selector checks, exact pair/payout, two-read + 6 s settlement, unchanged scan/watch guards.');

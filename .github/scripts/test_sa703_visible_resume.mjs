@@ -20,9 +20,9 @@ assert(t.includes('INDICATOR AMBIGUU'));
 assert(o.includes('val brokerOpenTradeHint516'));
 assert(o.includes('!fxRotationTradePaused516 && !brokerOpenTradeHint516'));
 assert(o.includes('tradePositionGate.state() == TradePositionGate.State.READY'));
-assert(o.includes('strokeWidth=3.5f*density'));
+assert(o.includes('strokeWidth=5f*density'));
 assert(o.includes('canvas.drawRect(zoneLeft'));
-assert(o.includes('alpha=.65f'));
+assert(o.includes('alpha=.75f'));
 assert(o.includes('markerFrame624=-1L;markerLine624=null'));
 assert(o.includes('signalMarkerUntil702=android.os.SystemClock.elapsedRealtime()+180_000L'));
 assert(o.includes('history702(evidence)'));
@@ -32,7 +32,7 @@ const candle=([r,g,b])=>g>=78&&g>r*1.38&&g>b*1.15&&g-r>34?'BUY':r>=95&&r>g*1.42&
 for(const bg of [[13,18,30],[20,28,44],[35,43,59],[0,0,0]]){
  for(const fg of [[96,255,240],[255,136,224]]){
   assert.equal(candle(fg),'NONE');
-  assert.equal(candle(fg.map((v,i)=>Math.round(v*.65+bg[i]*.35))),'NONE');
+  for(const alpha of [.65,.75]) assert.equal(candle(fg.map((v,i)=>Math.round(v*alpha+bg[i]*(1-alpha)))),'NONE');
  }
 }
 console.log('PASS SA703 source guards: 180 s signal, 185 s verified-expiry cooldown, legacy fallback, two absence-of-positive-hint reads, visible non-candle contrast, trend watch direction.');

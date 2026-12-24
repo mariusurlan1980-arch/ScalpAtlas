@@ -1,14 +1,15 @@
-name: SA704 RADAR NEAR ZONE DEMO 180 seconds
+name: SA705 VISIBLE ZONE FAST ROTATION DEMO 180 seconds
 
 on:
   push:
-    branches: [feature/sa704-radar-near-zone-demo]
+    branches: [feature/sa705-visible-zone-fast-rotation-demo]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
       - '.github/scripts/test_atlas_impuls648.mjs'
       - '.github/scripts/test_sa703_visible_resume.mjs'
       - '.github/scripts/test_sa704_radar.mjs'
+      - '.github/scripts/test_sa705_zone_rotation.mjs'
       - '.github/native-overlay/TouchTestService.kt'
       - '.github/scripts/integrate_scarita_observer600.mjs'
       - '.github/native-overlay/ScalpOverlayService.kt'
@@ -22,7 +23,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa704-radar-near-zone-demo
+  group: sa705-visible-zone-fast-rotation-demo
   cancel-in-progress: true
 
 permissions:
@@ -78,10 +79,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.66'
+          expo['version']='3.3.67'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=704
+          expo['android']['versionCode']=705
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -110,6 +111,7 @@ jobs:
           node .github/scripts/test_atlas_impuls648.mjs
           node .github/scripts/test_sa703_visible_resume.mjs
           node .github/scripts/test_sa704_radar.mjs
+          node .github/scripts/test_sa705_zone_rotation.mjs
 
       - name: Install dependencies
         working-directory: scalp-atlas-new
@@ -451,13 +453,14 @@ jobs:
           node .github/scripts/test_atlas_impuls648.mjs
           node .github/scripts/test_sa703_visible_resume.mjs
           node .github/scripts/test_sa704_radar.mjs
+          node .github/scripts/test_sa705_zone_rotation.mjs
           APK="$(find scalp-atlas-new/android/app/build/outputs/apk/release -name '*.apk' | head -1)"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='704'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='705'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
           grep -Fq 'impuls648:true' /tmp/sa601-engine.html
@@ -469,14 +472,14 @@ jobs:
           grep -Fq 'closedCount702:n' /tmp/sa601-engine.html
           grep -Fq 'approach701:nearStart' /tmp/sa601-engine.html
           grep -Fq 'minDeparture701:minDeparture/h' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-704-RADAR-180S-G24-DEMO.apk
-          sha256sum ScalpAtlas-704-RADAR-180S-G24-DEMO.apk > ScalpAtlas-704-SHA256.txt
+          cp "$APK" ScalpAtlas-705-ZONE-180S-G24-DEMO.apk
+          sha256sum ScalpAtlas-705-ZONE-180S-G24-DEMO.apk > ScalpAtlas-705-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-704-RADAR-180S-G24-DEMO
+          name: ScalpAtlas-705-ZONE-180S-G24-DEMO
           path: |
-            ScalpAtlas-704-RADAR-180S-G24-DEMO.apk
-            ScalpAtlas-704-SHA256.txt
+            ScalpAtlas-705-ZONE-180S-G24-DEMO.apk
+            ScalpAtlas-705-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7

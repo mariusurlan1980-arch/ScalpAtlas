@@ -67,6 +67,21 @@ if(process.env.SA702_LOCAL_SOURCE_ONLY!=='1'){
    .replace('        extraSweep704 = false\n        clearSearchNext704 = false\n','')
    .replace(/      fun dwell\(pair: String, deadline: Long, retries: Int\) \{[\s\S]*?(?=      fun recoverNavigation\()/,'<SA704-dwell>\n')
    .replace(/      fun searchUnvisited506\(previous: String\?\) \{[\s\S]*?(?=    fxButton.setOnClickListener)/,'<SA704-selector-round>\n');
- assert.equal(normalize704(overlay),normalize704(baseline703));
+ const baseline704=execFileSync('git',['show','15acdc1872f955db3c2a7fa0ca69034b61f801d4:.github/native-overlay/ScalpOverlayService.kt'],{encoding:'utf8'});
+ assert.equal(normalize704(baseline704),normalize704(baseline703));
+ // SA705 changes navigation confirmation/recovery only, with the original
+ // active-order guards and all other legacy UI/order sections held byte-for-byte.
+ const normalize705=s=>section(s)
+   .replace('verifyChart(checkNotNull(pair), 12)','verifyChart(checkNotNull(pair), 4)')
+   .replace(/      fun verifyChart\([\s\S]*?(?=      fun dwell\()/,'<SA705-confirmation>\n')
+   .replace(/      fun dwell\([\s\S]*?(?=      fun recoverNavigation\()/,'<SA705-dwell>\n')
+   .replace(/      fun recoverNavigation\([\s\S]*?(?=      fun dockForSelector\()/,'<SA705-recovery>\n')
+   .replace(/      fun confirmSelection\([\s\S]*?(?=    fxButton.setOnClickListener)/,'<SA705-selector>\n');
+ assert.equal(normalize705(overlay),normalize705(baseline704));
+ // Independent order validation and crossing logic were not replaced.
+ const entryBlock=s=>s.split('    val sample701 =')[1].split('    val revEvidence595 =')[0];
+ assert.equal(entryBlock(overlay),entryBlock(baseline704));
+ const executorBlock=s=>s.split('        val readyForDemo =')[1].split('      val shockObserved =')[0];
+ assert.equal(executorBlock(overlay),executorBlock(baseline704));
 }
 console.log('PASS SA702: BUY and SELL continuation, opposite impulses rejected, lateral/late/wick/invalid-frame rejection, 20 closed bars, 180 s signal marker, original safety wiring.');
