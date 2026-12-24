@@ -124,16 +124,26 @@ class ScalpOverlayService : Service() {
     // 462: intentional one-order safety mode; never enter history UI.
     // Do NOT change this to allow consecutive orders without settlement.
     private const val CHART_ONLY_DEMO_462 = true
-    // 465: no hard count limit or extra 7-minute pause. The 5-minute
-    // broker gesture lock remains conservative at five minutes, even with
-    // SA651's 180-second order expiry; time alone never proves CLOSED.
-    private const val DEMO_TEST_EXPIRY_MS_465 = 5 * 60_000L
+    // SA703: retain five minutes for unlabelled legacy/manual attempts;
+    // new automatic attempts store their verified three-minute duration.
+    // Time alone never proves CLOSED.
+    private const val DEMO_TEST_EXPIRY_MS_465 = 5 * 60_000L // legacy/manual attempts
+    private const val TREND_EXPIRY_MS_703 = 180_000L
+    private const val SETTLE_MARGIN_MS_703 = 5_000L
     private const val TF_STALE_MS = 18000L
     private const val MARKET_STALE_MS = 12_000L
     private const val MARKET_SETTLE_MS = 6_000L
     private const val MARKET_OCR_CONFIRMATIONS = 2
   }
 
+  // Use only the duration persisted before the exact 180 s automatic gesture;
+  // old/unlabelled attempts retain their conservative five-minute window.
+  private fun attemptExpiry703(prefs: android.content.SharedPreferences): Long =
+    if (prefs.getLong("expectedExpiryMs703", 0L) == TREND_EXPIRY_MS_703)
+      TREND_EXPIRY_MS_703 else DEMO_TEST_EXPIRY_MS_465
+
+  private var rearmBadgeKey703 = ""
+  private var rearmBadgeReadAt703 = 0L
   private lateinit var windowManager: WindowManager
   private var rotatingBrainAnimator467: android.animation.ObjectAnimator? = null
   private var overlayView: View? = null
@@ -162,7 +172,7 @@ class ScalpOverlayService : Service() {
     if (shuttingDown || mediaProjection == null ||
         side !in listOf("BUY","SELL")) return
     val label = "AUTO_" + pair.replace(Regex("[^A-Za-z0-9_-]"), "_").take(40) + "_" + side
-    val duration = 305_000L // 5 minutes plus a 5-second settlement observation
+    val duration = TREND_EXPIRY_MS_703 + SETTLE_MARGIN_MS_703 // full 180 s trade + observation
     val current = diagnosticRec566
     if (current == null) {
       startDiagnosticRec566(duration, label)
@@ -1047,7 +1057,8 @@ class ScalpOverlayService : Service() {
   ): Boolean {
     val nowElapsed = android.os.SystemClock.elapsedRealtime()
     val sinceGesture = nowElapsed - attemptedElapsed
-    if (attemptedElapsed <= 0L || sinceGesture !in 300_000L..86_400_000L)
+    val expectedExpiry = attemptExpiry703(getSharedPreferences(autoShockAttemptPrefs, Context.MODE_PRIVATE))
+    if (attemptedElapsed <= 0L || sinceGesture !in expectedExpiry..86_400_000L)
       return false
     val gestureWallTime = System.currentTimeMillis() - sinceGesture
     // Pocket Option's displayed trade-history clock in the G24 QT DEMO
@@ -1525,7 +1536,7 @@ class ScalpOverlayService : Service() {
 
   /**
    * 465: Unlimited count of individually preflighted $1 QT DEMO pilot attempts
-   * after the prior configured 5-minute expiry and Android's gesture cooldown.
+   * after the persisted configured expiry and Android's gesture cooldown.
    * There is NO extra seven-minute pause and NO three-trade counter. Without
    * a broker order API the elapsed expiry is NOT proof of settlement, so
    * results remain UNKNOWN, no Martingale and no known OPEN-ID override.
@@ -1588,11 +1599,17 @@ class ScalpOverlayService : Service() {
       return "464 • ORDIN VECHI INCOMPLET • NECESITĂ DOVADĂ BROKER"
 
     val wallAge = System.currentTimeMillis() - priorWall
-    if (wallAge in 0 until DEMO_TEST_EXPIRY_MS_465)
-      return "465 • AȘTEPT EXPIRAREA DEMO 5 MIN • FĂRĂ ORDIN"
-    // Clock reversal and obsolete attempts cannot be reconciled by timing.
-    if (wallAge !in DEMO_TEST_EXPIRY_MS_465..(24 * 60 * 60_000L))
-      return "465 • TIMP ORDIN NECUNOSCUT • NECESITĂ DOVADĂ"
+    val expiry = attemptExpiry703(prefs)
+    val minAge = expiry + if (expiry == TREND_EXPIRY_MS_703) SETTLE_MARGIN_MS_703 else 0L
+    val priorElapsed = prefs.getLong("attemptedAt429", -1L)
+    val elapsedAge = nowElapsed - priorElapsed
+    // A restart, missing clock or large clock jump cannot clear an uncertain order.
+    if (priorElapsed <= 0L || wallAge !in 0L..86_400_000L ||
+        elapsedAge !in 0L..86_400_000L ||
+        kotlin.math.abs(wallAge - elapsedAge) > 10_000L)
+      return "703 • TIMP ORDIN NECUNOSCUT • NECESITĂ DOVADĂ"
+    if (wallAge < minAge || elapsedAge < minAge)
+      return "703 • AȘTEPT EXPIRAREA DEMO ${expiry / 1000L} S • FĂRĂ ORDIN"
     if (!TouchTestService.priorDemoGestureCooldownComplete())
       return "465 • TRADE ÎNCĂ ÎN COOLDOWN ANDROID • FĂRĂ ORDIN"
     if (!TouchTestService.confirmedThreeMinuteDemoExpiry651())
@@ -1633,6 +1650,26 @@ class ScalpOverlayService : Service() {
     if (TouchTestService.activeDemoExecutorPackageForReview() != visiblePackage)
       return "464 • FEREASTRĂ DEMO SCHIMBATĂ • FĂRĂ ORDIN"
 
+    // The existing chart-only DEMO pilot has no broker receipt API.
+    // Two fresh chart reads without a positive open-position hint are
+    // required for timed rearm; neither absence nor time proves settlement.
+    // Known OPEN IDs remain blocked by the earlier gate.
+    val badgeKey703 = "$visiblePackage|$priorWall"
+    if (readDemoBadgeForEffect512() != 0) {
+      rearmBadgeKey703 = ""
+      rearmBadgeReadAt703 = 0L
+      return "703 • INDICATOR POZIȚII ACTIV SAU NECITIT • FĂRĂ ORDIN"
+    }
+    val badgeAge703 = nowElapsed - rearmBadgeReadAt703
+    if (rearmBadgeKey703 != badgeKey703 || badgeAge703 !in 0L..8_000L) {
+      rearmBadgeKey703 = badgeKey703
+      rearmBadgeReadAt703 = nowElapsed
+      return "703 • VERIFIC INDICATOR DEMO 1/2 • FĂRĂ ORDIN"
+    }
+    if (badgeAge703 < 2_000L)
+      return "703 • AȘTEPT A DOUA CITIRE • FĂRĂ ORDIN"
+    rearmBadgeKey703 = ""
+    rearmBadgeReadAt703 = 0L
     // This state change is only a timed DEMO pilot release of UNKNOWN.
     // It is NOT a brokerVerifiedEmptyDemoReview and books NO P/L.
     if (!tradePositionGate.releaseUnknownGestureForExpiredDemoPilot464(
@@ -2890,11 +2927,23 @@ class ScalpOverlayService : Service() {
           }
           paint.pathEffect=null
           for(z in zones) {
-            // Pale colours and low opacity avoid synthesizing red/green optical candles.
-            paint.color=if(trend702=="UP") Color.rgb(175,235,215) else Color.rgb(245,182,182)
-            paint.alpha=190
-            paint.strokeWidth=2f*density
+            // Bright mint / reddish pink, deliberately outside the saturated
+            // candle colour ratios used by the optical detector. No filled area.
+            // A minimum DISPLAY height only makes the frame visible; the exact
+            // price level is still the thin horizontal centre line.
             val lineY=top+((z[1]+z[3])/2f)*h
+            val half=maxOf((z[3]-z[1])*h/2f,10f*density)
+            val zoneLeft=(left+z[0]*w-7f*density).coerceIn(left,left+w)
+            val zoneRight=(left+z[2]*w+7f*density).coerceIn(left,left+w)
+            paint.color=if(trend702=="UP") Color.rgb(96,255,240) else Color.rgb(255,136,224)
+            paint.alpha=255
+            paint.strokeWidth=3.5f*density
+            paint.pathEffect=android.graphics.DashPathEffect(floatArrayOf(11f*density,4f*density),0f)
+            canvas.drawRect(zoneLeft,(lineY-half).coerceAtLeast(top),zoneRight,(lineY+half).coerceAtMost(top+h),paint)
+            paint.pathEffect=null
+            paint.color=Color.WHITE
+            paint.alpha=210
+            paint.strokeWidth=1f*density
             canvas.drawLine(left+z[0]*w,lineY,left+z[2]*w,lineY,paint)
             if (breakoutSide602 in listOf("BUY","SELL")) {
               paint.color=Color.rgb(255,232,122)
@@ -2904,10 +2953,11 @@ class ScalpOverlayService : Service() {
             }
           }
         }
-        paint.color=Color.WHITE
-        paint.alpha=205
+        paint.color=if(trend702=="UP") Color.rgb(96,255,240) else Color.rgb(255,136,224)
+        paint.alpha=255
         paint.style=Paint.Style.FILL
-        paint.textSize=12f*density
+        paint.textSize=14f*density
+        paint.isFakeBoldText=true
         paint.textAlign=Paint.Align.LEFT
         val caption=when {
           stale702 -> "$breakoutSide602 • ISTORIC • poziție neconfirmată"
@@ -2916,7 +2966,8 @@ class ScalpOverlayService : Service() {
           else -> "TREND DESCENDENT • SELL"
         }
         // Text sits in the upper chart margin, outside the marker geometry.
-        canvas.drawText(caption,left+12f*density,top+18f*density,paint)
+        canvas.drawText(caption,left+12f*density,top+20f*density,paint)
+        paint.isFakeBoldText=false
         canvas.restore()
         return
       }
@@ -3188,7 +3239,7 @@ class ScalpOverlayService : Service() {
         WindowManager.LayoutParams.MATCH_PARENT,
         if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O)WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
         WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-        PixelFormat.TRANSLUCENT).apply {gravity=Gravity.TOP or Gravity.START;alpha=.35f}
+        PixelFormat.TRANSLUCENT).apply {gravity=Gravity.TOP or Gravity.START;alpha=.65f}
       try{windowManager.addView(view,params)}catch(_:Throwable){return}
       marker=view;channelMarker555=view
     }
@@ -4150,7 +4201,7 @@ class ScalpOverlayService : Service() {
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(185,35,45))
       setTypeface(typeface, android.graphics.Typeface.BOLD)
-      contentDescription = "REC manual 90 secunde. REC automat la gest DEMO: 5 minute și 5 secunde. Atinge pentru salvare."
+      contentDescription = "REC manual 90 secunde. REC automat la gest DEMO: 3 minute și 5 secunde. Atinge pentru salvare."
       setOnClickListener { toggleDiagnosticRec566() }
     }
     header.addView(diagnosticRecButton566, LinearLayout.LayoutParams(dp(37), dp(28)))
@@ -4616,9 +4667,10 @@ class ScalpOverlayService : Service() {
         val elapsed = android.os.SystemClock.elapsedRealtime()
         val prefs = getSharedPreferences(autoShockAttemptPrefs, Context.MODE_PRIVATE)
         val attemptedAt = prefs.getLong("attemptedAt429", 0L)
-        val pendingFiveMinuteOrder = prefs.getBoolean("attempted", false) &&
+        val expectedExpiry = attemptExpiry703(prefs)
+        val pendingOrder = prefs.getBoolean("attempted", false) &&
           attemptedAt > 0L &&
-          elapsed - attemptedAt in 0L..(DEMO_TEST_EXPIRY_MS_465 + 15_000L)
+          elapsed - attemptedAt in 0L..(expectedExpiry + SETTLE_MARGIN_MS_703)
         val badge = readDemoBadgeForEffect512()
         if (badge != null && badge > 0) {
           tradeBadgePositiveReads516 = (tradeBadgePositiveReads516 + 1).coerceAtMost(3)
@@ -4641,11 +4693,11 @@ class ScalpOverlayService : Service() {
         val visuallyActive = tradeBadgePositiveReads516 > 0
         val verifiedOpen = demoRecoveryLedger.verifiedOpenPositionId429() != null ||
           tradePositionGate.state() == TradePositionGate.State.OPEN
-        val orderMayBeActive = pendingFiveMinuteOrder || visuallyActive || verifiedOpen
+        val orderMayBeActive = pendingOrder || visuallyActive || verifiedOpen
         if (orderMayBeActive && tradePauseStart516 == 0L)
           tradePauseStart516 = elapsed
         val insideBound = tradePauseStart516 > 0L &&
-          elapsed - tradePauseStart516 in 0L..(DEMO_TEST_EXPIRY_MS_465 + 45_000L)
+          elapsed - tradePauseStart516 in 0L..(expectedExpiry + 45_000L)
         if (orderMayBeActive && insideBound) {
           fxRotationTradePaused516 = true
           fxRotationNavigating = false
@@ -4756,8 +4808,9 @@ class ScalpOverlayService : Service() {
         val wallAge = System.currentTimeMillis() - attemptedWall
         // Navigation can continue after the known DEMO window. The persisted
         // attempt and order gate still block execution until normal reconciliation.
+        val expectedExpiry = attemptExpiry703(prefs)
         return attemptedAt <= 0L || attemptedWall <= 0L ||
-          elapsedAge < DEMO_TEST_EXPIRY_MS_465 || wallAge < DEMO_TEST_EXPIRY_MS_465 ||
+          elapsedAge < expectedExpiry || wallAge < expectedExpiry ||
           kotlin.math.abs(wallAge - elapsedAge) > 60_000L
       }
 
@@ -5721,6 +5774,7 @@ class ScalpOverlayService : Service() {
           .putBoolean("brokerStake476", true)
           .putInt("expectedPayout429", quote552.second)
           .putString("expectedSide437", "BUY")
+          .remove("expectedExpiryMs703")
           .putLong("attemptedAt429", android.os.SystemClock.elapsedRealtime())
           .putLong("attemptedWallAt454", System.currentTimeMillis())
           .commit()
@@ -6849,16 +6903,17 @@ class ScalpOverlayService : Service() {
         if (sameRowTimes.size == 1) sameRowTimes.single().second else null)
     }
     // The list may contain multiple historical orders for the same pair.
-    // Prefer the unique CLOSE clock of the persisted 5-min attempt.
+    // Prefer the unique CLOSE clock of the persisted-duration attempt.
     // This clock is only a navigation hint; a later full UUID proof is still
     // mandatory and cannot be inferred from this list.
     val attemptedElapsed = prior.getLong("attemptedAt429", -1L)
     val age = android.os.SystemClock.elapsedRealtime() - attemptedElapsed
+    val expectedExpiry703 = attemptExpiry703(prior)
     val expectedCloseMinute = if (attemptedElapsed > 0L &&
-        age in 300_000L..86_400_000L) {
+        age in expectedExpiry703..86_400_000L) {
       val cal = java.util.Calendar.getInstance(
         java.util.TimeZone.getTimeZone("GMT+03:00")
-      ).apply { timeInMillis = System.currentTimeMillis() - age + 300_000L }
+      ).apply { timeInMillis = System.currentTimeMillis() - age + expectedExpiry703 }
       cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 +
         cal.get(java.util.Calendar.MINUTE)
     } else null
@@ -7904,8 +7959,10 @@ class ScalpOverlayService : Service() {
       breakout601.optBoolean("singleLine616",false) && breakout601.optJSONObject("level")!=null &&
       channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
       result.optLong("frameId",-1L)==frameCount && now-lastFrameAt in 0L..2500L
-    // BREAKOUT watch must not be invalidated by the retired staircase detector.
-    val freshContrary587 = false
+    // Only the current trend detector can invalidate the WATCH, not the retired staircase.
+    val freshContrary587 = scanValid558 &&
+      ((channelWatchDirection561=="ASC" && breakout601?.optString("trend")=="DOWN") ||
+       (channelWatchDirection561=="DESC" && breakout601?.optString("trend")=="UP"))
     val elapsed587 = android.os.SystemClock.elapsedRealtime()
     if (channelWatchActive558() && freshContrary587) {
       if (contraryLast587 == 0L || elapsed587-contraryLast587 !in 0L..3000L)
@@ -7947,7 +8004,8 @@ class ScalpOverlayService : Service() {
         else -> channelReason561(scanStatus558,channel557?.optInt("count",0) ?: 0)
       }
     }
-    val stairScanKey595 = if (scanValid558) currentPair(now)+":"+marketEpoch+":BREAKOUT" else ""
+    val stairScanKey595 = if (scanValid558) currentPair(now)+":"+marketEpoch+":BREAKOUT:"+
+      (if (breakout601?.optString("trend")=="UP") "BUY" else "SELL") else ""
     recordChannelScan558(
       stairScanKey595,
       result.optLong("frameId",-1L),android.os.SystemClock.elapsedRealtime())
@@ -8204,7 +8262,7 @@ class ScalpOverlayService : Service() {
         else scalpBlocker.take(75)
     }
     val rejectionText = entryReason580
-    val expiry = 180 // SA651 broker expiry; signal and safety locks stay five minutes
+    val expiry = 180 // SA651 broker expiry; direction lock synchronized in SA703
     val directionMax = result.optInt("directionMax", 0)
     val pattern = if (confirmedChannel557) "TREND SCALPING • STRĂPUNGERE • EXPIRARE 180 S • DEMO" else "AȘTEAPTĂ SEMNAL"
     val reason = result.optString("reason", "")
@@ -8242,7 +8300,7 @@ class ScalpOverlayService : Service() {
       // SA701: an entry belongs only to its crossing frame. Never retry
       // an expired or missed crossing on later frames during this lock.
       autoDemoLockedAt = lockedAt
-      // Show the confirmed direction for the full five-minute display window.
+      // Show the confirmed direction for the full three-minute display window.
       // The countdown is NOT a fresh entry invitation after the original BIP.
       updateOverlay(
         currentLock,
@@ -8305,9 +8363,9 @@ class ScalpOverlayService : Service() {
     // SIGNAL LOCK v1.0.23
     // Blocarea direcției urmează fereastra indicativă a semnalului,
     // pentru a evita alerte contradictorii în câteva secunde.
-    // Both DEMO strategies run under one five-minute phone-wide signal lock.
+    // The single DEMO strategy uses a three-minute phone-wide signal lock.
     // A lock prevents opposite notifications; it is not a trade order.
-    val lockMinutes = 5 // fixed five-minute display and direction lock
+    val lockMinutes = 3 // 180-second marker and direction lock
     // Publish expiry before direction so other callbacks cannot treat the
     // freshly published direction as an expired lock.
     lockedUntil = now + lockMinutes * 60_000L
@@ -8879,6 +8937,7 @@ class ScalpOverlayService : Service() {
               .putBoolean("brokerStake476", CHART_ONLY_DEMO_462)
               .putInt("expectedPayout429", payout429 ?: -1)
               .putString("expectedSide437", activeSignal)
+              .putLong("expectedExpiryMs703", TREND_EXPIRY_MS_703)
               .putLong("attemptedAt429", android.os.SystemClock.elapsedRealtime())
               .putLong("attemptedWallAt454", System.currentTimeMillis())
               .commit()
@@ -9275,10 +9334,10 @@ class ScalpOverlayService : Service() {
         touchProbeStatus?.text = when {
           demoEmptyReviewReads == 1 ->
             "🔒 DEMO • 0 POZIȚII 1/2 • AȘTEPT A DOUA CITIRE"
-          // The 5-minute broker gesture cooldown is mandatory, even if an
+          // The recorded broker gesture cooldown is mandatory, even if an
           // apparently empty chart would otherwise appear executable.
           !TouchTestService.priorDemoGestureCooldownComplete() ->
-            "🔒 DEMO • PAUZĂ DE SIGURANȚĂ 5 MINUTE"
+            "🔒 DEMO • AȘTEPT EXPIRAREA / VERIFIC POZIȚIA"
           !TouchTestService.ready() ->
             "🔒 DEMO • ACCESIBILITATE NECONECTATĂ"
           verifiedClosedDetail437 != null &&

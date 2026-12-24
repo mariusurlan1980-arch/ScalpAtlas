@@ -1882,23 +1882,22 @@ open class TouchTestService : AccessibilityService() {
       return confirmedByAccessibility || confirmedByOcr
     }
 
-    /** A persistent 5-minute guard still applies after any Android gesture.
+    /** A persistent expiry-based guard applies after any Android gesture.
      * A missing/ambiguous Android uptime value cannot authorize recovery.
      */
     fun priorDemoGestureCooldownComplete(): Boolean {
       val svc = connected ?: return false
-      val prior = svc.getSharedPreferences("scalp_demo_order_safety", Context.MODE_PRIVATE)
-        .getLong("lastAcceptedAt", 0L)
+      val store = svc.getSharedPreferences("scalp_demo_order_safety", Context.MODE_PRIVATE)
+      val prior = store.getLong("lastAcceptedAt", 0L)
       if (prior == 0L) return true
       val uptime = android.os.SystemClock.elapsedRealtime()
       val elapsed = uptime - prior
-      // 454: Android elapsedRealtime() resets on Motorola reboot, while
-      // SharedPreferences retains the previous boot's absolute uptime.
-      // A negative difference is NEVER evidence the old cooldown passed;
-      // require at least five minutes since THIS boot AND the independent
-      // broker ZERO-OPEN 2/2 proof before any DEMO rearm.
-      return if (elapsed < 0L) uptime >= 5 * 60_000L
-        else elapsed >= 5 * 60_000L
+      // Only a new exact 180 s automatic attempt may use the 185 s window.
+      // Legacy/manual/invalid metadata keep five minutes; a clock reset is
+      // never proof of settlement and retains the legacy boot guard.
+      val window = if (store.getLong("lastAcceptedWindow703", 0L)==185_000L)
+        185_000L else DEMO_TEST_LOCK_MS
+      return if (elapsed < 0L) uptime >= DEMO_TEST_LOCK_MS else elapsed >= window
     }
 
     fun inspectVisibleDemoOpenBadgeReadOnly(): String {
@@ -1976,9 +1975,11 @@ open class TouchTestService : AccessibilityService() {
               item.rect.centerY() <= tab.rect.centerY() + h * 0.015f
           }
       }.mapNotNull { it.value.toIntOrNull() }.distinct()
-      return if (positives.size == 1)
-        "QT DEMO • INDICATOR " + positives[0] + " LÂNGĂ TRANZACȚII • ÎNCHIDERE NEVERIFICATĂ"
-      else "QT DEMO • NR. TRANZACȚII NEVERIFICAT • NU DUBLEZ"
+      return when {
+        positives.size == 1 -> "QT DEMO • INDICATOR " + positives[0] + " LÂNGĂ TRANZACȚII • ÎNCHIDERE NEVERIFICATĂ"
+        positives.isNotEmpty() -> "QT DEMO • INDICATOR AMBIGUU • ÎNCHIDERE NEVERIFICATĂ"
+        else -> "QT DEMO • NR. TRANZACȚII NEVERIFICAT • NU DUBLEZ"
+      }
     }
 
     fun inspectDemoBrokerReadOnly(): String {
@@ -2613,7 +2614,7 @@ open class TouchTestService : AccessibilityService() {
         return "BLOCAT: CENTRUL BUY NU ESTE CONFIRMAT"
       // Persist the allowance even when Android rejects a gesture, because
       // a double tap could result in two broker orders.
-      if (!store.edit().putLong("lastAcceptedAt", now).commit())
+      if (!store.edit().putLong("lastAcceptedAt", now).remove("lastAcceptedWindow703").commit())
         return "BLOCAT: NU POT SALVA LIMITA GESTULUI"
       if (svc.rootInActiveWindow?.packageName?.toString() != target.activePackage)
         return "BLOCAT: BROKERUL S-A SCHIMBAT • FĂRĂ GEST"
@@ -2678,7 +2679,7 @@ open class TouchTestService : AccessibilityService() {
         return "BLOCAT: CENTRUL SELL NU ESTE CONFIRMAT"
       // Persist the allowance even when Android rejects a gesture, because
       // a double tap could result in two broker orders.
-      if (!store.edit().putLong("lastAcceptedAt", now).commit())
+      if (!store.edit().putLong("lastAcceptedAt", now).remove("lastAcceptedWindow703").commit())
         return "BLOCAT: NU POT SALVA LIMITA GESTULUI"
       if (svc.rootInActiveWindow?.packageName?.toString() != target.activePackage)
         return "BLOCAT: BROKERUL S-A SCHIMBAT • FĂRĂ GEST"
@@ -2838,7 +2839,7 @@ open class TouchTestService : AccessibilityService() {
           y <= 0f || y >= metrics.heightPixels)
         return "SELL BLOCAT: ȚINTA NU ESTE VIZIBILĂ"
       // A second gesture may not be retried even if Android cancels it.
-      if (!store.edit().putLong("lastAcceptedAt", now).commit())
+      if (!store.edit().putLong("lastAcceptedAt", now).remove("lastAcceptedWindow703").commit())
         return "SELL BLOCAT: LIMITA ORDINULUI NU POATE FI SALVATĂ"
       if (svc.rootInActiveWindow?.packageName?.toString() != target.activePackage)
         return "SELL BLOCAT: BROKERUL NU MAI ESTE ACTIV"
@@ -2949,7 +2950,7 @@ open class TouchTestService : AccessibilityService() {
     private fun readBrokerDemoOrder488(
       expectedPair: String, overlayBounds: Rect?
     ): Pair<Pair<Long, Int>?, String> {
-      if (!priorDemoGestureCooldownComplete()) return null to "BLOCAT: COOLDOWN DEMO 5 MIN"
+      if (!priorDemoGestureCooldownComplete()) return null to "BLOCAT: AȘTEPT EXPIRAREA DEMO"
       val visiblePair551 = readVisibleDemoPair()
       if (visiblePair551 != expectedPair) return null to
         (if (visiblePair551 == null) "BLOCAT: ANTET QT DEMO/FX NECITIT"
@@ -3160,10 +3161,11 @@ open class TouchTestService : AccessibilityService() {
         return "PRECHECK_NO_GESTURE: EXPIRARE 180 S SCHIMBATĂ"
       val store = svc.getSharedPreferences("scalp_demo_order_safety", Context.MODE_PRIVATE)
       val tick = android.os.SystemClock.elapsedRealtime()
-      val last = store.getLong("lastAcceptedAt", 0L)
-      if (last > 0L && tick - last in 0 until DEMO_TEST_LOCK_MS)
-        return "PRECHECK_NO_GESTURE: COOLDOWN 5 MIN"
-      if (!store.edit().putLong("lastAcceptedAt", tick).commit())
+      if (!priorDemoGestureCooldownComplete())
+        return "PRECHECK_NO_GESTURE: AȘTEPT EXPIRAREA DEMO"
+      val window703 = if (requireExpiry649 && brokerPayout == 92) 185_000L else DEMO_TEST_LOCK_MS
+      if (!store.edit().putLong("lastAcceptedAt", tick)
+          .putLong("lastAcceptedWindow703", window703).commit())
         return "PRECHECK_NO_GESTURE: BLOCARE NESALVATĂ"
       // The attempt is consumed even when Android rejects the gesture.
       if (svc.rootInActiveWindow?.packageName?.toString() != target.activePackage)
@@ -3201,7 +3203,7 @@ open class TouchTestService : AccessibilityService() {
       val check = checkOneDollarDemoTarget(side)
       val target = check.target ?: return check.reason
       // Set the lock BEFORE sending a potentially irreversible screen click.
-      if (!store.edit().putLong("lastAcceptedAt", at).commit())
+      if (!store.edit().putLong("lastAcceptedAt", at).remove("lastAcceptedWindow703").commit())
         return "BLOCAT: NU POT SALVA BLOCAREA COMENZII"
       if (svc.rootInActiveWindow?.packageName?.toString() != target.activePackage)
         return "BLOCAT: BROKERUL NU MAI ESTE ACTIV"
