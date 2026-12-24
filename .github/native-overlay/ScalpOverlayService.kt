@@ -72,6 +72,7 @@ class ScalpOverlayService : Service() {
   companion object {
     const val ACTION_START = "com.scalpatlas.app.START_OVERLAY"
     const val ACTION_STOP = "com.scalpatlas.app.STOP_OVERLAY"
+    private const val ACTION_CF_CSV_716 = "com.scalpatlas.app.CF_CSV_716"
     const val EXTRA_RESULT_CODE = "resultCode"
     const val EXTRA_RESULT_DATA = "resultData"
 
@@ -897,6 +898,7 @@ class ScalpOverlayService : Service() {
   }
 
   private fun requestOverlayStop588() {
+    if(cfResearch713)maybeCfCheckpoint716(true)
     try { disarmAndDetach588() } finally { stopSelf() }
   }
 
@@ -908,6 +910,12 @@ class ScalpOverlayService : Service() {
     when (intent?.action) {
       ACTION_STOP -> {
         requestOverlayStop588()
+        return START_NOT_STICKY
+      }
+      ACTION_CF_CSV_716 -> {
+        // Only a user tap on the existing LIVE notification requests sharing.
+        if (cfResearch713 && mediaProjection != null) saveCfCsv713()
+        else stopSelf()
         return START_NOT_STICKY
       }
       ACTION_START -> {
@@ -2798,14 +2806,21 @@ class ScalpOverlayService : Service() {
       this, 4827, stopIntent,
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
-    return NotificationCompat.Builder(this, CHANNEL_ID)
+    val builder=NotificationCompat.Builder(this, CHANNEL_ID)
       .setSmallIcon(android.R.drawable.ic_menu_view)
       .setContentTitle("SCALP ATLAS • LIVE")
-      .setContentText("Captură activă • apasă Oprește LIVE pentru a închide suprapunerea")
+      .setContentText(if(cfResearch713) "Observare • salvează sau trimite CSV" else
+        "Captură activă • apasă Oprește LIVE pentru a închide suprapunerea")
       .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Oprește LIVE", stopPendingIntent)
       .setOngoing(true)
       .setPriority(NotificationCompat.PRIORITY_LOW)
-      .build()
+    if(cfResearch713){
+      val exportIntent=Intent(this,ScalpOverlayService::class.java).apply{action=ACTION_CF_CSV_716}
+      val export=PendingIntent.getService(this,7160,exportIntent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+      builder.addAction(android.R.drawable.ic_menu_share,"Trimite CSV",export)
+    }
+    return builder.build()
   }
 
   private fun dp(value: Int): Int =
@@ -6273,8 +6288,27 @@ class ScalpOverlayService : Service() {
       brokerAutoButton.isEnabled=false
       brokerAutoButton.text="DEMO AUTO • PAUZĂ CF"
       tapTestButton552.text="CF CSV"
-      tapTestButton552.contentDescription="Salvează măsurătorile și rezultatele virtuale în Descărcări"
+      cfCsvButton716=tapTestButton552
+      tapTestButton552.contentDescription="Salvează și partajează măsurătorile Candle Force"
+      tapTestButton552.isClickable=true
+      tapTestButton552.isEnabled=true
       tapTestButton552.setOnClickListener{saveCfCsv713()}
+      // Consume a deliberate local touch and call performClick exactly once.
+      // No broker coordinates, no click through the transparent overlay.
+      tapTestButton552.setOnTouchListener { v,event ->
+        when(event.actionMasked){
+          MotionEvent.ACTION_DOWN->{v.isPressed=true;true}
+          MotionEvent.ACTION_MOVE->{v.isPressed=event.x>=0&&event.x<v.width&&event.y>=0&&event.y<v.height;true}
+          MotionEvent.ACTION_UP->{
+            val inside=v.isPressed&&event.x>=0&&event.x<v.width&&event.y>=0&&event.y<v.height
+            v.isPressed=false
+            if(inside)v.performClick()
+            true
+          }
+          MotionEvent.ACTION_CANCEL->{v.isPressed=false;true}
+          else->true
+        }
+      }
       demoBuy.isEnabled=false; demoSell.isEnabled=false
       amountCheck.isEnabled=false
       evaluationButton.isEnabled=false
@@ -8069,7 +8103,10 @@ class ScalpOverlayService : Service() {
         cfStatus713=cfCore713.ingest(pair,epoch,wall,tick,quote,
           payout,timers.singleOrNull() ?: -1,
           if(cfSentEpoch713==epoch)cfSentBuy713 else -1, wall-cfSentAt713)
-        if(cfCore713.quoteCount()>before){cfLastAccepted713=wall;lastAnalysisResultAt=now;resultCount+=1}
+        if(cfCore713.quoteCount()>before){
+          cfLastAccepted713=wall;lastAnalysisResultAt=now;resultCount+=1
+          maybeCfCheckpoint716()
+        }
         updateOverlay("AȘTEAPTĂ", "CF OBS", "FĂRĂ ORDINE")
         }catch(_:Throwable){cfStatus713="CF • OCR INVALID"}
       }
@@ -8080,40 +8117,167 @@ class ScalpOverlayService : Service() {
     }catch(_:Throwable){crop.recycle();cfBusy713=false;cfStatus713="CF • OCR INDISPONIBIL"}
   }
 
-  private fun saveCfCsv713() {
-    if(Build.VERSION.SDK_INT<29){
-      Toast.makeText(this,"CF CSV necesită Android 10+",Toast.LENGTH_LONG).show()
-      return
-    }
-    if(cfCore713.quoteCount()==0){
-      Toast.makeText(this,"CF: nu există încă prețuri citite",Toast.LENGTH_LONG).show()
-      return
-    }
-    val data=cfCore713.csvSnapshot()
-    Thread {
-      val name="ScalpAtlas_CF_"+java.text.SimpleDateFormat("yyyyMMdd_HHmmss",java.util.Locale.US)
-        .format(java.util.Date())+".csv"
-      val values=ContentValues().apply{
-        put(MediaStore.Downloads.DISPLAY_NAME,name)
-        put(MediaStore.Downloads.MIME_TYPE,"text/csv")
-        put(MediaStore.Downloads.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/ScalpAtlas")
-        put(MediaStore.Downloads.IS_PENDING,1)
-      }
+  // SA716: persist observation data independently of whether a tap or toast
+  // is delivered. A private atomic checkpoint survives process restarts.
+  private val cfCsvLock716=Any()
+  private val cfCsvAutoBusy716=AtomicBoolean(false)
+  private val cfCsvManualBusy716=AtomicBoolean(false)
+  @Volatile private var cfCsvButton716:TextView?=null
+  @Volatile private var cfLastCheckpoint716=0L
+  @Volatile private var cfLastPublic716=0L
+  private val cfSession716 by lazy {cfCsvName716()}
+  private fun cfCsvName716():String="ScalpAtlas_CF_"+java.text.SimpleDateFormat(
+    "yyyyMMdd_HHmmss",java.util.Locale.US).format(java.util.Date())+"_"+
+    java.util.UUID.randomUUID().toString().take(6)+".csv"
+  private fun cfCsvDirectory716():File=File(filesDir,"candle_force_exports")
+  private fun checkpointCf716(data:ByteArray){
+    val dir=cfCsvDirectory716()
+    if(!dir.isDirectory&&!dir.mkdirs())error("Checkpoint indisponibil")
+    val atomic=android.util.AtomicFile(File(dir,cfSession716))
+    val out=atomic.startWrite()
+    try {out.write(data);atomic.finishWrite(out)}
+    catch(e:Throwable){atomic.failWrite(out);throw e}
+  }
+  private fun latestCf716():ByteArray? {
+    val latest=cfCsvDirectory716().listFiles()
+      ?.filter{it.isFile&&it.name.startsWith("ScalpAtlas_CF_")&&it.name.endsWith(".csv")}
+      ?.maxByOrNull{it.lastModified()} ?: return null
+    return android.util.AtomicFile(latest).openRead().use{it.readBytes()}
+  }
+
+  // Write to the actual primary external volume; if the vendor provider
+  // refuses the subfolder, retry at the Downloads root. Never announce a
+  // public file without verifying its published data. A failed new entry
+  // is cleaned up, but existing exports and private checkpoints are retained.
+  private fun publishCf716(bytes:ByteArray,name:String):String? {
+    if(Build.VERSION.SDK_INT<29)return null
+    val paths=listOf(Environment.DIRECTORY_DOWNLOADS+"/ScalpAtlas/",Environment.DIRECTORY_DOWNLOADS+"/")
+    val collection=MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    for(path in paths){
       var uri:android.net.Uri?=null
-      var msg="CF CSV • salvare nereușită"
-      try{
-        val dest=contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values)
-          ?:error("Downloads indisponibil")
+      try {
+        val values=ContentValues().apply{
+          put(MediaStore.Downloads.DISPLAY_NAME,name)
+          put(MediaStore.Downloads.MIME_TYPE,"text/csv")
+          put(MediaStore.Downloads.RELATIVE_PATH,path)
+          put(MediaStore.Downloads.IS_PENDING,1)
+        }
+        val dest=contentResolver.insert(collection,values) ?: error("Downloads indisponibil")
         uri=dest
-        contentResolver.openOutputStream(dest)?.use{it.write(data.toByteArray(Charsets.UTF_8))}
+        contentResolver.openOutputStream(dest,"w")?.use{it.write(bytes)}
           ?:error("Scriere indisponibilă")
-        val done=ContentValues().apply{put(MediaStore.Downloads.IS_PENDING,0)}
-        if(contentResolver.update(dest,done,null,null)<=0)error("Publicare nereușită")
-        msg="CF salvat: Descărcări/ScalpAtlas/"+name
+        contentResolver.update(dest,ContentValues().apply{put(MediaStore.Downloads.IS_PENDING,0)},null,null)
+        val actual=contentResolver.query(dest,arrayOf(MediaStore.Downloads.DISPLAY_NAME,
+          MediaStore.Downloads.RELATIVE_PATH,MediaStore.Downloads.IS_PENDING),null,null,null)?.use { c ->
+          if(c.moveToFirst() && c.getInt(2)==0)(c.getString(1) ?: path)+(c.getString(0) ?: name) else null
+        } ?: error("Publicare neconfirmată")
+        val verified=contentResolver.openInputStream(dest)?.use{it.readBytes().contentEquals(bytes)} ?: false
+        if(!verified)error("Conținut neconfirmat")
+        return actual
       }catch(_:Throwable){
         uri?.let{try{contentResolver.delete(it,null,null)}catch(_:Throwable){}}
       }
-      mainHandler.post{Toast.makeText(applicationContext,msg,Toast.LENGTH_LONG).show()}
+    }
+    return null
+  }
+  private fun cfShareUri716(bytes:ByteArray,name:String):android.net.Uri {
+    val dir=File(cacheDir,"candle_force_shares")
+    if(!dir.isDirectory&&!dir.mkdirs())error("Partajare indisponibilă")
+    val f=File(dir,name)
+    f.writeBytes(bytes)
+    return androidx.core.content.FileProvider.getUriForFile(this,packageName+".journalfiles",f)
+  }
+  private fun maybeCfCheckpoint716(force:Boolean=false) {
+    if(!cfResearch713||cfCore713.quoteCount()==0)return
+    val now=android.os.SystemClock.elapsedRealtime()
+    if(!force && (cfCore713.quoteCount()<5 || (cfLastCheckpoint716>0L&&now-cfLastCheckpoint716<30000L)))return
+    if(!cfCsvAutoBusy716.compareAndSet(false,true))return
+    cfLastCheckpoint716=now
+    Thread {
+      var privateOk=false;var publicPath:String?=null
+      try {
+        synchronized(cfCsvLock716) {
+          val bytes=cfCore713.csvSnapshot().toByteArray(Charsets.UTF_8)
+          checkpointCf716(bytes);privateOk=true
+          // First automatic public snapshot, then every five minutes. Each
+          // has a unique name and never overwrites a previously sent CSV.
+          if(cfLastPublic716==0L || now-cfLastPublic716>=300000L || force){
+            publicPath=publishCf716(bytes,cfCsvName716())
+            if(publicPath!=null)cfLastPublic716=now
+          }
+        }
+      }catch(_:Throwable){}finally{
+        cfCsvAutoBusy716.set(false)
+        val ok=privateOk;val pub=publicPath!=null
+        mainHandler.post{
+          if(!cfCsvManualBusy716.get() && !shuttingDown)
+            cfCsvButton716?.text=if(pub)"CSV AUTO OK" else if(ok)"CF CSV ✓" else "CSV EROARE"
+        }
+      }
+    }.start()
+  }
+
+  private fun saveCfCsv713() {
+    if(!cfCsvManualBusy716.compareAndSet(false,true))return
+    cfCsvButton716?.text="CSV SALVEZ"
+    Thread {
+      var privateOk=false
+      var path:String?=null
+      var share:android.net.Uri?=null
+      var empty=false
+      val name=cfCsvName716()
+      try {
+        synchronized(cfCsvLock716) {
+          val fresh=cfCore713.quoteCount()>0
+          val bytes=if(fresh)cfCore713.csvSnapshot().toByteArray(Charsets.UTF_8) else latestCf716()
+          if(bytes==null)empty=true
+          else{
+            if(fresh){try{checkpointCf716(bytes);privateOk=true}catch(_:Throwable){}}
+            else privateOk=true
+            // A private checkpoint failure must not block a working public
+            // export or explicit share; likewise MediaStore failure is not
+            // allowed to discard the shareable copy.
+            path=try{publishCf716(bytes,name)}catch(_:Throwable){null}
+            share=try{cfShareUri716(bytes,name)}catch(_:Throwable){null}
+          }
+        }
+      }catch(_:Throwable){}finally{
+        val dest=path;val uri=share;val kept=privateOk;val none=empty
+        mainHandler.post{
+          cfCsvManualBusy716.set(false)
+          cfCsvButton716?.text=when{
+            dest!=null->"CSV SALVAT"
+            uri!=null||kept->"CSV INTERN"
+            none->"CF CSV 0"
+            else->"CSV EROARE"
+          }
+          val msg=when{
+            dest!=null->"CSV salvat: "+dest
+            uri!=null->"CSV pregătit pentru trimitere"
+            kept->"CSV păstrat intern • export public nereușit"
+            none->"CF: nu există încă un CSV"
+            else->"CF CSV • salvare nereușită"
+          }
+          Toast.makeText(applicationContext,msg,Toast.LENGTH_LONG).show()
+          if(uri!=null&&!shuttingDown){
+            try{
+              val send=Intent(Intent.ACTION_SEND).apply{
+                type="text/csv"
+                putExtra(Intent.EXTRA_STREAM,uri)
+                clipData=android.content.ClipData.newRawUri("Candle Force CSV",uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+              }
+              val chooser=Intent.createChooser(send,"Trimite CSV ScalpAtlas").apply{
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+              }
+              startActivity(chooser)
+            }catch(_:Throwable){
+              // Durable export remains available even when Android blocks
+              // a service-launched chooser. Do not retry as a background action.
+            }
+          }
+        }
+      }
     }.start()
   }
 
@@ -9189,7 +9353,7 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713){
-        compactStatusText?.text="CF 180 • OBSERVARE 715"
+        compactStatusText?.text="CF 180 • OBSERVARE 716"
         fibObservationView592?.text="CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         signalText?.text="OBS"
