@@ -1,5 +1,46 @@
 import {readFileSync,writeFileSync} from "node:fs";
 import {Script} from "node:vm";
+// SA709: exactly one opposite closed candle after >=3 clean consecutive trend candles.
+function cleanCandlePattern709(bars,w,h) {
+  if(!Array.isArray(bars)||bars.length<4||!Number.isFinite(w)||!Number.isFinite(h)||w<150||h<100)return null;
+  const recent=bars.slice(-31),median=a=>{const b=[...a].sort((x,y)=>x-y);return b[Math.floor(b.length/2)];};
+  if(!recent.every((c,i,a)=>c&&[c.x,c.open,c.close,c.high,c.low,c.width].every(Number.isFinite)&&
+    c.width>=3&&c.x>=0&&c.x<=w&&c.high<=0&&c.low>=-h&&c.high>=Math.max(c.open,c.close)&&
+    c.low<=Math.min(c.open,c.close)&&c.high>c.low&&(i===0||c.x>a[i-1].x)))return null;
+  const spacing=median(recent.slice(1).map((b,i)=>b.x-recent[i].x));
+  if(spacing<3||spacing>w*.09)return null;
+  let start=0;
+  for(let i=1;i<recent.length;i++)if(Math.abs(recent[i].x-recent[i-1].x-spacing)>Math.max(1.7,spacing*.18))start=i;
+  const a=recent.slice(start),live=a.at(-1),closed=a.slice(0,-1);
+  if(a.length<4)return null;
+  const color=c=>Math.abs(c.close-c.open)>=2?Math.sign(c.close-c.open):0;
+  const body=c=>Math.abs(c.close-c.open);
+  const impulse=(end,d)=>{
+    let i=end;
+    while(i>=0&&color(closed[i])===d&&body(closed[i])>=3)i--;
+    const run=closed.slice(i+1,end+1);
+    if(run.length<3||!run.slice(1).every((c,j)=>d*(c.close-run[j].close)>0))return null;
+    return {run,ref:median(run.map(body)),net:d*(run.at(-1).close-run[0].open)};
+  };
+  const last=closed.at(-1),d=-color(last);
+  if(d){
+    const p=impulse(closed.length-2,d);
+    if(p&&p.net>0&&body(last)<p.net&&d*(last.close-p.run[0].open)>0){
+      const size=body(live),maxEarly=Math.max(3,.75*p.ref);
+      const side=d===1?'BUY':'SELL';
+      const phase=color(live)===d&&size>=3&&size<=maxEarly?'ENTRY':
+        size<=maxEarly?'WATCH':'LATE';
+      return {mode:'CLEAN_CANDLE_709',trend:d===1?'UP':'DOWN',phase,side:phase==='ENTRY'?side:'NONE',
+        run:p.run.length,formingX:live.x/w,formingOpen:live.open/h,bodyPx:size,
+        previous:d===1?'SELL':'BUY'};
+    }
+  }
+  // The opposite candle is still forming: watch, never execute yet.
+  const trend=-color(live),p=trend?impulse(closed.length-1,trend):null;
+  if(p&&p.net>0&&body(live)<p.net&&trend*(live.close-p.run[0].open)>0)
+    return {mode:'CLEAN_CANDLE_709',trend:trend===1?'UP':'DOWN',phase:'WATCH',side:'NONE',run:p.run.length};
+  return null;
+}
 // SA702: the completed-candle structure, not the live candle colour, chooses direction.
 function breakoutLocalEvidence(bars,w,h){
   if(!Array.isArray(bars)||bars.length<21||!Number.isFinite(w)||!Number.isFinite(h)||!(w>0&&h>0))return null;
@@ -101,7 +142,7 @@ function observeOnly600(url,frameId){
         c=small;bounds={left:small.left583,right:small.right583};
       }
       const result=c?readOpticalChannel(p,w,h,c.x,bounds):null;
-      send({type:"OBS600",frameId,evidence:result?.scaritaV1||null});
+      send({type:"OBS600",frameId,evidence:result?.pattern709||null});
     }catch(_){send({type:"OBS600",frameId,evidence:null});}
   };
   image.src=url;
@@ -114,18 +155,18 @@ const once=(a,b)=>{if(html.split(a).length!==2)throw Error("Unexpected anchor: "
 // At least twenty contiguous completed candles; never infer structure from live colour.
 // Legacy observers stay isolated from the sole active impulse strategy.
 once('if(recent.length<13)return {status:"INSUFFICIENT_CANDLES",count:recent.length};',
-     'const preview706=thinHistory?null:localTrendPreview706(recent,w,h);\n  if(recent.length<21)return {status:"INSUFFICIENT_CANDLES",count:recent.length,preview706};');
+     'const preview706=thinHistory?null:localTrendPreview706(recent,w,h);\n  if(recent.length<4)return {status:"INSUFFICIENT_CANDLES",count:recent.length,preview706};');
 once('if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length};',
-     'if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length,scaritaV1:thinHistory?null:breakoutLocalEvidence(bars,w,h),preview706};');
+     'if(bars.length<4)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length,preview706};');
 once('const recent=found.slice(Math.max(0,end-24),end+1);','const recent=found.slice(Math.max(0,end-30),end+1);');
 const anchor='const detectedStair582=thinHistory?null:detectStaircase574(bars,w,h);';
-once(anchor,'return {status:"SIMPLE632",count:bars.length,scaritaV1:thinHistory?null:breakoutLocalEvidence(bars,w,h),preview706};\n  '+anchor);
+once(anchor,'return {status:"SIMPLE632",count:bars.length,pattern709:thinHistory?null:cleanCandlePattern709(bars,w,h),preview706};\n  '+anchor);
 const smallGate='var smallVerified=smallColors&&smallColors.current===small.dir&&\n              smallColors.previous===small.previousCandleDirection&&\n              smallObservation.staircase&&smallObservation.staircase.strictCount582>=13;';
-once(smallGate,'var simple=smallObservation.scaritaV1;\n            var smallVerified=!!simple&&simple.simple632===true&&smallObservation.count>=21&&\n              (simple.trend==="UP"?"BUY":"SELL")===small.dir&&\n              simple.mode644==="ATLAS_TREND_702";');
+once(smallGate,'var simple=smallObservation.pattern709;\n            var smallVerified=!!simple&&simple.mode==="CLEAN_CANDLE_709"&&simple.phase==="ENTRY"&&simple.side===small.dir&&simple.previous===small.previousCandleDirection;');
 const rescue='return thin.status==="WATCH"?{...thin,';
 once(rescue,'if(strict.scaritaV1?.history702)return strict;\n  '+rescue+'scaritaV1:thin.scaritaV1?{...thin.scaritaV1,side:"NONE"}:null,');
 const entry='  window.ScalpAtlasAnalyze=function';
-once(entry,breakoutLocalEvidence.toString()+'\n'+localTrendPreview706.toString()+'\n'+observeOnly600.toString()+'\n  window.ScaritaObserve600=observeOnly600;\n'+entry);
+once(entry,cleanCandlePattern709.toString()+'\n'+breakoutLocalEvidence.toString()+'\n'+localTrendPreview706.toString()+'\n'+observeOnly600.toString()+'\n  window.ScaritaObserve600=observeOnly600;\n'+entry);
 const script=html.match(/<script>([\s\S]*?)<\/script>/);
 if(!script)throw Error("Missing script");
 new Script(script[1]);

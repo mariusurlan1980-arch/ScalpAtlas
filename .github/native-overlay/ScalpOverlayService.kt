@@ -341,7 +341,7 @@ class ScalpOverlayService : Service() {
   private var channelWatchUntil558 = 0L
   // SA704: observation only, never order authorization.
   private var nearWatchLast704 = 0L
-  private val nearWatchLimit704 = 60_000L
+  private val nearWatchLimit704 = 300_000L
   private val nearWatchGrace704 = 8_000L
   // SA707: one bounded recheck for a strictly valid zone still visible at
   // the end of the normal scan. This NEVER authorizes an order.
@@ -3221,6 +3221,10 @@ class ScalpOverlayService : Service() {
       kotlin.math.abs(x - previous.x) <= 2.0 / line.rect.width().coerceAtLeast(1)
   }
   private var previousCrossing701: CrossingSample701? = null
+  private var patternWatchFrame709 = -1L
+  private var patternWatchPair709 = ""
+  private var patternWatchEpoch709 = -1L
+  private val lastPatternSignal709 = mutableMapOf<String,Long>()
   private var lockedLine624: Line624? = null
   private var entryLine624: Line624? = null
   private fun opticalLine624(level: JSONObject?, rect: Rect): Line624? {
@@ -5314,8 +5318,8 @@ class ScalpOverlayService : Service() {
               elapsed-channelScanLast558 in 0L..2500L &&
               nearWatchLast704 > 0L && elapsed-nearWatchLast704 in 0L..2500L &&
               currentDwellPair549 == pair && currentPair(System.currentTimeMillis()) == pair &&
-              markerPreviewLine705!=null && markerFrame624==frameCount &&
-              markerEpoch615==marketEpoch && markerPair609==pair &&
+              patternWatchFrame709==frameCount &&
+              patternWatchEpoch709==marketEpoch && patternWatchPair709==pair &&
               channelDisplayAllowed555()) {
             channelWatchUntil558 = elapsed+nearWatchLimit704
             channelWatchDirection561 = when {
@@ -5329,7 +5333,7 @@ class ScalpOverlayService : Service() {
             return
           }
           if (remaining > 0L) {
-            val phase707=if(zoneRecheckUsed707) "VERIFIC ZONĂ" else "SCAN"
+            val phase707=if(zoneRecheckUsed707) "VERIFIC RETRAGERE" else "SCAN"
             fxButton.text = "$phase707 ${(remaining+999L)/1000L}S • ${scannedEligiblePairs.size}/${maxOf(scannedEligiblePairs.size,eligibleSeen505.size)} • $channelScanReason561"
             after(minOf(remaining,250L)) { dwell(pair,deadline,retries) }
             return
@@ -5337,7 +5341,7 @@ class ScalpOverlayService : Service() {
           // The normal scan must also honor a freshly confirmed crossing;
           // previously only WATCH expiry allowed the preflight to finish.
           if(recentCross707 && remaining > -5_000L) {
-            fxButton.text="$pair • CONFIRM STRĂPUNGERE"
+            fxButton.text="$pair • CONFIRM RELUARE"
             after(minOf(750L,5_000L+remaining)) { dwell(pair,deadline,retries) }
             return
           }
@@ -5348,13 +5352,13 @@ class ScalpOverlayService : Service() {
           if (!zoneRecheckUsed707 && strictZoneAt707>0L &&
               elapsed-strictZoneAt707 in 0L..2500L &&
               strictZoneFirst707>0L &&
-              markerPreviewLine705!=null && markerFrame624==frameCount &&
-              markerEpoch615==marketEpoch && markerPair609==pair &&
+              patternWatchFrame709==frameCount &&
+              patternWatchEpoch709==marketEpoch && patternWatchPair709==pair &&
               currentDwellPair549==pair && currentPair(System.currentTimeMillis())==pair &&
               channelDisplayAllowed555()) {
             zoneRecheckUsed707=true
             channelScanDeadline558=elapsed+zoneRecheckLimit707
-            fxButton.text="$pair • ZONĂ NOUĂ • VERIFIC 8 S"
+            fxButton.text="$pair • RETRAGERE • VERIFIC 8 S"
             dwell(pair,channelScanDeadline558,retries)
             return
           }
@@ -5372,7 +5376,7 @@ class ScalpOverlayService : Service() {
         if (remaining > 0L && (nearWatchLast704<=0L || nearWatchAge704 !in 0L..nearWatchGrace704) &&
             !recentCross704 && !tradeBusy() && !winVisualHold553() &&
             currentDwellPair549 == pair && TouchTestService.readVisibleFxPair(false) == pair) {
-          channelLastScan561 = "$pair • ZONĂ DEPARTE / NECONFIRMATĂ • SAR"
+          channelLastScan561 = "$pair • MODEL NECONFIRMAT • SAR"
           beginNavigation()
           openList(pair,false)
           return
@@ -7998,16 +8002,9 @@ class ScalpOverlayService : Service() {
   }
   private fun freshEntryColor578(frame: Long, direction: String): Boolean {
     val now = System.currentTimeMillis()
-    val line = entryLine624 ?: return false
-    val locked = lockedLine624 ?: return false
-    // SA702: the calculated crossing owns entry; the fresh visible reference must agree.
-    val visual = markerLine624
-    val visualSafe = channelMarker555 != null &&
-      (visual != null && markerFrame624 == frame && markerEpoch615 == marketEpoch &&
-        markerPair609 == currentPair(now) && line.matches(visual))
+    // No visual marker or price line: entry is bound to the proven fresh candle frame.
     return lockedAt > 0L && now-lockedAt in 0L..ENTRY_WINDOW_624_MS &&
       lockedEpoch610 == marketEpoch && lockedPair610 == currentPair(now) &&
-      line.rect == channelFrameRect555 && visualSafe && line.matches(locked) &&
       frame > 0L && frame == entryColorFrame578 && frame == frameCount &&
       frame == channelFrameId555 && direction in listOf("BUY","SELL") &&
       direction == entryColorDirection578 && entryColorEpoch578 == marketEpoch &&
@@ -8023,9 +8020,9 @@ class ScalpOverlayService : Service() {
     val side = evidence?.optString("side","NONE") ?: "NONE"
     scaritaObservation600 = when {
       observationBlocker611.isNotBlank() -> "OBS • " + observationBlocker611
-      evidence?.optBoolean("breakout601",false) != true -> "BREAKOUT • GRAFIC NECONFIRMAT"
-      side in listOf("BUY","SELL") -> "TREND SCALPING • "+side+" • VERIFIC"
-      else -> "TREND SCALPING • AȘTEPT PLECARE DE LA LINIE"
+      evidence?.optString("mode") != "CLEAN_CANDLE_709" -> "TREND • AȘTEPT MODELUL"
+      side in listOf("BUY","SELL") -> "TREND • "+side+" • VERIFIC"
+      else -> "TREND • AȘTEPT RELUARE"
     }
     scaritaAt600=now
     scaritaEpoch600=marketEpoch
@@ -8112,13 +8109,13 @@ class ScalpOverlayService : Service() {
         "Pereche sau cadru schimbat • fără bip")
       return
     }
-    try { updateChannelMarker555(result,now) }
-    catch (_: Throwable) { /* retain last visual levels; signal checks remain independent */ }
+    // SA709: no chart rectangle, line or historical marker is required or drawn.
+    if (channelMarker555 != null) clearChannelMarker555()
     // 582: strict independent staircase is the only automated-entry structure.
     // Parallel channel A/B remains diagnostic only.
     val channel557 = result.optJSONObject("channelObservation")
     if(result.optLong("frameId",-1L)==frameCount && now-lastFrameAt in 0L..2500L &&
-        !fxRotationNavigating) showScarita600(channel557?.optJSONObject("scaritaV1"),now)
+        !fxRotationNavigating) showScarita600(channel557?.optJSONObject("pattern709"),now)
     val channelReject564 = try { channelChartReject564() } catch (_: Throwable) { "CITIRE ANDROID NECONFIRMATĂ" }
     val channelDemo557 = channelReject564 == null
     // ATLAS70 is a diagnostic only; it must never change scan, order or stake decisions.
@@ -8209,67 +8206,35 @@ class ScalpOverlayService : Service() {
     val stairState574 = stair574?.optString("status") ?: ""
     val stairGeometry582 = validStaircase582(stair574)
     val trendConflict587 = dominantTrendOpposes587(stair574)
-    val breakout601 = channel557?.optJSONObject("scaritaV1")
+    val breakout601 = channel557?.optJSONObject("pattern709")
     val breakoutSide601 = breakout601?.optString("side","NONE") ?: "NONE"
-    val breakoutLate617 = breakout601?.optBoolean("late617",false) == true
-    val line624 = opticalLine624(breakout601?.optJSONObject("level"),channelFrameRect555)
-    val displayed624 = markerLine624
-    val visualAligned631 = line624 != null && displayed624 != null &&
-      markerFrame624 == result.optLong("frameId",-1L) &&
-      markerEpoch615 == marketEpoch && markerPair609 == currentPair(now) &&
-      channelMarker555 != null && line624.matches(displayed624)
-    // Observation and entry use distinct references. A fresh preview may be
-    // visible while markerLine624 remains null: no approach, no order.
-    val preview705=markerPreviewLine705
-    val previewAligned705=line624!=null && preview705!=null &&
-      markerFrame624==result.optLong("frameId",-1L) && markerFrame624==frameCount &&
-      markerEpoch615==marketEpoch && markerPair609==currentPair(now) &&
-      now-lastFrameAt in 0L..2500L && line624.matches(preview705) && channelMarker555!=null
-    val contextAligned706=markerContextFrame706==result.optLong("frameId",-1L) &&
-      markerContextFrame706==frameCount && markerContextFrame706>0L &&
-      markerEpoch615==marketEpoch && markerPair609==currentPair(now) &&
-      now-lastFrameAt in 0L..2500L && channelMarker555!=null
-    if (channelMarker555 != null && !previewAligned705 && !contextAligned706 && signalMarkerUntil702==0L) clearChannelMarker555()
-    // The same optical level is mandatory on approach and crossing frames,
-    // with the existing locked-level comparison before a tap.
-    val lineAligned624 = line624 != null && line624.rect == channelFrameRect555 &&
-      result.optLong("frameId",-1L) == channelFrameId555 &&
-      result.optLong("frameId",-1L) == frameCount && now-lastFrameAt in 0L..2500L &&
-      visualAligned631
-    val scanValid558 = breakout601?.optBoolean("trend702",false)==true &&
-      breakout601.optInt("closedCount702",0)>=20 && breakout601.optBoolean("breakout601",false) &&
-      breakout601.optBoolean("singleLine616",false) && breakout601.optJSONObject("level")!=null &&
-      channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
-      result.optLong("frameId",-1L)==frameCount && now-lastFrameAt in 0L..2500L
-    val watchNear704 = scanValid558 && nearReference704(breakout601)
-    val strictObserved707=scanValid558 && previewAligned705 && !breakoutLate617
-    val watchZone707=strictObserved707 && watchCandidate707(breakout601)
+    val phase709 = breakout601?.optString("phase","NONE") ?: "NONE"
+    val scanValid558 = breakout601?.optString("mode")=="CLEAN_CANDLE_709" &&
+      (breakout601?.optInt("run",0) ?: 0) >= 3
+    val freshPattern709 = scanValid558 && channelDemo557 &&
+      result.optLong("frameId",-1L)==channelFrameId555 &&
+      channelFrameId555==frameCount && now-lastFrameAt in 0L..2500L &&
+      selectedTimeframe=="M5" && !fxRotationNavigating
+    val watchZone707=freshPattern709 && phase709 in listOf("WATCH","ENTRY")
     val watchElapsed704 = android.os.SystemClock.elapsedRealtime()
+    patternWatchFrame709=if(watchZone707) frameCount else -1L
+    patternWatchPair709=if(watchZone707) currentPair(now) else ""
+    patternWatchEpoch709=if(watchZone707) marketEpoch else -1L
     if (!fxRotationNavigating && currentDwellPair549==currentPair(now)) {
-      if(strictObserved707 && line624!=null) {
-        val key707=currentPair(now)+":"+marketEpoch+":"+breakout601?.optString("trend")
-        if(key707!=strictZoneKey707 || strictZoneLine707?.matches(line624)!=true ||
-            strictZoneAt707==0L || watchElapsed704-strictZoneAt707>3_000L) {
-          strictZoneKey707=key707
+      if(watchZone707) {
+        if(strictZoneAt707==0L || watchElapsed704-strictZoneAt707>2500L)
           strictZoneFirst707=watchElapsed704
-        }
         strictZoneAt707=watchElapsed704
-        strictZoneLine707=line624
+        val direction707=if(breakout601?.optString("trend")=="UP") "ASC" else "DESC"
+        if(channelWatchUntil558==0L || channelWatchDirection561==direction707)
+          nearWatchLast704=watchElapsed704
       } else {
-        // Explicitly invalid/different/stale structure cannot claim a recheck.
-        if(breakoutLate617 || (strictZoneAt707>0L && watchElapsed704-strictZoneAt707>2500L)) {
-          strictZoneAt707=0L
-          strictZoneFirst707=0L
-          strictZoneKey707=""
-          strictZoneLine707=null
-        }
+        strictZoneAt707=0L
+        strictZoneFirst707=0L
       }
-      val direction707=if(breakout601?.optString("trend")=="UP") "ASC" else "DESC"
-      if(watchZone707 && (channelWatchUntil558==0L || channelWatchDirection561==direction707))
-        nearWatchLast704=watchElapsed704
     }
     // Only the current trend detector can invalidate the WATCH, not the retired staircase.
-    val freshContrary587 = scanValid558 &&
+    val freshContrary587 = freshPattern709 &&
       ((channelWatchDirection561=="ASC" && breakout601?.optString("trend")=="DOWN") ||
        (channelWatchDirection561=="DESC" && breakout601?.optString("trend")=="UP"))
     val elapsed587 = android.os.SystemClock.elapsedRealtime()
@@ -8305,11 +8270,8 @@ class ScalpOverlayService : Service() {
       channelScanFrames561 += 1
       channelScanReason561 = when {
         !channelDemo557 -> channelReject564 ?: "DEMO/PAYOUT NECONFIRMAT"
-        watchNear704 && watchZone707 -> "APROAPE DE LINIE"
-        watchZone707 -> "ZONĂ • URMĂRESC APROPIEREA"
-        contextAligned706 -> "TREND OBS • FĂRĂ INTRARE"
-        scanValid558 && previewAligned705 -> "ZONĂ OBS • PREȚ DEPARTE"
-        scanValid558 -> "TREND • PREȚ DEPARTE"
+        watchZone707 -> "TREND • AȘTEPT RELUAREA"
+        freshPattern709 && phase709=="LATE" -> "RELUARE TÂRZIE • SAR"
         reversalScan595 -> "REVERSAL • CONFIRM"
         trendConflict587 -> "TRENDURI OPUSE • SAR"
         stairGeometry582 -> "CADRU BREAKOUT NECONFIRMAT"
@@ -8322,7 +8284,7 @@ class ScalpOverlayService : Service() {
     recordChannelScan558(
       stairScanKey595,
       result.optLong("frameId",-1L),android.os.SystemClock.elapsedRealtime())
-    val rawSignal = if (scanValid558 && breakoutSide601 in listOf("BUY","SELL")) breakoutSide601 else "NONE"
+    val rawSignal = if (freshPattern709 && phase709=="ENTRY" && breakoutSide601 in listOf("BUY","SELL")) breakoutSide601 else "NONE"
     val rawStrategy = if (rawSignal == "BUY" || rawSignal == "SELL") "BREAKOUT" else "NONE"
     val stairX582 = stair574?.optJSONObject("marker")?.optDouble("x",Double.NaN) ?: Double.NaN
     val channelKey557 = if (rawSignal != "NONE") currentPair(now)+":"+marketEpoch+":"+
@@ -8482,38 +8444,21 @@ class ScalpOverlayService : Service() {
       stairState574 in listOf("STRUCTURE","RESUMPTION")
     val ordinal599 = colors578?.optInt("resumeOrdinal599",0) ?: 0
     val entryWindow584 = colors578?.optBoolean("entryWindow584",false) == true && ordinal599 == 2
-    val formingClose649 = breakout601?.optDouble("formingClose649", Double.NaN) ?: Double.NaN
-    val breakoutDirection701 = when (breakout601?.optString("trend")) {
-      "UP" -> "BUY"
-      "DOWN" -> "SELL"
-      else -> "NONE"
-    }
-    val opening701 = breakout601?.optDouble("formingOpen701", Double.NaN) ?: Double.NaN
-    val x701 = breakout601?.optDouble("formingX701", Double.NaN) ?: Double.NaN
-    val departure701 = breakout601?.optDouble("departure650", Double.NaN) ?: Double.NaN
-    val minimum701 = breakout601?.optDouble("minDeparture701", Double.NaN) ?: Double.NaN
-    val sample701 = if (line624 != null && scanValid558 && lineAligned624 &&
-      timeframe == "M5" && detected && opticalQuality >= 75 &&
-      breakoutDirection701 in listOf("BUY","SELL") &&
-      opening701.isFinite() && x701 in 0.0..1.0 &&
-      departure701.isFinite() && minimum701.isFinite() && minimum701 > 0.0 &&
-      formingClose649.isFinite()) {
-      CrossingSample701(line624, result.optLong("frameId",-1L), lastFrameAt,
-        currentPair(now), marketEpoch, breakoutDirection701, opening701, x701,
-        departure701, minimum701, breakout601?.optBoolean("approach701", false) == true)
-    } else null
-    val newCrossing701 = sample701?.let { current ->
-      previousCrossing701?.let { current.crossesFrom(it) } == true
-    } == true
-    // Replace, rather than retaining stale evidence when an unreadable frame arrives.
-    previousCrossing701 = sample701
-    val confirmedChannel557 = newCrossing701 && rawSignal==breakoutDirection701 && formingClose649.isFinite() &&
-      breakout601?.optBoolean("earlyLine650", false) == true &&
-      breakout601.optBoolean("nearLine650", false) && !breakoutLate617 &&
-      breakout601.optBoolean("impuls648", false) && rawStrategy == "BREAKOUT" &&
-      rawDirectionValid && sameOpticalDirection && timeframe == "M5" &&
-      detected && opticalQuality >= 75 && scanValid558 && channelDemo557 &&
-      lineAligned624
+    // Only the first forming continuation candle may authorize a DEMO signal.
+    // The existing independent screen provenance, payout, position and executor gates remain.
+    val expectedTrend709 = if(rawSignal=="BUY") "UP" else "DOWN"
+    val expectedPrevious709 = if(rawSignal=="BUY") "SELL" else "BUY"
+    val formingX709=breakout601?.optDouble("formingX",Double.NaN) ?: Double.NaN
+    val formingOpen709=breakout601?.optDouble("formingOpen",Double.NaN) ?: Double.NaN
+    val last709=lastPatternSignal709[currentPair(now)] ?: 0L
+    val confirmedChannel557 = freshPattern709 && phase709=="ENTRY" &&
+      rawDirectionValid && sameOpticalDirection && validLiveBody583(result) &&
+      breakout601?.optString("trend")==expectedTrend709 &&
+      breakout601?.optString("previous")==expectedPrevious709 &&
+      result.optString("previousCandleDirection")==expectedPrevious709 &&
+      formingX709 in 0.0..1.0 && formingOpen709 in -1.0..0.0 &&
+      (last709==0L || now-last709>=300_000L)
+    previousCrossing701=null
     val revEvidence595 = channel557?.optJSONObject("reversalEntry595")
     val revExtreme595 = channel557?.optJSONObject("reversalOptical594")?.optDouble("extremeX",Double.NaN) ?: Double.NaN
     val confirmedReversal595 = rawSignal == "NONE" && !continuationOnly596 && reversalWatch595 &&
@@ -8529,34 +8474,18 @@ class ScalpOverlayService : Service() {
       revEvidence595.optDouble("extremeX",Double.NaN) == revExtreme595
     if (confirmedChannel557) {
       entryColorFrame578 = result.optLong("frameId",-1L)
-      entryLine624 = line624
+      entryLine624 = null
       entryColorDirection578 = rawSignal
       entryColorEpoch578 = marketEpoch
       entryColorPair578 = currentPair(now)
     }
     entryReason580 = when {
       !channelDemo557 -> (channelReject564 ?: "EXECUTARE NECONFIRMATĂ").take(40)
-      contextAligned706 -> "TREND LOCAL OBS • FĂRĂ INTRARE"
-      breakout601?.optString("trend")=="NONE" -> "TREND LATERAL / NECLAR • FĂRĂ INTRARE"
-      confirmedChannel557 -> "TREND SCALPING • STRĂPUNGERE"
-      breakout601?.optBoolean("breakout601",false)!=true ->
-        if (channel557 == null || channel557.optString("status") in listOf(
-            "INVALID_FRAME","LIVE_CANDLE_UNVERIFIED","OPTICAL_ERROR","INSUFFICIENT_CANDLES","AMBIGUOUS_SPACING"))
-          "BREAKOUT: GRAFIC NECITIT" else "TREND: FĂRĂ STRUCTURĂ CLARĂ"
-      result.optLong("frameId",-1L)!=channelFrameId555 -> "BREAKOUT: CADRU GRAFIC DIFERIT"
-      result.optLong("frameId",-1L)!=frameCount -> "BREAKOUT: CADRU DEPĂȘIT"
-      now-lastFrameAt !in 0L..2500L -> "BREAKOUT: CADRU EXPIRAT"
-      !scanValid558 -> "BREAKOUT: ZONE NECONFIRMATE"
-      breakoutLate617 -> "SEMNAL EXPIRAT • PREȚ DEPARTE DE LINIE"
-      previewAligned705 && breakoutSide601 !in listOf("BUY","SELL") -> "ZONĂ OBSERVATĂ • AȘTEPT APROPIEREA"
-      !lineAligned624 -> "LINIE / CADRU NESINCRONIZAT"
-      breakoutSide601 !in listOf("BUY","SELL") -> "AȘTEPT PLECARE DE LA LINIE"
-      !rawDirectionValid || !sameOpticalDirection || !detected -> "DIRECȚIE OPTICĂ NECONFIRMATĂ"
-      timeframe != "M5" -> "INTERVAL EXECUTARE NECONFIRMAT"
-      opticalQuality < 75 -> "CALITATE OPTICĂ SUB 75%"
-      breakout601?.optJSONObject("level") == null -> "LINIE BREAKOUT NECONFIRMATĂ"
-      !newCrossing701 -> "AȘTEPT O STRĂPUNGERE NOUĂ"
-      else -> "AȘTEPT CADRU VALID"
+      confirmedChannel557 -> "TREND • RELUARE CONFIRMATĂ"
+      !freshPattern709 -> "AȘTEPT 3+ LUMÂNĂRI ȘI RETRAGERE"
+      phase709=="LATE" -> "RELUARE TÂRZIE • FĂRĂ INTRARE"
+      phase709=="WATCH" -> "RETRAGERE • AȘTEPT PRIMA RELUARE"
+      else -> "RELUARE / CADRU NECONFIRMAT"
     }
     entryReasonFrame580 = result.optLong("frameId",-1L)
     entryReasonEpoch580 = marketEpoch
@@ -8579,7 +8508,7 @@ class ScalpOverlayService : Service() {
     val rejectionText = entryReason580
     val expiry = 180 // SA651 broker expiry; direction lock synchronized in SA703
     val directionMax = result.optInt("directionMax", 0)
-    val pattern = if (confirmedChannel557) "TREND SCALPING • STRĂPUNGERE • EXPIRARE 180 S • DEMO" else "AȘTEAPTĂ SEMNAL"
+    val pattern = if (confirmedChannel557) "TREND • O RETRAGERE • RELUARE • EXPIRARE 180 S • DEMO" else "AȘTEAPTĂ SEMNAL"
     val reason = result.optString("reason", "")
     val opticalCount = if (opticalGate) 1 else 0
 
@@ -8651,7 +8580,7 @@ class ScalpOverlayService : Service() {
       candidateLastAt = 0L
       candidateLastSeenAt = 0L
       candidateStartedAt = 0L
-      if (sample701?.approaching == true) {
+      if (watchZone707) {
         candidateCount = 1
         candidateLastSeenAt = now
         candidateStartedAt = now
@@ -8667,14 +8596,13 @@ class ScalpOverlayService : Service() {
 
     // The approach frame plus crossing frame are the two optical observations.
     // Dispatch this frame; do not require a THIRD frame further beyond the line.
-    entryReason580 = "$confirmedSignal • STRĂPUNGERE • EXECUTOR"
+    entryReason580 = "$confirmedSignal • RELUARE • EXECUTOR"
+    lastPatternSignal709[currentPair(now)]=now
     if (robotArmedContinuously513 &&
         lastBrokerAccountStatus.startsWith("QT DEMO IDENTIFICAT")) {
-      lastShockOrderStatus = "$confirmedSignal • STRĂPUNGERE CONFIRMATĂ"
+      lastShockOrderStatus = "$confirmedSignal • RELUARE CONFIRMATĂ"
     }
-    if (markerPair609 == currentPair(now) && markerEpoch615 == marketEpoch &&
-        now-markerFreshAt615 in 0L..2500L)
-      pinTrendSignal702(confirmedSignal)
+    // No chart marker in SA709.
     // SIGNAL LOCK v1.0.23
     // Blocarea direcției urmează fereastra indicativă a semnalului,
     // pentru a evita alerte contradictorii în câteva secunde.
@@ -8687,7 +8615,7 @@ class ScalpOverlayService : Service() {
     lockedAt = now
     lockedPair610 = currentPair(now)
     lockedEpoch610 = marketEpoch
-    lockedLine624 = line624
+    lockedLine624 = null
     executorReject613 = ""
     executorRejectLock613 = lockedAt
     lockedDir = confirmedSignal

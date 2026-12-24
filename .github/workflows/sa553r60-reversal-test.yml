@@ -1,8 +1,8 @@
-name: SA708 LOCAL PULLBACK OUTLINE DEMO 180 seconds
+name: SA709 CLEAN CANDLE CONTINUATION DEMO 180 seconds
 
 on:
   push:
-    branches: [feature/sa708-thin-local-pullback-demo]
+    branches: [feature/sa709-clean-candle-demo]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -12,7 +12,7 @@ on:
       - '.github/scripts/test_sa705_zone_rotation.mjs'
       - '.github/scripts/test_sa706_local_preview.mjs'
       - '.github/scripts/test_sa707_adaptive_watch.mjs'
-      - '.github/scripts/test_sa708_pullback_outline.mjs'
+      - '.github/scripts/test_sa709_clean_candle.mjs'
       - '.github/native-overlay/TouchTestService.kt'
       - '.github/scripts/integrate_scarita_observer600.mjs'
       - '.github/native-overlay/ScalpOverlayService.kt'
@@ -26,7 +26,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa708-thin-local-pullback-demo
+  group: sa709-clean-candle-demo
   cancel-in-progress: true
 
 permissions:
@@ -82,10 +82,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.70'
+          expo['version']='3.3.71'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=708
+          expo['android']['versionCode']=709
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -109,15 +109,9 @@ jobs:
           p.write_text(s,encoding='utf-8')
           PY
 
-      - name: Verify preserved 180-second strategy
+      - name: Verify clean candle strategy (BUY/SELL and rejection cases)
         run: |
-          node .github/scripts/test_atlas_impuls648.mjs
-          node .github/scripts/test_sa703_visible_resume.mjs
-          node .github/scripts/test_sa704_radar.mjs
-          node .github/scripts/test_sa705_zone_rotation.mjs
-          node .github/scripts/test_sa706_local_preview.mjs
-          node .github/scripts/test_sa707_adaptive_watch.mjs
-          node .github/scripts/test_sa708_pullback_outline.mjs
+          node .github/scripts/test_sa709_clean_candle.mjs
 
       - name: Install dependencies
         working-directory: scalp-atlas-new
@@ -456,40 +450,26 @@ jobs:
           set -euo pipefail
           # Preserve the reviewed position/account safeguards from SA647.
           git diff --exit-code 88e76e157b8a202c8b933e6f2534a94c7bf9c333 HEAD -- .github/native-overlay/TradePositionGate.kt .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/DemoRecoveryLedger.kt .github/native-overlay/DemoStakeEditor.kt
-          node .github/scripts/test_atlas_impuls648.mjs
-          node .github/scripts/test_sa703_visible_resume.mjs
-          node .github/scripts/test_sa704_radar.mjs
-          node .github/scripts/test_sa705_zone_rotation.mjs
-          node .github/scripts/test_sa706_local_preview.mjs
-          node .github/scripts/test_sa707_adaptive_watch.mjs
-          node .github/scripts/test_sa708_pullback_outline.mjs
+          node .github/scripts/test_sa709_clean_candle.mjs
           APK="$(find scalp-atlas-new/android/app/build/outputs/apk/release -name '*.apk' | head -1)"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='708'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='709'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
-          grep -Fq 'breakout601' /tmp/sa601-engine.html
-          grep -Fq 'impuls648:true' /tmp/sa601-engine.html
-          grep -Fq "mode644:'ATLAS_TREND_702'" /tmp/sa601-engine.html
-          grep -Fq 'earlyLine650:true' /tmp/sa601-engine.html
-          grep -Fq 'nearLine650:nearLine' /tmp/sa601-engine.html
-          grep -Fq 'formingClose649:l.close/h' /tmp/sa601-engine.html
-          grep -Fq 'trend702:true' /tmp/sa601-engine.html
-          grep -Fq 'closedCount702:n' /tmp/sa601-engine.html
-          grep -Fq 'approach701:nearStart' /tmp/sa601-engine.html
-          grep -Fq 'minDeparture701:minDeparture/h' /tmp/sa601-engine.html
-          grep -Fq 'LOCAL_TREND_OBSERVATION_706' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-708-LOCAL-PULLBACK-180S-G24-DEMO.apk
-          sha256sum ScalpAtlas-708-LOCAL-PULLBACK-180S-G24-DEMO.apk > ScalpAtlas-708-SHA256.txt
+          grep -Fq 'function cleanCandlePattern709' /tmp/sa601-engine.html
+          grep -Fq 'CLEAN_CANDLE_709' /tmp/sa601-engine.html
+          grep -Fq 'pattern709:thinHistory?null:cleanCandlePattern709' /tmp/sa601-engine.html
+          cp "$APK" ScalpAtlas-709-CLEAN-CANDLE-180S-G24-DEMO.apk
+          sha256sum ScalpAtlas-709-CLEAN-CANDLE-180S-G24-DEMO.apk > ScalpAtlas-709-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-708-LOCAL-PULLBACK-180S-G24-DEMO
+          name: ScalpAtlas-709-CLEAN-CANDLE-180S-G24-DEMO
           path: |
-            ScalpAtlas-708-LOCAL-PULLBACK-180S-G24-DEMO.apk
-            ScalpAtlas-708-SHA256.txt
+            ScalpAtlas-709-CLEAN-CANDLE-180S-G24-DEMO.apk
+            ScalpAtlas-709-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
