@@ -1,8 +1,8 @@
-name: SA709 CLEAN CANDLE CONTINUATION DEMO 180 seconds
+name: SA710 ALINA AUDIO DEMO 180 seconds
 
 on:
   push:
-    branches: [feature/sa709-clean-candle-demo]
+    branches: [feature/sa710-alina-audio-demo]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -13,6 +13,8 @@ on:
       - '.github/scripts/test_sa706_local_preview.mjs'
       - '.github/scripts/test_sa707_adaptive_watch.mjs'
       - '.github/scripts/test_sa709_clean_candle.mjs'
+      - '.github/scripts/test_sa710_audio.mjs'
+      - '.github/native-overlay/alina/**'
       - '.github/native-overlay/TouchTestService.kt'
       - '.github/scripts/integrate_scarita_observer600.mjs'
       - '.github/native-overlay/ScalpOverlayService.kt'
@@ -26,7 +28,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa709-clean-candle-demo
+  group: sa710-alina-audio-demo
   cancel-in-progress: true
 
 permissions:
@@ -82,10 +84,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.71'
+          expo['version']='3.3.72'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=709
+          expo['android']['versionCode']=710
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -112,6 +114,7 @@ jobs:
       - name: Verify clean candle strategy (BUY/SELL and rejection cases)
         run: |
           node .github/scripts/test_sa709_clean_candle.mjs
+          node .github/scripts/test_sa710_audio.mjs
 
       - name: Install dependencies
         working-directory: scalp-atlas-new
@@ -296,6 +299,7 @@ jobs:
           mkdir -p scalp-atlas-new/android/app/src/main/res/raw
           cp scalp-atlas-new/assets/buy-alert.wav scalp-atlas-new/android/app/src/main/res/raw/scalp_buy_bip.wav
           cp scalp-atlas-new/assets/sell-alert.wav scalp-atlas-new/android/app/src/main/res/raw/scalp_sell_bip.wav
+          cp .github/native-overlay/alina/*.mp3 scalp-atlas-new/android/app/src/main/res/raw/
 
           rm -rf /tmp/scalp-engine
           mkdir -p /tmp/scalp-engine
@@ -451,25 +455,32 @@ jobs:
           # Preserve the reviewed position/account safeguards from SA647.
           git diff --exit-code 88e76e157b8a202c8b933e6f2534a94c7bf9c333 HEAD -- .github/native-overlay/TradePositionGate.kt .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/DemoRecoveryLedger.kt .github/native-overlay/DemoStakeEditor.kt
           node .github/scripts/test_sa709_clean_candle.mjs
+          node .github/scripts/test_sa710_audio.mjs
           APK="$(find scalp-atlas-new/android/app/build/outputs/apk/release -name '*.apk' | head -1)"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='709'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='710'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'function cleanCandlePattern709' /tmp/sa601-engine.html
           grep -Fq 'CLEAN_CANDLE_709' /tmp/sa601-engine.html
           grep -Fq 'pattern709:thinHistory?null:cleanCandlePattern709' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-709-CLEAN-CANDLE-180S-G24-DEMO.apk
-          sha256sum ScalpAtlas-709-CLEAN-CANDLE-180S-G24-DEMO.apk > ScalpAtlas-709-SHA256.txt
+          # Verify the exact six approved audio resources are embedded offline.
+          for clip in .github/native-overlay/alina/*.mp3; do
+            name="$(basename "$clip")"
+            unzip -p "$APK" "res/raw/$name" > "/tmp/$name"
+            cmp "$clip" "/tmp/$name"
+          done
+          cp "$APK" ScalpAtlas-710-ALINA-180S-G24-DEMO.apk
+          sha256sum ScalpAtlas-710-ALINA-180S-G24-DEMO.apk > ScalpAtlas-710-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-709-CLEAN-CANDLE-180S-G24-DEMO
+          name: ScalpAtlas-710-ALINA-180S-G24-DEMO
           path: |
-            ScalpAtlas-709-CLEAN-CANDLE-180S-G24-DEMO.apk
-            ScalpAtlas-709-SHA256.txt
+            ScalpAtlas-710-ALINA-180S-G24-DEMO.apk
+            ScalpAtlas-710-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7

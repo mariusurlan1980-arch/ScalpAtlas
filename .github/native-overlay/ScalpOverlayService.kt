@@ -721,10 +721,26 @@ class ScalpOverlayService : Service() {
   private var lastTfCropAttemptAt = 0L
   @Volatile private var lastTfOcrSource = "NECONFIRMAT"
   @Volatile private var chartZone = 1
-  @Volatile private var bellEnabled = true
+  // SA710: sound is independent of every analysis/order gate.
+  private enum class AudioMode710(val label: String, val icon: String) {
+    SILENT("Silențios • mod noapte", "🔕"),
+    BIP("Bip clasic", "🔔"),
+    ALINA("Voce Alina", "🔔")
+  }
+  @Volatile private var audioMode710 = AudioMode710.ALINA
+  private val bellEnabled: Boolean get() = audioMode710 != AudioMode710.SILENT
   private val bellPrefsName = "scalp_atlas_327"
   private val bellPrefsKey = "bell_enabled"
+  private val audioModeKey710 = "audio_mode_710"
   private var bellControl: TextView? = null
+  private var audioOptions710: LinearLayout? = null
+  private val audioOptionViews710 = mutableMapOf<AudioMode710, TextView>()
+  // All player/queue access is serialized on the main looper. Epoch invalidates
+  // pending playback across any change of mode, including a fast mute/unmute.
+  @Volatile private var audioEpoch710 = 0L
+  private data class AudioRequest710(val resource: Int, val vibrate: Boolean)
+  private val audioQueue710 = java.util.ArrayDeque<AudioRequest710>()
+  private var audioPlayer710: MediaPlayer? = null
   private var tfControl: TextView? = null
   private var chartControl: TextView? = null
 
@@ -846,7 +862,12 @@ class ScalpOverlayService : Service() {
     windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
     journal = SignalJournal(this)
     liveTest = LiveTestMonitor(this)
-    bellEnabled = getSharedPreferences(bellPrefsName, Context.MODE_PRIVATE).getBoolean(bellPrefsKey, true)
+    val soundPrefs710 = getSharedPreferences(bellPrefsName, Context.MODE_PRIVATE)
+    val savedAudio710 = soundPrefs710.getString(audioModeKey710, null)
+    // An explicitly muted old installation stays muted after the update.
+    // Previously enabled/new installations start in the requested Alina mode.
+    audioMode710 = AudioMode710.values().firstOrNull { it.name == savedAudio710 }
+      ?: if (soundPrefs710.getBoolean(bellPrefsKey, true)) AudioMode710.ALINA else AudioMode710.SILENT
     createNotificationChannel()
     createOverlay()
     createAnalyzer()
@@ -857,6 +878,7 @@ class ScalpOverlayService : Service() {
   // has been cancelled by closing the overlay.
   private fun disarmAndDetach588() {
     shuttingDown = true
+    stopAudio710()
     robotArmedContinuously513 = false
     autoDemoSessionRequested = false
     autoDemoSessionConsumed = true
@@ -1559,6 +1581,7 @@ class ScalpOverlayService : Service() {
       .remove("attemptedWallAt454").commit()
     if (!cleared)
       return "463 • REZULTAT CITIT, DAR BLOCAREA NU S-A SALVAT"
+    if (!alreadySettled) playResult710(closed.netProfitCents)
 
     val gateReady = when (tradePositionGate.state()) {
       TradePositionGate.State.OPEN ->
@@ -1949,6 +1972,7 @@ class ScalpOverlayService : Service() {
                 receiptIndependentlyVerified = true
               )
               if (stored) {
+                playExecuted710(pendingPrefs429.getString("expectedSide437", null))
                 // An OPEN receipt is not profit; no celebration.
                 touchProbeStatus?.text = "✅ ORDIN DESCHIS DEMO • ID VERIFICAT 2/2"
                 returnToChartAfterReview458(
@@ -2206,6 +2230,7 @@ class ScalpOverlayService : Service() {
                     .remove("expectedStakeCents429").remove("expectedPayout429")
                     .remove("expectedSide437").remove("attemptedAt429").commit()
                 if (savedReconciled437) {
+                  if (!alreadySettled444 && closedProof437 != null) playResult710(closedProof437.netProfitCents)
                   pendingReceipt429 = false
                   verifiedClosedDetail437 = null
                   verifiedClosedDetailAt437 = 0L
@@ -2438,6 +2463,7 @@ class ScalpOverlayService : Service() {
                                   .remove("attemptedAt429")
                                   .commit()
                                 if (cleared429) {
+                                  playResult710(closedNet429!!)
                                   autoDemoSessionRequested = true
                                   autoDemoSessionConsumed = false
                                   autoDemoEntryCycleStartedAt = System.currentTimeMillis()
@@ -3862,7 +3888,8 @@ class ScalpOverlayService : Service() {
             currentBadge != null && currentBadge > beforeCount)
           consecutive + 1 else 0
         if (consecutive >= 2) {
-          // A new badge is not a settled result; no celebration.
+          // An observed increase in open orders confirms submission, NOT P/L.
+          playExecuted710(prefs.getString("expectedSide437", null))
         } else {
           mainHandler.postDelayed(this, 700L)
         }
@@ -4265,15 +4292,14 @@ class ScalpOverlayService : Service() {
     compactCenter.addView(fibView592, LinearLayout.LayoutParams(-1, dp(14)))
     header.addView(compactCenter, LinearLayout.LayoutParams(0, dp(49), 1f))
     bellControl = TextView(this).apply {
-      text = if (bellEnabled) "🔔" else "🔕"
+      text = audioMode710.icon
       textSize = 23f
       gravity = Gravity.CENTER
-      contentDescription = "Activează sau dezactivează bipul"
+      contentDescription = "Notificări sonore: " + audioMode710.label
       setOnClickListener {
-        bellEnabled = !bellEnabled
-        getSharedPreferences(bellPrefsName, Context.MODE_PRIVATE)
-          .edit().putBoolean(bellPrefsKey, bellEnabled).apply()
-        text = if (bellEnabled) "🔔" else "🔕"
+        val options = audioOptions710 ?: return@setOnClickListener
+        options.visibility = if (options.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        root.post { positionSavedCorner498() }
       }
     }
     val testBipControl = TextView(this).apply {
@@ -4370,6 +4396,47 @@ class ScalpOverlayService : Service() {
     }
     header.addView(minimizeToggle, LinearLayout.LayoutParams(dp(28), dp(28)))
     root.addView(header)
+
+    // Inline menu inside the existing overlay window, never a new activity or
+    // broker click. It is hidden by default and collapses after selection.
+    audioOptionViews710.clear()
+    val audioMenu710 = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      visibility = View.GONE
+      setPadding(dp(6), dp(3), dp(6), dp(5))
+      background = GradientDrawable().apply {
+        setColor(Color.rgb(245, 249, 253))
+        cornerRadius = dp(7).toFloat()
+        setStroke(dp(1), Color.rgb(170, 192, 210))
+      }
+    }
+    audioOptions710 = audioMenu710
+    AudioMode710.values().forEach { mode ->
+      val choice = TextView(this).apply {
+        textSize = 13f
+        setTextColor(Color.rgb(27, 55, 75))
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(12), 0, dp(12), 0)
+        setOnClickListener {
+          selectAudioMode710(mode)
+          audioMenu710.visibility = View.GONE
+          root.post { positionSavedCorner498() }
+        }
+      }
+      audioOptionViews710[mode] = choice
+      audioMenu710.addView(choice, LinearLayout.LayoutParams(-1, dp(37)))
+    }
+    val audioTest710 = TextView(this).apply {
+      text = "▶  Test audio"
+      textSize = 12f
+      setTextColor(Color.rgb(32, 92, 155))
+      gravity = Gravity.CENTER
+      contentDescription = "Testează audio-ul selectat, fără tranzacții"
+      setOnClickListener { playTestBip() }
+    }
+    audioMenu710.addView(audioTest710, LinearLayout.LayoutParams(-1, dp(34)))
+    root.addView(audioMenu710, LinearLayout.LayoutParams(-1, -2))
+    refreshAudioMode710()
 
     val body = LinearLayout(this).apply {
       orientation = LinearLayout.HORIZONTAL
@@ -8648,14 +8715,15 @@ class ScalpOverlayService : Service() {
     } catch (_: Throwable) {
       // The signal/audio can still work if file storage temporarily fails.
     }
-    // Signal confirmation alone is silent in this execution trial.
-    // Audio is emitted only after Android accepts the verified DEMO gesture.
+    // Classic BIP remains silent until an accepted DEMO gesture. Voice mode
+    // adds a separate notification for this already-confirmed trend signal.
     updateOverlay(
       confirmedSignal,
       "Scor orientativ " + score + " • Durată " + if (expiry > 0) expiry.toString() + " sec" else "—",
       pattern + " • direcție estimată " + if (directionMax > 0) directionMax.toString() + " min" else timeframe,
       entryFrameId = result.optLong("frameId", -1L)
     )
+    playTrend710(confirmedSignal)
   }
 
   private fun formatSeconds(total: Long): String {
@@ -8664,48 +8732,128 @@ class ScalpOverlayService : Service() {
     return "%02d:%02d".format(minutes, seconds)
   }
 
-  private fun playTestBip() {
-    if (!bellEnabled) {
-      Toast.makeText(this, "BIP dezactivat • apasă clopoțelul pentru activare", Toast.LENGTH_SHORT).show()
-      return
-    }
-    // Use the exact original BUY BIP asset but do not alter signal state or
-    // vibrate. This makes testing possible even when the market has no alerts.
-    try {
-      val player = MediaPlayer.create(this, R.raw.scalp_buy_bip)
-      if (player == null) {
-        Toast.makeText(this, "TEST BIP: fișier audio indisponibil", Toast.LENGTH_SHORT).show()
-        return
-      }
-      player.setVolume(1f, 1f)
-      player.setOnCompletionListener { it.release() }
-      player.start()
-      Toast.makeText(this, "TEST BIP redat • nu este semnal BUY/SELL", Toast.LENGTH_SHORT).show()
-    } catch (_: Throwable) {
-      Toast.makeText(this, "TEST BIP: eroare audio", Toast.LENGTH_SHORT).show()
+  private fun refreshAudioMode710() {
+    bellControl?.text = audioMode710.icon
+    bellControl?.contentDescription = "Notificări sonore: " + audioMode710.label
+    audioOptionViews710.forEach { (mode, choice) ->
+      choice.text = (if (mode == audioMode710) "✓  " else "○  ") + mode.label
+      choice.contentDescription = mode.label + if (mode == audioMode710) ", selectat" else ""
     }
   }
 
-  private fun playBip(direction: String) {
-    if (!bellEnabled) return
-    mainHandler.post {
-      if (!bellEnabled) return@post
-      try {
-        val player = MediaPlayer.create(this, if (direction == "BUY") R.raw.scalp_buy_bip else R.raw.scalp_sell_bip)
-        player?.setVolume(1f, 1f)
-        player?.setOnCompletionListener { it.release() }
-        player?.start()
-      } catch (_: Throwable) {}
-
-      try {
-        val vibrator = getSystemService(VIBRATOR_SERVICE) as Vibrator
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-          vibrator.vibrate(VibrationEffect.createOneShot(180, VibrationEffect.DEFAULT_AMPLITUDE))
-        } else {
-          vibrator.vibrate(180)
-        }
-      } catch (_: Throwable) {}
+  private fun selectAudioMode710(mode: AudioMode710) {
+    // Mute (and switching mode) cancel ALL queued/current sound and vibration.
+    if (mode != audioMode710) {
+      audioMode710 = mode
+      stopAudio710()
     }
+    getSharedPreferences(bellPrefsName, Context.MODE_PRIVATE).edit()
+      .putString(audioModeKey710, mode.name).putBoolean(bellPrefsKey, bellEnabled).apply()
+    refreshAudioMode710()
+  }
+
+  private fun stopAudio710() {
+    audioEpoch710++
+    audioQueue710.clear()
+    val player = audioPlayer710
+    audioPlayer710 = null
+    try { player?.release() } catch (_: Throwable) {}
+    try { (getSystemService(VIBRATOR_SERVICE) as Vibrator).cancel() } catch (_: Throwable) {}
+  }
+
+  private fun enqueueAudio710(resource: Int, requiredMode: AudioMode710, vibrate: Boolean = false) {
+    val epoch = audioEpoch710
+    if (shuttingDown || audioMode710 != requiredMode || !bellEnabled) return
+    mainHandler.post {
+      if (shuttingDown || audioMode710 != requiredMode || epoch != audioEpoch710 || !bellEnabled) return@post
+      if (audioQueue710.size >= 6) return@post
+      audioQueue710.addLast(AudioRequest710(resource, vibrate))
+      nextAudio710()
+    }
+  }
+
+  private fun nextAudio710() {
+    if (shuttingDown || !bellEnabled || audioPlayer710 != null) return
+    val request = audioQueue710.pollFirst() ?: return
+    var player: MediaPlayer? = null
+    try {
+      player = MediaPlayer.create(this, request.resource)
+      if (player == null) {
+        nextAudio710()
+        return
+      }
+      audioPlayer710 = player
+      player.setVolume(1f, 1f)
+      player.setOnCompletionListener { finished -> finishAudio710(finished) }
+      player.setOnErrorListener { failed, _, _ -> finishAudio710(failed); true }
+      player.start()
+      if (request.vibrate) {
+        try {
+          val vibrator = getSystemService(VIBRATOR_SERVICE) as Vibrator
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+            vibrator.vibrate(VibrationEffect.createOneShot(180, VibrationEffect.DEFAULT_AMPLITUDE))
+          else vibrator.vibrate(180)
+        } catch (_: Throwable) {}
+      }
+    } catch (error: Throwable) {
+      if (audioPlayer710 === player) audioPlayer710 = null
+      try { player?.release() } catch (_: Throwable) {}
+      android.util.Log.w("ScalpAtlasAudio", "Playback failed", error)
+      nextAudio710()
+    }
+  }
+
+  private fun finishAudio710(player: MediaPlayer) {
+    if (audioPlayer710 !== player) return
+    audioPlayer710 = null
+    try { player.release() } catch (_: Throwable) {}
+    nextAudio710()
+  }
+
+  private fun playTestBip() {
+    when (audioMode710) {
+      AudioMode710.SILENT -> Toast.makeText(this, "Mod silențios • niciun sunet", Toast.LENGTH_SHORT).show()
+      AudioMode710.BIP -> enqueueAudio710(R.raw.scalp_buy_bip, AudioMode710.BIP)
+      AudioMode710.ALINA -> enqueueAudio710(R.raw.alina_trend_buy, AudioMode710.ALINA)
+    }
+    if (bellEnabled)
+      Toast.makeText(this, "TEST AUDIO • nu este semnal de tranzacționare", Toast.LENGTH_SHORT).show()
+  }
+
+  private fun playBip(direction: String) {
+    val resource = when (direction) {
+      "BUY" -> R.raw.scalp_buy_bip
+      "SELL" -> R.raw.scalp_sell_bip
+      else -> return
+    }
+    enqueueAudio710(resource, AudioMode710.BIP, true)
+  }
+
+  private fun playTrend710(direction: String) {
+    val resource = when (direction) {
+      "BUY" -> R.raw.alina_trend_buy
+      "SELL" -> R.raw.alina_trend_sell
+      else -> return
+    }
+    enqueueAudio710(resource, AudioMode710.ALINA)
+  }
+
+  private fun playExecuted710(direction: String?) {
+    val resource = when (direction) {
+      "BUY" -> R.raw.alina_executed_buy
+      "SELL" -> R.raw.alina_executed_sell
+      else -> return
+    }
+    enqueueAudio710(resource, AudioMode710.ALINA)
+  }
+
+  private fun playResult710(netProfitCents: Long) {
+    val resource = when {
+      netProfitCents > 0L -> R.raw.alina_win
+      netProfitCents < 0L -> R.raw.alina_loss
+      else -> return // Equal/unknown is neither WIN nor LOSS.
+    }
+    enqueueAudio710(resource, AudioMode710.ALINA)
   }
 
   /**
@@ -9228,7 +9376,7 @@ class ScalpOverlayService : Service() {
                   // Observe the existing accepted gesture without changing execution.
                   try { startTradeDiagnosticRec618(tradePair429, activeSignal) }
                   catch (e: Throwable) { android.util.Log.w("ScalpAtlasRec618", "Auto REC failed", e) }
-                  if (bellEnabled) {
+                  if (audioMode710 == AudioMode710.BIP) {
                     try { liveTest.onBeep(System.currentTimeMillis(), activeSignal, tradePair429) } catch (_: Throwable) {}
                     playBip(activeSignal)
                   }
