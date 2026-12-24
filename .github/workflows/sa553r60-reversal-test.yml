@@ -467,12 +467,26 @@ jobs:
           grep -Fq 'function cleanCandlePattern709' /tmp/sa601-engine.html
           grep -Fq 'CLEAN_CANDLE_709' /tmp/sa601-engine.html
           grep -Fq 'pattern709:thinHistory?null:cleanCandlePattern709' /tmp/sa601-engine.html
-          # Verify the exact six approved audio resources are embedded offline.
-          for clip in .github/native-overlay/alina/*.mp3; do
-            name="$(basename "$clip")"
-            unzip -p "$APK" "res/raw/$name" > "/tmp/$name"
-            cmp "$clip" "/tmp/$name"
-          done
+          # AAPT2 shortens resource ZIP paths in release builds. Verify
+          # byte-identical embedded audio by SHA-256, not a res/raw filename.
+          python3 - "$APK" <<'PY710'
+          from hashlib import sha256
+          from pathlib import Path
+          from zipfile import ZipFile
+          import sys
+          clips=sorted(Path('.github/native-overlay/alina').glob('*.mp3'))
+          assert len(clips)==6, 'Expected exactly 6 approved Alina clips'
+          with ZipFile(sys.argv[1]) as apk:
+              for clip in clips:
+                  payload=clip.read_bytes()
+                  expected=sha256(payload).hexdigest()
+                  matches=[entry.filename for entry in apk.infolist()
+                           if not entry.is_dir() and entry.filename.startswith('res/')
+                           and entry.file_size==len(payload)
+                           and sha256(apk.read(entry)).hexdigest()==expected]
+                  assert len(matches)==1, f'{clip.name}: exact audio missing or duplicated: {matches}'
+                  print(f'PASS APK audio {clip.name} -> {matches[0]} {expected}')
+          PY710
           cp "$APK" ScalpAtlas-710-ALINA-180S-G24-DEMO.apk
           sha256sum ScalpAtlas-710-ALINA-180S-G24-DEMO.apk > ScalpAtlas-710-SHA256.txt
       - uses: actions/upload-artifact@v4
