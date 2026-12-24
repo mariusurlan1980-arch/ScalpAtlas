@@ -1,16 +1,18 @@
-# ScalpAtlas SA715 – CANDLE FORCE 180 (research)
+# ScalpAtlas SA716 – CANDLE FORCE 180 (research)
 
-This branch is based on the SA711 Alina build. The SA715 Android build is deliberately **observation only**: it does not arm orders, rotate broker pairs, run the legacy gesture test or update the order ledger. The original source and Alina audio assets remain in the repository; the old release is not modified. The new core is independent of brokers; this first quote adapter is for the verified QT Demo mobile chart and its blue live quote label.
+This branch is based on the SA711 Alina build. The SA716 Android build is deliberately **observation only**: it does not arm orders, rotate broker pairs, run the legacy gesture test or update the order ledger. The original source and Alina audio assets remain in the repository; the old release is not modified. The new core is independent of brokers; this first quote adapter is for the verified QT Demo mobile chart and its blue live quote label.
 
 ## SA715 OCR revision
-Recording 25356 shows SA714 with no recognized badge. SA715 relaxes the fixed screen-edge assumption, scans the full right chart region for a uniquely shaped filled blue badge, and OCRs the original and contrast-normalized label in separate image bands. Conflicting decimal OCR results are rejected, and the optional candle timer is separately read. Only the complete price line is accepted; unreadable glyphs are rejected, with a short crop-specific status for diagnosis. This is a proposed fix, not a confirmed on-device result. No order path changes.
+Recording 25356 shows SA714 with no recognized badge. SA715 relaxes the fixed screen-edge assumption, scans the full right chart region for a uniquely shaped filled blue badge, and OCRs the original and contrast-normalized label in separate image bands. Conflicting decimal OCR results are rejected, and the optional candle timer is separately read. Only the complete price line is accepted; unreadable glyphs are rejected, with a short crop-specific status for diagnosis. Recordings 25387 and 25396 confirmed that SA715 accepts quotes on the Motorola G24; the timing and accuracy of all accepted readings still require CSV analysis. No order path changes.
 
 ## Phone test (Android 10+)
 
 1. Start LIVE / screen capture, with Accessibility enabled and QT Demo open.
 2. Select one pair and M5; keep the quote label and candle timer visible, and optionally the BUY/SELL sentiment bar. Keep the same pair for at least 10 minutes.
 3. In the compact dock observe CF price and quote count. A missing, ambiguous or stale read is not filled with a synthetic price. If there are no quotes, capture a screen recording showing the status and chart.
-4. Tap **CF CSV** before stopping LIVE to save a snapshot in Downloads/ScalpAtlas. The log contains no balance, account ID, screenshots or keys. Send the CSV for review. Data is held in memory until exported.
+4. Tap **CF CSV** before stopping LIVE. SA716 also offers **Trimite CSV** from the LIVE notification. An explicit tap saves a verified public CSV (Downloads/ScalpAtlas, or Downloads root if vendor rejects the folder), provides visible status, and attempts the Android share chooser. If the chooser is blocked, the public file or private checkpoint remains available.
+5. The first five accepted quotes and each following 30-second interval trigger a private atomic checkpoint; public snapshots are attempted at the first checkpoint and every five minutes thereafter. Later public files are distinct, not overwrites. An export after a new service start with zero current quotes can recover the latest SA716 checkpoint. SA715's prior in-memory data cannot be recovered by this revision if the old process has stopped.
+6. The CSV contains no balance, account ID, screenshots or keys. Send the CSV for review. No capture is sent automatically to any online service. This export change is not yet validated on the physical phone.
 
 ## What is measured
 
