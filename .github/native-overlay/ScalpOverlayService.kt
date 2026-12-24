@@ -8018,9 +8018,15 @@ class ScalpOverlayService : Service() {
     return dst
   }
 
+  // SA717: diagnostic rows are separate from accepted quotes.
+  private fun cfDiagnostic717(pair:String,wall:Long,tick:Long,reason:String) {
+    cfCore713.diagnostic(pair,wall,tick,reason)
+    maybeCfCheckpoint716()
+  }
+
   private fun cfFrame713(frame: Bitmap, wall: Long) {
     if(!cfResearch713 || cfCore713.full())return
-    if(cfBusy713 || wall-cfLastAttempt713<950L)return
+    if(cfBusy713 || wall-cfLastAttempt713<650L)return
     cfLastAttempt713=wall
     val pair=currentPair(wall)
     if(!cfIdentity713(wall,pair)){
@@ -8030,6 +8036,7 @@ class ScalpOverlayService : Service() {
     }
     val badge=try{cfPriceBadge713(frame)}catch(_:Throwable){cfBadgeDiagnostic715="ERR";null}
     if(badge==null){
+      cfDiagnostic717(pair,wall,android.os.SystemClock.elapsedRealtime(),"QUOTE_BADGE_UNREADABLE")
       if(wall-cfLastAccepted713>2500L)cfStatus713="CF • ETICHETĂ B/C "+cfBadgeDiagnostic715
       return
     }
@@ -8037,9 +8044,10 @@ class ScalpOverlayService : Service() {
     val generation=chartIdentityGeneration560
     val tick=android.os.SystemClock.elapsedRealtime()
     val scale=(420f/badge.width()).roundToInt().coerceIn(2,6)
-    val timerArea=Rect((badge.left-frame.width*.17f).toInt().coerceAtLeast(0),
-      (badge.top-frame.height*.022f).toInt().coerceAtLeast(0),
-      badge.left,(badge.bottom+frame.height*.025f).toInt().coerceAtMost(frame.height))
+    val timerArea=Rect((badge.left-frame.width*.24f).toInt().coerceAtLeast(0),
+      max((frame.height*.12f).toInt(),(badge.top-frame.height*.035f).toInt()),
+      badge.left,(badge.bottom+frame.height*.038f).toInt().coerceAtMost((frame.height*.78f).toInt()))
+    val timerScale=scale.coerceAtMost(4)
     val pad=24
     val priceHeight=badge.height()*scale
     val priceWidth=badge.width()*scale
@@ -8048,22 +8056,25 @@ class ScalpOverlayService : Service() {
     val monoTop=rawBottom+pad*2
     val monoBottom=monoTop+priceHeight
     val timerTop=monoBottom+pad*2
+    val timerHeight=timerArea.height()*timerScale
+    val timerMonoTop=timerTop+timerHeight+pad*2
     val crop=try{
       val priceImage=cfMonochrome714(frame,badge,scale,true)
       try {
-        val timerImage=cfMonochrome714(frame,timerArea,scale,false)
+        val timerImage=cfMonochrome714(frame,timerArea,timerScale,false)
         try {
           val c=Bitmap.createBitmap(max(priceImage.width,timerImage.width)+2*pad,
-            timerTop+timerImage.height+pad,Bitmap.Config.ARGB_8888)
+            timerMonoTop+timerImage.height+pad,Bitmap.Config.ARGB_8888)
           val canvas=Canvas(c);canvas.drawColor(Color.WHITE)
           // Both images are from the same exact badge and capture timestamp.
           canvas.drawBitmap(frame,badge,Rect(pad,rawTop,pad+priceWidth,rawBottom),Paint(Paint.FILTER_BITMAP_FLAG))
           canvas.drawBitmap(priceImage,pad.toFloat(),monoTop.toFloat(),null)
-          canvas.drawBitmap(timerImage,pad.toFloat(),timerTop.toFloat(),null)
+          canvas.drawBitmap(frame,timerArea,Rect(pad,timerTop,pad+timerImage.width,timerTop+timerImage.height),Paint(Paint.FILTER_BITMAP_FLAG))
+          canvas.drawBitmap(timerImage,pad.toFloat(),timerMonoTop.toFloat(),null)
           c
         } finally {timerImage.recycle()}
       } finally {priceImage.recycle()}
-    }catch(_:Throwable){cfStatus713="CF • CADRU OCR NECITIBIL";return}
+    }catch(_:Throwable){cfDiagnostic717(pair,wall,tick,"OCR_CROP_ERROR");cfStatus713="CF • CADRU OCR NECITIBIL";return}
     cfBusy713=true
     try { cfRecognizer713.process(InputImage.fromBitmap(crop,0))
       .addOnSuccessListener { result ->
@@ -8092,12 +8103,14 @@ class ScalpOverlayService : Service() {
         val timers=timerLines.flatMap{line->listOf(line.text)+line.elements.map{it.text}}
           .map{CandleForceCore.parseCountdown(it)}.filter{it>=0}.distinct()
         if(quote==null){
+          cfDiagnostic717(pair,wall,tick,"QUOTE_OCR_REJECTED")
           if(now-cfLastAccepted713>2500L) {
             fun short(s:String)=s.filter{it.isLetterOrDigit() || it=='.' || it==',' || it==':'}.take(10).ifEmpty{"-"}
             cfStatus713="CF • OCR A:"+short(raw)+" B:"+short(mono)
           }
           return@addOnSuccessListener
         }
+        if(timers.size>1)cfDiagnostic717(pair,wall,tick,"M5_TIMER_AMBIGUOUS")
         val payout=TouchTestService.readFxChartPayout(pair,false) ?: -1
         val before=cfCore713.quoteCount()
         cfStatus713=cfCore713.ingest(pair,epoch,wall,tick,quote,
@@ -8108,13 +8121,14 @@ class ScalpOverlayService : Service() {
           maybeCfCheckpoint716()
         }
         updateOverlay("AȘTEAPTĂ", "CF OBS", "FĂRĂ ORDINE")
-        }catch(_:Throwable){cfStatus713="CF • OCR INVALID"}
+        }catch(_:Throwable){if(epoch==marketEpoch && cfIdentity713(System.currentTimeMillis(),pair))cfDiagnostic717(pair,wall,tick,"OCR_CALLBACK_ERROR");cfStatus713="CF • OCR INVALID"}
       }
       .addOnFailureListener {
+        if(epoch==marketEpoch && cfIdentity713(System.currentTimeMillis(),pair))cfDiagnostic717(pair,wall,tick,"OCR_FAILURE")
         if(System.currentTimeMillis()-cfLastAccepted713>2500L)cfStatus713="CF • OCR INDISPONIBIL"
       }
       .addOnCompleteListener {crop.recycle();cfBusy713=false}
-    }catch(_:Throwable){crop.recycle();cfBusy713=false;cfStatus713="CF • OCR INDISPONIBIL"}
+    }catch(_:Throwable){crop.recycle();cfBusy713=false;cfDiagnostic717(pair,wall,tick,"OCR_START_FAILURE");cfStatus713="CF • OCR INDISPONIBIL"}
   }
 
   // SA716: persist observation data independently of whether a tap or toast
@@ -8188,9 +8202,9 @@ class ScalpOverlayService : Service() {
     return androidx.core.content.FileProvider.getUriForFile(this,packageName+".journalfiles",f)
   }
   private fun maybeCfCheckpoint716(force:Boolean=false) {
-    if(!cfResearch713||cfCore713.quoteCount()==0)return
+    if(!cfResearch713||cfCore713.rowCount()==0)return
     val now=android.os.SystemClock.elapsedRealtime()
-    if(!force && (cfCore713.quoteCount()<5 || (cfLastCheckpoint716>0L&&now-cfLastCheckpoint716<30000L)))return
+    if(!force && (cfCore713.rowCount()<5 || (cfLastCheckpoint716>0L&&now-cfLastCheckpoint716<30000L)))return
     if(!cfCsvAutoBusy716.compareAndSet(false,true))return
     cfLastCheckpoint716=now
     Thread {
@@ -8228,7 +8242,7 @@ class ScalpOverlayService : Service() {
       val name=cfCsvName716()
       try {
         synchronized(cfCsvLock716) {
-          val fresh=cfCore713.quoteCount()>0
+          val fresh=cfCore713.rowCount()>0
           val bytes=if(fresh)cfCore713.csvSnapshot().toByteArray(Charsets.UTF_8) else latestCf716()
           if(bytes==null)empty=true
           else{
@@ -9353,7 +9367,7 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713){
-        compactStatusText?.text="CF 180 • OBSERVARE 716"
+        compactStatusText?.text="CF 180 • OBSERVARE 717"
         fibObservationView592?.text="CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         signalText?.text="OBS"

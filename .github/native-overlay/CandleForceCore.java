@@ -18,6 +18,7 @@ public final class CandleForceCore {
     private long identity = -1, nextBaseline = -1;
     private BigDecimal observedOpen = null;
     private int wins=0, losses=0, ties=0, unknown=0, quotes=0;
+    private final java.util.HashMap<String,Long> diagnosticAt = new java.util.HashMap<>();
 
     static final class Q {
         final long wall, tick; final BigDecimal p; final int payout, left;
@@ -194,6 +195,18 @@ public final class CandleForceCore {
         r[21]=side>0?"BUY":"SELL";r[22]=outcome;r[23]=csv(note);
         row(String.join(",",r));
     }
+    // Metadata only: never synthesize a quote.
+    public synchronized void diagnostic(String instrument,long wall,long tick,String reason) {
+        if(full() || instrument==null || instrument.isEmpty())return;
+        Long prior=diagnosticAt.get(reason);
+        if(prior!=null && tick-prior<2500)return;
+        diagnosticAt.put(reason,tick);
+        String[] r=new String[26];java.util.Arrays.fill(r,"");
+        r[0]="DIAGNOSTIC";r[1]=Long.toString(wall);r[2]=Long.toString(tick);
+        r[3]=csv(instrument);r[23]=csv(reason);
+        row(String.join(",",r));
+    }
+    public synchronized int rowCount(){return rows.size();}
     public synchronized void invalidate(String why) {
         if(!history.isEmpty() || !pending.isEmpty()) {
             for(Pending p:pending) {
@@ -215,12 +228,14 @@ public final class CandleForceCore {
             pair=instrument; identity=epoch;
         }
         Q prev=history.peekLast();
+        long gapMs=prev==null?0:tick-prev.tick;
         if(prev!=null && (tick<=prev.tick)) return lastStatus;
         if(prev!=null && tick-prev.tick>MAX_GAP_MS) {invalidate("PAUZĂ DATE");prev=null;}
         // Decimal precision or a gross OCR jump must not manufacture a signal.
         if(prev!=null && (price.scale()!=prev.p.scale() ||
                 price.compareTo(prev.p.multiply(BigDecimal.TEN))>0 ||
                 price.multiply(BigDecimal.TEN).compareTo(prev.p)<0)) {
+            diagnostic(instrument,wall,tick,"PRICE_FORMAT_CHANGED");
             invalidate("FORMAT PREȚ SCHIMBAT");return lastStatus;
         }
         if(countdown<0 || (prev!=null && prev.left<0)) observedOpen=null;
@@ -252,6 +267,16 @@ public final class CandleForceCore {
         if(sentimentBuy>=0&&sentimentBuy<=100&&sentimentAgeMs>=0&&sentimentAgeMs<=4000){
             r[24]=Integer.toString(sentimentBuy);r[25]=Long.toString(sentimentAgeMs);
         }
+        // Diagnostics do not influence the fixed reference rule.
+        String reason;
+        if(nextBaseline<0 || tick<nextBaseline) reason="WAIT_BASELINE_60S";
+        else if(w60==null) reason="NO_CONTINUOUS_60S";
+        else if(payout!=92) reason="PAYOUT_NOT_92";
+        else if(w60.velocity==0) reason="ZERO_VELOCITY_60S";
+        else reason="HYPOTHETICAL_ENTRY";
+        r[23]=csv(reason+
+            (gapMs>MAX_GAP_MS?";DATA_GAP_MS="+gapMs:"")+
+            (countdown<0?";M5_TIMER_UNREADABLE":observedOpen==null?";M5_OPEN_NOT_OBSERVED":";M5_BODY_OBSERVED"));
         row(String.join(",",r));
         // Test the same unvalidated 60s reference rule on LIVE observations.
         // Overlapping hypothetical results are not actual trades or executable P&L.

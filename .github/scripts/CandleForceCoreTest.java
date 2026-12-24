@@ -75,6 +75,21 @@ public final class CandleForceCoreTest {
         for(int t=0;t<=240;t++)payout.ingest("X/Y",1,t*1000L,t*1000L,p(t),89,-1);
         check(payout.wins()==0&&payout.losses()==0,"payout 89 not evaluated");
         check(!payout.csvSnapshot().contains("ENTRY,"),"no virtual entry if payout not 92");
+        CandleForceCore diag=new CandleForceCore();
+        diag.diagnostic("X/Y",0,0,"QUOTE_BADGE_UNREADABLE");
+        diag.diagnostic("X/Y",1000,1000,"QUOTE_BADGE_UNREADABLE");
+        check(diag.rowCount()==1&&diag.quoteCount()==0,"rate-limited diagnostic never adds quote");
+        diag.ingest("X/Y",1,1000,1000,p(1),92,-1);
+        check(diag.csvSnapshot().contains("WAIT_BASELINE_60S;M5_TIMER_UNREADABLE"),"missing timer reason");
+        diag.ingest("X/Y",1,2000,2000,p(2),92,1);
+        diag.ingest("X/Y",1,3000,3000,p(3),92,300);
+        check(diag.csvSnapshot().contains("M5_BODY_OBSERVED"),"body after observed boundary");
+        diag.ingest("X/Y",1,6500,6500,p(6),92,297);
+        check(diag.csvSnapshot().contains("DATA_GAP_MS=3500;M5_OPEN_NOT_OBSERVED"),"gap reason and body reset");
+        check(!diag.csvSnapshot().contains("ENTRY,"),"short sequence not eligible");
+        check(payout.csvSnapshot().contains("PAYOUT_NOT_92"),"baseline payout rejection reason");
+        check(e.csvSnapshot().contains("HYPOTHETICAL_ENTRY"),"baseline eligibility recorded");
+        for(String row:diag.csvSnapshot().split("\n"))check(row.split(",",-1).length==26,"diagnostic CSV columns");
         System.out.println("PASS CANDLE FORCE offline Java tests");
     }
 }
