@@ -722,6 +722,7 @@ class ScalpOverlayService : Service() {
     // They expire inside handleResult(), not from instrument switching.
     resetVisualBaseline()
     marketEpoch += 1L
+    clearChannelMarker555()
   }
 
   private fun currentPair(now: Long): String =
@@ -2830,6 +2831,18 @@ class ScalpOverlayService : Service() {
     private var stairPoints575: FloatArray? = null
     private var breakoutZones601: List<FloatArray>? = null
     private var breakoutSide602 = "NONE"
+    private var diagonal702: FloatArray? = null
+    private var trend702 = "NONE"
+    private var stale702 = false
+    fun showTrend702(rect: Rect, zone: FloatArray, diagonal: FloatArray, trend: String, entry: String, stale: Boolean = false) {
+      chart=Rect(rect)
+      breakoutZones601=listOf(zone.copyOf())
+      diagonal702=diagonal.copyOf()
+      trend702=trend
+      breakoutSide602=entry
+      stale702=stale
+      invalidate()
+    }
     fun setBreakoutEntry615(side: String) {
       breakoutSide602 = if (side in listOf("BUY","SELL")) side else "NONE"
       invalidate()
@@ -2865,24 +2878,45 @@ class ScalpOverlayService : Service() {
       canvas.save()
       canvas.clipRect(left,top,left+w,top+h)
       breakoutZones601?.let { zones ->
-        paint.pathEffect=null
-        paint.color=Color.rgb(40, 145, 220)
         paint.style=Paint.Style.STROKE
-        paint.strokeWidth=2f*density
-        for(z in zones) {
-          val color=Color.rgb(40, 145, 220)
-          paint.color=color
-          paint.alpha=145
-          paint.style=Paint.Style.STROKE
-          paint.strokeWidth=4f*density
-          val mid=(z[1]+z[3])/2f
-          val lineY=top+mid.coerceIn(0f,1f)*h
-          canvas.drawLine(left,lineY,left+w,lineY,paint)
-          if (breakoutSide602=="BUY" || breakoutSide602=="SELL") {
-            paint.color=if(breakoutSide602=="BUY") Color.GREEN else Color.RED
-            canvas.drawCircle(left+z[2]*w,top+(z[1]+z[3])*h/2f,14f*density,paint)
+        paint.pathEffect=null
+        if (!stale702) {
+          diagonal702?.let { d ->
+            paint.color=Color.WHITE
+            paint.alpha=155
+            paint.strokeWidth=1.5f*density
+            paint.pathEffect=android.graphics.DashPathEffect(floatArrayOf(7f*density,5f*density),0f)
+            canvas.drawLine(left+d[0]*w,top+d[1]*h,left+d[2]*w,top+d[3]*h,paint)
+          }
+          paint.pathEffect=null
+          for(z in zones) {
+            // Pale colours and low opacity avoid synthesizing red/green optical candles.
+            paint.color=if(trend702=="UP") Color.rgb(175,235,215) else Color.rgb(245,182,182)
+            paint.alpha=190
+            paint.strokeWidth=2f*density
+            val lineY=top+((z[1]+z[3])/2f)*h
+            canvas.drawLine(left+z[0]*w,lineY,left+z[2]*w,lineY,paint)
+            if (breakoutSide602 in listOf("BUY","SELL")) {
+              paint.color=Color.rgb(255,232,122)
+              paint.alpha=210
+              paint.strokeWidth=2f*density
+              canvas.drawCircle(left+z[2]*w,lineY,12f*density,paint)
+            }
           }
         }
+        paint.color=Color.WHITE
+        paint.alpha=205
+        paint.style=Paint.Style.FILL
+        paint.textSize=12f*density
+        paint.textAlign=Paint.Align.LEFT
+        val caption=when {
+          stale702 -> "$breakoutSide602 • ISTORIC • poziție neconfirmată"
+          breakoutSide602 in listOf("BUY","SELL") -> "$breakoutSide602 • SEMNAL ANTERIOR"
+          trend702=="UP" -> "TREND ASCENDENT • BUY"
+          else -> "TREND DESCENDENT • SELL"
+        }
+        // Text sits in the upper chart margin, outside the marker geometry.
+        canvas.drawText(caption,left+12f*density,top+18f*density,paint)
         canvas.restore()
         return
       }
@@ -2933,6 +2967,65 @@ class ScalpOverlayService : Service() {
   }
   private var markerFrame624 = -1L
   private var markerLine624: Line624? = null
+  // Display history is independent of the order gate. Maintain a signal for 3 min,
+  // but never draw a fabricated price level after unverified scroll or autoscaling.
+  private data class TrendMarker702(val rect: Rect, val zone: FloatArray, val diagonal: FloatArray,
+    val trend: String, val bars: List<FloatArray>, val side: String = "NONE")
+  private var trendMarker702: TrendMarker702? = null
+  private var signalMarkerUntil702 = 0L
+  private fun history702(evidence: JSONObject?): List<FloatArray>? {
+    val rows=evidence?.optJSONArray("history702") ?: return null
+    if(rows.length()<8 || rows.length()>12) return null
+    val result=mutableListOf<FloatArray>()
+    for(i in 0 until rows.length()) {
+      val row=rows.optJSONArray(i) ?: return null
+      if(row.length()!=5) return null
+      val v=FloatArray(5){j->row.optDouble(j,Double.NaN).toFloat()}
+      if(v.any{!it.isFinite() || it !in 0f..1f} || (result.isNotEmpty() && v[0]<=result.last()[0])) return null
+      result.add(v)
+    }
+    return result
+  }
+  private fun trendGeometry702(evidence: JSONObject?, rect: Rect): TrendMarker702? {
+    if(evidence==null || !evidence.optBoolean("trend702",false) || rect.isEmpty ||
+      evidence.optInt("closedCount702",0)<20) return null
+    val trend=evidence.optString("trend")
+    if(trend !in listOf("UP","DOWN")) return null
+    val level=evidence.optJSONObject("level") ?: return null
+    val zone=FloatArray(4){i->level.optDouble(listOf("left","top","right","bottom")[i],Double.NaN).toFloat()}
+    val d=evidence.optJSONArray("diagonal702") ?: return null
+    if(d.length()!=4) return null
+    val diagonal=FloatArray(4){i->d.optDouble(i,Double.NaN).toFloat()}
+    if((zone+diagonal).any{!it.isFinite()||it !in 0f..1f} || zone[0]>=zone[2] || zone[1]>=zone[3])return null
+    return TrendMarker702(Rect(rect),zone,diagonal,trend,history702(evidence)?:return null)
+  }
+  // Match a unique eight-candle historical sequence, allowing a changed x/y scale.
+  // The original geometry is never replaced by a newly selected trading level.
+  private fun reprojectTrend702(old: TrendMarker702, fresh: List<FloatArray>, rect: Rect): TrendMarker702? {
+    if(rect.isEmpty || old.bars.size<8 || fresh.size<8) return null
+    val a=old.bars.takeLast(8)
+    val matches=mutableListOf<TrendMarker702>()
+    for(start in 0..fresh.size-8) {
+      val b=fresh.subList(start,start+8)
+      val ax=a.last()[0]-a.first()[0];val bx=b.last()[0]-b.first()[0]
+      val amin=a.minOf{it[3]};val amax=a.maxOf{it[4]}
+      val bmin=b.minOf{it[3]};val bmax=b.maxOf{it[4]}
+      if(ax<=0f || amax-amin<=.005f || bmax-bmin<=.005f)continue
+      val sx=bx/ax;val sy=(bmax-bmin)/(amax-amin)
+      if(sx !in .45f..2.2f || sy !in .45f..2.2f)continue
+      fun x(v:Float)=b.first()[0]+(v-a.first()[0])*sx
+      fun y(v:Float)=bmin+(v-amin)*sy
+      val ex=2.5f/rect.width().coerceAtLeast(1);val ey=3f/rect.height().coerceAtLeast(1)
+      if(!a.indices.all{i->kotlin.math.abs(x(a[i][0])-b[i][0])<=ex &&
+        (1..4).all{j->kotlin.math.abs(y(a[i][j])-b[i][j])<=ey}})continue
+      val z=old.zone; val d=old.diagonal
+      val zone=floatArrayOf(x(z[0]),y(z[1]),x(z[2]),y(z[3]))
+      val diagonal=floatArrayOf(x(d[0]),y(d[1]),x(d[2]),y(d[3]))
+      if((zone+diagonal).any{!it.isFinite()||it !in 0f..1f})continue
+      matches.add(TrendMarker702(Rect(rect),zone,diagonal,old.trend,old.bars,old.side))
+    }
+    return matches.singleOrNull()
+  }
   // SA701: one fresh optical sample on the approach side, consumed by the first
   // valid crossing. A chart already beyond its reference never creates an entry.
   private data class CrossingSample701(
@@ -2964,22 +3057,23 @@ class ScalpOverlayService : Service() {
   }
   private val channelWatch555 = object : Runnable {
     override fun run() {
-      if (channelMarker555 == null) return
-      val pair = currentPair(System.currentTimeMillis())
-      if (fxRotationNavigating || historyPageVisible433 || shuttingDown ||
-          mediaProjection == null || overlayView?.visibility != View.VISIBLE ||
-          TouchTestService.realFxAccountVisible() ||
-          (pair.isNotBlank() && pair != "NEIDENTIFICAT" && pair != markerPair609)) clearChannelMarker555()
-      else {
-        val now = System.currentTimeMillis()
-        if (!pairReady(now) || markerEpoch615 != marketEpoch ||
-            now-markerFreshAt615 !in 0L..2500L ||
-            (tfAutomatic && (!tfVerified || now-confirmedTfAt !in 0L..TF_STALE_MS))) {
-          clearChannelMarker555()
-          return
+      val marker=channelMarker555 ?: return
+      val now=System.currentTimeMillis()
+      val pair=currentPair(now)
+      if (fxRotationNavigating || historyPageVisible433 || shuttingDown || mediaProjection == null ||
+          overlayView?.visibility != View.VISIBLE || selectedTimeframe!="M5" || manualTfConflict ||
+          TouchTestService.realFxAccountVisible() || markerEpoch615 != marketEpoch ||
+          (pair!="NEIDENTIFICAT" && pair!=markerPair609)) { clearChannelMarker555();return }
+      if(signalMarkerUntil702>0L) {
+        if(android.os.SystemClock.elapsedRealtime()>=signalMarkerUntil702){clearChannelMarker555();return}
+        if(now-markerFreshAt615 !in 0L..2500L || !pairReady(now) ||
+          (tfAutomatic && (!tfVerified || now-confirmedTfAt !in 0L..TF_STALE_MS))) {
+          trendMarker702?.let{marker.showTrend702(it.rect,it.zone,it.diagonal,it.trend,it.side,true)}
         }
-        mainHandler.postDelayed(this,250L)
+      } else if(now-markerFreshAt615 !in 0L..2500L || !pairReady(now)) {
+        clearChannelMarker555();return
       }
+      mainHandler.postDelayed(this,250L)
     }
   }
 
@@ -3020,6 +3114,8 @@ class ScalpOverlayService : Service() {
     markerPair609 = ""
     markerFrame624 = -1L
     markerLine624 = null
+    trendMarker702 = null
+    signalMarkerUntil702 = 0L
     channelCandidateKey555 = ""
     channelCandidateSince555 = 0L
   }
@@ -3056,9 +3152,57 @@ class ScalpOverlayService : Service() {
   }
 
   private fun updateChannelMarker555(result: JSONObject, now: Long) {
-    // SA632: no chart guide. Preserve the old compact panel and the actual
-    // optical-level validation in the independent entry path.
-    clearChannelMarker555()
+    if (Looper.myLooper()!=Looper.getMainLooper()) return
+    val frame=result.optLong("frameId",-1L)
+    if(frame!=channelFrameId555 || frame!=frameCount || now-lastFrameAt !in 0L..2500L) return
+    if(selectedTimeframe!="M5" || manualTfConflict || fxRotationNavigating || historyPageVisible433 ||
+      TouchTestService.realFxAccountVisible() || !TouchTestService.demoFxAccountInForeground()) {
+      clearChannelMarker555();return
+    }
+    val evidence=result.optJSONObject("channelObservation")?.optJSONObject("scaritaV1")
+    val rect=Rect(channelFrameRect555)
+    val pair=currentPair(now)
+    val pinned=trendMarker702?.takeIf{signalMarkerUntil702>android.os.SystemClock.elapsedRealtime() && it.side in listOf("BUY","SELL") && markerPair609==pair && markerEpoch615==marketEpoch}
+    if(pinned!=null) {
+      val fresh=history702(evidence)
+      val aligned=if(fresh!=null)reprojectTrend702(pinned,fresh,rect) else null
+      channelMarker555?.let{m->
+        val shown=aligned?:pinned
+        m.showTrend702(shown.rect,shown.zone,shown.diagonal,shown.trend,shown.side,aligned==null)
+      }
+      if(aligned!=null)markerFreshAt615=now
+      // Historic drawing cannot authorize another entry.
+      markerFrame624=-1L;markerLine624=null
+      return
+    }
+    if(signalMarkerUntil702>0L)clearChannelMarker555()
+    if(!pairReady(now)||channelChartReject564()!=null) return
+    val geometry=trendGeometry702(evidence,rect)?:return
+    val visual=opticalLine624(evidence?.optJSONObject("level"),rect)?:return
+    var marker=channelMarker555
+    if(marker==null) {
+      val view=ChannelMarker555(this)
+      view.isClickable=false; view.isFocusable=false
+      view.importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+      val params=WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT,
+        WindowManager.LayoutParams.MATCH_PARENT,
+        if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O)WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
+        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+        PixelFormat.TRANSLUCENT).apply {gravity=Gravity.TOP or Gravity.START;alpha=.35f}
+      try{windowManager.addView(view,params)}catch(_:Throwable){return}
+      marker=view;channelMarker555=view
+    }
+    trendMarker702=geometry
+    markerPair609=pair;markerEpoch615=marketEpoch;markerFrame624=frame;markerFreshAt615=now;markerLine624=visual
+    marker?.showTrend702(rect,geometry.zone,geometry.diagonal,geometry.trend,"NONE")
+    mainHandler.removeCallbacks(channelWatch555);mainHandler.postDelayed(channelWatch555,250L)
+  }
+  private fun pinTrendSignal702(side:String) {
+    val old=trendMarker702 ?: return
+    if(side !in listOf("BUY","SELL") || (old.trend=="UP")!=(side=="BUY"))return
+    val signal=old.copy(side=side)
+    trendMarker702=signal;signalMarkerUntil702=android.os.SystemClock.elapsedRealtime()+180_000L
+    channelMarker555?.showTrend702(signal.rect,signal.zone,signal.diagonal,signal.trend,side)
   }
 
   private class TradeMoneyBurst512(context: Context, private val source: Rect) : View(context) {
@@ -3874,7 +4018,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA • ATLAS LINIE"
+      text = "SA • TREND SCALPING"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -7529,10 +7673,9 @@ class ScalpOverlayService : Service() {
     val now = System.currentTimeMillis()
     val line = entryLine624 ?: return false
     val locked = lockedLine624 ?: return false
-    // SA631: the calculated crossing, not the Android overlay View, owns entry.
-    // If a line is visible it must agree; otherwise do not require a drawing.
+    // SA702: the calculated crossing owns entry; the fresh visible reference must agree.
     val visual = markerLine624
-    val visualSafe = channelMarker555 == null ||
+    val visualSafe = channelMarker555 != null &&
       (visual != null && markerFrame624 == frame && markerEpoch615 == marketEpoch &&
         markerPair609 == currentPair(now) && line.matches(visual))
     return lockedAt > 0L && now-lockedAt in 0L..ENTRY_WINDOW_624_MS &&
@@ -7554,8 +7697,8 @@ class ScalpOverlayService : Service() {
     scaritaObservation600 = when {
       observationBlocker611.isNotBlank() -> "OBS • " + observationBlocker611
       evidence?.optBoolean("breakout601",false) != true -> "BREAKOUT • GRAFIC NECONFIRMAT"
-      side in listOf("BUY","SELL") -> "ATLAS LINIE • "+side+" • VERIFIC"
-      else -> "ATLAS LINIE • AȘTEPT PLECARE DE LA LINIE"
+      side in listOf("BUY","SELL") -> "TREND SCALPING • "+side+" • VERIFIC"
+      else -> "TREND SCALPING • AȘTEPT PLECARE DE LA LINIE"
     }
     scaritaAt600=now
     scaritaEpoch600=marketEpoch
@@ -7749,14 +7892,15 @@ class ScalpOverlayService : Service() {
       markerEpoch615 == marketEpoch && markerPair609 == currentPair(now) &&
       channelMarker555 != null && line624.matches(displayed624)
     // An obsolete drawing must disappear, never supply an entry price.
-    if (channelMarker555 != null && !visualAligned631) clearChannelMarker555()
+    if (channelMarker555 != null && !visualAligned631 && signalMarkerUntil702==0L) clearChannelMarker555()
     // The same optical level is mandatory on approach and crossing frames,
     // with the existing locked-level comparison before a tap.
     val lineAligned624 = line624 != null && line624.rect == channelFrameRect555 &&
       result.optLong("frameId",-1L) == channelFrameId555 &&
       result.optLong("frameId",-1L) == frameCount && now-lastFrameAt in 0L..2500L &&
-      (channelMarker555 == null || visualAligned631)
-    val scanValid558 = breakout601?.optBoolean("breakout601",false)==true &&
+      visualAligned631
+    val scanValid558 = breakout601?.optBoolean("trend702",false)==true &&
+      breakout601.optInt("closedCount702",0)>=20 && breakout601.optBoolean("breakout601",false) &&
       breakout601.optBoolean("singleLine616",false) && breakout601.optJSONObject("level")!=null &&
       channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
       result.optLong("frameId",-1L)==frameCount && now-lastFrameAt in 0L..2500L
@@ -7979,7 +8123,7 @@ class ScalpOverlayService : Service() {
     val minimum701 = breakout601?.optDouble("minDeparture701", Double.NaN) ?: Double.NaN
     val sample701 = if (line624 != null && scanValid558 && lineAligned624 &&
       timeframe == "M5" && detected && opticalQuality >= 75 &&
-      observed == breakoutDirection701 && breakoutDirection701 in listOf("BUY","SELL") &&
+      breakoutDirection701 in listOf("BUY","SELL") &&
       opening701.isFinite() && x701 in 0.0..1.0 &&
       departure701.isFinite() && minimum701.isFinite() && minimum701 > 0.0 &&
       formingClose649.isFinite()) {
@@ -7992,7 +8136,7 @@ class ScalpOverlayService : Service() {
     } == true
     // Replace, rather than retaining stale evidence when an unreadable frame arrives.
     previousCrossing701 = sample701
-    val confirmedChannel557 = newCrossing701 && formingClose649.isFinite() &&
+    val confirmedChannel557 = newCrossing701 && rawSignal==breakoutDirection701 && formingClose649.isFinite() &&
       breakout601?.optBoolean("earlyLine650", false) == true &&
       breakout601.optBoolean("nearLine650", false) && !breakoutLate617 &&
       breakout601.optBoolean("impuls648", false) && rawStrategy == "BREAKOUT" &&
@@ -8021,11 +8165,12 @@ class ScalpOverlayService : Service() {
     }
     entryReason580 = when {
       !channelDemo557 -> (channelReject564 ?: "EXECUTARE NECONFIRMATĂ").take(40)
-      confirmedChannel557 -> "ATLAS LINIE • STRĂPUNGERE"
+      breakout601?.optString("trend")=="NONE" -> "TREND LATERAL / NECLAR • FĂRĂ INTRARE"
+      confirmedChannel557 -> "TREND SCALPING • STRĂPUNGERE"
       breakout601?.optBoolean("breakout601",false)!=true ->
         if (channel557 == null || channel557.optString("status") in listOf(
             "INVALID_FRAME","LIVE_CANDLE_UNVERIFIED","OPTICAL_ERROR","INSUFFICIENT_CANDLES","AMBIGUOUS_SPACING"))
-          "BREAKOUT: GRAFIC NECITIT" else "BREAKOUT: FĂRĂ MODEL LOCAL"
+          "BREAKOUT: GRAFIC NECITIT" else "TREND: FĂRĂ STRUCTURĂ CLARĂ"
       result.optLong("frameId",-1L)!=channelFrameId555 -> "BREAKOUT: CADRU GRAFIC DIFERIT"
       result.optLong("frameId",-1L)!=frameCount -> "BREAKOUT: CADRU DEPĂȘIT"
       now-lastFrameAt !in 0L..2500L -> "BREAKOUT: CADRU EXPIRAT"
@@ -8061,7 +8206,7 @@ class ScalpOverlayService : Service() {
     val rejectionText = entryReason580
     val expiry = 180 // SA651 broker expiry; signal and safety locks stay five minutes
     val directionMax = result.optInt("directionMax", 0)
-    val pattern = if (confirmedChannel557) "ATLAS LINIE • STRĂPUNGERE • EXPIRARE 180 S • DEMO" else "AȘTEAPTĂ SEMNAL"
+    val pattern = if (confirmedChannel557) "TREND SCALPING • STRĂPUNGERE • EXPIRARE 180 S • DEMO" else "AȘTEAPTĂ SEMNAL"
     val reason = result.optString("reason", "")
     val opticalCount = if (opticalGate) 1 else 0
 
@@ -8156,7 +8301,7 @@ class ScalpOverlayService : Service() {
     }
     if (markerPair609 == currentPair(now) && markerEpoch615 == marketEpoch &&
         now-markerFreshAt615 in 0L..2500L)
-      channelMarker555?.setBreakoutEntry615(confirmedSignal)
+      pinTrendSignal702(confirmedSignal)
     // SIGNAL LOCK v1.0.23
     // Blocarea direcției urmează fereastra indicativă a semnalului,
     // pentru a evita alerte contradictorii în câteva secunde.
@@ -8854,11 +8999,11 @@ class ScalpOverlayService : Service() {
       compactStatusText?.text = when {
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
-          activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • ATLAS LINIE")
-        freshStaircase574(now) -> "SA • ATLAS LINIE"
+          activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • TREND SCALPING")
+        freshStaircase574(now) -> "SA • TREND SCALPING"
         channelWatchActive558() -> "SA • WATCH " + channelWatchDirection561
         channelScanDeadline558 > android.os.SystemClock.elapsedRealtime() -> "SA • SCAN " + currentDwellPair549.take(17)
-        else -> "SA • ATLAS LINIE"
+        else -> "SA • TREND SCALPING"
       }
       staircaseScoreText576?.visibility = View.GONE
       val fibDemoDisplay592 = lastBrokerAccountStatus.contains("QT DEMO IDENTIFICAT") &&
