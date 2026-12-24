@@ -27,7 +27,7 @@ assert(fallback.includes('markerPreviewLine705=null'));
 assert(fallback.includes('markerContextFrame706=frame'));
 assert(fallback.includes('showContext706(rect,local.zone,local.trend)'));
 assert(o.includes('!previewAligned705 && !contextAligned706 && signalMarkerUntil702==0L'));
-assert(o.includes('if (!contextOnly706)'));
+assert(o.includes('if (!stale702 && !contextOnly706)'));
 assert(o.includes('OBS. FĂRĂ INTRARE'));
 assert(o.includes('val displayed624 = markerLine624'));
 assert(o.includes('val watchNear704 = scanValid558 && nearReference704(breakout601)'));

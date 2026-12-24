@@ -2925,6 +2925,7 @@ class ScalpOverlayService : Service() {
     private var stale702 = false
     private var near705 = false
     private var contextOnly706 = false
+    private var pullbackZone708: FloatArray? = null
     fun showContext706(rect: Rect, zone: FloatArray, trend: String) {
       chart=Rect(rect)
       breakoutZones601=listOf(zone.copyOf())
@@ -2934,9 +2935,10 @@ class ScalpOverlayService : Service() {
       stale702=false
       near705=false
       contextOnly706=true
+      pullbackZone708=null
       invalidate()
     }
-    fun showTrend702(rect: Rect, zone: FloatArray, diagonal: FloatArray, trend: String, entry: String, stale: Boolean = false, near: Boolean = false) {
+    fun showTrend702(rect: Rect, zone: FloatArray, diagonal: FloatArray, trend: String, entry: String, stale: Boolean = false, near: Boolean = false, displayZone708: FloatArray? = null) {
       chart=Rect(rect)
       breakoutZones601=listOf(zone.copyOf())
       diagonal702=diagonal.copyOf()
@@ -2945,6 +2947,7 @@ class ScalpOverlayService : Service() {
       stale702=stale
       near705=near
       contextOnly706=false
+      pullbackZone708=displayZone708?.copyOf()
       invalidate()
     }
     fun setBreakoutEntry615(side: String) {
@@ -2956,6 +2959,7 @@ class ScalpOverlayService : Service() {
     }
     fun showBreakout(rect: Rect, zones: List<FloatArray>, side: String) {
       contextOnly706=false
+      pullbackZone708=null
       breakoutSide602=side
       chart=Rect(rect)
       breakoutZones601=zones.take(1).map { it.copyOf() }
@@ -2963,6 +2967,7 @@ class ScalpOverlayService : Service() {
     }
     fun showGeometry(rect: Rect, geometry: FloatArray, caption: String, isEntry: Boolean, stairs: FloatArray? = null) {
       contextOnly706=false
+      pullbackZone708=null
       breakoutZones601=null
       chart = Rect(rect)
       points = geometry.copyOf()
@@ -2986,50 +2991,42 @@ class ScalpOverlayService : Service() {
       breakoutZones601?.let { zones ->
         paint.style=Paint.Style.STROKE
         paint.pathEffect=null
-        if (!stale702) {
-          diagonal702?.let { d ->
-            paint.color=Color.WHITE
-            paint.alpha=155
-            paint.strokeWidth=1.5f*density
-            paint.pathEffect=android.graphics.DashPathEffect(floatArrayOf(7f*density,5f*density),0f)
-            canvas.drawLine(left+d[0]*w,top+d[1]*h,left+d[2]*w,top+d[3]*h,paint)
-          }
-          paint.pathEffect=null
+        // SA708: a specific pullback box, not the old inflated level band.
+        // Pastel green/red remain outside the candle-colour classifier, even
+        // on the dark broker chart. No fill, no thick dashed rectangle.
+        val zoneColor708=if(trend702=="UP") Color.rgb(190,255,192) else Color.rgb(255,190,190)
+        if (!stale702 && !contextOnly706) {
           for(z in zones) {
-            // Bright mint / reddish pink, deliberately outside the saturated
-            // candle colour ratios used by the optical detector. No filled area.
-            // A minimum DISPLAY height only makes the frame visible; the exact
-            // price level is still the thin horizontal centre line.
-            val lineY=top+((z[1]+z[3])/2f)*h
-            val half=maxOf((z[3]-z[1])*h/2f,14f*density)
-            val zoneLeft=(left+z[0]*w-7f*density).coerceIn(left,left+w)
-            val zoneRight=(left+z[2]*w+7f*density).coerceIn(left,left+w)
-            paint.color=if(trend702=="UP") Color.rgb(96,255,240) else Color.rgb(255,136,224)
+            val lineY=top+((z[1]+z[3])/2f)*h // original exact reference
+            val box708=pullbackZone708
+            paint.color=zoneColor708
             paint.alpha=255
-            paint.strokeWidth=5f*density
-            paint.pathEffect=android.graphics.DashPathEffect(floatArrayOf(16f*density,4f*density),0f)
-            canvas.drawRect(zoneLeft,(lineY-half).coerceAtLeast(top),zoneRight,(lineY+half).coerceAtMost(top+h),paint)
-            paint.pathEffect=null
-            // A local context rectangle contains observed movement, not an
-            // executable price level. Never draw the entry reference on it.
-            if (!contextOnly706) {
-              paint.color=Color.WHITE
-              paint.alpha=210
-              paint.strokeWidth=1f*density
-              canvas.drawLine(left+z[0]*w,lineY,left+z[2]*w,lineY,paint)
+            paint.strokeWidth=1.5f*density
+            if(box708!=null) {
+              val zoneLeft=left+box708[0]*w
+              val zoneRight=left+box708[2]*w
+              canvas.drawRect(zoneLeft,top+box708[1]*h,zoneRight,top+box708[3]*h,paint)
             }
-            if (!contextOnly706 && breakoutSide602 in listOf("BUY","SELL")) {
+            paint.color=Color.WHITE
+            paint.alpha=210
+            paint.strokeWidth=1f*density
+            paint.pathEffect=android.graphics.DashPathEffect(floatArrayOf(6f*density,4f*density),0f)
+            canvas.drawLine(left+(box708?.get(0)?:z[0])*w,lineY,left+(box708?.get(2)?:z[2])*w,lineY,paint)
+            paint.pathEffect=null
+            if (breakoutSide602 in listOf("BUY","SELL")) {
               paint.color=Color.rgb(255,232,122)
               paint.alpha=210
-              paint.strokeWidth=2f*density
-              canvas.drawCircle(left+z[2]*w,lineY,12f*density,paint)
+              paint.strokeWidth=1.5f*density
+              canvas.drawCircle(left+z[2]*w,lineY,9f*density,paint)
             }
           }
         }
-        paint.color=if(trend702=="UP") Color.rgb(96,255,240) else Color.rgb(255,136,224)
+        // Context-only movement is not a measured pullback: show its status
+        // but do not draw a misleading rectangle or a fabricated entry line.
+        paint.color=zoneColor708
         paint.alpha=255
         paint.style=Paint.Style.FILL
-        paint.textSize=16f*density
+        paint.textSize=14f*density
         paint.isFakeBoldText=true
         paint.textAlign=Paint.Align.LEFT
         val direction=if(trend702=="UP") "BUY" else "SELL"
@@ -3037,16 +3034,17 @@ class ScalpOverlayService : Service() {
           stale702 -> "$breakoutSide602 • ISTORIC"
           breakoutSide602 in listOf("BUY","SELL") -> "$breakoutSide602 • SEMNAL ANTERIOR"
           contextOnly706 -> "$direction • OBS. FĂRĂ INTRARE"
+          pullbackZone708==null -> "$direction • NIVEL OBSERVAT"
           near705 -> "$direction • ZONĂ APROAPE"
           else -> "$direction • ZONĂ OBSERVATĂ"
         }
         // Label the actual zone, not a detached header. Keep it inside the chart.
-        val z=zones.firstOrNull()
+        val z=pullbackZone708?:zones.firstOrNull()
         val tx=if(stale702 || z==null) left+12f*density else
           (left+z[0]*w-7f*density).coerceIn(left+5f*density,
             maxOf(left+5f*density,left+w-paint.measureText(caption)-5f*density))
         val yLevel=if(z==null) top else top+(z[1]+z[3])*h/2f
-        val halfHeight=if(z==null) 14f*density else maxOf((z[3]-z[1])*h/2f,14f*density)
+        val halfHeight=if(z==null) 0f else (z[3]-z[1])*h/2f
         val above=yLevel-halfHeight-6f*density
         val ty=if(stale702 || z==null) top+20f*density else
           (if(above>=top+18f*density) above else yLevel+halfHeight+20f*density)
@@ -3121,7 +3119,8 @@ class ScalpOverlayService : Service() {
   // Display history is independent of the order gate. Maintain a signal for 3 min,
   // but never draw a fabricated price level after unverified scroll or autoscaling.
   private data class TrendMarker702(val rect: Rect, val zone: FloatArray, val diagonal: FloatArray,
-    val trend: String, val bars: List<FloatArray>, val side: String = "NONE")
+    val trend: String, val bars: List<FloatArray>, val side: String = "NONE",
+    val displayZone708: FloatArray? = null)
   private var trendMarker702: TrendMarker702? = null
   private var signalMarkerUntil702 = 0L
   private fun history702(evidence: JSONObject?): List<FloatArray>? {
@@ -3148,7 +3147,30 @@ class ScalpOverlayService : Service() {
     if(d.length()!=4) return null
     val diagonal=FloatArray(4){i->d.optDouble(i,Double.NaN).toFloat()}
     if((zone+diagonal).any{!it.isFinite()||it !in 0f..1f} || zone[0]>=zone[2] || zone[1]>=zone[3])return null
-    return TrendMarker702(Rect(rect),zone,diagonal,trend,history702(evidence)?:return null)
+    val history=history702(evidence)?:return null
+    return TrendMarker702(Rect(rect),zone,diagonal,trend,history,displayZone708=pullbackBox708(zone,history,trend,rect))
+  }
+  // Strict analyzer output is unchanged. Derive only display geometry from
+  // its measured completed-candle history and its original horizontal level.
+  // If the recent pivot is missing/ambiguous, do not invent a rectangle.
+  private fun pullbackBox708(level: FloatArray, history: List<FloatArray>, trend: String, rect: Rect): FloatArray? {
+    val reference=(level[1]+level[3])/2f
+    val xTolerance=1.5f/rect.width().coerceAtLeast(1)
+    val yTolerance=1.5f/rect.height().coerceAtLeast(1)
+    val pivot=history.indices.filter{i->
+      kotlin.math.abs(history[i][0]-level[0])<=xTolerance &&
+        kotlin.math.abs(history[i][if(trend=="UP") 3 else 4]-reference)<=yTolerance
+    }.singleOrNull()?:return null
+    val pullback=history.drop(pivot+1)
+    if(pullback.size !in 2..6)return null
+    val halfSpacing=(pullback[0][0]-history[pivot][0])/2f
+    if(halfSpacing<=0f)return null
+    val x1=(pullback[0][0]-halfSpacing).coerceIn(0f,1f)
+    val x2=(level[2]+halfSpacing).coerceIn(0f,1f)
+    val y1=if(trend=="UP") reference else pullback.minOf{it[3]}
+    val y2=if(trend=="UP") pullback.maxOf{it[4]} else reference
+    if(x2<=x1 || y2<=y1)return null
+    return floatArrayOf(x1,y1,x2,y2)
   }
   // Match a unique eight-candle historical sequence, allowing a changed x/y scale.
   // The original geometry is never replaced by a newly selected trading level.
@@ -3173,7 +3195,10 @@ class ScalpOverlayService : Service() {
       val zone=floatArrayOf(x(z[0]),y(z[1]),x(z[2]),y(z[3]))
       val diagonal=floatArrayOf(x(d[0]),y(d[1]),x(d[2]),y(d[3]))
       if((zone+diagonal).any{!it.isFinite()||it !in 0f..1f})continue
-      matches.add(TrendMarker702(Rect(rect),zone,diagonal,old.trend,old.bars,old.side))
+      val box708=old.displayZone708?.let{q->
+        floatArrayOf(x(q[0]),y(q[1]),x(q[2]),y(q[3])).takeIf{v->v.all{it.isFinite()&&it in 0f..1f}}
+      }
+      matches.add(TrendMarker702(Rect(rect),zone,diagonal,old.trend,old.bars,old.side,box708))
     }
     return matches.singleOrNull()
   }
@@ -3219,7 +3244,7 @@ class ScalpOverlayService : Service() {
         if(android.os.SystemClock.elapsedRealtime()>=signalMarkerUntil702){clearChannelMarker555();return}
         if(now-markerFreshAt615 !in 0L..2500L || !pairReady(now) ||
           (tfAutomatic && (!tfVerified || now-confirmedTfAt !in 0L..TF_STALE_MS))) {
-          trendMarker702?.let{marker.showTrend702(it.rect,it.zone,it.diagonal,it.trend,it.side,true)}
+          trendMarker702?.let{marker.showTrend702(it.rect,it.zone,it.diagonal,it.trend,it.side,true,displayZone708=it.displayZone708)}
         }
       } else if(now-markerFreshAt615 !in 0L..2500L || !pairReady(now)) {
         clearChannelMarker555();return
@@ -3321,7 +3346,7 @@ class ScalpOverlayService : Service() {
       val aligned=if(fresh!=null)reprojectTrend702(pinned,fresh,rect) else null
       channelMarker555?.let{m->
         val shown=aligned?:pinned
-        m.showTrend702(shown.rect,shown.zone,shown.diagonal,shown.trend,shown.side,aligned==null)
+        m.showTrend702(shown.rect,shown.zone,shown.diagonal,shown.trend,shown.side,aligned==null,displayZone708=shown.displayZone708)
       }
       if(aligned!=null)markerFreshAt615=now
       // Historic drawing cannot authorize another entry.
@@ -3363,7 +3388,7 @@ class ScalpOverlayService : Service() {
       markerPreviewLine705=visual
       markerLine624=if(approachOrCross704) visual else null
       markerContextFrame706=-1L
-      marker?.showTrend702(rect,geometry.zone,geometry.diagonal,geometry.trend,"NONE",near=watchCandidate707(evidence))
+      marker?.showTrend702(rect,geometry.zone,geometry.diagonal,geometry.trend,"NONE",near=watchCandidate707(evidence),displayZone708=geometry.displayZone708)
     } else if(local!=null) {
       // No entry/reference/line history, no trade/watch qualification.
       trendMarker702=null
@@ -3379,7 +3404,7 @@ class ScalpOverlayService : Service() {
     if(side !in listOf("BUY","SELL") || (old.trend=="UP")!=(side=="BUY"))return
     val signal=old.copy(side=side)
     trendMarker702=signal;signalMarkerUntil702=android.os.SystemClock.elapsedRealtime()+180_000L
-    channelMarker555?.showTrend702(signal.rect,signal.zone,signal.diagonal,signal.trend,side)
+    channelMarker555?.showTrend702(signal.rect,signal.zone,signal.diagonal,signal.trend,side,displayZone708=signal.displayZone708)
   }
 
   private class TradeMoneyBurst512(context: Context, private val source: Rect) : View(context) {

@@ -29,7 +29,7 @@ for(const [transform,trend,side] of [[x=>x,'UP','BUY'],[mirror,'DOWN','SELL']]){
  // This exercises real detector outputs; drawing/authorization separation
  // is checked structurally above, not a claim of instrumented Android testing.
 }
-assert(o.includes('strokeWidth=5f*density'));
+assert(o.includes('strokeWidth=1.5f*density'));
 assert(o.includes('alpha=.75f'));
 assert(o.includes('ZONĂ OBSERVATĂ'));
 assert(o.includes('ZONĂ APROAPE'));
