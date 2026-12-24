@@ -1,0 +1,16 @@
+# ScalpAtlas SA713 – CANDLE FORCE 180 (research)
+
+This branch is based on the SA711 Alina build. The SA713 Android build is deliberately **observation only**: it does not arm orders, rotate broker pairs, run the legacy gesture test or update the order ledger. The original source and Alina audio assets remain in the repository; the old release is not modified. The new core is independent of brokers; this first quote adapter is for the verified QT Demo mobile chart and its blue live quote label.
+
+## Phone test (Android 10+)
+
+1. Start LIVE / screen capture, with Accessibility enabled and QT Demo open.
+2. Select one pair and M5; keep the quote label and candle timer visible, and optionally the BUY/SELL sentiment bar. Keep the same pair for at least 10 minutes.
+3. In the compact dock observe CF price and quote count. A missing, ambiguous or stale read is not filled with a synthetic price. If there are no quotes, capture a screen recording showing the status and chart.
+4. Tap **CF CSV** before stopping LIVE to save a snapshot in Downloads/ScalpAtlas. The log contains no balance, account ID, screenshots or keys. Send the CSV for review. Data is held in memory until exported.
+
+## What is measured
+
+5/15/30-second causal velocities in basis points/s, signed displacement efficiency, sampled retracements, acceleration, and an approximate body only after an observed M5 boundary. The optional sentiment percentage is retained with its age, not used as an entry filter. Cut off data on identity changes or gaps over 2.5 seconds; pending hypothetical results then become UNKNOWN. Quote cadence is best effort around 1 second, not exchange tick data. Candle open, sentiment and payout may be blank if not verifiable.
+
+The fixed reference program compares the past 60 seconds each minute, logs hypothetical entries only at 92% payout and evaluates their outcomes at 180s (first available sample within 2.5 seconds; otherwise UNKNOWN). Results overlap and do not represent actual order execution, a one-position policy or validated profitability. Future research must compare pre-registered candidate rules on separate data, include costs where appropriate and retain out-of-sample testing. No actual trading API or order path is connected to this analysis engine.

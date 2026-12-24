@@ -1,0 +1,204 @@
+package com.scalpatlas.app;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.ArrayDeque;
+import java.util.Locale;
+import java.util.regex.Pattern;
+
+/** Offline quote observer: no Android, broker or order dependencies. */
+public final class CandleForceCore {
+    public static final long MAX_GAP_MS = 2500, HORIZON_MS = 180000;
+    private static final int MAX_ROWS = 30000;
+    private static final Pattern DECIMAL = Pattern.compile("[0-9]{1,6}[.,][0-9]{2,9}");
+    private final ArrayDeque<Q> history = new ArrayDeque<>();
+    private final ArrayList<Pending> pending = new ArrayList<>();
+    private final ArrayList<String> rows = new ArrayList<>();
+    private String pair = "", lastStatus = "CF • AȘTEPT PREȚ";
+    private long identity = -1, nextBaseline = -1;
+    private BigDecimal observedOpen = null;
+    private int wins=0, losses=0, ties=0, unknown=0, quotes=0;
+
+    static final class Q {
+        final long wall, tick; final BigDecimal p; final int payout, left;
+        Q(long wall,long tick,BigDecimal p,int payout,int left) {
+            this.wall=wall; this.tick=tick; this.p=p;this.payout=payout;this.left=left;
+        }
+    }
+    static final class Pending {
+        final Q entry; final int side;
+        Pending(Q entry,int side){this.entry=entry;this.side=side;}
+    }
+    public static BigDecimal parsePrice(String raw) {
+        if(raw==null) return null;
+        final String s=raw.trim().replace(" ","");
+        if(!DECIMAL.matcher(s).matches()) return null;
+        try {
+            BigDecimal p=new BigDecimal(s.replace(',','.'));
+            return p.signum()>0 ? p : null;
+        } catch(NumberFormatException e){return null;}
+    }
+    public static int parseCountdown(String raw) {
+        if(raw==null || !raw.matches("[0-5]?[0-9]:[0-5][0-9]")) return -1;
+        String[] parts=raw.split(":");
+        int n=Integer.parseInt(parts[0])*60+Integer.parseInt(parts[1]);
+        return n<=300?n:-1;
+    }
+    /** A colored active-price badge is different from an ordinary grey axis label. */
+    public static boolean isBlue(int r,int g,int b) {
+        return r>=27 && r<=125 && g>=52 && g<=170 && b>=85 && b<=215
+                && g-r>=7 && b-r>=23 && b-g>=7;
+    }
+    private static String fmt(double x) {
+        return Double.isFinite(x)? String.format(Locale.US,"%.6f",x):"";
+    }
+    private static String csv(String s) { return "\"" + s.replace("\"","\"\"") + "\""; }
+    private void row(String value) {
+        if(rows.size()<MAX_ROWS) rows.add(value);
+    }
+    private static double bps(BigDecimal value,BigDecimal base) {
+        return value.divide(base,16,java.math.RoundingMode.HALF_UP).doubleValue()*10000;
+    }
+    private static final class W {
+        double velocity, persistence, pullback, rebound;
+        W(double v,double p,double d,double r){velocity=v;persistence=p;pullback=d;rebound=r;}
+    }
+    // Causal lookback: last observed quote at/before target, never interpolated.
+    private W window(long now,long span) {
+        Q base=null, last=history.peekLast();
+        if(last==null || last.tick!=now) return null;
+        for(Q q:history) { if(q.tick<=now-span) base=q; else break; }
+        if(base==null || now-span-base.tick>MAX_GAP_MS) return null;
+        BigDecimal hi=base.p, lo=base.p, prev=base.p, path=BigDecimal.ZERO;
+        long lastTick=base.tick;
+        for(Q q:history) {
+            if(q.tick<=base.tick) continue;
+            if(q.tick-lastTick>MAX_GAP_MS) return null;
+            path=path.add(q.p.subtract(prev).abs());
+            hi=hi.max(q.p); lo=lo.min(q.p);
+            prev=q.p; lastTick=q.tick;
+        }
+        BigDecimal net=last.p.subtract(base.p);
+        double persistence=path.signum()==0?0:net.divide(path,12,java.math.RoundingMode.HALF_UP).doubleValue();
+        return new W(bps(net,base.p)/((now-base.tick)/1000d),persistence,
+                bps(hi.subtract(last.p),base.p),bps(last.p.subtract(lo),base.p));
+    }
+    private static String[] baseRow(String event,Q q,String pair) {
+        String[] r=new String[26];java.util.Arrays.fill(r,"");
+        r[0]=event;r[1]=Long.toString(q.wall);r[2]=Long.toString(q.tick);
+        r[3]=csv(pair);r[4]=q.payout<0?"":Integer.toString(q.payout);r[5]=q.p.toPlainString();
+        return r;
+    }
+    private static void setWindow(String[] r,int start,W w) {
+        if(w==null)return;
+        r[start]=fmt(w.velocity);r[start+1]=fmt(w.persistence);
+        r[start+2]=fmt(w.pullback);r[start+3]=fmt(w.rebound);
+    }
+    private void event(String event,Q q,String pair,int side,String outcome,String note) {
+        String[] r=baseRow(event,q,pair);
+        r[21]=side>0?"BUY":"SELL";r[22]=outcome;r[23]=csv(note);
+        row(String.join(",",r));
+    }
+    public synchronized void invalidate(String why) {
+        if(!history.isEmpty() || !pending.isEmpty()) {
+            for(Pending p:pending) {
+                unknown++;
+                event("RESULT",p.entry,pair,p.side,"UNKNOWN",why);
+            }
+        }
+        history.clear();pending.clear();observedOpen=null;nextBaseline=-1;
+        lastStatus="CF • "+why;
+    }
+    public synchronized String ingest(String instrument,long epoch,long wall,long tick,BigDecimal price,int payout,int countdown) {
+        return ingest(instrument,epoch,wall,tick,price,payout,countdown,-1,-1);
+    }
+    public synchronized String ingest(String instrument,long epoch,long wall,long tick,BigDecimal price,int payout,int countdown,int sentimentBuy,long sentimentAgeMs) {
+        if(full()) {lastStatus="CF • LIMITĂ CSV • SALVEAZĂ";return lastStatus;}
+        if(instrument==null || instrument.isEmpty() || price==null || price.signum()<=0) return lastStatus;
+        if(!instrument.equals(pair)||epoch!=identity) {
+            invalidate("PERECHE SCHIMBATĂ");
+            pair=instrument; identity=epoch;
+        }
+        Q prev=history.peekLast();
+        if(prev!=null && (tick<=prev.tick)) return lastStatus;
+        if(prev!=null && tick-prev.tick>MAX_GAP_MS) {invalidate("PAUZĂ DATE");prev=null;}
+        // Decimal precision or a gross OCR jump must not manufacture a signal.
+        if(prev!=null && (price.scale()!=prev.p.scale() ||
+                price.compareTo(prev.p.multiply(BigDecimal.TEN))>0 ||
+                price.multiply(BigDecimal.TEN).compareTo(prev.p)<0)) {
+            invalidate("FORMAT PREȚ SCHIMBAT");return lastStatus;
+        }
+        if(countdown<0 || (prev!=null && prev.left<0)) observedOpen=null;
+        if(prev!=null && prev.left>=0 && prev.left<=3 && countdown>=297 && countdown<=300) observedOpen=price;
+        else if(prev!=null && countdown>=0 && prev.left>=0 && countdown>prev.left+2) observedOpen=null;
+        Q q=new Q(wall,tick,price,payout,countdown);
+        history.addLast(q); quotes++;
+        while(!history.isEmpty() && tick-history.peekFirst().tick>65000) history.removeFirst();
+        W w5=window(tick,5000), w15=window(tick,15000),w30=window(tick,30000);
+        W w60=window(tick,60000);
+        String body=observedOpen==null?"":fmt(bps(price.subtract(observedOpen),observedOpen));
+        double acceleration=Double.NaN;
+        if(w5!=null) {
+            Q base=null, older=null;
+            for(Q v:history) {
+                if(v.tick<=tick-10000) older=v;
+                if(v.tick<=tick-5000) base=v;
+            }
+            if(base!=null&&older!=null&&tick-10000-older.tick<=MAX_GAP_MS&&
+                    tick-5000-base.tick<=MAX_GAP_MS&&base.tick>older.tick) {
+                double old=bps(base.p.subtract(older.p),older.p)/((base.tick-older.tick)/1000d);
+                acceleration=(w5.velocity-old)/((tick-base.tick)/1000d);
+            }
+        }
+        String[] r=baseRow("QUOTE",q,pair);
+        r[6]=countdown<0?"":Integer.toString(countdown);
+        setWindow(r,7,w5);setWindow(r,11,w15);setWindow(r,15,w30);
+        r[19]=fmt(acceleration);r[20]=body;
+        if(sentimentBuy>=0&&sentimentBuy<=100&&sentimentAgeMs>=0&&sentimentAgeMs<=4000){
+            r[24]=Integer.toString(sentimentBuy);r[25]=Long.toString(sentimentAgeMs);
+        }
+        row(String.join(",",r));
+        // Test the same unvalidated 60s reference rule on LIVE observations.
+        // Overlapping hypothetical results are not actual trades or executable P&L.
+        if(nextBaseline<0) nextBaseline=tick+60000;
+        if(tick>=nextBaseline) {
+            while(nextBaseline<=tick) nextBaseline+=60000;
+            if(w60!=null && payout==92 && w60.velocity!=0) {
+                int side=w60.velocity>0?1:-1;
+                pending.add(new Pending(q,side));
+                event("ENTRY",q,pair,side,"","BASELINE_60S");
+            }
+        }
+        for(int i=pending.size()-1;i>=0;i--) {
+            Pending p=pending.get(i);
+            long age=tick-p.entry.tick;
+            if(age<HORIZON_MS) continue;
+            String result;
+            if(age>HORIZON_MS+MAX_GAP_MS) {result="UNKNOWN";unknown++;}
+            else {
+                int cmp=q.p.compareTo(p.entry.p)*p.side;
+                result=cmp>0?"WIN":cmp<0?"LOSS":"TIE";
+                if(cmp>0)wins++;else if(cmp<0)losses++;else ties++;
+            }
+            event("RESULT",p.entry,pair,p.side,result,"settlement_ms="+tick+";exit="+price.toPlainString());
+            pending.remove(i);
+        }
+        lastStatus="CF "+price.toPlainString()+" • "+(w5==null?"DATE 5S?":String.format(Locale.US,"%+.3f bp/s",w5.velocity))+
+            " • W"+wins+"/L"+losses;
+        if(rows.size()>=MAX_ROWS) lastStatus="CF • LIMITĂ CSV • SALVEAZĂ";
+        return lastStatus;
+    }
+    public synchronized String status() {return lastStatus;}
+    public synchronized boolean full() {return rows.size()>=MAX_ROWS;}
+    public synchronized int quoteCount(){return quotes;}
+    public synchronized int wins(){return wins;}
+    public synchronized int losses(){return losses;}
+    public synchronized int unknown(){return unknown;}
+    public synchronized String csvSnapshot() {
+        StringBuilder s=new StringBuilder("event,utc_epoch_ms,elapsed_ms,instrument,payout,price,m5_seconds_left,"+
+            "v5_bps_s,p5,pullback5_bps,rebound5_bps,v15_bps_s,p15,pullback15_bps,rebound15_bps,"+
+            "v30_bps_s,p30,pullback30_bps,rebound30_bps,accel_bps_s2,observed_body_bps,side,outcome,note,sentiment_buy_pct,sentiment_age_ms\n");
+        for(String row:rows) s.append(row).append('\n');
+        return s.toString();
+    }
+}

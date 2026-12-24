@@ -800,6 +800,7 @@ class ScalpOverlayService : Service() {
     // They expire inside handleResult(), not from instrument switching.
     resetVisualBaseline()
     marketEpoch += 1L
+    if(cfResearch713){cfM5At713=0L;cfM5First713=0L;cfSentBuy713=-1;cfSentAt713=0L;cfCore713.invalidate("IDENTITATE SCHIMBATĂ")}
     clearChannelMarker555()
   }
 
@@ -950,8 +951,8 @@ class ScalpOverlayService : Service() {
           demoDiagLastGesture546 = "FĂRĂ VERIFICARE GEST"
           manualDemoTapStatus552 = null
           manualDemoDiagnosticActive552 = false
-          robotArmedContinuously513 = true
-          autoDemoSessionRequested = !priorAutoShockAttempt && !priorSell404Attempt
+          robotArmedContinuously513 = !cfResearch713
+          autoDemoSessionRequested = !cfResearch713 && !priorAutoShockAttempt && !priorSell404Attempt
           autoDemoSessionConsumed = priorAutoShockAttempt || priorSell404Attempt
           autoDemoEntryCycleStartedAt = if (autoDemoSessionRequested)
             System.currentTimeMillis() else 0L
@@ -977,8 +978,7 @@ class ScalpOverlayService : Service() {
           // This is session-local; no user bell preference is overwritten.
           // Keep the user's persisted mute preference on LIVE restart.
           startProjection(resultCode, data)
-          retryDemoRotationAfterLiveRestart?.invoke()
-          startBrokerAccountMonitor()
+          if (!cfResearch713) { retryDemoRotationAfterLiveRestart?.invoke(); startBrokerAccountMonitor() }
         } else {
           updateOverlay("AȘTEAPTĂ", "LIVE • Captură indisponibilă", "Deschide din nou modul SUPRAPUNERE")
         }
@@ -2608,6 +2608,7 @@ class ScalpOverlayService : Service() {
   }
 
   private fun startDemoClickMonitor() {
+    if(cfResearch713) return
     if (demoClickMonitorRunning || !demoClickTestPending) return
     demoClickMonitorRunning = true
     mainHandler.post(object : Runnable {
@@ -5134,6 +5135,7 @@ class ScalpOverlayService : Service() {
       }
 
       fun start() {
+        if (cfResearch713) { stop("CF OBS • ALEGE PERECHE MANUAL"); return }
         if (stopOnReal517()) return
         if (mediaProjection == null) {
           stop("ROTAȚIE • AȘTEPT LIVE")
@@ -5914,6 +5916,7 @@ class ScalpOverlayService : Service() {
       }
     }
     fxButton.setOnClickListener {
+      if(cfResearch713)return@setOnClickListener
       // 502: one-way restart, never a hidden stop. The user's requested
       // continuous scanning starts automatically with LIVE; tapping the bar
       // when already running must not turn rotation off during a drag.
@@ -6266,7 +6269,18 @@ class ScalpOverlayService : Service() {
         }
       }
     }
-    brokerAutoRow.addView(brokerAutoButton, LinearLayout.LayoutParams(-1, dp(31)))
+    if (cfResearch713) {
+      brokerAutoButton.isEnabled=false
+      brokerAutoButton.text="DEMO AUTO • PAUZĂ CF"
+      tapTestButton552.text="CF CSV"
+      tapTestButton552.contentDescription="Salvează măsurătorile și rezultatele virtuale în Descărcări"
+      tapTestButton552.setOnClickListener{saveCfCsv713()}
+      demoBuy.isEnabled=false; demoSell.isEnabled=false
+      amountCheck.isEnabled=false
+      evaluationButton.isEnabled=false
+      fxButton.text="CF OBS • Alege M5"
+      brokerAutoRow.addView(brokerAutoButton, LinearLayout.LayoutParams(-1, dp(31)))
+    } else brokerAutoRow.addView(brokerAutoButton, LinearLayout.LayoutParams(-1, dp(31)))
     root.addView(brokerAutoRow)
     autoDemoRow = brokerAutoRow
     autoDemoButton = brokerAutoButton
@@ -6730,6 +6744,7 @@ class ScalpOverlayService : Service() {
     // 433: No timeframe is identifiable on a broker history screen.
     if (historyPageVisible433) return
     if (found != "M5" && found != "M10" && found != "M15") return
+    if(cfResearch713) cfTimeframe713(found,at)
     lastTfOcrSource = source + " " + found
     if (!tfAutomatic) {
       if (found == selectedTimeframe) {
@@ -7569,15 +7584,14 @@ class ScalpOverlayService : Service() {
         }.distinct()
 
         val observedAt = System.currentTimeMillis()
+        if(cfResearch713 && identityGeneration560==chartIdentityGeneration560 && cfIdentity713(observedAt,currentPair(observedAt))) cfSentiment713(result,copy,observedAt)
         // Read-only broker history proof, never an order signal. Requires two
         // separate fresh frames and selected OPEN tab. This runs even though
         // no candle/timeframe can be detected on the Transactions screen.
-        recordExplicitEmptyOpenOcr(result, copy, observedAt)
+        if(!cfResearch713) recordExplicitEmptyOpenOcr(result, copy, observedAt)
         // 437: read a uniquely identified CLOSED trade detail in two
         // independent frames. Does not itself rearm or submit an order.
-        recordClosedDetailOcr437(result, copy, observedAt)
-        recordClosedListRowOcr438(result, copy, observedAt)
-        recordBrokerHistoryBottomLabelOcr432(result, copy, observedAt)
+        if(!cfResearch713){recordClosedDetailOcr437(result, copy, observedAt);recordClosedListRowOcr438(result, copy, observedAt);recordBrokerHistoryBottomLabelOcr432(result, copy, observedAt)}
         // 433: On history, M5 and the active FX selector do not exist.
         // Continue the independent OPEN/CLOSED evidence checker above,
         // but NEVER parse past trade rows as live chart identity.
@@ -7698,6 +7712,7 @@ class ScalpOverlayService : Service() {
         // or attempt trades without a new explicit user consent.
         if (shuttingDown) return
         stopDiagnosticRec566()
+        if(cfResearch713)cfCore713.invalidate("CAPTURĂ OPRITĂ")
         robotArmedContinuously513 = false
         mainHandler.post { clearMoneyBurst512() }
         demoClickTestPending = false
@@ -7787,7 +7802,7 @@ class ScalpOverlayService : Service() {
         val liveImage504 = lastCapturedImageAt > 0L &&
           now - lastCapturedImageAt in 0L..3500L
         val motorDeadline504 = maxOf(lastAnalysisResultAt, analyzerLoadingAt504)
-        val staleAnalysis504 = liveImage504 && analyzerWebView != null &&
+        val staleAnalysis504 = !cfResearch713 && liveImage504 && analyzerWebView != null &&
           motorDeadline504 > 0L &&
           now - motorDeadline504 > 20_000L &&
           (!analyzerReady ||
@@ -7888,6 +7903,208 @@ class ScalpOverlayService : Service() {
     return copy
   }
 
+  // SA713 research build: only price observation. Legacy trading code remains
+  // in source, but this build never dispatches, rotates, or rearms.
+  private val cfResearch713 = true
+  private val cfCore713 = CandleForceCore()
+  @Volatile private var cfM5At713 = 0L
+  @Volatile private var cfSentBuy713 = -1
+  @Volatile private var cfSentAt713 = 0L
+  @Volatile private var cfSentEpoch713 = -1L
+  private fun cfSentiment713(result: com.google.mlkit.vision.text.Text, copy: Bitmap, now:Long) {
+    val pattern=Regex("""^(100|[0-9]{1,2})\s*%$""")
+    val values=result.textBlocks.flatMap{it.lines}.flatMap{it.elements}.mapNotNull{e->
+      val b=e.boundingBox ?: return@mapNotNull null
+      val x=b.centerX().toFloat()/copy.width;val y=b.centerY().toFloat()/copy.height
+      if(y !in 0.62f..0.74f || (x>0.16f && x<0.85f))return@mapNotNull null
+      val n=pattern.matchEntire(e.text.trim())?.groupValues?.getOrNull(1)?.toIntOrNull()
+        ?:return@mapNotNull null
+      Triple(x,y,n)
+    }
+    val l=values.filter{it.first<=0.16f}.distinct()
+    val r=values.filter{it.first>=0.85f}.distinct()
+    if(l.size==1&&r.size==1&&kotlin.math.abs(l[0].second-r[0].second)<=0.015f&&
+      l[0].third+r[0].third==100){
+      cfSentBuy713=l[0].third;cfSentAt713=now;cfSentEpoch713=marketEpoch
+    }else{cfSentBuy713=-1;cfSentAt713=0L}
+  }
+  @Volatile private var cfM5First713 = 0L
+  private fun cfTimeframe713(found: String, at: Long) {
+    if(found!="M5"){cfM5At713=0L;cfM5First713=0L;return}
+    if(cfM5First713<=0L || at-cfM5First713>9000L){cfM5First713=at;return}
+    if(at-cfM5First713>=400L){cfM5At713=at;cfM5First713=at}
+  }
+  @Volatile private var cfBusy713 = false
+  @Volatile private var cfLastAttempt713 = 0L
+  @Volatile private var cfLastAccepted713 = 0L
+  @Volatile private var cfStatus713 = "CF • AȘTEPT GRAFIC QT DEMO"
+  private val cfRecognizer713 by lazy {
+    TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+  }
+
+  private fun cfIdentity713(now: Long, pair: String): Boolean {
+    return !shuttingDown && mediaProjection != null && !historyPageVisible433 &&
+      !fxRotationNavigating && !manualTfConflict &&
+      selectedTimeframe == "M5" && cfM5At713>0L &&
+      now-cfM5At713 in 0L..TF_STALE_MS && pair != "NEIDENTIFICAT" &&
+      pairReady(now) && currentPair(now)==pair &&
+      TouchTestService.demoFxAccountInForeground() &&
+      !TouchTestService.realFxAccountVisible() && !TouchTestService.fxListVisible(false) &&
+      TouchTestService.readVisibleDemoPair()==pair
+  }
+
+  // Strict active-quote badge detector. Scan the right edge, find a single
+  // medium-blue filled rectangle, bridge white-number gaps, and reject
+  // ordinary grey price-axis labels or a one-pixel price line.
+  private fun cfPriceBadge713(frame: Bitmap): Rect? {
+    val w=frame.width; val h=frame.height
+    if(w<240 || h<450 || h<w) return null
+    val left=(w*.87f).toInt(); val right=(w*.985f).toInt()
+    val top=(h*.175f).toInt(); val bottom=(h*.715f).toInt()
+    val sw=right-left;val sh=bottom-top
+    if(sw<12 || sh<20)return null
+    val px=IntArray(sw*sh)
+    frame.getPixels(px,0,sw,left,top,sw,sh)
+    val intervals=mutableListOf<Triple<Int,Int,Int>>()
+    var start=-1;var last=-1;var count=0
+    val bridge=max(2,(h*.012f).toInt())
+    for(y in 0 until sh) {
+      var blue=0;var seen=0
+      for(x in 0 until sw step 2){
+        val c=px[y*sw+x];seen++
+        if(CandleForceCore.isBlue(Color.red(c),Color.green(c),Color.blue(c)))blue++
+      }
+      if(blue*100<seen*55)continue
+      if(start<0 || y-last>bridge) {
+        if(start>=0)intervals.add(Triple(start,last,count))
+        start=y;count=0
+      }
+      last=y;count++
+    }
+    if(start>=0)intervals.add(Triple(start,last,count))
+    val accepted=intervals.filter { (a,b,n)->
+      val ht=b-a+1
+      ht in max(7,(h*.008f).toInt())..max(10,(h*.034f).toInt()) &&
+        n>=max(5,(h*.005f).toInt()) && n*100>=ht*40
+    }
+    if(accepted.size!=1)return null
+    val band=accepted.single()
+    return Rect((w*.77f).toInt(),top+band.first,w,top+band.second+1)
+  }
+
+  private fun cfFrame713(frame: Bitmap, wall: Long) {
+    if(!cfResearch713 || cfCore713.full())return
+    if(cfBusy713 || wall-cfLastAttempt713<950L)return
+    cfLastAttempt713=wall
+    val pair=currentPair(wall)
+    if(!cfIdentity713(wall,pair)){
+      cfCore713.invalidate("M5 / DEMO / PERECHE NECONFIRMATĂ")
+      cfStatus713="CF • VERIFIC M5 ȘI QT DEMO"
+      return
+    }
+    val badge=try{cfPriceBadge713(frame)}catch(_:Throwable){null}
+    if(badge==null){
+      if(wall-cfLastAccepted713>2500L)cfStatus713="CF • ETICHETĂ PREȚ NECITITĂ"
+      return
+    }
+    val frameWidth=frame.width
+    val epoch=marketEpoch
+    val generation=chartIdentityGeneration560
+    val tick=android.os.SystemClock.elapsedRealtime()
+    val left=(frame.width*.60f).toInt()
+    val margin=(frame.height*.035f).toInt().coerceAtLeast(12)
+    val top=(badge.top-margin).coerceAtLeast(0)
+    val bottom=(badge.bottom+margin).coerceAtMost(frame.height)
+    val crop=try{
+      val b=Bitmap.createBitmap(frame,left,top,frame.width-left,bottom-top)
+      val c=Bitmap.createScaledBitmap(b,b.width*2,b.height*2,true)
+      if(c!==b)b.recycle()
+      c
+    }catch(_:Throwable){return}
+    cfBusy713=true
+    try { cfRecognizer713.process(InputImage.fromBitmap(crop,0))
+      .addOnSuccessListener { result ->
+        try {
+        val now=System.currentTimeMillis()
+        if(now-wall !in 0L..2500L || epoch!=marketEpoch ||
+            generation!=chartIdentityGeneration560 || !cfIdentity713(now,pair)){
+          cfCore713.invalidate("CADRU EXPIRAT / ALTĂ PERECHE")
+          return@addOnSuccessListener
+        }
+        val elements=result.textBlocks.flatMap{it.lines}.flatMap{it.elements}
+        val quotes=elements.mapNotNull { e ->
+          val box=e.boundingBox ?: return@mapNotNull null
+          val x=left+box.centerX()/2;val y=top+box.centerY()/2
+          if(x<(badge.left+frameWidth)/2 || y !in badge.top-3..badge.bottom+3)
+            return@mapNotNull null
+          CandleForceCore.parsePrice(e.text)
+        }.distinct()
+        // Countdowns are optional; read only immediately left of the badge.
+        // Never substitute the time of the phone or the expiration control.
+        val timers=elements.mapNotNull { e ->
+          val box=e.boundingBox ?: return@mapNotNull null
+          val x=left+box.centerX()/2;val y=top+box.centerY()/2
+          if(x>=badge.left+frameWidth*.06f || y !in badge.top-margin..badge.bottom+margin)
+            return@mapNotNull null
+          CandleForceCore.parseCountdown(e.text).takeIf{it>=0}
+        }.distinct()
+        if(quotes.size!=1){
+          if(now-cfLastAccepted713>2500L)cfStatus713="CF • OCR PREȚ AMBIGUU"
+          return@addOnSuccessListener
+        }
+        val payout=TouchTestService.readFxChartPayout(pair,false) ?: -1
+        val before=cfCore713.quoteCount()
+        cfStatus713=cfCore713.ingest(pair,epoch,wall,tick,quotes.single(),
+          payout,timers.singleOrNull() ?: -1,
+          if(cfSentEpoch713==epoch)cfSentBuy713 else -1, wall-cfSentAt713)
+        if(cfCore713.quoteCount()>before){cfLastAccepted713=wall;lastAnalysisResultAt=now;resultCount+=1}
+        updateOverlay("AȘTEAPTĂ", "CF OBS", "FĂRĂ ORDINE")
+        }catch(_:Throwable){cfStatus713="CF • OCR INVALID"}
+      }
+      .addOnFailureListener {
+        if(System.currentTimeMillis()-cfLastAccepted713>2500L)cfStatus713="CF • OCR INDISPONIBIL"
+      }
+      .addOnCompleteListener {crop.recycle();cfBusy713=false}
+    }catch(_:Throwable){crop.recycle();cfBusy713=false;cfStatus713="CF • OCR INDISPONIBIL"}
+  }
+
+  private fun saveCfCsv713() {
+    if(Build.VERSION.SDK_INT<29){
+      Toast.makeText(this,"CF CSV necesită Android 10+",Toast.LENGTH_LONG).show()
+      return
+    }
+    if(cfCore713.quoteCount()==0){
+      Toast.makeText(this,"CF: nu există încă prețuri citite",Toast.LENGTH_LONG).show()
+      return
+    }
+    val data=cfCore713.csvSnapshot()
+    Thread {
+      val name="ScalpAtlas_CF_"+java.text.SimpleDateFormat("yyyyMMdd_HHmmss",java.util.Locale.US)
+        .format(java.util.Date())+".csv"
+      val values=ContentValues().apply{
+        put(MediaStore.Downloads.DISPLAY_NAME,name)
+        put(MediaStore.Downloads.MIME_TYPE,"text/csv")
+        put(MediaStore.Downloads.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/ScalpAtlas")
+        put(MediaStore.Downloads.IS_PENDING,1)
+      }
+      var uri:android.net.Uri?=null
+      var msg="CF CSV • salvare nereușită"
+      try{
+        val dest=contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values)
+          ?:error("Downloads indisponibil")
+        uri=dest
+        contentResolver.openOutputStream(dest)?.use{it.write(data.toByteArray(Charsets.UTF_8))}
+          ?:error("Scriere indisponibilă")
+        val done=ContentValues().apply{put(MediaStore.Downloads.IS_PENDING,0)}
+        if(contentResolver.update(dest,done,null,null)<=0)error("Publicare nereușită")
+        msg="CF salvat: Descărcări/ScalpAtlas/"+name
+      }catch(_:Throwable){
+        uri?.let{try{contentResolver.delete(it,null,null)}catch(_:Throwable){}}
+      }
+      mainHandler.post{Toast.makeText(applicationContext,msg,Toast.LENGTH_LONG).show()}
+    }.start()
+  }
+
   private fun processLatestImage(reader: ImageReader, width: Int, height: Int) {
     val image = reader.acquireLatestImage() ?: return
     try {
@@ -7899,7 +8116,7 @@ class ScalpOverlayService : Service() {
         errorCount += 1
         updateOverlay("AȘTEAPTĂ", "Motor întârziat", "Rezultat expirat • reiau analiza")
       }
-      if (!analyzerReady || analysisBusy || now - lastFrameAt < MIN_FRAME_INTERVAL_MS) return
+      if ((!cfResearch713 && (!analyzerReady || analysisBusy)) || now - lastFrameAt < MIN_FRAME_INTERVAL_MS) return
 
       val plane = image.planes.firstOrNull() ?: return
       val buffer = plane.buffer
@@ -7926,6 +8143,14 @@ class ScalpOverlayService : Service() {
 
       // OCR reads the BROKER SCREEN, not the reduced chart crop.
       // No signal is permitted in AUTO until timeframe is confirmed.
+      if(cfResearch713){
+        scheduleTimeframeOcr(fullFrame,now)
+        try{cfFrame713(fullFrame,now)}catch(_:Throwable){cfStatus713="CF • CADRU NECITIBIL"}
+        finally{fullFrame.recycle()}
+        lastFrameAt=now;frameCount+=1
+        updateOverlay("AȘTEAPTĂ","CF OBS","FĂRĂ ORDINE")
+        return
+      }
       try { observeChartWinVisual553(fullFrame, now) }
       catch (_: Throwable) { /* Cosmetic observer cannot interrupt the motor. */ }
       scheduleTimeframeOcr(fullFrame, now)
@@ -8951,6 +9176,15 @@ class ScalpOverlayService : Service() {
     val update = Runnable {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
+      if(cfResearch713){
+        compactStatusText?.text="CF 180 • OBSERVARE"
+        fibObservationView592?.text="CF numeric • FĂRĂ ORDINE"
+        touchProbeStatus?.text=cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
+        signalText?.text="OBS"
+        captureStatusText?.text=if(mediaProjection!=null) "LIVE" else "PAUZĂ"
+        autoDemoButton?.text="DEMO AUTO • PAUZĂ CF"
+        return@Runnable
+      }
       // The accessibility service can bind/unbind while LIVE is running.
       // Refresh only on state changes; never erase a SIM BUY/SELL test result.
       if (!autoDemoSessionRequested && !autoDemoSessionConsumed &&
