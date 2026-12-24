@@ -90,8 +90,13 @@ public final class CandleForceCoreTest {
         String[] observed=diag.csvSnapshot().split("\n");
         check(!observed[observed.length-1].split(",",-1)[20].isEmpty(),"body restored after one missing timer");
         diag.ingest("X/Y",1,9500,9500,p(9),92,295);
-        check(diag.csvSnapshot().contains("DATA_GAP_MS=3500;M5_TIMER_UNREADABLE"),"gap reason and body reset");
-        check(diag.csvSnapshot().contains("BASELINE_REMAINING_MS=60000"),"explicit baseline recovery time");
+        check(diag.csvSnapshot().contains("DATA_GAP_MS=3500;QUOTE_WINDOW_RESET;M5_BODY_OBSERVED"),"same-candle timer restores verified open after short quote gap");
+        String[] afterGap=diag.csvSnapshot().split("\n");
+        check(afterGap[afterGap.length-1].split(",",-1)[7].isEmpty(),"5s strict window still reset");
+        check(afterGap[afterGap.length-1].contains("BASELINE_REMAINING_MS=51500"),"evaluation schedule not endlessly reset");
+        diag.ingest("X/Y",1,17000,17000,p(17),92,287);
+        String[] longGap=diag.csvSnapshot().split("\n");
+        check(longGap[longGap.length-1].split(",",-1)[20].isEmpty(),"long gap clears body");
         CandleForceCore stuck=new CandleForceCore();
         for(int t=0;t<=6;t++)stuck.ingest("X/Y",1,t*1000L,t*1000L,p(t),92,t==0?181:180);
         String[] frozen=stuck.csvSnapshot().split("\n");
@@ -108,6 +113,21 @@ public final class CandleForceCoreTest {
         }
         gaps.ingest("X/Y",1,tick,tick,p(1),92,-1);
         check(!gaps.csvSnapshot().contains("ENTRY,"),"gaps cannot manufacture a virtual entry");
+        check(gaps.csvSnapshot().contains("NO_CONTINUOUS_60S"),"periodic rejection instead of endless baseline reset");
+        CandleForceCore crossGap=new CandleForceCore();
+        crossGap.ingest("X/Y",1,0,0,p(0),92,3);
+        crossGap.ingest("X/Y",1,1000,1000,p(1),92,2);
+        crossGap.ingest("X/Y",1,5000,5000,p(5),92,298);
+        check(!crossGap.csvSnapshot().contains("M5_BODY_OBSERVED"),"missed boundary cannot manufacture open");
+        CandleForceCore exactGap=new CandleForceCore();
+        long t719=0;
+        for(int gap:new int[]{3313,5658,2604,4470,3874,3917,2567,3140,2550,2629,2554,3216}){
+            for(int t=0;t<45;t++){exactGap.ingest("AED/CNY OTC",1,t719,t719,p(t),92,-1);t719+=1000;}
+            t719+=gap-1000;
+        }
+        exactGap.ingest("AED/CNY OTC",1,t719,t719,p(0),92,-1);
+        check(!exactGap.csvSnapshot().contains("ENTRY,"),"SA718 observed gaps cannot create entries");
+        check(exactGap.csvSnapshot().contains("NO_CONTINUOUS_60S"),"SA718 gaps reported as explicit rejections");
         check(!diag.csvSnapshot().contains("ENTRY,"),"short sequence not eligible");
         check(payout.csvSnapshot().contains("PAYOUT_NOT_92"),"baseline payout rejection reason");
         check(e.csvSnapshot().contains("HYPOTHETICAL_ENTRY"),"baseline eligibility recorded");

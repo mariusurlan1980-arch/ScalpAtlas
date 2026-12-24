@@ -801,7 +801,7 @@ class ScalpOverlayService : Service() {
     // They expire inside handleResult(), not from instrument switching.
     resetVisualBaseline()
     marketEpoch += 1L
-    if(cfResearch713){cfM5At713=0L;cfM5First713=0L;cfSentBuy713=-1;cfSentAt713=0L;cfCore713.invalidate("IDENTITATE SCHIMBATĂ")}
+    if(cfResearch713){cfM5At713=0L;cfM5First713=0L;cfSentBuy713=-1;cfSentAt713=0L;cfPriceOnlyRetry719=false;cfCore713.invalidate("IDENTITATE SCHIMBATĂ")}
     clearChannelMarker555()
   }
 
@@ -4486,6 +4486,26 @@ class ScalpOverlayService : Service() {
       setOnClickListener { playTestBip() }
     }
     audioMenu710.addView(audioTest710, LinearLayout.LayoutParams(-1, dp(34)))
+    if(cfResearch713) {
+      val export719=TextView(this).apply {
+        text="Salvează / trimite CF CSV"
+        textSize=13f
+        gravity=Gravity.CENTER_VERTICAL
+        setPadding(dp(12),0,dp(12),0)
+        setTextColor(Color.rgb(27,55,75))
+        contentDescription="Salvează și partajează CSV fără ordine"
+        setOnClickListener {
+          audioMenu710.visibility=View.GONE
+          root.post { positionSavedCorner498() }
+          saveCfCsv713()
+        }
+      }
+      audioMenu710.addView(export719,LinearLayout.LayoutParams(-1,dp(37)))
+      minimizeToggle.setOnClickListener {
+        audioMenu710.visibility=if(audioMenu710.visibility==View.VISIBLE)View.GONE else View.VISIBLE
+        root.post { positionSavedCorner498() }
+      }
+    }
     root.addView(audioMenu710, LinearLayout.LayoutParams(-1, -2))
     refreshAudioMode710()
 
@@ -6437,8 +6457,11 @@ class ScalpOverlayService : Service() {
         // still disarm as before.
       }
       minimizeToggle.text = if (minimized) "+" else "−"
-      minimizeToggle.visibility = View.GONE // No plus/minus or tall expansion.
-      minimizeToggle.contentDescription = if (minimized)
+      minimizeToggle.visibility = if(cfResearch713) View.VISIBLE else View.GONE
+      if(cfResearch713) {
+        minimizeToggle.text="⋮"
+        minimizeToggle.contentDescription="Meniu Scalp Atlas: audio și CF CSV"
+      } else minimizeToggle.contentDescription = if (minimized)
         "Extinde panoul Scalp Atlas" else "Micșorează panoul Scalp Atlas"
       val window = overlayWindowParams ?: return
       window.width = horizontalOverlayWidth553()
@@ -7969,6 +7992,7 @@ class ScalpOverlayService : Service() {
     if(at-cfM5First713>=400L){cfM5At713=at;cfM5First713=at}
   }
   @Volatile private var cfBusy713 = false
+  @Volatile private var cfPriceOnlyRetry719 = false
   @Volatile private var cfLastAttempt713 = 0L
   @Volatile private var cfLastAccepted713 = 0L
   @Volatile private var cfStatus713 = "CF • AȘTEPT GRAFIC QT DEMO"
@@ -8045,6 +8069,10 @@ class ScalpOverlayService : Service() {
     val epoch=marketEpoch
     val generation=chartIdentityGeneration560
     val tick=android.os.SystemClock.elapsedRealtime()
+    // On a rejected composite OCR, retry on the NEXT fresh frame using a
+    // price-only bitmap. Alternate with full timer reads; never replay a quote.
+    val priceOnly719=cfPriceOnlyRetry719
+    cfPriceOnlyRetry719=false
     val scale=(420f/badge.width()).roundToInt().coerceIn(2,6)
     // SA718: previous crop excluded everything under/right of the price
     // badge. Include the immediate chart neighbourhood, never the order controls.
@@ -8066,6 +8094,13 @@ class ScalpOverlayService : Service() {
     val crop=try{
       val priceImage=cfMonochrome714(frame,badge,scale,true)
       try {
+        if(priceOnly719) {
+          val c=Bitmap.createBitmap(priceWidth+2*pad,monoBottom+pad,Bitmap.Config.ARGB_8888)
+          val canvas=Canvas(c);canvas.drawColor(Color.WHITE)
+          canvas.drawBitmap(frame,badge,Rect(pad,rawTop,pad+priceWidth,rawBottom),Paint(Paint.FILTER_BITMAP_FLAG))
+          canvas.drawBitmap(priceImage,pad.toFloat(),monoTop.toFloat(),null)
+          c
+        } else {
         val timerImage=cfMonochrome714(frame,timerArea,timerScale,false)
         try {
           val c=Bitmap.createBitmap(max(priceImage.width,timerImage.width)+2*pad,
@@ -8078,6 +8113,7 @@ class ScalpOverlayService : Service() {
           canvas.drawBitmap(timerImage,pad.toFloat(),timerMonoTop.toFloat(),null)
           c
         } finally {timerImage.recycle()}
+        }
       } finally {priceImage.recycle()}
     }catch(_:Throwable){cfDiagnostic717(pair,wall,tick,"OCR_CROP_ERROR");cfStatus713="CF • CADRU OCR NECITIBIL";return}
     cfBusy713=true
@@ -8114,14 +8150,18 @@ class ScalpOverlayService : Service() {
         val timers=timerLines.flatMap{line->listOf(line.text)+line.elements.map{it.text}}
           .map{CandleForceCore.parseCountdown(it)}.filter{it>=0}.distinct()
         if(quote==null){
-          cfDiagnostic717(pair,wall,tick,"QUOTE_OCR_REJECTED")
+          if(!priceOnly719) cfPriceOnlyRetry719=true
+          val a=CandleForceCore.parsePrice(raw);val b=CandleForceCore.parsePrice(mono)
+          val why=if(a!=null && b!=null && a!=b)"CONFLICT" else "UNREADABLE"
+          cfDiagnostic717(pair,wall,tick,"QUOTE_OCR_REJECTED_"+why)
           if(now-cfLastAccepted713>2500L) {
             fun short(s:String)=s.filter{it.isLetterOrDigit() || it=='.' || it==',' || it==':'}.take(10).ifEmpty{"-"}
             cfStatus713="CF • OCR A:"+short(raw)+" B:"+short(mono)
           }
           return@addOnSuccessListener
         }
-        if(timers.size>1)cfDiagnostic717(pair,wall,tick,"M5_TIMER_AMBIGUOUS")
+        if(priceOnly719)cfDiagnostic717(pair,wall,tick,"PRICE_ONLY_RETRY_ACCEPTED")
+        else if(timers.size>1)cfDiagnostic717(pair,wall,tick,"M5_TIMER_AMBIGUOUS")
         else if(timers.isEmpty())cfDiagnostic717(pair,wall,tick,"M5_TIMER_NO_OCR_CANDIDATE")
         val payout=TouchTestService.readFxChartPayout(pair,false) ?: -1
         val before=cfCore713.quoteCount()
@@ -8347,7 +8387,12 @@ class ScalpOverlayService : Service() {
       // OCR reads the BROKER SCREEN, not the reduced chart crop.
       // No signal is permitted in AUTO until timeframe is confirmed.
       if(cfResearch713){
-        scheduleTimeframeOcr(fullFrame,now)
+        // The large identity OCR and quote OCR compete for ML Kit on the G24.
+        // Reduce identity OCR frequency only while its broker evidence is fresh.
+        // All existing per-frame account and pair guards remain required.
+        val identityFresh719=cfM5At713>0L && now-cfM5At713 in 0L..10000L &&
+          latestMarketAt>0L && now-latestMarketAt in 0L..6000L
+        if(!identityFresh719 || now-lastOcrAttemptAt>=5000L) scheduleTimeframeOcr(fullFrame,now)
         try{cfFrame713(fullFrame,now)}catch(_:Throwable){cfStatus713="CF • CADRU NECITIBIL"}
         finally{fullFrame.recycle()}
         lastFrameAt=now;frameCount+=1
@@ -9380,7 +9425,7 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713){
-        compactStatusText?.text="CF 180 • OBSERVARE 718"
+        compactStatusText?.text="CF 180 • OBSERVARE 719"
         fibObservationView592?.text="CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         signalText?.text="OBS"

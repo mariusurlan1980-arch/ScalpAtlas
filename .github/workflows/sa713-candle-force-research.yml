@@ -1,8 +1,8 @@
-name: SA718 CANDLE FORCE 180 CSV EXPORT DEMO
+name: SA719 CANDLE FORCE 180 CSV EXPORT DEMO
 
 on:
   push:
-    branches: [research/candle-force-stability718]
+    branches: [research/candle-force-recovery719]
     paths:
       - '.github/workflows/sa713-candle-force-research.yml'
       - '.github/native-overlay/ScalpOverlayService.kt'
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa718-candle-force-csv
+  group: sa719-candle-force-csv
   cancel-in-progress: true
 
 permissions:
@@ -67,10 +67,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.80'
+          expo['version']='3.3.81'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=718
+          expo['android']['versionCode']=719
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -113,6 +113,8 @@ jobs:
           grep -Fq 'tapTestButton552.setOnClickListener{saveCfCsv713()}' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'maybeCfCheckpoint716()' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'minimizeToggle.text="⋮"' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'cfPriceOnlyRetry719' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'ACTION_CF_CSV_716' .github/native-overlay/ScalpOverlayService.kt
 
       - name: Install dependencies
@@ -465,9 +467,9 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='718'"
-          unzip -p "$APK" 'classes*.dex' > /tmp/sa718-dex.bin
-          grep -aFq 'Lcom/scalpatlas/livealerts/CandleForceCore;' /tmp/sa718-dex.bin
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='719'"
+          unzip -p "$APK" 'classes*.dex' > /tmp/sa719-dex.bin
+          grep -aFq 'Lcom/scalpatlas/livealerts/CandleForceCore;' /tmp/sa719-dex.bin
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'function cleanCandlePattern709' /tmp/sa601-engine.html
           grep -Fq 'CLEAN_CANDLE_709' /tmp/sa601-engine.html
@@ -492,14 +494,14 @@ jobs:
                   assert len(matches)==1, f'{clip.name}: exact audio missing or duplicated: {matches}'
                   print(f'PASS APK audio {clip.name} -> {matches[0]} {expected}')
           PY710
-          cp "$APK" ScalpAtlas-718-CANDLE-FORCE-CSV-G24-DEMO.apk
-          sha256sum ScalpAtlas-718-CANDLE-FORCE-CSV-G24-DEMO.apk > ScalpAtlas-718-SHA256.txt
+          cp "$APK" ScalpAtlas-719-CANDLE-FORCE-CSV-G24-DEMO.apk
+          sha256sum ScalpAtlas-719-CANDLE-FORCE-CSV-G24-DEMO.apk > ScalpAtlas-719-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-718-CANDLE-FORCE-CSV-G24-DEMO
+          name: ScalpAtlas-719-CANDLE-FORCE-CSV-G24-DEMO
           path: |
-            ScalpAtlas-718-CANDLE-FORCE-CSV-G24-DEMO.apk
-            ScalpAtlas-718-SHA256.txt
+            ScalpAtlas-719-CANDLE-FORCE-CSV-G24-DEMO.apk
+            ScalpAtlas-719-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7

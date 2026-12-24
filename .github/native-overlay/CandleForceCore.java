@@ -10,6 +10,8 @@ import java.util.regex.Pattern;
 public final class CandleForceCore {
     public static final long MAX_GAP_MS = 2500, HORIZON_MS = 180000;
     private static final int MAX_ROWS = 30000;
+    // Timer continuity is distinct from strict quote-window continuity.
+    private static final long MAX_TIMER_RECOVERY_MS = 6000;
     private static final Pattern DECIMAL = Pattern.compile("[0-9]{1,6}[.,][0-9]{2,9}");
     private final ArrayDeque<Q> history = new ArrayDeque<>();
     private final ArrayList<Pending> pending = new ArrayList<>();
@@ -210,14 +212,18 @@ public final class CandleForceCore {
         row(String.join(",",r));
     }
     public synchronized int rowCount(){return rows.size();}
-    public synchronized void invalidate(String why) {
+    private void cutQuoteWindow(String why) {
         if(!history.isEmpty() || !pending.isEmpty()) {
             for(Pending p:pending) {
                 unknown++;
                 event("RESULT",p.entry,pair,p.side,"UNKNOWN",why);
             }
         }
-        history.clear();pending.clear();observedOpen=null;nextBaseline=-1;
+        history.clear();pending.clear();
+    }
+    public synchronized void invalidate(String why) {
+        cutQuoteWindow(why);
+        observedOpen=null;nextBaseline=-1;
         lastTimer=-1;lastTimerTick=-1;lastTimerChangeTick=-1;timerConfirmed=false;
         lastStatus="CF • "+why;
     }
@@ -234,13 +240,22 @@ public final class CandleForceCore {
         Q prev=history.peekLast();
         long gapMs=prev==null?0:tick-prev.tick;
         if(prev!=null && (tick<=prev.tick)) return lastStatus;
-        if(prev!=null && tick-prev.tick>MAX_GAP_MS) {invalidate("PAUZĂ DATE");prev=null;}
         // Decimal precision or a gross OCR jump must not manufacture a signal.
         if(prev!=null && (price.scale()!=prev.p.scale() ||
                 price.compareTo(prev.p.multiply(BigDecimal.TEN))>0 ||
                 price.multiply(BigDecimal.TEN).compareTo(prev.p)<0)) {
             diagnostic(instrument,wall,tick,"PRICE_FORMAT_CHANGED");
             invalidate("FORMAT PREȚ SCHIMBAT");return lastStatus;
+        }
+        if(prev!=null && gapMs>MAX_GAP_MS) {
+            // Do not settle or evaluate a 60s reference window across a gap.
+            // Keep the 60s evaluation schedule, and reconcile a known opening
+            // only with a fresh, plausible, same-candle countdown.
+            cutQuoteWindow("PAUZĂ DATE");prev=null;
+            if(gapMs>MAX_TIMER_RECOVERY_MS) {
+                observedOpen=null;lastTimer=-1;lastTimerTick=-1;
+                lastTimerChangeTick=-1;timerConfirmed=false;
+            }
         }
         // Only a temporally plausible broker countdown is usable. Missing OCR is
         // not an M5 rollover; a body is never guessed from wall clock or a 60s window.
@@ -253,7 +268,7 @@ public final class CandleForceCore {
                     timerGap>0 && timerGap<=MAX_GAP_MS &&
                     Math.abs(lastTimer+300-countdown-timerGap/1000d)<=1.5;
                 double seconds=timerGap/1000d;
-                boolean sameCandle=timerGap>0 && timerGap<=MAX_GAP_MS &&
+                boolean sameCandle=timerGap>0 && timerGap<=MAX_TIMER_RECOVERY_MS &&
                     countdown<=lastTimer && Math.abs(lastTimer-countdown-seconds)<=1.25;
                 if(rollover) {
                     // First observed price after the verified M5 boundary,
@@ -273,7 +288,7 @@ public final class CandleForceCore {
             if(lastTimer!=countdown) lastTimerChangeTick=tick;
             lastTimer=countdown;lastTimerTick=tick;
         } else {
-            if(lastTimerTick<0 || tick-lastTimerTick>MAX_GAP_MS) {
+            if(lastTimerTick<0 || tick-lastTimerTick>MAX_TIMER_RECOVERY_MS) {
                 observedOpen=null;lastTimer=-1;lastTimerTick=-1;lastTimerChangeTick=-1;timerConfirmed=false;
             }
         }
@@ -313,7 +328,7 @@ public final class CandleForceCore {
         else reason="HYPOTHETICAL_ENTRY";
         long baselineRemaining=nextBaseline<0?60000:Math.max(0,nextBaseline-tick);
         r[23]=csv(reason+
-            (gapMs>MAX_GAP_MS?";DATA_GAP_MS="+gapMs:"")+
+            (gapMs>MAX_GAP_MS?";DATA_GAP_MS="+gapMs+";QUOTE_WINDOW_RESET":"")+
             (countdown<0?";M5_TIMER_UNREADABLE":observedOpen==null?";M5_OPEN_NOT_OBSERVED":";M5_BODY_OBSERVED")+
             (rawCountdown>=0&&countdown<0?(timerInconsistent?";M5_TIMER_INCONSISTENT":";M5_TIMER_CONFIRMING"):"")+
             (reason.equals("WAIT_BASELINE_60S")?";BASELINE_REMAINING_MS="+baselineRemaining:""));
@@ -344,6 +359,7 @@ public final class CandleForceCore {
             pending.remove(i);
         }
         lastStatus="CF "+price.toPlainString()+" • "+(w5==null?"DATE 5S?":String.format(Locale.US,"%+.3f bp/s",w5.velocity))+
+            " • "+(reason.equals("WAIT_BASELINE_60S")?"60s "+((baselineRemaining+999)/1000)+"s":reason)+
             " • W"+wins+"/L"+losses;
         if(rows.size()>=MAX_ROWS) lastStatus="CF • LIMITĂ CSV • SALVEAZĂ";
         return lastStatus;
