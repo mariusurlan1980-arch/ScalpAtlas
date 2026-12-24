@@ -32,8 +32,8 @@ assert(queue.includes('audioMode710 != requiredMode')&&queue.includes('epoch != 
 assert(source.includes('AudioMode710.ALINA else AudioMode710.SILENT'));
 assert(source.includes('options.visibility = if (options.visibility == View.VISIBLE) View.GONE else View.VISIBLE'));
 assert(source.includes('audioMenu710.visibility = View.GONE'));
-assert(source.includes('if (consecutive >= 2) {\n          // An observed increase in open orders confirms submission, NOT P/L.\n          playExecuted710('));
-assert(source.includes('if (!alreadySettled) playResult710(closed.netProfitCents)'));
+assert(source.includes('if (consecutive >= 2) {\n          // An observed increase in open orders confirms submission, NOT P/L.\n          confirmedAudioAttemptWall711 = attemptedWall\n          playExecuted710('));
+assert(source.includes('if (!alreadySettled) playResultForAttempt711(closed.netProfitCents, audioAttemptWall711)'));
 assert(source.includes('if (!alreadySettled444 && closedProof437 != null) playResult710('));
 const res=section('private fun playResult710','/**\n   * 500:');
 assert(res.includes('netProfitCents > 0L')&&res.includes('netProfitCents < 0L')&&res.includes('else -> return'));

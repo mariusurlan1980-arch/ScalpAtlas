@@ -1574,6 +1574,7 @@ class ScalpOverlayService : Service() {
     if (!ledgerUpdated) return "463 • REGISTRU DEMO NU ACCEPTĂ DOVADA • BLOCAT"
 
     // Exact proof and ledger are durable before clearing the gesture flag.
+    val audioAttemptWall711 = prefs.getLong("attemptedWallAt454", -1L)
     val cleared = prefs.edit().putBoolean("attempted", false)
       .remove("expectedPair429").remove("expectedPackage429")
       .remove("expectedStakeCents429").remove("expectedPayout429")
@@ -1581,7 +1582,7 @@ class ScalpOverlayService : Service() {
       .remove("attemptedWallAt454").commit()
     if (!cleared)
       return "463 • REZULTAT CITIT, DAR BLOCAREA NU S-A SALVAT"
-    if (!alreadySettled) playResult710(closed.netProfitCents)
+    if (!alreadySettled) playResultForAttempt711(closed.netProfitCents, audioAttemptWall711)
 
     val gateReady = when (tradePositionGate.state()) {
       TradePositionGate.State.OPEN ->
@@ -3645,13 +3646,13 @@ class ScalpOverlayService : Service() {
     fun blue(c: Int) = c and 255
     fun isGreen(c: Int): Boolean {
       val g = green(c)
-      return g > 85 && g*10 > red(c)*13 && g*100 > blue(c)*115
+      return g > 65 && g*10 > red(c)*12 && g*100 > blue(c)*110
     }
-    fun isDark(c: Int) = maxOf(red(c),green(c),blue(c)) < 60
+    fun isDark(c: Int) = maxOf(red(c),green(c),blue(c)) < 75
     fun isWhite(c: Int): Boolean {
       val lo = minOf(red(c),green(c),blue(c))
       val hi = maxOf(red(c),green(c),blue(c))
-      return lo > 175 && hi-lo < 60
+      return lo > 150 && hi-lo < 70
     }
     fun fraction(l: Int,t: Int,r: Int,b: Int,match: (Int)->Boolean): Double {
       var count = 0
@@ -3668,14 +3669,22 @@ class ScalpOverlayService : Service() {
     val maxW = (.4*w).toInt()
     val minH = maxOf(6,(.023*w).toInt())
     val maxH = (.075*w).toInt()
+    val maxGap = maxOf(2,(.015*w).toInt())
     val runs = Array(h) { mutableListOf<IntArray>() }
     for (y in start until end) {
       var x = 0
       while (x < w) {
         if (!isGreen(pixels[y*w+x])) { x++; continue }
         val l = x
-        while (x < w && isGreen(pixels[y*w+x])) x++
-        if (x-l in minW..maxW) runs[y].add(intArrayOf(l,x))
+        var lastGreen = x
+        var greenCount = 0
+        while (x < w && x-lastGreen <= maxGap+1) {
+          if (isGreen(pixels[y*w+x])) { lastGreen = x; greenCount++ }
+          x++
+        }
+        val r = lastGreen+1
+        if (r-l in minW..maxW && greenCount.toDouble()/(r-l) >= .65)
+          runs[y].add(intArrayOf(l,r))
       }
     }
     for (y in start until end) for (run in runs[y]) {
@@ -3690,100 +3699,125 @@ class ScalpOverlayService : Service() {
         val x = l+(.78*width).toInt()
         val t = y+(.2*ht).toInt()
         val b = by-(.2*ht).toInt()
+        val right = minOf(w,r+(.08*width).toInt())
         if (fraction(l,t,x,b,::isDark) < .45 ||
             fraction(l,t,x,b,::isWhite) < .035 ||
-            fraction(x,t,r,b,::isGreen) < .28 ||
-            fraction(x,t,r,b,::isWhite) < .025) continue
+            fraction(x,t,right,b,::isGreen) < .28 ||
+            fraction(x,t,right,b,::isWhite) < .025) continue
         return intArrayOf(l,y,r,by)
       }
     }
     return null
   }
 
-  // This amount is only an animation cue, never a settlement or a net P/L.
-  // OCR may insert spaces or read the dollar glyph as S.
+  // SA711: an explicit +$ payout in the green chart result marker, never net P/L.
   private fun chartPositiveBadgeAmount553(text: String): Long? {
     val normalized = text.replace(Regex("""\s+"""), "")
-    val m = Regex("""^(?:\+[S$]?|\$)(\d{1,8})[.,](\d{2})$""").matchEntire(normalized) ?: return null
+    val m = Regex("""^\+[S$]?(\d{1,8})[.,](\d{2})$""").matchEntire(normalized) ?: return null
     val amount = (m.groupValues[1].toLongOrNull() ?: return null)*100L +
       (m.groupValues[2].toLongOrNull() ?: return null)
     return amount.takeIf { it > 0L }
   }
 
   @Volatile private var winBadgeOcrBusy553 = false
-  @Volatile private var winBadgeLastSeen553 = 0L
-  @Volatile private var winBadgeLatched553 = false
-  @Volatile private var winBadgePendingUntil553 = 0L
-  @Volatile private var winBadgeLastScan553 = 0L
+  @Volatile private var confirmedAudioAttemptWall711 = 0L
+  private var winBadgeLastScan553 = 0L
+  private var winObservedAttempt711 = 0L
+  private var winBaselineClear711 = false
+  // ML Kit callbacks run on main. The capture thread only records the absence baseline.
+  private var winOcrAttempt711 = 0L
+  private var winOcrAmount711 = 0L
+  private var winOcrCapturedAt711 = 0L
   private val winBadgeOcr553 by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
-  private fun winVisualHold553(): Boolean =
-    false
+  private fun winVisualHold553(): Boolean = false
 
-  // Independent, passive chart observer for manual AND automated DEMO trades.
-  // Never uses attempt flags, order timing, broker history, or any order gate.
+  // SA711 notification only. No order-state mutations, gestures, auto rearm,
+  // history navigation, P/L accounting, timer resets or visual WIN animation.
   private fun observeChartWinVisual553(frame: Bitmap, capturedAt: Long) {
-    if (true) return // SA607: WIN animation disabled
+    if (!CHART_ONLY_DEMO_462 || shuttingDown || mediaProjection == null || historyPageVisible433 ||
+        fxRotationNavigating || realAccountSafetyStop517 || winBadgeOcrBusy553) return
+    val prefs = getSharedPreferences(autoShockAttemptPrefs, Context.MODE_PRIVATE)
+    val attempt = prefs.getLong("attemptedWallAt454", -1L)
+    val age = capturedAt-attempt
+    val stake = prefs.getLong("expectedStakeCents429", -1L)
+    val payout = prefs.getInt("expectedPayout429", -1)
+    val pair = prefs.getString("expectedPair429", null) ?: return
+    val pkg = prefs.getString("expectedPackage429", null) ?: return
+    if (!prefs.getBoolean("attempted", false) || attempt <= 0L ||
+        confirmedAudioAttemptWall711 != attempt ||
+        prefs.getLong("lastResultAudioWall711", -1L) == attempt ||
+        prefs.getLong("expectedExpiryMs703", 0L) != TREND_EXPIRY_MS_703 ||
+        age !in (TREND_EXPIRY_MS_703-15_000L)..(TREND_EXPIRY_MS_703+12_000L) ||
+        stake !in 1L..9_999_999_999L || payout !in 92..100 ||
+        TouchTestService.realFxAccountVisible() || !TouchTestService.demoFxAccountInForeground() ||
+        TouchTestService.activeDemoExecutorPackageForReview() != pkg ||
+        TouchTestService.readVisibleDemoPair() != pair) return
     val now = android.os.SystemClock.elapsedRealtime()
-    if (shuttingDown || mediaProjection == null || historyPageVisible433 ||
-        fxRotationNavigating || realAccountSafetyStop517 ||
-        moneyBurstView512 != null || winBadgeOcrBusy553 ||
-        now-winBadgeLastScan553 < 500L) return
+    if (now-winBadgeLastScan553 < 500L) return
     winBadgeLastScan553 = now
+    if (winObservedAttempt711 != attempt) {
+      winObservedAttempt711 = attempt
+      winBaselineClear711 = false
+    }
     val pixels = IntArray(frame.width*frame.height)
     frame.getPixels(pixels,0,frame.width,0,0,frame.width,frame.height)
     val badge = findChartWinBadge553(pixels,frame.width,frame.height)
-    if (badge == null) {
-      // Ignore brief OCR/capture losses; one persistent marker cannot replay.
-      if (now-winBadgeLastSeen553 > 3_000L) winBadgeLatched553 = false
+    // Observe a clean chart BEFORE expiry, then recognize a fresh result.
+    if (age < TREND_EXPIRY_MS_703-2_000L) {
+      winBaselineClear711 = badge == null
       return
     }
-    winBadgeLastSeen553 = now
-    if (winBadgeLatched553 || TouchTestService.realFxAccountVisible() ||
-        !TouchTestService.demoFxAccountInForeground()) return
-    val pair = TouchTestService.readVisibleDemoPair()
+    if (!winBaselineClear711 || badge == null) return
+    val expectedGross = (stake*(100+payout)+50L)/100L
     val l = badge[0]
     val t = badge[1]
     val w = badge[2]-l
     val h = badge[3]-t
-    // Isolate only the dark text area; omit the green check and other chart labels.
     val left = (l-2).coerceAtLeast(0)
-    val top = (t+2).coerceAtLeast(0)
+    val top = (t+1).coerceAtLeast(0)
     val right = (l+(.79*w).toInt()).coerceAtMost(frame.width)
-    val bottom = (t+h-1).coerceAtMost(frame.height)
+    val bottom = (t+h).coerceAtMost(frame.height)
     if (right <= left || bottom <= top) return
     val crop = Bitmap.createBitmap(frame,left,top,right-left,bottom-top)
     val enlarged = Bitmap.createScaledBitmap(crop,crop.width*3,crop.height*3,true)
     if (enlarged !== crop) crop.recycle()
     winBadgeOcrBusy553 = true
-    winBadgePendingUntil553 = now+2_500L
     try {
       winBadgeOcr553.process(InputImage.fromBitmap(enlarged,0))
         .addOnSuccessListener { result ->
           if (shuttingDown || mediaProjection == null || historyPageVisible433 ||
               fxRotationNavigating || realAccountSafetyStop517 ||
               System.currentTimeMillis()-capturedAt !in 0L..4_000L ||
-              TouchTestService.realFxAccountVisible() ||
-              !TouchTestService.demoFxAccountInForeground() ||
-              (pair != null && TouchTestService.readVisibleDemoPair() != pair)) return@addOnSuccessListener
+              !prefs.getBoolean("attempted", false) ||
+              prefs.getLong("attemptedWallAt454", -1L) != attempt ||
+              confirmedAudioAttemptWall711 != attempt ||
+              prefs.getLong("lastResultAudioWall711", -1L) == attempt ||
+              TouchTestService.realFxAccountVisible() || !TouchTestService.demoFxAccountInForeground() ||
+              TouchTestService.activeDemoExecutorPackageForReview() != pkg ||
+              TouchTestService.readVisibleDemoPair() != pair) return@addOnSuccessListener
           val amounts = (result.textBlocks.flatMap { it.lines }.map { it.text } +
             result.text).mapNotNull { chartPositiveBadgeAmount553(it) }.distinct()
           val amount = amounts.singleOrNull() ?: return@addOnSuccessListener
-          if (!winBadgeLatched553) {
-            winBadgeLatched553 = true
-            queueVerifiedWinVisual553("visual553:"+capturedAt,amount)
-            android.util.Log.i("ScalpAtlasWIN","Chart WIN badge recognized")
+          // Compare gross payout, NOT balance; allow one cent of broker rounding.
+          if (amount <= stake || kotlin.math.abs(amount-expectedGross) > 1L) return@addOnSuccessListener
+          val spacing = capturedAt-winOcrCapturedAt711
+          if (winOcrAttempt711 == attempt && winOcrAmount711 == amount && spacing in 500L..5_000L) {
+            playResultForAttempt711(amount-stake, attempt)
+            android.util.Log.i("ScalpAtlasWIN", "SA711: two fresh matching chart WIN badges; audio only")
+          } else {
+            winOcrAttempt711 = attempt
+            winOcrAmount711 = amount
+            winOcrCapturedAt711 = capturedAt
           }
         }
         .addOnCompleteListener {
           enlarged.recycle()
           winBadgeOcrBusy553 = false
-          winBadgePendingUntil553 = 0L
         }
     } catch (_: Throwable) {
       enlarged.recycle()
       winBadgeOcrBusy553 = false
-      winBadgePendingUntil553 = 0L
     }
   }
 
@@ -3889,6 +3923,7 @@ class ScalpOverlayService : Service() {
           consecutive + 1 else 0
         if (consecutive >= 2) {
           // An observed increase in open orders confirms submission, NOT P/L.
+          confirmedAudioAttemptWall711 = attemptedWall
           playExecuted710(prefs.getString("expectedSide437", null))
         } else {
           mainHandler.postDelayed(this, 700L)
@@ -8845,6 +8880,16 @@ class ScalpOverlayService : Service() {
       else -> return
     }
     enqueueAudio710(resource, AudioMode710.ALINA)
+  }
+
+  // Shared chart/receipt audio deduplication. Never writes the trade ledger.
+  @Synchronized private fun playResultForAttempt711(netProfitCents: Long, attemptWall: Long) {
+    if (netProfitCents == 0L) return
+    if (attemptWall <= 0L) { playResult710(netProfitCents); return }
+    val prefs = getSharedPreferences(autoShockAttemptPrefs, Context.MODE_PRIVATE)
+    if (prefs.getLong("lastResultAudioWall711", -1L) == attemptWall) return
+    if (!prefs.edit().putLong("lastResultAudioWall711", attemptWall).commit()) return
+    playResult710(netProfitCents)
   }
 
   private fun playResult710(netProfitCents: Long) {
