@@ -69,6 +69,73 @@ public final class CandleForceCore {
         if(left<0 || right-left<8 || supported*100<(right-left)*50) return null;
         return new int[]{left,right};
     }
+    /** Result of the geometry scan; no score is silently converted into a price. */
+    public static final class BadgeDetection {
+        public final int left,top,right,bottom,bands,candidates;
+        BadgeDetection(int l,int t,int r,int b,int bands,int candidates) {
+            left=l;top=t;right=r;bottom=b;this.bands=bands;this.candidates=candidates;
+        }
+        public boolean found(){return candidates==1 && right>left && bottom>top;}
+    }
+    /**
+     * Scan a right-chart ROI in absolute screen coordinates. Unlike SA714, the
+     * badge need not touch the frame edge: letterboxed Android captures and
+     * broker insets are allowed. A line or two competing badges fail closed.
+     */
+    public static BadgeDetection findQuoteBadge(int[] argb,int roiW,int roiH,
+            int xOffset,int yOffset,int frameW,int frameH) {
+        if(argb==null||roiW<1||roiH<1||argb.length!=roiW*roiH||
+                frameW<240||frameH<450)return new BadgeDetection(0,0,0,0,0,0);
+        int minRow=Math.max(9,(int)(frameW*.047));
+        int minHeight=Math.max(6,(int)(frameH*.007));
+        int maxHeight=Math.max(minHeight+1,(int)(frameH*.041));
+        int bridge=Math.max(2,(int)(frameH*.008));
+        ArrayList<int[]> bands=new ArrayList<>();
+        int first=-1,last=-1,goodRows=0;
+        for(int y=0;y<roiH;y++){
+            int blue=0;
+            for(int x=0;x<roiW;x++){
+                int c=argb[y*roiW+x];
+                if(isBlue((c>>>16)&255,(c>>>8)&255,c&255))blue++;
+            }
+            if(blue<minRow)continue;
+            if(first<0||y-last>bridge){
+                if(first>=0)bands.add(new int[]{first,last+1,goodRows});
+                first=y;goodRows=0;
+            }
+            last=y;goodRows++;
+        }
+        if(first>=0)bands.add(new int[]{first,last+1,goodRows});
+        int[] accepted=null;int n=0;
+        for(int[] band:bands){
+            int bh=band[1]-band[0];
+            if(bh<minHeight||bh>maxHeight||band[2]*100<bh*35)continue;
+            int[] strip=new int[roiW*bh];
+            System.arraycopy(argb,band[0]*roiW,strip,0,strip.length);
+            int[] span=findBadgeSpan(strip,roiW,bh);
+            if(span==null)continue;
+            int bw=span[1]-span[0],x1=xOffset+span[0],x2=xOffset+span[1];
+            // Permit side insets; reject chart interior and long horizontal lines.
+            if(bw<Math.max(12,(int)(frameW*.052))||bw>frameW*.29||
+                    x1<frameW*.63||x2<frameW*.83)continue;
+            int fill=0;
+            for(int y=0;y<bh;y++)for(int x=span[0];x<span[1];x++){
+                int c=strip[y*roiW+x];
+                if(isBlue((c>>>16)&255,(c>>>8)&255,c&255))fill++;
+            }
+            if(fill*100<bw*bh*34)continue;
+            n++;
+            accepted=new int[]{x1,yOffset+band[0],x2,yOffset+band[1]};
+        }
+        if(n!=1)return new BadgeDetection(0,0,0,0,bands.size(),n);
+        return new BadgeDetection(accepted[0],accepted[1],accepted[2],accepted[3],bands.size(),n);
+    }
+    /** Two OCR renderings of one label: if both parse but disagree, reject. */
+    public static BigDecimal agreePrice(String original,String contrast) {
+        BigDecimal a=parsePrice(original),b=parsePrice(contrast);
+        if(a!=null&&b!=null&&!a.equals(b))return null;
+        return a!=null?a:b;
+    }
     /** Transform bright text to dark ink without guessing any glyphs. */
     public static int contrastInk(int argb,boolean price) {
         int value=Math.min((argb>>>16)&255,Math.min((argb>>>8)&255,argb&255));
