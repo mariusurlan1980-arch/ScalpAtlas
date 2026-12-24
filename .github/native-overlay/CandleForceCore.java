@@ -31,7 +31,7 @@ public final class CandleForceCore {
     }
     public static BigDecimal parsePrice(String raw) {
         if(raw==null) return null;
-        final String s=raw.trim().replace(" ","");
+        final String s=raw.replaceAll("[\\s\\p{Zs}]+","");
         if(!DECIMAL.matcher(s).matches()) return null;
         try {
             BigDecimal p=new BigDecimal(s.replace(',','.'));
@@ -39,7 +39,9 @@ public final class CandleForceCore {
         } catch(NumberFormatException e){return null;}
     }
     public static int parseCountdown(String raw) {
-        if(raw==null || !raw.matches("[0-5]?[0-9]:[0-5][0-9]")) return -1;
+        if(raw==null) return -1;
+        raw=raw.replaceAll("[\\s\\p{Zs}]+","");
+        if(!raw.matches("[0-5]?[0-9]:[0-5][0-9]")) return -1;
         String[] parts=raw.split(":");
         int n=Integer.parseInt(parts[0])*60+Integer.parseInt(parts[1]);
         return n<=300?n:-1;
@@ -48,6 +50,32 @@ public final class CandleForceCore {
     public static boolean isBlue(int r,int g,int b) {
         return r>=27 && r<=125 && g>=52 && g<=170 && b>=85 && b<=215
                 && g-r>=7 && b-r>=23 && b-g>=7;
+    }
+    /** Locate the horizontal extent of the solid quote badge within its detected row band. */
+    public static int[] findBadgeSpan(int[] pixels,int width,int height) {
+        if(width<1 || height<1 || pixels==null || pixels.length!=width*height) return null;
+        int left=-1,right=-1,supported=0;
+        for(int x=0;x<width;x++) {
+            int blue=0;
+            for(int y=0;y<height;y++) {
+                int c=pixels[y*width+x];
+                if(isBlue((c>>>16)&255,(c>>>8)&255,c&255)) blue++;
+            }
+            if(blue*100>=height*35) {
+                if(left<0)left=x;
+                right=x+1;supported++;
+            }
+        }
+        if(left<0 || right-left<8 || supported*100<(right-left)*50) return null;
+        return new int[]{left,right};
+    }
+    /** Transform bright text to dark ink without guessing any glyphs. */
+    public static int contrastInk(int argb,boolean price) {
+        int value=Math.min((argb>>>16)&255,Math.min((argb>>>8)&255,argb&255));
+        int low=price?100:38, high=price?200:150;
+        int darkness=Math.max(0,Math.min(255,(value-low)*255/(high-low)));
+        int ink=255-darkness;
+        return 0xff000000|(ink<<16)|(ink<<8)|ink;
     }
     private static String fmt(double x) {
         return Double.isFinite(x)? String.format(Locale.US,"%.6f",x):"";
