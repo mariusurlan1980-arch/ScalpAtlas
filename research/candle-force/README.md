@@ -1,6 +1,9 @@
-# ScalpAtlas SA713 – CANDLE FORCE 180 (research)
+# ScalpAtlas SA714 – CANDLE FORCE 180 (research)
 
-This branch is based on the SA711 Alina build. The SA713 Android build is deliberately **observation only**: it does not arm orders, rotate broker pairs, run the legacy gesture test or update the order ledger. The original source and Alina audio assets remain in the repository; the old release is not modified. The new core is independent of brokers; this first quote adapter is for the verified QT Demo mobile chart and its blue live quote label.
+This branch is based on the SA711 Alina build. The SA714 Android build is deliberately **observation only**: it does not arm orders, rotate broker pairs, run the legacy gesture test or update the order ledger. The original source and Alina audio assets remain in the repository; the old release is not modified. The new core is independent of brokers; this first quote adapter is for the verified QT Demo mobile chart and its blue live quote label.
+
+## SA714 OCR revision
+Recording 25350 showed a visible live quote but zero accepted reads. The adapter now detects the precise horizontal badge extent, isolates and inverts light glyphs onto a white field, and reads the candle timer in a separate region of the same OCR image. Only the complete price line is accepted; unreadable glyphs are rejected, with a short crop-specific status for diagnosis. This is a proposed fix, not a confirmed on-device result. No order path changes.
 
 ## Phone test (Android 10+)
 
