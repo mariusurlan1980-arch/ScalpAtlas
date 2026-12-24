@@ -48,6 +48,45 @@ function breakoutLocalEvidence(bars,w,h){
     history702,closedCount702:n,diagonal702:[closed[older.i].x/w,-older.v/h,closed[pivot.i].x/w,-v/h],
     level:{left:closed[pivot.i].x/w,right:l.x/w,top:-(v+t)/h,bottom:-(v-t)/h}};
 }
+// SA706: local directional rectangle for OBSERVATION ONLY. Use measured,
+// contiguous body geometry; never invent missing candles, quotes or a line.
+// Deliberately independent of the existing 20-completed-candle entry model.
+function localTrendPreview706(recent,w,h){
+  if(!Array.isArray(recent)||recent.length<5||!Number.isFinite(w)||!Number.isFinite(h)||w<150||h<100)return null;
+  if(!recent.every((b,i,a)=>b&&[b.x,b.width,b.open,b.close,b.high,b.low].every(Number.isFinite)&&
+    b.x>=0&&b.x<=w&&b.width>=2&&b.high>=Math.max(b.open,b.close)&&b.low<=Math.min(b.open,b.close)&&
+    b.high<=0&&b.low>=-h&&b.high>b.low&&(i===0||b.x>a[i-1].x)))return null;
+  const median=a=>{const s=[...a].sort((a,b)=>a-b),i=Math.floor(s.length/2);return s.length%2?s[i]:(s[i-1]+s[i])/2;};
+  const spacing=median(recent.slice(1).map((b,i)=>b.x-recent[i].x));
+  if(spacing<3||spacing>w*.09)return null;
+  let start=recent.length-1;
+  if(recent[start].width>spacing*1.12)return null;
+  while(start>0&&recent[start-1].width<=spacing*1.12&&
+    Math.abs(recent[start].x-recent[start-1].x-spacing)<=Math.max(1.7,spacing*.20))start--;
+  const completed=recent.slice(start,-1),live=recent.at(-1);
+  // One fixed long window and one shorter local impulse window. A 4-candle
+  // move may follow a retracement; never bridge an unreadable candle.
+  for(const length of [6,4]){
+    if(completed.length<length)continue;
+    const bars=completed.slice(-length),n=bars.length,first=bars[0],last=bars.at(-1);
+    const sizes=bars.map(b=>Math.abs(b.close-b.open)),ref=median(sizes);
+    if(ref<2)continue;
+    const net=last.close-first.open,d=net>0?1:-1;
+    if(Math.abs(net)<Math.max(6,ref*1.6))continue;
+    if(bars.filter(b=>d*(b.close-b.open)>0).length<Math.ceil(n*.75))continue;
+    const progress=bars.slice(1).filter((b,i)=>d*(b.close-bars[i].close)>0).length;
+    if(progress<Math.ceil((n-1)*.66))continue;
+    if(['high','low'].some(field=>d*(median(bars.slice(-2).map(b=>b[field]))-median(bars.slice(0,2).map(b=>b[field])))<ref*.25))continue;
+    // An appreciable reversal after the completed movement invalidates context.
+    if(d*(live.close-last.close)<-Math.max(ref,Math.abs(net)*.35))continue;
+    const top=-Math.max(...bars.map(b=>b.high))/h,bottom=-Math.min(...bars.map(b=>b.low))/h;
+    const left=(first.x-first.width/2)/w,right=(last.x+last.width/2)/w;
+    if([left,top,right,bottom].some(v=>!Number.isFinite(v)||v<0||v>1)||right<=left||bottom<=top)continue;
+    return {mode:'LOCAL_TREND_OBSERVATION_706',observationOnly:true,trend:d===1?'UP':'DOWN',
+      completedCount:n,zone:[left,top,right,bottom]};
+  }
+  return null;
+}
 function observeOnly600(url,frameId){
   const image=new Image();
   image.onerror=()=>send({type:"OBS600",frameId,evidence:null});
@@ -75,18 +114,18 @@ const once=(a,b)=>{if(html.split(a).length!==2)throw Error("Unexpected anchor: "
 // At least twenty contiguous completed candles; never infer structure from live colour.
 // Legacy observers stay isolated from the sole active impulse strategy.
 once('if(recent.length<13)return {status:"INSUFFICIENT_CANDLES",count:recent.length};',
-     'if(recent.length<21)return {status:"INSUFFICIENT_CANDLES",count:recent.length};');
+     'const preview706=thinHistory?null:localTrendPreview706(recent,w,h);\n  if(recent.length<21)return {status:"INSUFFICIENT_CANDLES",count:recent.length,preview706};');
 once('if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length};',
-     'if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length,scaritaV1:thinHistory?null:breakoutLocalEvidence(bars,w,h)};');
+     'if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length,scaritaV1:thinHistory?null:breakoutLocalEvidence(bars,w,h),preview706};');
 once('const recent=found.slice(Math.max(0,end-24),end+1);','const recent=found.slice(Math.max(0,end-30),end+1);');
 const anchor='const detectedStair582=thinHistory?null:detectStaircase574(bars,w,h);';
-once(anchor,'return {status:"SIMPLE632",count:bars.length,scaritaV1:thinHistory?null:breakoutLocalEvidence(bars,w,h)};\n  '+anchor);
+once(anchor,'return {status:"SIMPLE632",count:bars.length,scaritaV1:thinHistory?null:breakoutLocalEvidence(bars,w,h),preview706};\n  '+anchor);
 const smallGate='var smallVerified=smallColors&&smallColors.current===small.dir&&\n              smallColors.previous===small.previousCandleDirection&&\n              smallObservation.staircase&&smallObservation.staircase.strictCount582>=13;';
 once(smallGate,'var simple=smallObservation.scaritaV1;\n            var smallVerified=!!simple&&simple.simple632===true&&smallObservation.count>=21&&\n              (simple.trend==="UP"?"BUY":"SELL")===small.dir&&\n              simple.mode644==="ATLAS_TREND_702";');
 const rescue='return thin.status==="WATCH"?{...thin,';
 once(rescue,'if(strict.scaritaV1?.history702)return strict;\n  '+rescue+'scaritaV1:thin.scaritaV1?{...thin.scaritaV1,side:"NONE"}:null,');
 const entry='  window.ScalpAtlasAnalyze=function';
-once(entry,breakoutLocalEvidence.toString()+'\n'+observeOnly600.toString()+'\n  window.ScaritaObserve600=observeOnly600;\n'+entry);
+once(entry,breakoutLocalEvidence.toString()+'\n'+localTrendPreview706.toString()+'\n'+observeOnly600.toString()+'\n  window.ScaritaObserve600=observeOnly600;\n'+entry);
 const script=html.match(/<script>([\s\S]*?)<\/script>/);
 if(!script)throw Error("Missing script");
 new Script(script[1]);

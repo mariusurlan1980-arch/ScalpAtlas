@@ -326,7 +326,8 @@ class ScalpOverlayService : Service() {
   private var channelWatchDirection561 = ""
   private fun channelReason561(status: String, count: Int): String = when(status) {
     "WATCH","OBSERVED" -> "STRUCTURĂ • CONFIRM"
-    "INSUFFICIENT_CANDLES","INSUFFICIENT_CONTIGUOUS_CANDLES" -> "LUMÂNĂRI $count/13"
+    "INSUFFICIENT_CANDLES","INSUFFICIENT_CONTIGUOUS_CANDLES" -> "LUMÂNĂRI $count/21"
+    "SIMPLE632" -> "STRUCTURĂ NECONFIRMATĂ • $count LUM."
     "LIVE_CANDLE_UNVERIFIED" -> "LUMÂNARE ACTIVĂ NECITITĂ"
     "NO_CHANNEL_SIGNAL" -> "FĂRĂ BREAKOUT"
     "CHANNEL_OUTSIDE_FRAME" -> "CANAL ÎN AFARA CADRULUI"
@@ -2892,6 +2893,18 @@ class ScalpOverlayService : Service() {
     private var trend702 = "NONE"
     private var stale702 = false
     private var near705 = false
+    private var contextOnly706 = false
+    fun showContext706(rect: Rect, zone: FloatArray, trend: String) {
+      chart=Rect(rect)
+      breakoutZones601=listOf(zone.copyOf())
+      diagonal702=null
+      trend702=trend
+      breakoutSide602="NONE"
+      stale702=false
+      near705=false
+      contextOnly706=true
+      invalidate()
+    }
     fun showTrend702(rect: Rect, zone: FloatArray, diagonal: FloatArray, trend: String, entry: String, stale: Boolean = false, near: Boolean = false) {
       chart=Rect(rect)
       breakoutZones601=listOf(zone.copyOf())
@@ -2900,6 +2913,7 @@ class ScalpOverlayService : Service() {
       breakoutSide602=entry
       stale702=stale
       near705=near
+      contextOnly706=false
       invalidate()
     }
     fun setBreakoutEntry615(side: String) {
@@ -2910,12 +2924,14 @@ class ScalpOverlayService : Service() {
       if (breakoutSide602 != "NONE") { breakoutSide602 = "NONE"; invalidate() }
     }
     fun showBreakout(rect: Rect, zones: List<FloatArray>, side: String) {
+      contextOnly706=false
       breakoutSide602=side
       chart=Rect(rect)
       breakoutZones601=zones.take(1).map { it.copyOf() }
       invalidate()
     }
     fun showGeometry(rect: Rect, geometry: FloatArray, caption: String, isEntry: Boolean, stairs: FloatArray? = null) {
+      contextOnly706=false
       breakoutZones601=null
       chart = Rect(rect)
       points = geometry.copyOf()
@@ -2963,11 +2979,15 @@ class ScalpOverlayService : Service() {
             paint.pathEffect=android.graphics.DashPathEffect(floatArrayOf(16f*density,4f*density),0f)
             canvas.drawRect(zoneLeft,(lineY-half).coerceAtLeast(top),zoneRight,(lineY+half).coerceAtMost(top+h),paint)
             paint.pathEffect=null
-            paint.color=Color.WHITE
-            paint.alpha=210
-            paint.strokeWidth=1f*density
-            canvas.drawLine(left+z[0]*w,lineY,left+z[2]*w,lineY,paint)
-            if (breakoutSide602 in listOf("BUY","SELL")) {
+            // A local context rectangle contains observed movement, not an
+            // executable price level. Never draw the entry reference on it.
+            if (!contextOnly706) {
+              paint.color=Color.WHITE
+              paint.alpha=210
+              paint.strokeWidth=1f*density
+              canvas.drawLine(left+z[0]*w,lineY,left+z[2]*w,lineY,paint)
+            }
+            if (!contextOnly706 && breakoutSide602 in listOf("BUY","SELL")) {
               paint.color=Color.rgb(255,232,122)
               paint.alpha=210
               paint.strokeWidth=2f*density
@@ -2985,6 +3005,7 @@ class ScalpOverlayService : Service() {
         val caption=when {
           stale702 -> "$breakoutSide602 • ISTORIC"
           breakoutSide602 in listOf("BUY","SELL") -> "$breakoutSide602 • SEMNAL ANTERIOR"
+          contextOnly706 -> "$direction • OBS. FĂRĂ INTRARE"
           near705 -> "$direction • ZONĂ APROAPE"
           else -> "$direction • ZONĂ OBSERVATĂ"
         }
@@ -3053,6 +3074,19 @@ class ScalpOverlayService : Service() {
   private var markerLine624: Line624? = null
   // SA705: a display-only zone is not the entry reference.
   private var markerPreviewLine705: Line624? = null
+  // Local movement context is a separate, non-executable display mode.
+  private var markerContextFrame706 = -1L
+  private data class ContextZone706(val zone: FloatArray, val trend: String)
+  private fun contextZone706(e: JSONObject?): ContextZone706? {
+    if(e==null || e.optString("mode")!="LOCAL_TREND_OBSERVATION_706" ||
+        !e.optBoolean("observationOnly",false) || e.optInt("completedCount",0) !in listOf(4,6)) return null
+    val trend=e.optString("trend")
+    val arr=e.optJSONArray("zone") ?: return null
+    if(arr.length()!=4 || trend !in listOf("UP","DOWN")) return null
+    val z=FloatArray(4){i->arr.optDouble(i,Double.NaN).toFloat()}
+    if(z.any{!it.isFinite() || it !in 0f..1f} || z[0]>=z[2] || z[1]>=z[3])return null
+    return ContextZone706(z,trend)
+  }
   // Display history is independent of the order gate. Maintain a signal for 3 min,
   // but never draw a fabricated price level after unverified scroll or autoscaling.
   private data class TrendMarker702(val rect: Rect, val zone: FloatArray, val diagonal: FloatArray,
@@ -3201,6 +3235,7 @@ class ScalpOverlayService : Service() {
     markerFrame624 = -1L
     markerLine624 = null
     markerPreviewLine705 = null
+    markerContextFrame706 = -1L
     trendMarker702 = null
     signalMarkerUntil702 = 0L
     channelCandidateKey555 = ""
@@ -3261,6 +3296,7 @@ class ScalpOverlayService : Service() {
       // Historic drawing cannot authorize another entry.
       markerFrame624=-1L;markerLine624=null
       markerPreviewLine705=null
+      markerContextFrame706=-1L
       return
     }
     if(signalMarkerUntil702>0L)clearChannelMarker555()
@@ -3269,12 +3305,13 @@ class ScalpOverlayService : Service() {
     // approach, without allowing its display-only reference to authorize entry.
     val approachOrCross704 = evidence?.optBoolean("approach701",false)==true ||
       evidence?.optString("side","NONE") in listOf("BUY","SELL")
-    if (evidence?.optBoolean("breakout601",false)!=true ||
-        evidence.optBoolean("singleLine616",false)!=true || evidence.optBoolean("late617",false)) {
-      clearChannelMarker555();return
-    }
-    val geometry=trendGeometry702(evidence,rect)?:run { clearChannelMarker555();return }
-    val visual=opticalLine624(evidence.optJSONObject("level"),rect)?:run { clearChannelMarker555();return }
+    val strictZone706=evidence?.optBoolean("breakout601",false)==true &&
+      evidence.optBoolean("singleLine616",false) && !evidence.optBoolean("late617",false)
+    val geometry=if(strictZone706) trendGeometry702(evidence,rect) else null
+    val visual=if(geometry!=null) opticalLine624(evidence?.optJSONObject("level"),rect) else null
+    val local=if(geometry==null || visual==null)
+      contextZone706(result.optJSONObject("channelObservation")?.optJSONObject("preview706")) else null
+    if((geometry==null || visual==null) && local==null) { clearChannelMarker555();return }
     var marker=channelMarker555
     if(marker==null) {
       val view=ChannelMarker555(this)
@@ -3288,11 +3325,22 @@ class ScalpOverlayService : Service() {
       try{windowManager.addView(view,params)}catch(_:Throwable){return}
       marker=view;channelMarker555=view
     }
-    trendMarker702=geometry
-    markerPair609=pair;markerEpoch615=marketEpoch;markerFrame624=frame;markerFreshAt615=now
-    markerPreviewLine705=visual
-    markerLine624=if(approachOrCross704) visual else null
-    marker?.showTrend702(rect,geometry.zone,geometry.diagonal,geometry.trend,"NONE",near=nearReference704(evidence))
+    markerPair609=pair;markerEpoch615=marketEpoch;markerFreshAt615=now
+    if(geometry!=null && visual!=null) {
+      trendMarker702=geometry
+      markerFrame624=frame
+      markerPreviewLine705=visual
+      markerLine624=if(approachOrCross704) visual else null
+      markerContextFrame706=-1L
+      marker?.showTrend702(rect,geometry.zone,geometry.diagonal,geometry.trend,"NONE",near=nearReference704(evidence))
+    } else if(local!=null) {
+      // No entry/reference/line history, no trade/watch qualification.
+      trendMarker702=null
+      markerFrame624=-1L;markerLine624=null
+      markerPreviewLine705=null
+      markerContextFrame706=frame
+      marker?.showContext706(rect,local.zone,local.trend)
+    }
     mainHandler.removeCallbacks(channelWatch555);mainHandler.postDelayed(channelWatch555,250L)
   }
   private fun pinTrendSignal702(side:String) {
@@ -8060,7 +8108,11 @@ class ScalpOverlayService : Service() {
       markerFrame624==result.optLong("frameId",-1L) && markerFrame624==frameCount &&
       markerEpoch615==marketEpoch && markerPair609==currentPair(now) &&
       now-lastFrameAt in 0L..2500L && line624.matches(preview705) && channelMarker555!=null
-    if (channelMarker555 != null && !previewAligned705 && signalMarkerUntil702==0L) clearChannelMarker555()
+    val contextAligned706=markerContextFrame706==result.optLong("frameId",-1L) &&
+      markerContextFrame706==frameCount && markerContextFrame706>0L &&
+      markerEpoch615==marketEpoch && markerPair609==currentPair(now) &&
+      now-lastFrameAt in 0L..2500L && channelMarker555!=null
+    if (channelMarker555 != null && !previewAligned705 && !contextAligned706 && signalMarkerUntil702==0L) clearChannelMarker555()
     // The same optical level is mandatory on approach and crossing frames,
     // with the existing locked-level comparison before a tap.
     val lineAligned624 = line624 != null && line624.rect == channelFrameRect555 &&
@@ -8114,6 +8166,7 @@ class ScalpOverlayService : Service() {
       channelScanReason561 = when {
         !channelDemo557 -> channelReject564 ?: "DEMO/PAYOUT NECONFIRMAT"
         watchNear704 -> "APROAPE DE LINIE"
+        contextAligned706 -> "TREND OBS • FĂRĂ INTRARE"
         scanValid558 && previewAligned705 -> "ZONĂ OBS • PREȚ DEPARTE"
         scanValid558 -> "TREND • PREȚ DEPARTE"
         reversalScan595 -> "REVERSAL • CONFIRM"
@@ -8342,6 +8395,7 @@ class ScalpOverlayService : Service() {
     }
     entryReason580 = when {
       !channelDemo557 -> (channelReject564 ?: "EXECUTARE NECONFIRMATĂ").take(40)
+      contextAligned706 -> "TREND LOCAL OBS • FĂRĂ INTRARE"
       breakout601?.optString("trend")=="NONE" -> "TREND LATERAL / NECLAR • FĂRĂ INTRARE"
       confirmedChannel557 -> "TREND SCALPING • STRĂPUNGERE"
       breakout601?.optBoolean("breakout601",false)!=true ->
