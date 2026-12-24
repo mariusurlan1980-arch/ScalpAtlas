@@ -54,6 +54,11 @@ if(process.env.SA702_LOCAL_SOURCE_ONLY!=='1'){
  }
  const oldOverlay=execFileSync('git',['show',base+':.github/native-overlay/ScalpOverlayService.kt'],{encoding:'utf8'});
  const section=s=>s.split('    fun seekChart()')[1]?.split('  private fun ')[0];
- assert(section(oldOverlay));assert.equal(section(overlay),section(oldOverlay));
+ assert(section(oldOverlay));
+ // SA703 adds exactly one metadata cleanup for manual diagnostics in
+ // this broad legacy section; all remaining bytes must stay identical.
+ const allowed703='          .remove("expectedExpiryMs703")\n';
+ assert.equal(section(overlay).split(allowed703).length,2);
+ assert.equal(section(overlay).replace(allowed703,''),section(oldOverlay));
 }
 console.log('PASS SA702: BUY and SELL continuation, opposite impulses rejected, lateral/late/wick/invalid-frame rejection, 20 closed bars, 180 s signal marker, original safety wiring.');
