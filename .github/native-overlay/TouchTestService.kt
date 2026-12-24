@@ -878,14 +878,28 @@ open class TouchTestService : AccessibilityService() {
         return DemoFxNavigation(message = "BROKERUL NU ESTE ÎN FAȚĂ")
       val rows = visibleDemoFxRows(labels)
       if (rows.isEmpty()) return DemoFxNavigation(message = "RÂNDURI VALUTE NECITITE")
-      // 505: distinguish several genuinely different selector viewports
-      // from the SAME five currencies reopened over and over. No assumed
-      // total list length, and no automatic resetting of an incomplete pass.
-      observedViewports?.add(rows.map { it.quote.pair })
+      // SA707: Android WebView may expose virtual rows whose reported bounds
+      // lie outside the actual selector. Retain their verified names for an
+      // exact search, but don't try clicking them repeatedly as visible rows.
+      val display707=svc.resources.displayMetrics
+      val header707=labels.firstOrNull { (node, _) -> hasFxCurrencyHeader(node) }
+        ?.second?.bottom ?: return DemoFxNavigation(message="ANTET VALUTE NECONFIRMAT")
+      fun viewportRows707(all: List<DemoFxRow>, headerBottom: Int): List<DemoFxRow> =
+        all.filter { row ->
+          val x=row.bounds.centerX()
+          val y=row.bounds.centerY()
+          x in (display707.widthPixels*.15f).toInt()..(display707.widthPixels*.65f).toInt() &&
+            y>headerBottom && y in (display707.heightPixels*.28f).toInt()..(display707.heightPixels*.70f).toInt() &&
+            !overlayBounds.contains(x,y)
+        }
+      val visible707=viewportRows707(rows,header707)
+      // Viewport tracking must reflect only actual geometrically safe rows.
+      observedViewports?.add(visible707.map { it.quote.pair })
       rows.filter { it.quote.payout == 92 && isPreferredFxPair517(it.quote.pair) }.forEach {
         observedEligible?.add(it.quote.pair)
       }
-      val next = rows.firstOrNull {
+      if(visible707.isEmpty()) return DemoFxNavigation(message="RÂNDURI VALUTE NECITITE")
+      val next = visible707.firstOrNull {
         it.quote.payout == 92 && isPreferredFxPair517(it.quote.pair) && it.quote.pair !in excluded &&
           (onlyPair == null || onlyPair == it.quote.pair ||
             (allowSearchVariant && onlyPair.removeSuffix(" OTC") == it.quote.pair.removeSuffix(" OTC")))
@@ -950,12 +964,12 @@ open class TouchTestService : AccessibilityService() {
       }
       if (!allowScroll) return DemoFxNavigation(message = "PERECHE ELIGIBILĂ NEVIZIBILĂ")
       val end = DemoFxNavigation(endOfList = true, message = "CAPĂT LISTĂ VALUTE")
-      val viewport = rows.map { it.quote.pair }
+      val viewport = visible707.map { it.quote.pair }
       if (scrollHistory?.add(viewport) == false) return end
       val action = if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
         else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
-      val first = rows.first()
-      val last = rows.last()
+      val first = visible707.first()
+      val last = visible707.last()
       val scroll = generateSequence(first.node) { it.parent }.take(8).firstOrNull { node ->
         val rect = Rect()
         node.getBoundsInScreen(rect)
@@ -968,10 +982,11 @@ open class TouchTestService : AccessibilityService() {
         return DemoFxNavigation(message = "BROKERUL NU ESTE ÎN FAȚĂ")
       val freshList = demoRotationNodes629()
         ?: return DemoFxNavigation(message = "CONT DEMO NECONFIRMAT")
+      val freshHeader707=freshList.third.firstOrNull { (node, _) -> hasFxCurrencyHeader(node) }
+        ?.second?.bottom ?: return DemoFxNavigation(message="ANTET VALUTE NECONFIRMAT")
       if (freshList.first !== svc || freshList.second != root ||
-          !freshList.third.any { (node, _) -> hasFxCurrencyHeader(node) } ||
-          visibleDemoFxRows(freshList.third).map { it.quote to it.bounds } !=
-            rows.map { it.quote to it.bounds })
+          viewportRows707(visibleDemoFxRows(freshList.third),freshHeader707).map { it.quote to it.bounds } !=
+            visible707.map { it.quote to it.bounds })
         return DemoFxNavigation(message = "LISTA VALUTELOR SCHIMBATĂ")
       if (scroll != null && scroll.refresh() && accountFreeTarget629(scroll) &&
           scroll.performAction(action))

@@ -77,7 +77,15 @@ if(process.env.SA702_LOCAL_SOURCE_ONLY!=='1'){
    .replace(/      fun dwell\([\s\S]*?(?=      fun recoverNavigation\()/,'<SA705-dwell>\n')
    .replace(/      fun recoverNavigation\([\s\S]*?(?=      fun dockForSelector\()/,'<SA705-recovery>\n')
    .replace(/      fun confirmSelection\([\s\S]*?(?=    fxButton.setOnClickListener)/,'<SA705-selector>\n');
- assert.equal(normalize705(overlay),normalize705(baseline704));
+ const baseline705=execFileSync('git',['show','075b266a57dfcd7a65a4e419d67a0e93fb40692d:.github/native-overlay/ScalpOverlayService.kt'],{encoding:'utf8'});
+ assert.equal(normalize705(baseline705),normalize705(baseline704));
+ // SA707 adds only wall-clock selector bookkeeping to start/beginNavigation
+ // outside the already-reviewed confirmation, dwell and selector blocks.
+ const normalize707=s=>normalize705(s)
+   .replace('        selectorStarted707 = 0\n','')
+   .replace('        selectorStarted707 = 0L\n','')
+   .replace('        if(!fxRotationNavigating || selectorStarted707==0L)\n          selectorStarted707=android.os.SystemClock.elapsedRealtime()\n','');
+ assert.equal(normalize707(overlay),normalize707(baseline705));
  // Independent order validation and crossing logic were not replaced.
  const entryBlock=s=>s.split('    val sample701 =')[1].split('    val revEvidence595 =')[0];
  assert.equal(entryBlock(overlay),entryBlock(baseline704));

@@ -1,8 +1,8 @@
-name: SA706 LOCAL TREND CONTEXT DEMO 180 seconds
+name: SA707 ADAPTIVE ZONE WATCH DEMO 180 seconds
 
 on:
   push:
-    branches: [feature/sa706-local-trend-context-demo]
+    branches: [feature/sa707-adaptive-zone-watch-demo]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -11,6 +11,7 @@ on:
       - '.github/scripts/test_sa704_radar.mjs'
       - '.github/scripts/test_sa705_zone_rotation.mjs'
       - '.github/scripts/test_sa706_local_preview.mjs'
+      - '.github/scripts/test_sa707_adaptive_watch.mjs'
       - '.github/native-overlay/TouchTestService.kt'
       - '.github/scripts/integrate_scarita_observer600.mjs'
       - '.github/native-overlay/ScalpOverlayService.kt'
@@ -24,7 +25,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa706-local-trend-context-demo
+  group: sa707-adaptive-zone-watch-demo
   cancel-in-progress: true
 
 permissions:
@@ -80,10 +81,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.68'
+          expo['version']='3.3.69'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=706
+          expo['android']['versionCode']=707
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -114,6 +115,7 @@ jobs:
           node .github/scripts/test_sa704_radar.mjs
           node .github/scripts/test_sa705_zone_rotation.mjs
           node .github/scripts/test_sa706_local_preview.mjs
+          node .github/scripts/test_sa707_adaptive_watch.mjs
 
       - name: Install dependencies
         working-directory: scalp-atlas-new
@@ -457,13 +459,14 @@ jobs:
           node .github/scripts/test_sa704_radar.mjs
           node .github/scripts/test_sa705_zone_rotation.mjs
           node .github/scripts/test_sa706_local_preview.mjs
+          node .github/scripts/test_sa707_adaptive_watch.mjs
           APK="$(find scalp-atlas-new/android/app/build/outputs/apk/release -name '*.apk' | head -1)"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='706'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='707'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
           grep -Fq 'impuls648:true' /tmp/sa601-engine.html
@@ -476,14 +479,14 @@ jobs:
           grep -Fq 'approach701:nearStart' /tmp/sa601-engine.html
           grep -Fq 'minDeparture701:minDeparture/h' /tmp/sa601-engine.html
           grep -Fq 'LOCAL_TREND_OBSERVATION_706' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-706-LOCAL-ZONE-180S-G24-DEMO.apk
-          sha256sum ScalpAtlas-706-LOCAL-ZONE-180S-G24-DEMO.apk > ScalpAtlas-706-SHA256.txt
+          cp "$APK" ScalpAtlas-707-WATCH-180S-G24-DEMO.apk
+          sha256sum ScalpAtlas-707-WATCH-180S-G24-DEMO.apk > ScalpAtlas-707-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-706-LOCAL-ZONE-180S-G24-DEMO
+          name: ScalpAtlas-707-WATCH-180S-G24-DEMO
           path: |
-            ScalpAtlas-706-LOCAL-ZONE-180S-G24-DEMO.apk
-            ScalpAtlas-706-SHA256.txt
+            ScalpAtlas-707-WATCH-180S-G24-DEMO.apk
+            ScalpAtlas-707-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7

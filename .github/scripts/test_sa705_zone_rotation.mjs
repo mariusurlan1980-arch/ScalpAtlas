@@ -53,5 +53,5 @@ assert(select.includes('else if (!extraSweep704)'));
 assert(!select.includes('scannedEligiblePairs.size < 10'));
 assert(o.includes('awaitList(pair, 3, physicalOnly)'));
 assert(o.includes('channelScanDeadline558 = android.os.SystemClock.elapsedRealtime()+10_000L'));
-assert(o.includes('nearWatchLimit704 = 20_000L'));
+assert(o.includes('nearWatchLimit704 = 60_000L'));
 console.log('PASS SA705: real mirrored detector preview fixtures, separate entry reference, stale/late zone rejection, visible marker, bounded selector checks, exact pair/payout, two-read + 6 s settlement, unchanged scan/watch guards.');

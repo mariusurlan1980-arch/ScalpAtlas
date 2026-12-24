@@ -31,7 +31,7 @@ assert(o.includes('if (!contextOnly706)'));
 assert(o.includes('OBS. FĂRĂ INTRARE'));
 assert(o.includes('val displayed624 = markerLine624'));
 assert(o.includes('val watchNear704 = scanValid558 && nearReference704(breakout601)'));
-assert(o.includes('val stairScanKey595 = if (watchNear704)'));
+assert(o.includes('val stairScanKey595 = if (watchZone707)'));
 assert(o.includes('confirmedChannel557 = newCrossing701 && rawSignal==breakoutDirection701'));
 assert(o.includes('LUMÂNĂRI $count/21'));
 if(process.env.SA702_LOCAL_SOURCE_ONLY!=='1'){
@@ -39,7 +39,10 @@ if(process.env.SA702_LOCAL_SOURCE_ONLY!=='1'){
  const parent='075b266a57dfcd7a65a4e419d67a0e93fb40692d';
  const old=execFileSync('git',['show',parent+':.github/native-overlay/ScalpOverlayService.kt'],{encoding:'utf8'});
  const unchanged=(a,b)=>a.split(b[0])[1].split(b[1])[0];
- for(const range of [['    val sample701 =','    val revEvidence595 ='],['        val readyForDemo =','      val shockObserved ='],['    fun seekChart()','  private fun ']])assert.equal(unchanged(o,range),unchanged(old,range));
+ for(const range of [['    val sample701 =','    val revEvidence595 ='],['        val readyForDemo =','      val shockObserved =']])assert.equal(unchanged(o,range),unchanged(old,range));
+ // SA707 modifies rotation; original SA706 rotation equivalence remains verified below.
+ const base706=execFileSync('git',['show','bf743ae87320233ebb03a03c18d2987c67900c77:.github/native-overlay/ScalpOverlayService.kt'],{encoding:'utf8'});
+ assert.equal(unchanged(base706,['    fun seekChart()','  private fun ']),unchanged(old,['    fun seekChart()','  private fun ']));
  const oldJS=execFileSync('git',['show',parent+':.github/scripts/integrate_scarita_observer600.mjs'],{encoding:'utf8'});
  assert.equal(s.split('// SA702:')[1].split('// SA706:')[0],oldJS.split('// SA702:')[1].split('function observeOnly600(')[0]);
 }
