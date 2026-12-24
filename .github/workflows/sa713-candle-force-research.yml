@@ -1,8 +1,8 @@
-name: SA713 CANDLE FORCE 180 OBSERVATION DEMO
+name: SA714 CANDLE FORCE 180 OCR DEMO
 
 on:
   push:
-    branches: [research/candle-force-180]
+    branches: [research/candle-force-ocr714]
     paths:
       - '.github/workflows/sa713-candle-force-research.yml'
       - '.github/native-overlay/ScalpOverlayService.kt'
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa713-candle-force-research
+  group: sa714-candle-force-ocr
   cancel-in-progress: true
 
 permissions:
@@ -67,10 +67,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.75'
+          expo['version']='3.3.76'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=713
+          expo['android']['versionCode']=714
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -461,9 +461,9 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='713'"
-          unzip -p "$APK" 'classes*.dex' > /tmp/sa713-dex.bin
-          grep -aFq 'Lcom/scalpatlas/livealerts/CandleForceCore;' /tmp/sa713-dex.bin
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='714'"
+          unzip -p "$APK" 'classes*.dex' > /tmp/sa714-dex.bin
+          grep -aFq 'Lcom/scalpatlas/livealerts/CandleForceCore;' /tmp/sa714-dex.bin
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'function cleanCandlePattern709' /tmp/sa601-engine.html
           grep -Fq 'CLEAN_CANDLE_709' /tmp/sa601-engine.html
@@ -488,14 +488,14 @@ jobs:
                   assert len(matches)==1, f'{clip.name}: exact audio missing or duplicated: {matches}'
                   print(f'PASS APK audio {clip.name} -> {matches[0]} {expected}')
           PY710
-          cp "$APK" ScalpAtlas-713-CANDLE-FORCE-OBS-G24-DEMO.apk
-          sha256sum ScalpAtlas-713-CANDLE-FORCE-OBS-G24-DEMO.apk > ScalpAtlas-713-SHA256.txt
+          cp "$APK" ScalpAtlas-714-CANDLE-FORCE-OCR-G24-DEMO.apk
+          sha256sum ScalpAtlas-714-CANDLE-FORCE-OCR-G24-DEMO.apk > ScalpAtlas-714-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-713-CANDLE-FORCE-OBS-G24-DEMO
+          name: ScalpAtlas-714-CANDLE-FORCE-OCR-G24-DEMO
           path: |
-            ScalpAtlas-713-CANDLE-FORCE-OBS-G24-DEMO.apk
-            ScalpAtlas-713-SHA256.txt
+            ScalpAtlas-714-CANDLE-FORCE-OCR-G24-DEMO.apk
+            ScalpAtlas-714-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
