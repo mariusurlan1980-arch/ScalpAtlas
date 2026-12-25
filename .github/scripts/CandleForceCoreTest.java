@@ -37,7 +37,42 @@ public final class CandleForceCoreTest {
         check(CandleForceCore.agreePrice("0.0076789","0.0076788")==null,"contradictory renderings fail closed");
         check(new BigDecimal("0.0076789").equals(CandleForceCore.agreePrice("","0.0076789")),"one readable rendering for observation");
     }
+    private static void pressureTests(){
+        CandleForceCore q=new CandleForceCore(true);
+        q.ingest("X/Y",7,0,0,p(0),92,250);
+        q.ingest("X/Y",7,1000,1000,p(1),92,249);
+        q.opticalCandle("X/Y",1000,1000,6,true,.6,.3,.7,.4);
+        q.ingest("X/Y",7,2000,2000,p(2),92,248,99,0);
+        check(q.csvSnapshot().contains("VIRTUAL_PRESSURE_SIGNAL"),"forming green with increasing quote");
+        check(q.pressureUntil("X/Y",7,2000)>300000,"hold for five horizons");
+        check(!q.csvSnapshot().contains("WAIT_BASELINE_60S"),"no old baseline in pressure mode");
+        for(int i=3;i<=302;i++)q.ingest("X/Y",7,i*1000L,i*1000L,p(i),92,(250-i+600)%300);
+        String csv=q.csvSnapshot();
+        for(int h=60;h<=300;h+=60){
+            final String tag="HORIZON_S="+h;
+            check(csv.lines().filter(line->line.startsWith("ENTRY,")&&line.contains(tag+"\"")).count()==1,"one virtual entry "+h);
+            check(csv.lines().filter(line->line.startsWith("RESULT,")&&line.contains(tag+";")&&line.contains(",WIN,")).count()==1,"settlement "+h);
+        }
+        check(q.pressureUntil("X/Y",7,302000)==0,"release rotation");
+        CandleForceCore red=new CandleForceCore(true);
+        red.ingest("X/Y",1,0,0,p(0),92,250);
+        red.ingest("X/Y",1,1000,1000,p(-1),92,249);
+        red.opticalCandle("X/Y",1000,1000,6,true,.4,.3,.7,.6);
+        red.ingest("X/Y",1,2000,2000,p(-2),92,248);
+        check(red.csvSnapshot().contains(",SELL,,"),"red falling quote");
+        red.invalidate("PAIR_CHANGED");
+        check(red.csvSnapshot().lines().filter(line->line.startsWith("RESULT,")&&line.contains("UNKNOWN")).count()==5,"invalidate all horizons");
+        CandleForceCore blocked=new CandleForceCore(true);
+        blocked.ingest("X/Y",1,0,0,p(0),92,250);
+        blocked.ingest("X/Y",1,1000,1000,p(1),92,249);
+        blocked.opticalCandle("X/Y",1000,1000,6,true,.6,.3,.7,.4);
+        blocked.ingest("X/Y",1,2000,2000,p(0),92,248);
+        blocked.ingest("X/Y",1,3000,3000,p(1),91,247);
+        blocked.ingest("X/Y",1,4000,4000,p(2),92,246);
+        check(!blocked.csvSnapshot().contains("ENTRY,"),"wrong direction, payout, stale frame blocked");
+    }
     public static void main(String[] args) {
+        pressureTests();
         geometryTests();
         check(CandleForceCore.parsePrice("0.0076394").equals(new BigDecimal("0.0076394")),"quote");
         check(CandleForceCore.parsePrice("92%")==null,"reject payout");

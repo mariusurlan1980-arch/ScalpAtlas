@@ -18,6 +18,16 @@ public final class CandleForceCore {
     private final ArrayList<String> rows = new ArrayList<>();
     private String pair = "", lastStatus = "CF • AȘTEPT PREȚ";
     private long identity = -1, nextBaseline = -1;
+    private final boolean pressureMode;
+    private int opticalSide=0;
+    private long opticalAt=-1;
+    private boolean pressureIssued=false;
+    public CandleForceCore(){this(false);}
+    public CandleForceCore(boolean pressureMode){this.pressureMode=pressureMode;}
+    public synchronized long pressureUntil(String instrument,long epoch,long tick) {
+        if(!pressureMode || !sampleAlive(instrument,epoch,tick) || pending.isEmpty())return 0;
+        return pending.get(pending.size()-1).entry.tick+300000L+MAX_GAP_MS;
+    }
     private BigDecimal observedOpen = null;
     private int lastTimer = -1;
     private long lastTimerTick = -1, lastTimerChangeTick = -1;
@@ -32,8 +42,9 @@ public final class CandleForceCore {
         }
     }
     static final class Pending {
-        final Q entry; final int side;
-        Pending(Q entry,int side){this.entry=entry;this.side=side;}
+        final Q entry; final int side; final long horizon;
+        Pending(Q entry,int side){this(entry,side,HORIZON_MS);}
+        Pending(Q entry,int side,long horizon){this.entry=entry;this.side=side;this.horizon=horizon;}
     }
     public static BigDecimal parsePrice(String raw) {
         if(raw==null) return null;
@@ -252,6 +263,10 @@ public final class CandleForceCore {
             highY<0 || lowY>1 || highY>Math.min(openY,closeY) ||
             lowY<Math.max(openY,closeY) || highY>=lowY)return;
         double body=Math.abs(closeY-openY),range=lowY-highY;
+        if(pressureMode && forming && instrument.equals(pair)) {
+            opticalSide=closeY<openY?1:closeY>openY?-1:0;
+            opticalAt=tick;
+        }
         String[] r=new String[26];java.util.Arrays.fill(r,"");
         r[0]="CANDLE_OPTICAL";r[1]=Long.toString(wall);r[2]=Long.toString(tick);
         r[3]=csv(instrument);r[4]="92";
@@ -268,14 +283,14 @@ public final class CandleForceCore {
         if(!history.isEmpty() || !pending.isEmpty()) {
             for(Pending p:pending) {
                 unknown++;
-                event("RESULT",p.entry,pair,p.side,"UNKNOWN",why);
+                event("RESULT",p.entry,pair,p.side,"UNKNOWN",pressureMode?"VIRTUAL_PRESSURE;HORIZON_S="+p.horizon/1000+";"+why:why);
             }
         }
         history.clear();pending.clear();
     }
     public synchronized void invalidate(String why) {
         cutQuoteWindow(why);
-        observedOpen=null;nextBaseline=-1;
+        observedOpen=null;nextBaseline=-1;opticalAt=-1;opticalSide=0;pressureIssued=false;
         lastTimer=-1;lastTimerTick=-1;lastTimerChangeTick=-1;timerConfirmed=false;
         lastStatus="CF • "+why;
     }
@@ -303,7 +318,7 @@ public final class CandleForceCore {
             // Do not settle or evaluate a 60s reference window across a gap.
             // Keep the 60s evaluation schedule, and reconcile a known opening
             // only with a fresh, plausible, same-candle countdown.
-            cutQuoteWindow("PAUZĂ DATE");prev=null;
+            cutQuoteWindow("PAUZĂ DATE");prev=null;opticalAt=-1;opticalSide=0;
             if(gapMs>MAX_TIMER_RECOVERY_MS) {
                 observedOpen=null;lastTimer=-1;lastTimerTick=-1;
                 lastTimerChangeTick=-1;timerConfirmed=false;
@@ -323,6 +338,7 @@ public final class CandleForceCore {
                 boolean sameCandle=timerGap>0 && timerGap<=MAX_TIMER_RECOVERY_MS &&
                     countdown<=lastTimer && Math.abs(lastTimer-countdown-seconds)<=1.25;
                 if(rollover) {
+                    opticalAt=-1;opticalSide=0;
                     // First observed price after the verified M5 boundary,
                     // not the broker's exact OHLC open.
                     if(timerConfirmed) observedOpen=price;
@@ -368,8 +384,44 @@ public final class CandleForceCore {
         r[6]=countdown<0?"":Integer.toString(countdown);
         setWindow(r,7,w5);setWindow(r,11,w15);setWindow(r,15,w30);
         r[19]=fmt(acceleration);r[20]=body;
-        if(sentimentBuy>=0&&sentimentBuy<=100&&sentimentAgeMs>=0&&sentimentAgeMs<=4000){
+        if(!pressureMode&&sentimentBuy>=0&&sentimentBuy<=100&&sentimentAgeMs>=0&&sentimentAgeMs<=4000){
             r[24]=Integer.toString(sentimentBuy);r[25]=Long.toString(sentimentAgeMs);
+        }
+        if(pressureMode) {
+            // Strictly virtual: candle color from a recent forming-candle frame;
+            // two consecutive same-candle price observations confirm expansion.
+            int delta=prev==null?0:price.compareTo(prev.p);
+            boolean validColor=opticalSide!=0 && opticalAt>=0 && tick-opticalAt>=0 && tick-opticalAt<=MAX_GAP_MS;
+            boolean sameM5=prev!=null && prev.left>=0 && countdown>2 && countdown<=prev.left;
+            boolean directionAgrees=observedOpen==null || price.compareTo(observedOpen)==opticalSide;
+            boolean trigger=!pressureIssued && payout==92 && sameM5 && validColor && directionAgrees && delta==opticalSide;
+            String why=trigger?"VIRTUAL_PRESSURE_SIGNAL":pressureIssued?"VIRTUAL_PRESSURE_MONITOR":
+                payout!=92?"PAYOUT_NOT_92":!sameM5?"M5_TIMER_OR_SAME_CANDLE_UNCONFIRMED":
+                !validColor?"FORMING_COLOR_UNREADABLE":!directionAgrees?"OPEN_COLOR_CONFLICT":"WAIT_BODY_EXPANSION";
+            r[23]=csv(why+";COLOR="+(validColor?(opticalSide>0?"GREEN":"RED"):"UNKNOWN")+
+                (prev==null?"":";DELTA="+price.subtract(prev.p).toPlainString()));
+            row(String.join(",",r));
+            if(trigger) {
+                pressureIssued=true;
+                for(long h=60000L;h<=300000L;h+=60000L){
+                    pending.add(new Pending(q,opticalSide,h));
+                    event("ENTRY",q,pair,opticalSide,"","VIRTUAL_PRESSURE;HORIZON_S="+h/1000);
+                }
+            }
+            for(int i=pending.size()-1;i>=0;i--){
+                Pending p=pending.get(i);
+                long age=tick-p.entry.tick;
+                if(age<p.horizon)continue;
+                int cmp=q.p.compareTo(p.entry.p)*p.side;
+                String result=age>p.horizon+MAX_GAP_MS?"UNKNOWN":cmp>0?"WIN":cmp<0?"LOSS":"TIE";
+                if(result.equals("UNKNOWN"))unknown++;else if(cmp>0)wins++;else if(cmp<0)losses++;else ties++;
+                event("RESULT",p.entry,pair,p.side,result,"VIRTUAL_PRESSURE;HORIZON_S="+p.horizon/1000+
+                    ";settlement_ms="+tick+";exit="+price.toPlainString());
+                pending.remove(i);
+            }
+            lastStatus="PRESIUNE • "+(trigger?(opticalSide>0?"BUY":"SELL")+" VIRTUAL":why)+
+                " • "+pending.size()+" teste";
+            return lastStatus;
         }
         // Diagnostics do not influence the fixed reference rule.
         String reason;
