@@ -52,6 +52,26 @@ public final class CandleForceCore {
         int n=Integer.parseInt(parts[0])*60+Integer.parseInt(parts[1]);
         return n<=300?n:-1;
     }
+    /** Locate the wide saturated sentiment strip below the chart, not a candle.
+     * Caller supplies only the lower chart band. Require at least three rows.
+     */
+    public static int sentimentStripTop(int[] pixels,int w,int h) {
+        if(w<240||h<3||pixels==null||pixels.length!=w*h)return -1;
+        int runRows=0;
+        for(int y=0;y<h;y++){
+            int total=0,run=0,best=0;
+            for(int x=(int)(w*.10);x<(int)(w*.92);x++){
+                int c=pixels[y*w+x],r=(c>>>16)&255,g=(c>>>8)&255,b=c&255;
+                boolean colored=(g>=78&&g>r*1.38&&g>b*1.15&&g-r>34)||
+                    (r>=95&&r>g*1.42&&r>b*1.25&&r-g>34);
+                if(colored){total++;best=Math.max(best,++run);}else run=0;
+            }
+            if(total>=w*.42&&best>=w*.18){
+                if(++runRows>=3)return y-2;
+            }else runRows=0;
+        }
+        return -1;
+    }
     /** A colored active-price badge is different from an ordinary grey axis label. */
     public static boolean isBlue(int r,int g,int b) {
         return r>=27 && r<=125 && g>=52 && g<=170 && b>=85 && b<=215
@@ -209,6 +229,38 @@ public final class CandleForceCore {
         String[] r=new String[26];java.util.Arrays.fill(r,"");
         r[0]="DIAGNOSTIC";r[1]=Long.toString(wall);r[2]=Long.toString(tick);
         r[3]=csv(instrument);r[23]=csv(reason);
+        row(String.join(",",r));
+    }
+    // Bounded research dwell eligibility: never changes the trading strategy.
+    public static final long SAMPLE_MS=65000L, SAMPLE_INTERVAL_MS=300000L;
+    public synchronized boolean sampleReady(String instrument,long epoch,long tick) {
+        Q last=history.peekLast();
+        return !full() && instrument.equals(pair) && epoch==identity && last!=null &&
+                last.payout==92 && last.left>=0 && tick-last.tick>=0 && tick-last.tick<=MAX_GAP_MS;
+    }
+    public synchronized boolean sampleAlive(String instrument,long epoch,long tick) {
+        Q last=history.peekLast();
+        return !full() && instrument.equals(pair) && epoch==identity && last!=null &&
+                last.payout==92 && tick-last.tick>=0 && tick-last.tick<=MAX_TIMER_RECOVERY_MS;
+    }
+    // Pixel coordinates are not broker OHLC quotes. Preserve existing CSV schema
+    // and leave all price/time-based fields empty rather than invent a conversion.
+    public synchronized void opticalCandle(String instrument,long wall,long tick,int index,
+            boolean forming,double openY,double highY,double lowY,double closeY) {
+        if(full() || instrument==null || instrument.isEmpty() || index<0 || index>6 ||
+            !Double.isFinite(openY)||!Double.isFinite(highY)||!Double.isFinite(lowY)||!Double.isFinite(closeY)||
+            highY<0 || lowY>1 || highY>Math.min(openY,closeY) ||
+            lowY<Math.max(openY,closeY) || highY>=lowY)return;
+        double body=Math.abs(closeY-openY),range=lowY-highY;
+        String[] r=new String[26];java.util.Arrays.fill(r,"");
+        r[0]="CANDLE_OPTICAL";r[1]=Long.toString(wall);r[2]=Long.toString(tick);
+        r[3]=csv(instrument);r[4]="92";
+        r[23]=csv("M5_OPTICAL_NORMALIZED_Y_NOT_PRICE;INDEX="+index+
+            ";FORMING="+forming+";OPEN_Y="+fmt(openY)+";HIGH_Y="+fmt(highY)+
+            ";LOW_Y="+fmt(lowY)+";CLOSE_Y="+fmt(closeY)+";BODY_Y="+fmt(body)+
+            ";UPPER_WICK_Y="+fmt(Math.min(openY,closeY)-highY)+
+            ";LOWER_WICK_Y="+fmt(lowY-Math.max(openY,closeY))+
+            ";BODY_RATIO="+fmt(body/range)+";COLOR="+(closeY<openY?"GREEN":closeY>openY?"RED":"DOJI"));
         row(String.join(",",r));
     }
     public synchronized int rowCount(){return rows.size();}

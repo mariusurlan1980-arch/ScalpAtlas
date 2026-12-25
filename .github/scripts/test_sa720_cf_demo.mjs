@@ -25,3 +25,14 @@ assert(s.includes('if (payout != 92) return'));
 assert(s.includes('if (cfResearch713) { stop("CF OBS • ALEGE PERECHE MANUAL"); return }'));
 assert(touch.includes('BLOCAT: QT DEMO NECONFIRMAT')&&touch.includes('BLOCAT: TIMP QT DEMO 00:03:00 NECONFIRMAT'));
 console.log('PASS SA720: independent read-only CF, legacy verified-demo rotation/executor, CSV and menu retained.');
+
+// SA721 diagnostics remain separate from the verified order eligibility.
+assert(s.includes('CandleForceCore.SAMPLE_MS'));
+assert(s.includes('CandleForceCore.SAMPLE_INTERVAL_MS'));
+assert(s.includes('cfCore713.sampleReady(pair,marketEpoch,payoutClock559)'));
+assert(s.includes('CandleForceCore.sentimentStripTop'));
+assert(s.includes('exportCfOptical721(result,channel557,now)'));
+const e=part('private fun exportCfOptical721(', 'private fun handleResult(');
+assert(e.includes('cfIdentity713(now,frameMarket)')&&e.includes('!=92)return'));
+for(const prohibited of ['pressVerified','pressAuto','autoDemoArmed =','lockedAt ='])assert(!e.includes(prohibited));
+console.log('PASS SA721 diagnostic-only bounded sample and optical export wiring');

@@ -4302,7 +4302,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA720 • TREND SCALPING"
+      text = "SA721 • TREND SCALPING"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -4949,6 +4949,9 @@ class ScalpOverlayService : Service() {
       var tradeBadgeBurstShown516 = false
       var payoutCheckAt559 = 0L
       var payoutMissingSince559 = 0L
+      // One explicitly bounded CF sample per five minutes; normal scans stay 10 s.
+      var cfSampleUntil721 = 0L
+      var cfNextSampleAt721 = 0L
 
       // 516: The 30-second FX rotation pauses while a QT Demo trade is
       // visibly active (small bottom-nav counter) or a newly dispatched
@@ -5078,6 +5081,7 @@ class ScalpOverlayService : Service() {
       }
 
       fun stop(message: String) {
+        cfSampleUntil721=0L
         clearChannelPhase558()
         running = false
         fxRotationNavigating = false
@@ -5170,6 +5174,7 @@ class ScalpOverlayService : Service() {
       }
 
       fun start() {
+        cfSampleUntil721=0L
         if (cfResearch713) { stop("CF OBS • ALEGE PERECHE MANUAL"); return }
         if (stopOnReal517()) return
         if (mediaProjection == null) {
@@ -5202,6 +5207,7 @@ class ScalpOverlayService : Service() {
       }
 
       fun beginNavigation() {
+        cfSampleUntil721 = 0L
         if(!fxRotationNavigating || selectorStarted707==0L)
           selectorStarted707=android.os.SystemClock.elapsedRealtime()
         clearChannelMarker555()
@@ -5229,7 +5235,7 @@ class ScalpOverlayService : Service() {
         observedShockPercent = 0
         observedShockAt = 0L
         qualityText?.text = "—%"
-        compactStatusText?.text = "SA720 • ROTAȚIE"
+        compactStatusText?.text = "SA721 • ROTAȚIE"
         // 513: suspend ONLY the per-pair execution permit. The persistent
         // robotArmedContinuously513 LIVE arm remains true while navigating.
         autoDemoArmed = false
@@ -5501,7 +5507,25 @@ class ScalpOverlayService : Service() {
             dwell(pair,channelScanDeadline558,retries)
             return
           }
+          // Research-only extension, not a WATCH or new entry condition.
+          // It never bypasses the existing account/payout/trade checks above.
+          if (cfCollect720 && !cfResearch713 && payoutMissingSince559==0L &&
+              cfIdentity713(System.currentTimeMillis(),pair)) {
+            if(cfSampleUntil721==0L && payoutClock559>=cfNextSampleAt721 &&
+                cfCore713.sampleReady(pair,marketEpoch,payoutClock559)) {
+              cfSampleUntil721=payoutClock559+CandleForceCore.SAMPLE_MS
+              cfNextSampleAt721=payoutClock559+CandleForceCore.SAMPLE_INTERVAL_MS
+              cfDiagnostic717(pair,System.currentTimeMillis(),payoutClock559,"CF_SAMPLE_START_65S")
+            }
+            if(cfSampleUntil721>payoutClock559 &&
+                cfCore713.sampleAlive(pair,marketEpoch,payoutClock559)) {
+              fxButton.text="$pair • CF OBS ${(cfSampleUntil721-payoutClock559+999L)/1000L} S"
+              after(500L){dwell(pair,deadline,retries)}
+              return
+            }
+          }
           // No nearby confirmed structure after the bounded scan/recheck: skip.
+          if(cfSampleUntil721>0L)cfDiagnostic717(pair,System.currentTimeMillis(),payoutClock559,"CF_SAMPLE_END")
           channelLastScan561 = "$pair • $channelScanReason561 • F$channelScanFrames561"
           beginNavigation()
           openList(pair,false)
@@ -8081,10 +8105,12 @@ class ScalpOverlayService : Service() {
     val scale=(420f/badge.width()).roundToInt().coerceIn(2,6)
     // SA718: previous crop excluded everything under/right of the price
     // badge. Include the immediate chart neighbourhood, never the order controls.
-    val timerArea=Rect((badge.left-frame.width*.28f).toInt().coerceAtLeast(0),
-      max((frame.height*.135f).toInt(),(badge.top-frame.height*.055f).toInt()),
-      (badge.right+frame.width*.04f).toInt().coerceAtMost(frame.width),
-      (badge.bottom+frame.height*.060f).toInt().coerceAtMost((frame.height*.735f).toInt()))
+    // SA721 video 25547: timer sits directly below M5, left of the blue price badge.
+    // Avoid the axis, other labels and the fixed 00:03:00 order expiry.
+    val timerArea=Rect((badge.left-frame.width*.23f).toInt().coerceAtLeast(0),
+      max((frame.height*.135f).toInt(),(badge.top-frame.height*.035f).toInt()),
+      badge.left.coerceAtMost(frame.width),
+      (badge.bottom+frame.height*.035f).toInt().coerceAtMost((frame.height*.735f).toInt()))
     val timerScale=(640f/timerArea.width()).roundToInt().coerceIn(2,3)
     val pad=24
     val priceHeight=badge.height()*scale
@@ -8488,7 +8514,20 @@ class ScalpOverlayService : Service() {
       val topFraction = if (portrait) 0.17f else 0.06f
       val bottomFraction = if (portrait) 0.73f else 0.90f
       val cropTop = (height * topFraction).roundToInt().coerceIn(0, height - 2)
-      val cropBottom = (height * bottomFraction).roundToInt().coerceIn(cropTop + 1, height)
+      var cropBottom = (height * bottomFraction).roundToInt().coerceIn(cropTop + 1, height)
+      // SA721: the recording shows the red/green sentiment bar INSIDE the
+      // previous 73% crop. Exclude only a positively detected broad strip;
+      // keep the original crop when no such strip is present.
+      if(portrait && width>=240){
+        val bandTop=(height*.62f).toInt()
+        val bandHeight=cropBottom-bandTop
+        if(bandHeight>3){
+          val strip=IntArray(width*bandHeight)
+          fullFrame.getPixels(strip,0,width,0,bandTop,width,bandHeight)
+          val stripTop=CandleForceCore.sentimentStripTop(strip,width,bandHeight)
+          if(stripTop>=0)cropBottom=(bandTop+stripTop-3).coerceIn(cropTop+1,cropBottom)
+        }
+      }
       val chartHeight = max(1, cropBottom - cropTop)
       val originalChartFrame = Bitmap.createBitmap(fullFrame, 0, cropTop, width, chartHeight)
       if (originalChartFrame !== fullFrame) fullFrame.recycle()
@@ -8665,6 +8704,28 @@ class ScalpOverlayService : Service() {
     }
   }
 
+  private var cfOpticalAt721=0L
+  private var cfOpticalEpoch721=-1L
+  private fun exportCfOptical721(result:JSONObject, channel:JSONObject?, now:Long) {
+    if(!cfCollect720 || cfCore713.full() || result.optLong("frameId",-1L)!=frameCount ||
+        now-lastFrameAt !in 0L..2500L || !cfIdentity713(now,frameMarket))return
+    if(TouchTestService.readFxChartPayout(frameMarket,false)!=92)return
+    val tick=android.os.SystemClock.elapsedRealtime()
+    if(cfOpticalEpoch721==marketEpoch && tick-cfOpticalAt721<10000L)return
+    val bars=channel?.optJSONArray("cfOptical721")
+    if(bars==null || bars.length() !in 4..7){
+      cfDiagnostic717(frameMarket,now,tick,"M5_OPTICAL_HISTORY_UNREADABLE");return
+    }
+    cfOpticalEpoch721=marketEpoch;cfOpticalAt721=tick
+    for(i in 0 until bars.length()){
+      val b=bars.optJSONObject(i) ?: continue
+      cfCore713.opticalCandle(frameMarket,lastFrameAt,tick,i,b.optBoolean("forming",false),
+        b.optDouble("openY",Double.NaN),b.optDouble("highY",Double.NaN),
+        b.optDouble("lowY",Double.NaN),b.optDouble("closeY",Double.NaN))
+    }
+    maybeCfCheckpoint716()
+  }
+
   private fun handleResult(result: JSONObject) {
     clearEntryColor578()
     val now = System.currentTimeMillis()
@@ -8709,6 +8770,7 @@ class ScalpOverlayService : Service() {
         !fxRotationNavigating) showScarita600(channel557?.optJSONObject("pattern709"),now)
     val channelReject564 = try { channelChartReject564() } catch (_: Throwable) { "CITIRE ANDROID NECONFIRMATĂ" }
     val channelDemo557 = channelReject564 == null
+    if(channelDemo557) try{exportCfOptical721(result,channel557,now)}catch(_:Throwable){}
     // ATLAS70 is a diagnostic only; it must never change scan, order or stake decisions.
     atlas70ObservationText588 = "DATE OPTICE NECONFIRMATE"
     atlas70ObservationPair588 = ""
@@ -9993,10 +10055,10 @@ class ScalpOverlayService : Service() {
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
           activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • TREND SCALPING")
-        freshStaircase574(now) -> "SA720 • TREND SCALPING"
+        freshStaircase574(now) -> "SA721 • TREND SCALPING"
         channelWatchActive558() -> "SA • WATCH " + channelWatchDirection561
         channelScanDeadline558 > android.os.SystemClock.elapsedRealtime() -> "SA • SCAN " + currentDwellPair549.take(17)
-        else -> "SA720 • TREND SCALPING"
+        else -> "SA721 • TREND SCALPING"
       }
       staircaseScoreText576?.visibility = View.GONE
       val fibDemoDisplay592 = lastBrokerAccountStatus.contains("QT DEMO IDENTIFICAT") &&

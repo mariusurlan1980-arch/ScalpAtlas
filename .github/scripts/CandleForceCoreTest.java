@@ -132,6 +132,29 @@ public final class CandleForceCoreTest {
         check(payout.csvSnapshot().contains("PAYOUT_NOT_92"),"baseline payout rejection reason");
         check(e.csvSnapshot().contains("HYPOTHETICAL_ENTRY"),"baseline eligibility recorded");
         for(String row:diag.csvSnapshot().split("\n"))check(row.split(",",-1).length==26,"diagnostic CSV columns");
+        CandleForceCore sample=new CandleForceCore();
+        for(int t=0;t<=10;t++)sample.ingest("X/Y",7,t*1000L,t*1000L,p(t),92,250-t);
+        check(sample.sampleReady("X/Y",7,10000),"eligible research sample");
+        check(!sample.sampleReady("A/B",7,10000),"other pair rejected");
+        check(!sample.sampleReady("X/Y",8,10000),"other epoch rejected");
+        check(!sample.sampleReady("X/Y",7,13000),"stale quote rejected");
+        check(!sample.sampleAlive("X/Y",7,17000),"sample expires after gap");
+        for(int t=11;t<=75;t++)sample.ingest("X/Y",7,t*1000L,t*1000L,p(t),92,250-t);
+        check(sample.csvSnapshot().contains("HYPOTHETICAL_ENTRY"),"continuous sample reaches 60s reference");
+        sample.opticalCandle("X/Y",75000,75000,0,false,.5,.3,.7,.4);
+        String[] sr=sample.csvSnapshot().split("\n");
+        String[] optical=sr[sr.length-1].split(",",-1);
+        check(optical.length==26&&optical[0].equals("CANDLE_OPTICAL")&&optical[5].isEmpty()&&optical[20].isEmpty(),"optical geometry, no fake price/body bps");
+        check(optical[23].contains("BODY_RATIO=0.250000")&&optical[23].contains("COLOR=GREEN"),"optical metrics");
+        int count=sample.rowCount();
+        sample.opticalCandle("X/Y",75000,75000,0,false,.5,.6,.7,.4);
+        check(sample.rowCount()==count,"invalid OHLC rejected");
+        int[] strip=new int[480*30];
+        for(int y=10;y<17;y++)for(int x=80;x<400;x++)strip[y*480+x]=x<95?0xff33bb44:0xffdd3322;
+        check(CandleForceCore.sentimentStripTop(strip,480,30)==10,"wide sentiment strip");
+        java.util.Arrays.fill(strip,0);
+        for(int y=10;y<17;y++)for(int x=80;x<100;x++)strip[y*480+x]=0xffdd3322;
+        check(CandleForceCore.sentimentStripTop(strip,480,30)==-1,"narrow candle not sentiment bar");
         System.out.println("PASS CANDLE FORCE offline Java tests");
     }
 }

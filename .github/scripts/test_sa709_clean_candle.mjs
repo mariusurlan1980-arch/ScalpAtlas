@@ -44,3 +44,14 @@ assert(service.includes('TouchTestService.demoFxAccountInForeground()'));
 assert(service.includes('val expiry = 180'));
 assert(service.includes('private val nearWatchLimit704 = 300_000L'));
 console.log('PASS SA709: BUY/SELL mirrored 3+ trend bars + one pullback + early continuation; reject missing/gapped/late/invalid and repeated colors; fresh frame, pair, DEMO and payout safeguards present. Synthetic fixtures, not a live broker test.');
+
+const opticalContext={};
+runInNewContext(detector.slice(detector.indexOf('// Strict contiguous geometry'),detector.indexOf('function observeOnly600(')),opticalContext);
+const o=opticalContext.cfOptical721(entry,100);
+assert.equal(o.length,5);
+assert.equal(o[0].forming,false);
+assert.equal(o.at(-1).forming,true);
+assert.equal(o[0].openY,.9);
+assert.equal(o[0].closeY,.8);
+assert.equal(opticalContext.cfOptical721(entry.map((c,i)=>i===1?{...c,high:NaN}:c),100),null);
+console.log('PASS SA721: optical OHLC normalized geometry, forming vs closed, invalid frame rejected');

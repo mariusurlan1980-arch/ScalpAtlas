@@ -128,6 +128,16 @@ function localTrendPreview706(recent,w,h){
   }
   return null;
 }
+// Strict contiguous geometry, same capture. No price calibration and no strategy input.
+function cfOptical721(bars,h) {
+  if(!Array.isArray(bars)||bars.length<4||!Number.isFinite(h)||h<=0)return null;
+  const recent=bars.slice(-7);
+  if(!recent.every((b,i,a)=>b&&[b.open,b.high,b.low,b.close,b.x].every(Number.isFinite)&&
+    b.high<=0&&b.low>=-h&&b.high>=Math.max(b.open,b.close)&&
+    b.low<=Math.min(b.open,b.close)&&b.high>b.low&&(i===0||b.x>a[i-1].x)))return null;
+  return recent.map((b,i)=>({forming:i===recent.length-1,openY:-b.open/h,
+    highY:-b.high/h,lowY:-b.low/h,closeY:-b.close/h}));
+}
 function observeOnly600(url,frameId){
   const image=new Image();
   image.onerror=()=>send({type:"OBS600",frameId,evidence:null});
@@ -160,13 +170,13 @@ once('if(bars.length<13)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:b
      'if(bars.length<4)return {status:"INSUFFICIENT_CONTIGUOUS_CANDLES",count:bars.length,preview706};');
 once('const recent=found.slice(Math.max(0,end-24),end+1);','const recent=found.slice(Math.max(0,end-30),end+1);');
 const anchor='const detectedStair582=thinHistory?null:detectStaircase574(bars,w,h);';
-once(anchor,'return {status:"SIMPLE632",count:bars.length,pattern709:thinHistory?null:cleanCandlePattern709(bars,w,h),preview706};\n  '+anchor);
+once(anchor,'return {status:"SIMPLE632",count:bars.length,pattern709:thinHistory?null:cleanCandlePattern709(bars,w,h),preview706,cfOptical721:thinHistory?null:cfOptical721(bars,h)};\n  '+anchor);
 const smallGate='var smallVerified=smallColors&&smallColors.current===small.dir&&\n              smallColors.previous===small.previousCandleDirection&&\n              smallObservation.staircase&&smallObservation.staircase.strictCount582>=13;';
 once(smallGate,'var simple=smallObservation.pattern709;\n            var smallVerified=!!simple&&simple.mode==="CLEAN_CANDLE_709"&&simple.phase==="ENTRY"&&simple.side===small.dir&&simple.previous===small.previousCandleDirection;');
 const rescue='return thin.status==="WATCH"?{...thin,';
 once(rescue,'if(strict.scaritaV1?.history702)return strict;\n  '+rescue+'scaritaV1:thin.scaritaV1?{...thin.scaritaV1,side:"NONE"}:null,');
 const entry='  window.ScalpAtlasAnalyze=function';
-once(entry,cleanCandlePattern709.toString()+'\n'+breakoutLocalEvidence.toString()+'\n'+localTrendPreview706.toString()+'\n'+observeOnly600.toString()+'\n  window.ScaritaObserve600=observeOnly600;\n'+entry);
+once(entry,cleanCandlePattern709.toString()+'\n'+breakoutLocalEvidence.toString()+'\n'+localTrendPreview706.toString()+'\n'+cfOptical721.toString()+'\n'+observeOnly600.toString()+'\n  window.ScaritaObserve600=observeOnly600;\n'+entry);
 const script=html.match(/<script>([\s\S]*?)<\/script>/);
 if(!script)throw Error("Missing script");
 new Script(script[1]);
