@@ -231,6 +231,11 @@ public final class CandleForceCore {
     private void resetLive(){live.clear();liveNote="";livePotentialAt=-1L;}
     // SA728: four fresh frames, directional body expansion only. No acceleration,
     // previous candles, sentiment, or absolute body-size filter. Experimental Demo.
+    // Reversal uses actual close displacement away from the contacted pivot,
+    // including the initial retreat while the body retains its original color.
+    private double signalProgress(LiveBody b) {
+        return dynamicMode && b.dynamic!=null ? -b.dynamic.side*b.close/(double)b.chartHeight : b.size();
+    }
     private boolean liveSignal(Q q,LiveBody b,boolean boundaryUnsafe,boolean earlyConfirmed) {
         liveNote="";livePotentialAt=-1L;
         // The caller independently verifies the M5 chart and Demo identity.
@@ -254,7 +259,7 @@ public final class CandleForceCore {
         if(dynamicMode){
             if(b.dynamic==null){resetLive();liveNote="DYNAMIC_NO_LOCAL_PIVOT_OR_TOUCH";return false;}
             // A touched zone arms WATCH; only a rejecting wick and departure can confirm.
-            if(b.side!=b.dynamic.side||!b.dynamic.rejected||!earlyConfirmed){
+            if(!b.dynamic.rejected||!earlyConfirmed){
                 resetLive();livePotentialAt=q.tick;
                 liveNote="DYNAMIC_WATCH;EARLY="+earlyConfirmed+";WICK="+b.dynamic.rejected+";SIDE="+b.dynamic.side;
                 return false;
@@ -265,9 +270,9 @@ public final class CandleForceCore {
             }
         }
         if(prev!=null&&(q.tick<=prev.q.tick||q.tick-prev.q.tick>MAX_GAP_MS||
-            b.side!=prev.b.side||b.chartHeight!=prev.b.chartHeight||
+            (!dynamicMode&&b.side!=prev.b.side)||b.chartHeight!=prev.b.chartHeight||
             Math.abs(b.x-prev.b.x)>2||Math.abs(b.width-prev.b.width)>2||
-            Math.abs(b.open-prev.b.open)>2||b.size()+1d/b.chartHeight<prev.b.size())){
+            Math.abs(b.open-prev.b.open)>2||signalProgress(b)+1d/b.chartHeight<signalProgress(prev.b))){
             resetLive();
         }
         live.addLast(new LiveSample(q,b));
@@ -278,7 +283,7 @@ public final class CandleForceCore {
         // Less strict than the entry: just enough fresh, directional expansion
         // to retain the chart. The entry thresholds below remain unchanged.
         if(live.size()>=2&&span>=500&&prev!=null&&live.contains(prev)&&
-            b.size()-first.b.size()>=.003&&b.size()>prev.b.size())
+            signalProgress(b)-signalProgress(first.b)>=.003&&signalProgress(b)>signalProgress(prev.b))
             livePotentialAt=q.tick;
         if(live.size()<4||span<2000){liveNote="LIVE_WAIT_SAMPLES;N="+live.size()+";SPAN_MS="+span;return false;}
         LiveSample mid=first,previous=first;
@@ -286,21 +291,27 @@ public final class CandleForceCore {
         for(LiveSample v:live){
             if(v.q.tick<=first.q.tick+span/2)mid=v;
             if(v==first)continue;
-            double d=v.b.size()-previous.b.size();path+=Math.abs(d);if(d>0)rising++;steps++;previous=v;
+            double d=signalProgress(v.b)-signalProgress(previous.b);
+            path+=Math.abs(d);
+            if(d>0)rising++;
+            // Repeated same-price frames are not declines. Require at least
+            // two actual advances, so a single one-frame jump cannot fire.
+            if(!dynamicMode||d!=0)steps++;
+            previous=v;
         }
         if(mid==first||mid.q.tick==q.tick){liveNote="LIVE_WAIT_MIDPOINT";return false;}
-        double v1=(mid.b.size()-first.b.size())*1000/(mid.q.tick-first.q.tick);
-        double v2=(b.size()-mid.b.size())*1000/(q.tick-mid.q.tick);
+        double v1=(signalProgress(mid.b)-signalProgress(first.b))*1000/(mid.q.tick-first.q.tick);
+        double v2=(signalProgress(b)-signalProgress(mid.b))*1000/(q.tick-mid.q.tick);
         double accel=(v2-v1)*2000/span;
-        double net=b.size()-first.b.size(),continuity=path>0?net/path:0;
+        double net=signalProgress(b)-signalProgress(first.b),continuity=path>0?net/path:0;
         liveNote="LIVE_V_EARLY="+fmt(v1)+";LIVE_V_LATE="+fmt(v2)+";LIVE_ACCEL="+fmt(accel)+
             ";LIVE_CONT="+fmt(continuity)+";LIVE_BODY="+fmt(b.size())+";N="+live.size()+";SPAN_MS="+span;
-        // A body must still be growing on the newest frame. Use a single
+        // The newest close must continue moving away from the contacted extreme. Use a single
         // pressure rule: >=1.2% of chart height net growth across 2–5 s,
         // at least 2/3 growing steps, with >=80% directional continuity.
         // Price OCR is retained for frame alignment and outcome logging only.
-        boolean accepted=net>=(dynamicMode?Math.max(.004,2d/b.chartHeight):.012)&&continuity>=.80&&rising>=Math.ceil(steps*2.0/3.0)&&
-            prev!=null&&live.contains(prev)&&b.size()>prev.b.size();
+        boolean accepted=net>=(dynamicMode?Math.max(.004,2d/b.chartHeight):.012)&&continuity>=.80&&(!dynamicMode||rising>=2)&&rising>=Math.ceil(steps*2.0/3.0)&&
+            prev!=null&&live.contains(prev)&&signalProgress(b)>signalProgress(prev.b);
         liveNote+=";LIVE_NET="+fmt(net)+";LIVE_RISING="+rising+"/"+steps+
             ";LIVE_GATE="+(accepted?"PRESSURE":"INSUFFICIENT_GROWTH");
         if(dynamicMode)liveNote+=";DYNAMIC_LEVEL="+fmt(b.dynamic.level)+";DYNAMIC_SIDE="+b.dynamic.side;
@@ -682,8 +693,9 @@ public final class CandleForceCore {
             boolean trigger=liveSignal(q,bodyNow,boundaryUnsafe,earlyConfirmed)&&!pressureIssued;
             if(countdown<0)liveNote+=";M5_TIMER_OPTIONAL";
             String why=trigger?"VIRTUAL_LIVE_SIGNAL":pressureIssued?"VIRTUAL_LIVE_MONITOR":"WAIT_LIVE_PRESSURE";
-            int side=bodyNow==null?0:bodyNow.side;
-            r[23]=csv(why+";COLOR="+(side>0?"GREEN":side<0?"RED":"UNKNOWN")+
+            int color=bodyNow==null?0:bodyNow.side;
+            int side=dynamicMode&&bodyNow!=null&&bodyNow.dynamic!=null?bodyNow.dynamic.side:color;
+            r[23]=csv(why+";COLOR="+(color>0?"GREEN":color<0?"RED":"UNKNOWN")+
                 (bodyNow==null?"":";OPTICAL_BODY_Y="+fmt(bodyNow.size())+";OPTICAL_X="+bodyNow.x+
                 ";OPTICAL_OPEN_PX="+bodyNow.open+";OPTICAL_CLOSE_PX="+bodyNow.close)+";"+liveNote+";LIVE_POTENTIAL="+(livePotentialAt==tick&&!pressureIssued));
             row(String.join(",",r));

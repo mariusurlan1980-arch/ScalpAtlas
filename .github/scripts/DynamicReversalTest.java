@@ -11,7 +11,7 @@ public final class DynamicReversalTest {
     return bars;
   }
   static CandleForceCore.DynamicLevel context(boolean sell,int extreme,int open,int close){
-    return CandleForceCore.localReversal(series(sell),new CandleForceCore.Bar(155,sell?220-extreme:close,sell?220-close:extreme),sell?220-open:open,sell?220-close:close,220);
+    return CandleForceCore.localReversal(series(sell),new CandleForceCore.Bar(155,sell?220-extreme:Math.min(open,close),sell?220-Math.min(open,close):extreme),sell?220-open:open,sell?220-close:close,220);
   }
   static void optical(boolean sell){
     int w=240,h=220;
@@ -60,8 +60,26 @@ public final class DynamicReversalTest {
       t+=1000;
     }
   }
+  static void stillOppositeColor(boolean sell){
+    CandleForceCore core=new CandleForceCore(true,true);
+    int open=120;
+    for(int i=0;i<6;i++){
+      long tick=1000+i*1000;
+      // BUY while body remains red, or SELL while body remains green:
+      // close moves away from the contacted extreme after wick formation.
+      int close=new int[]{127,127,125,125,123,122}[i];
+      CandleForceCore.DynamicLevel level=context(sell,130,open,close);
+      check(level!=null&&level.rejected,"opposite color direction evidence");
+      core.ingestLive("TEST",1,100000+tick,tick,new BigDecimal("1.23456"),92,299-i,-1,-1,
+        new CandleForceCore.LiveBody(sell?1:-1,155,8,sell?220-open:open,sell?220-close:close,220,level));
+      CandleForceCore.LiveEntry e=core.takeLiveEntry("TEST",1,tick);
+      if(i<4)check(e==null,"no premature opposite-color entry");
+      if(i==4)check(e!=null&&e.side.equals(sell?"SELL":"BUY"),"wick retreat, not body color");
+      if(i==5)check(e==null,"one entry");
+    }
+  }
   public static void main(String[] args){
-    run(false);run(true);optical(false);optical(true);
+    run(false);run(true);optical(false);optical(true);stillOppositeColor(false);stillOppositeColor(true);
     CandleForceCore c=new CandleForceCore(true,true);
     for(int i=0;i<6;i++){
       long tick=1000+i*1000;
