@@ -3194,22 +3194,29 @@ open class TouchTestService : AccessibilityService() {
       if(liveDemo724 && (!demoFxAccountInForeground() || realFxAccountVisible() ||
           readVisibleDemoPair()!=expectedPair || !confirmedThreeMinuteDemoExpiry651() ||
           android.os.SystemClock.elapsedRealtime()-signalTick724 !in 0L..1500L ||
-          inspectVisibleDemoOpenBadgeReadOnly().startsWith("QT DEMO • INDICATOR ")))
+          inspectVisibleDemoOpenBadgeReadOnly()!="QT DEMO • NR. TRANZACȚII NEVERIFICAT • NU DUBLEZ"))
         return "PRECHECK_NO_GESTURE: CONT / SEMNAL / POZIȚIE SCHIMBATĂ"
       val store = svc.getSharedPreferences("scalp_demo_order_safety", Context.MODE_PRIVATE)
       val tick = android.os.SystemClock.elapsedRealtime()
       if (!priorDemoGestureCooldownComplete())
         return "PRECHECK_NO_GESTURE: AȘTEPT EXPIRAREA DEMO"
       val window703 = if (requireExpiry649 && brokerPayout == 92) 185_000L else DEMO_TEST_LOCK_MS
+      val previousAt728=store.getLong("lastAcceptedAt",0L)
+      val previousWindow728=store.getLong("lastAcceptedWindow703",0L)
       if (!store.edit().putLong("lastAcceptedAt", tick)
           .putLong("lastAcceptedWindow703", window703).commit())
         return "PRECHECK_NO_GESTURE: BLOCARE NESALVATĂ"
-      // An interrupted final check remains uncertain and is never retried.
+      // No gesture has been dispatched yet. If final checks fail, restore
+      // the previous cooldown (failure to restore merely keeps a safe pause).
       if (svc.rootInActiveWindow?.packageName?.toString() != target.activePackage ||
           (liveDemo724 && (!demoFxAccountInForeground() || realFxAccountVisible() ||
             readVisibleDemoPair()!=expectedPair || !confirmedThreeMinuteDemoExpiry651() ||
-            android.os.SystemClock.elapsedRealtime()-signalTick724 !in 0L..1500L)))
-        return "GEST NECONFIRMAT • BROKER SCHIMBAT • FĂRĂ REPETARE"
+            android.os.SystemClock.elapsedRealtime()-signalTick724 !in 0L..1500L ||
+            inspectVisibleDemoOpenBadgeReadOnly()!="QT DEMO • NR. TRANZACȚII NEVERIFICAT • NU DUBLEZ"))) {
+        store.edit().putLong("lastAcceptedAt",previousAt728)
+          .putLong("lastAcceptedWindow703",previousWindow728).commit()
+        return "PRECHECK_NO_GESTURE: CONT / SEMNAL / POZIȚIE SCHIMBATĂ"
+      }
       val path = Path().apply { moveTo(x, y) }
       val gesture = GestureDescription.Builder()
         .addStroke(GestureDescription.StrokeDescription(path, 0L, 85L)).build()

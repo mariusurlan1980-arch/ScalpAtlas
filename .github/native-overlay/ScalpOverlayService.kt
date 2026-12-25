@@ -1484,6 +1484,7 @@ class ScalpOverlayService : Service() {
    * Nothing about chart movement, time, a gesture or account balance settles
    * a trade. This is not a substitute for a broker-supported order-status API.
    */
+  private var demoEmptyReviewFirstOcr728=0L
   private fun inspectPassiveDemoProof463(
     nowElapsed: Long,
     reviewPackage: String?,
@@ -1540,16 +1541,51 @@ class ScalpOverlayService : Service() {
         nowElapsed - demoEmptyReviewFirstAt !in 0L..20_000L) {
       demoEmptyReviewReads = 1
       demoEmptyReviewFirstAt = nowElapsed
+      demoEmptyReviewFirstOcr728=lastEmptyOpenOcrAt
       return "463 • ZERO DESCHISE 1/2 • CITIRE PASIVĂ"
     }
-    if (nowElapsed - demoEmptyReviewFirstAt < 2_000L)
+    if (nowElapsed - demoEmptyReviewFirstAt < 2_000L ||
+        lastEmptyOpenOcrAt<=demoEmptyReviewFirstOcr728)
       return "463 • AȘTEPT A DOUA CITIRE INDEPENDENTĂ"
     demoEmptyReviewReads = 0
     demoEmptyReviewFirstAt = 0L
 
-    // Two empty-Open reads alone must NEVER clear a previous gesture.
+    // A matching closed receipt is still mandatory for settlement of any known ID.
     val closed = verifiedClosedDetail437
-      ?: return "463 • ZERO DESCHISE 2/2 • LIPSEȘTE ID ÎNCHIS"
+    // SA728: the broker explicitly confirms NO open Demo positions twice.
+    // If an older gesture has no verified OPEN ID, release ONLY the slot,
+    // after its configured expiry + margin and the persistent cooldown.
+    // No settlement, no WIN/LOSS, no change to the stake or ledger.
+    if(closed==null && pressureVirtual722) {
+      val state=tradePositionGate.state()
+      val priorWall=prefs.getLong("attemptedWallAt454",-1L)
+      val wallAge=System.currentTimeMillis()-priorWall
+      val elapsedAge=nowElapsed-attemptedAt
+      val minAge=attemptExpiry703(prefs)+SETTLE_MARGIN_MS_703
+      if(demoRecoveryLedger.verifiedOpenPositionId429()!=null ||
+          state==TradePositionGate.State.OPEN || state==TradePositionGate.State.SUBMITTING ||
+          demoRecoveryLedger.isRecovering429() || realAccountSafetyStop517 ||
+          accountRecheckPending || TouchTestService.realFxAccountVisible() ||
+          priorWall<=0L || wallAge<minAge || elapsedAge<minAge ||
+          kotlin.math.abs(wallAge-elapsedAge)>10_000L ||
+          !TouchTestService.priorDemoGestureCooldownComplete())
+        return "SA728 • ZERO DESCHISE • ORDIN VECHI ÎNCĂ BLOCAT"
+      if(!tradePositionGate.brokerVerifiedEmptyDemoReview(true))
+        return "SA728 • GARDĂ POZIȚIE ACTIVĂ"
+      if(!prefs.edit().putBoolean("attempted",false).remove("liveDemo724")
+          .remove("expectedPair429").remove("expectedPackage429")
+          .remove("expectedStakeCents429").remove("expectedPayout429")
+          .remove("brokerStake476").remove("expectedSide437").remove("attemptedAt429")
+          .remove("expectedWallAt454").remove("expectedExpiryMs703").commit())
+        return "SA728 • BLOCAREA NU S-A SALVAT"
+      autoDemoSessionConsumed=false
+      autoDemoSessionRequested=false
+      autoDemoArmed=false
+      liveDemoStatus724="DEMO • ZERO DESCHISE CONFIRMAT • REVINO LA GRAFIC"
+      cfCore713.invalidate("ZERO DESCHISE 2/2;REZULTAT NECUNOSCUT")
+      return liveDemoStatus724
+    }
+    if(closed==null)return "463 • ZERO DESCHISE 2/2 • LIPSEȘTE ID ÎNCHIS"
     if (System.currentTimeMillis() - verifiedClosedDetailAt437 !in 0L..90_000L ||
         closed.brokerPackage != expectedPackage ||
         closed.pair != expectedPair ||
@@ -1654,7 +1690,7 @@ class ScalpOverlayService : Service() {
       return "464 • QT DEMO NECONFIRMAT PE GRAFIC"
 
     if (pressureVirtual722 && prefs.getBoolean("attempted",false))
-      return "SA724 • AȘTEPT ÎNCHIDERE CONFIRMATĂ ÎN ISTORIC DEMO"
+      return "SA728 • VERIFICĂ TRANZACȚII > DESCHISE (0) PENTRU REARMARE"
     if (!prefs.getBoolean("attempted", false)) {
       if (!robotArmedContinuously513 || mediaProjection == null || shuttingDown ||
           realAccountSafetyStop517 || accountRecheckPending ||
@@ -4309,7 +4345,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA724 • LUMÂNARE VIE"
+      text = "SA728 • LUMÂNARE VIE"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -5460,10 +5496,11 @@ class ScalpOverlayService : Service() {
         // persisted attempt markers and TradePositionGate independently.
         val remaining = deadline - android.os.SystemClock.elapsedRealtime()
         if(pressureVirtual722){
-          val hold=if(payoutMissingSince559==0L && cfIdentity713(System.currentTimeMillis(),pair))
+          val hold=if(getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false) &&
+            payoutMissingSince559==0L && cfIdentity713(System.currentTimeMillis(),pair))
             cfCore713.pressureUntil(pair,marketEpoch,payoutClock559) else 0L
           if(hold>payoutClock559){
-            fxButton.text="$pair • TEST VIRTUAL ${(hold-payoutClock559+999L)/1000L} S"
+            fxButton.text="$pair • DEMO • VERIFICARE ${(hold-payoutClock559+999L)/1000L} S"
             after(500L){dwell(pair,deadline,retries,watch723)}
             return
           }
@@ -8068,6 +8105,7 @@ class ScalpOverlayService : Service() {
     val pair=entry.instrument
     val prefs=getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
     fun reject(reason:String){
+      cfCore713.rejectLiveEntry(entry)
       liveDemoStatus724="FĂRĂ ORDIN • "+reason
       cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),
         "LIVE_DEMO_REJECT_"+reason)
@@ -8080,13 +8118,16 @@ class ScalpOverlayService : Service() {
         !TouchTestService.isPreferredFxPair517(pair)) {
       reject("IDENTITATE / CADRU");return
     }
-    if(prefs.getBoolean("attempted",false) || autoDemoSessionConsumed ||
-        tradePositionGate.state()!=TradePositionGate.State.READY ||
-        demoRecoveryLedger.verifiedOpenPositionId429()!=null ||
-        getSharedPreferences(sell404TestPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false) ||
-        readDemoBadgeForEffect512()!=0) {
-      reject("POZIȚIE ANTERIOARĂ / INDICATOR");return
+    if(prefs.getBoolean("attempted",false)) {reject("ORDIN ANTERIOR NECONFIRMAT");return}
+    if(getSharedPreferences(sell404TestPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false)) {
+      reject("TEST SELL VECHI NECONFIRMAT");return
     }
+    if(demoRecoveryLedger.verifiedOpenPositionId429()!=null) {reject("ID OPEN ACTIV");return}
+    if(tradePositionGate.state()!=TradePositionGate.State.READY) {reject("GARDĂ "+tradePositionGate.state());return}
+    if(autoDemoSessionConsumed) {reject("SESIUNE ANTERIOARĂ BLOCATĂ");return}
+    val badge728=readDemoBadgeForEffect512()
+    if(badge728==null) {reject("INDICATOR NECITIT");return}
+    if(badge728>0) {reject("INDICATOR POZIȚII ACTIV");return}
     val order=TouchTestService.readBrokerDemoOrder476(pair)
     val pkg=TouchTestService.activeDemoExecutorPackageForReview()
     val preflight=TouchTestService.inspectBrokerDemoOrder488(pair,currentOverlayBounds488())
@@ -8120,7 +8161,10 @@ class ScalpOverlayService : Service() {
     } catch(_:Throwable) { "GEST ANDROID NECONFIRMAT • FĂRĂ REPETARE" }
     if(result.startsWith("PRECHECK_NO_GESTURE:")){
       if(prefs.edit().putBoolean("attempted",false).remove("liveDemo724").commit() &&
-          tradePositionGate.cancelBeforeDispatch())autoDemoSessionConsumed=false
+          tradePositionGate.cancelBeforeDispatch()){
+        autoDemoSessionConsumed=false
+        cfCore713.rejectLiveEntry(entry)
+      }
       else tradePositionGate.uncertainResult()
     }else{
       tradePositionGate.uncertainResult()

@@ -109,3 +109,25 @@ assert(cf.includes("tick-cfLastTimerAttempt727<2500L"));
 assert(cf.includes("LIVE_PRICE_BODY_FRAME"));
 assert(identity.includes('selectedTimeframe != "M5"'));
 console.log("PASS SA727 periodic timer, independent M5/Demo verification and live body collection");
+
+// SA728: only one 180 s candidate; rejected preflight cannot lock rotation.
+// An unknown historical attempt is released only after new independent,
+// explicit empty-Open readings; a known OPEN ID and legacy SELL stay locked.
+assert(live.includes('cfCore713.rejectLiveEntry(entry)'));
+assert(live.includes('reject("ORDIN ANTERIOR NECONFIRMAT")'));
+assert(live.includes('reject("INDICATOR NECITIT")'));
+assert(live.includes('reject("INDICATOR POZIȚII ACTIV")'));
+const recover=part('private fun inspectPassiveDemoProof463(', 'private fun maybeRearmExpiredDemoPilot464(');
+for(const expected of ['lastEmptyOpenOcrAt<=demoEmptyReviewFirstOcr728',
+  'inspectExplicitEmptyOpenDemoTabReadOnly','demoRecoveryLedger.verifiedOpenPositionId429()!=null',
+  'state==TradePositionGate.State.OPEN','state==TradePositionGate.State.SUBMITTING',
+  'wallAge<minAge','elapsedAge<minAge','priorDemoGestureCooldownComplete()',
+  'tradePositionGate.brokerVerifiedEmptyDemoReview(true)',
+  'getSharedPreferences(sell404TestPrefs, Context.MODE_PRIVATE)'])
+  assert(recover.includes(expected),expected);
+const unknown=recover.slice(recover.indexOf('if(closed==null && pressureVirtual722)'),recover.indexOf('if(closed==null)return'));
+assert(!unknown.includes('onVerifiedDemoClosed('));
+assert(!unknown.includes('playResult'));
+assert(unknown.indexOf('brokerVerifiedEmptyDemoReview(true)')<unknown.indexOf('putBoolean("attempted",false)'));
+assert(gesture.split('inspectVisibleDemoOpenBadgeReadOnly()!="QT DEMO • NR. TRANZACȚII NEVERIFICAT • NU DUBLEZ"').length===3);
+console.log('PASS SA728 no-gesture release, explicit empty proof, legacy locks and final Demo guards');

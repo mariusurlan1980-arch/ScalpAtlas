@@ -37,11 +37,23 @@ public final class CandleForceCore {
         return e!=null&&e.instrument.equals(instrument)&&e.epoch==epoch&&e.tick==tick?e:null;
     }
 
+    public synchronized void rejectLiveEntry(LiveEntry entry) {
+        if(entry==null||entry.epoch!=identity||!entry.instrument.equals(pair))return;
+        for(int i=pending.size()-1;i>=0;i--){
+            Pending candidate=pending.get(i);
+            if(candidate.entry.tick!=entry.tick)continue;
+            event("RESULT",candidate.entry,pair,candidate.side,"UNKNOWN",
+                "VIRTUAL_LIVE;HORIZON_S=180;NO_GESTURE");
+            pending.remove(i);unknown++;
+            pressureIssued=false;resetLive();
+        }
+    }
+
     public CandleForceCore(){this(false);}
     public CandleForceCore(boolean pressureMode){this.pressureMode=pressureMode;}
     public synchronized long pressureUntil(String instrument,long epoch,long tick) {
         if(!pressureMode || !sampleAlive(instrument,epoch,tick) || pending.isEmpty())return 0;
-        return pending.get(pending.size()-1).entry.tick+300000L+MAX_GAP_MS;
+        return pending.get(pending.size()-1).entry.tick+HORIZON_MS+MAX_GAP_MS;
     }
     // SA723: use only the rightmost filled body in the same capture as the quote.
     // These are screen coordinates, not order-flow volume or broker OHLC.
@@ -112,8 +124,8 @@ public final class CandleForceCore {
     private final ArrayDeque<LiveSample> live=new ArrayDeque<>();
     private String liveNote="";
     private void resetLive(){live.clear();liveNote="";livePotentialAt=-1L;}
-    // Experimental thresholds, not a proven optimal time: 2–5 seconds, >=4 frames,
-    // monotone extension and an accelerating second half. No historical candles.
+    // SA728: four fresh frames, directional body expansion only. No acceleration,
+    // previous candles, sentiment, or absolute body-size filter. Experimental Demo.
     private boolean liveSignal(Q q,LiveBody b,boolean boundaryUnsafe) {
         liveNote="";livePotentialAt=-1L;
         // The caller independently verifies the M5 chart and Demo identity.
@@ -147,8 +159,7 @@ public final class CandleForceCore {
         // Less strict than the entry: just enough fresh, directional expansion
         // to retain the chart. The entry thresholds below remain unchanged.
         if(live.size()>=2&&span>=500&&prev!=null&&live.contains(prev)&&
-            first.b.size()<=.12&&b.size()<=.20&&b.size()-first.b.size()>=.003&&
-            b.size()>prev.b.size()&&q.p.compareTo(first.q.p)==b.side)
+            b.size()-first.b.size()>=.003&&b.size()>prev.b.size())
             livePotentialAt=q.tick;
         if(live.size()<4||span<2000){liveNote="LIVE_WAIT_SAMPLES;N="+live.size()+";SPAN_MS="+span;return false;}
         LiveSample mid=first,previous=first;
@@ -165,19 +176,14 @@ public final class CandleForceCore {
         double net=b.size()-first.b.size(),continuity=path>0?net/path:0;
         liveNote="LIVE_V_EARLY="+fmt(v1)+";LIVE_V_LATE="+fmt(v2)+";LIVE_ACCEL="+fmt(accel)+
             ";LIVE_CONT="+fmt(continuity)+";LIVE_BODY="+fmt(b.size())+";N="+live.size()+";SPAN_MS="+span;
-        boolean quoteAgrees=q.p.compareTo(first.q.p)==b.side;
-        // A clean acceleration OR sustained directional expansion may qualify.
-        // Sustained growth requires a longer, uninterrupted window and higher
-        // continuity. It is an experimental Demo rule, not a profit claim.
-        boolean early=first.b.size()<=.12&&b.size()<=.20;
-        boolean accelerating=net>=.012&&v2>=.006&&v2-v1>=.002&&
-            continuity>=.85&&rising>=Math.ceil(steps*.66);
-        boolean sustained=span>=3500&&net>=.018&&v1>=.003&&v2>=.0045&&
-            continuity>=.90&&rising>=Math.ceil(steps*.75);
-        boolean accepted=early&&quoteAgrees&&(accelerating||sustained);
+        // A body must still be growing on the newest frame. Use a single
+        // pressure rule: >=1.2% of chart height net growth across 2–5 s,
+        // at least 2/3 growing steps, with >=80% directional continuity.
+        // Price OCR is retained for frame alignment and outcome logging only.
+        boolean accepted=net>=.012&&continuity>=.80&&rising>=Math.ceil(steps*2.0/3.0)&&
+            prev!=null&&live.contains(prev)&&b.size()>prev.b.size();
         liveNote+=";LIVE_NET="+fmt(net)+";LIVE_RISING="+rising+"/"+steps+
-            ";LIVE_GATE="+(!early?"BODY_LATE":!quoteAgrees?"QUOTE_DIRECTION":
-            accepted?(accelerating?"ACCELERATION":"SUSTAINED"):"INSUFFICIENT_GROWTH");
+            ";LIVE_GATE="+(accepted?"PRESSURE":"INSUFFICIENT_GROWTH");
         return accepted;
     }
     private BigDecimal observedOpen = null;
@@ -553,7 +559,7 @@ public final class CandleForceCore {
                  lastTimer-(tick-lastTimerTick)/1000d<=2);
             boolean trigger=liveSignal(q,bodyNow,boundaryUnsafe)&&!pressureIssued;
             if(countdown<0)liveNote+=";M5_TIMER_OPTIONAL";
-            String why=trigger?"VIRTUAL_LIVE_SIGNAL":pressureIssued?"VIRTUAL_LIVE_MONITOR":"WAIT_LIVE_ACCELERATION";
+            String why=trigger?"VIRTUAL_LIVE_SIGNAL":pressureIssued?"VIRTUAL_LIVE_MONITOR":"WAIT_LIVE_PRESSURE";
             int side=bodyNow==null?0:bodyNow.side;
             r[23]=csv(why+";COLOR="+(side>0?"GREEN":side<0?"RED":"UNKNOWN")+
                 (bodyNow==null?"":";OPTICAL_BODY_Y="+fmt(bodyNow.size())+";OPTICAL_X="+bodyNow.x+
@@ -562,10 +568,8 @@ public final class CandleForceCore {
             if(trigger) {
                 pressureIssued=true;
                 freshEntry=new LiveEntry(pair,side>0?"BUY":"SELL",identity,tick);
-                for(long h=60000L;h<=300000L;h+=60000L){
-                    pending.add(new Pending(q,side,h));
-                    event("ENTRY",q,pair,side,"","VIRTUAL_LIVE;HORIZON_S="+h/1000);
-                }
+                pending.add(new Pending(q,side,HORIZON_MS));
+                event("ENTRY",q,pair,side,"","VIRTUAL_LIVE;HORIZON_S=180");
             }
             for(int i=pending.size()-1;i>=0;i--){
                 Pending p=pending.get(i);
@@ -578,6 +582,7 @@ public final class CandleForceCore {
                     ";settlement_ms="+tick+";exit="+price.toPlainString());
                 pending.remove(i);
             }
+            if(!trigger&&pressureIssued&&pending.isEmpty()){pressureIssued=false;resetLive();}
             lastStatus="LUMÂNARE VIE • "+(trigger?(side>0?"BUY":"SELL")+" VIRTUAL":why)+
                 " • "+pending.size()+" teste";
             return lastStatus;
