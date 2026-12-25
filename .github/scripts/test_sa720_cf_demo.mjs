@@ -19,8 +19,8 @@ const cf=part('private fun cfFrame713(', 'private fun cfCsvDirectory716(');
 assert(cf.includes('if(cfResearch713) { lastAnalysisResultAt=now;resultCount+=1 }'));
 assert(cf.includes('if(cfResearch713) updateOverlay("AȘTEAPTĂ", "CF OBS", "FĂRĂ ORDINE")'));
 for(const forbidden of ['pressVerified','pressAuto','tradePositionGate.','autoDemoArmed =','lockedAt =','frameCount+=']) assert(!cf.includes(forbidden),forbidden);
-const identity=part('private fun cfIdentity713(', 'private fun cfPriceBadge713(');
-assert(identity.includes('TouchTestService.demoFxAccountInForeground()')&&identity.includes('!TouchTestService.realFxAccountVisible()')&&identity.includes('TouchTestService.readVisibleDemoPair()==pair'));
+const identity=part('private fun cfIdentityReason725(', 'private fun cfPriceBadge713(');
+assert(identity.includes('TouchTestService.demoFxAccountInForeground()')&&identity.includes('TouchTestService.realFxAccountVisible()')&&identity.includes('TouchTestService.readVisibleDemoPair()!=pair')&&identity.includes('else -> null'));
 assert(s.includes('if (payout != 92) return'));
 assert(s.includes('if (cfResearch713) { stop("CF OBS • ALEGE PERECHE MANUAL"); return }'));
 assert(touch.includes('BLOCAT: QT DEMO NECONFIRMAT')&&touch.includes('BLOCAT: TIMP QT DEMO 00:03:00 NECONFIRMAT'));
@@ -72,7 +72,7 @@ console.log('PASS SA723 adaptive 10s/60s watch wiring, one bounded extension');
 // The old virtual-only strategy/executor guards still remain in place.
 const live=part('private fun sendLiveDemo724(', '@Volatile private var cfM5At713');
 const gesture=touch.slice(touch.indexOf('fun pressVerifiedDemoStakeOnce429('),touch.indexOf('fun previewOneDollarDemoOrder('));
-assert(live.includes('if(!liveDemoEnabled724)return'));
+assert(live.includes('if(!liveDemoEnabled724){reject("AUTO_OFF");return}'));
 assert(live.includes('cfIdentity713(System.currentTimeMillis(),pair)'));
 assert(live.includes('order.second!=92'));
 assert(live.includes('tradePositionGate.beginAttempt()'));
@@ -88,3 +88,11 @@ assert(s.includes('liveDemoEnabled724 = false // explicit AUTO ON after LIVE cap
 assert(s.includes('if (pressureVirtual722 && prefs.getBoolean("attempted",false))'));
 assert(s.includes('val trendDue720 = !pressureVirtual722 && !cfResearch713'));
 console.log('PASS SA724 single fresh, explicit QT Demo 180s path; previous attempt blocks; no timer-only rearm or legacy order');
+
+assert(s.includes('cfCore713.sampleReady(pair,marketEpoch,elapsed)'));
+assert(s.includes('if(pressureVirtual722)15_000L else 9_000L'));
+assert(s.includes('"LIVE_SCAN_10S"'));
+assert(s.includes('"IDENTITY_"+identityReason725'));
+assert(s.includes('reject("AUTO_OFF")'));
+assert(s.includes('recordVisibleTimeframe(values[0], now, "ECRAN")'));
+console.log('PASS SA725: 10s scan starts after confirmed M5, valid countdown and fresh quote; explicit off and identity diagnostics.');

@@ -118,7 +118,7 @@ public final class CandleForceCore {
         liveNote="";livePotentialAt=-1L;
         if(b==null||q.payout!=92||q.left<=2||b.side==0||b.chartHeight<=0||
             b.width<3||(b.open-b.close)*b.side<=0){
-            resetLive();liveNote="LIVE_EVIDENCE_UNCONFIRMED";return false;
+            resetLive();liveNote="LIVE_EVIDENCE_UNCONFIRMED;LIVE_GATE="+(q.payout!=92?"PAYOUT":q.left<=2?"M5_TIMER":b==null?"BODY_UNREADABLE":"BODY_INVALID");return false;
         }
         LiveSample prev=live.peekLast();
         if(prev!=null&&(q.tick<=prev.q.tick||q.tick-prev.q.tick>MAX_GAP_MS||q.left>prev.q.left||
@@ -153,9 +153,19 @@ public final class CandleForceCore {
         liveNote="LIVE_V_EARLY="+fmt(v1)+";LIVE_V_LATE="+fmt(v2)+";LIVE_ACCEL="+fmt(accel)+
             ";LIVE_CONT="+fmt(continuity)+";LIVE_BODY="+fmt(b.size())+";N="+live.size()+";SPAN_MS="+span;
         boolean quoteAgrees=q.p.compareTo(first.q.p)==b.side;
-        // Reject after a long body is already present or when growth is flattening.
-        return first.b.size()<=.12&&b.size()<=.20&&net>=.012&&v2>=.006&&
-            v2-v1>=.002&&continuity>=.85&&rising>=Math.ceil(steps*.66)&&quoteAgrees;
+        // A clean acceleration OR sustained directional expansion may qualify.
+        // Sustained growth requires a longer, uninterrupted window and higher
+        // continuity. It is an experimental Demo rule, not a profit claim.
+        boolean early=first.b.size()<=.12&&b.size()<=.20;
+        boolean accelerating=net>=.012&&v2>=.006&&v2-v1>=.002&&
+            continuity>=.85&&rising>=Math.ceil(steps*.66);
+        boolean sustained=span>=3500&&net>=.018&&v1>=.003&&v2>=.0045&&
+            continuity>=.90&&rising>=Math.ceil(steps*.75);
+        boolean accepted=early&&quoteAgrees&&(accelerating||sustained);
+        liveNote+=";LIVE_NET="+fmt(net)+";LIVE_RISING="+rising+"/"+steps+
+            ";LIVE_GATE="+(!early?"BODY_LATE":!quoteAgrees?"QUOTE_DIRECTION":
+            accepted?(accelerating?"ACCELERATION":"SUSTAINED"):"INSUFFICIENT_GROWTH");
+        return accepted;
     }
     private BigDecimal observedOpen = null;
     private int lastTimer = -1;

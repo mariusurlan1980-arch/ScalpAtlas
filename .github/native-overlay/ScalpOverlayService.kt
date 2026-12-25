@@ -5359,7 +5359,7 @@ class ScalpOverlayService : Service() {
         payoutMissingSince559 = 0L
         clearChannelPhase558()
         chartIdentityGeneration560 += 1L
-        waitForScanIdentity560(pair,android.os.SystemClock.elapsedRealtime()+9_000L)
+        waitForScanIdentity560(pair,android.os.SystemClock.elapsedRealtime()+(if(pressureVirtual722)15_000L else 9_000L))
       }
 
       fun waitForScanIdentity560(pair: String, identityDeadline: Long) {
@@ -5392,13 +5392,16 @@ class ScalpOverlayService : Service() {
         val tfReady560 = selectedTimeframe == "M5" && !manualTfConflict &&
           (!tfAutomatic || (tfVerified && now-confirmedTfAt in 0L..TF_STALE_MS))
         if (visiblePair == pair && payout == 92 && pairReady(now) &&
-            currentPair(now) == pair && tfReady560) {
+            currentPair(now) == pair && tfReady560 &&
+            (!pressureVirtual722 || (cfIdentity713(now,pair) &&
+              cfCore713.sampleReady(pair,marketEpoch,elapsed)))) {
           // Keep the existing safety gate and full 10-second structure scan.
           chartDwellStartedAt549 = elapsed
           channelScanReason561 = "AȘTEPT CADRE"
           channelScanFrames561 = 0
           channelWatchDirection561 = ""
           channelScanDeadline558 = android.os.SystemClock.elapsedRealtime()+10_000L
+          if(pressureVirtual722)cfDiagnostic717(pair,now,elapsed,"LIVE_SCAN_10S")
           dwell(pair, channelScanDeadline558, 12)
           return
         }
@@ -6974,7 +6977,7 @@ class ScalpOverlayService : Service() {
           pattern.matchEntire(line.text.trim())?.groupValues?.getOrNull(1)?.let { "M" + it }
         }.distinct()
         if (observations.size == 1) {
-          recordVisibleTimeframe(observations[0], System.currentTimeMillis(), "AXĂ")
+          recordVisibleTimeframe(observations[0], now, "AXĂ")
         }
       }
       .addOnCompleteListener {
@@ -7736,7 +7739,7 @@ class ScalpOverlayService : Service() {
         // Continue the independent OPEN/CLOSED evidence checker above,
         // but NEVER parse past trade rows as live chart identity.
         if (historyPageVisible433 || fxRotationNavigating ||
-            identityGeneration560 != chartIdentityGeneration560) return@addOnSuccessListener
+            identityGeneration560 != chartIdentityGeneration560 || observedAt-now !in 0L..6000L) return@addOnSuccessListener
          // Read an explicit FX pair only when visible on the captured broker screen.
         // If OCR cannot find one, never guess which asset was selected.
         // OTC and ordinary charts using the same currency symbols must NOT
@@ -7809,11 +7812,11 @@ class ScalpOverlayService : Service() {
 
         if (values.size == 1) {
           // Primary full-frame OCR: still needs two consistent observations.
-          recordVisibleTimeframe(values[0], observedAt, "ECRAN")
+          recordVisibleTimeframe(values[0], now, "ECRAN")
         } else if (values.isEmpty()) {
           // M5 is often too small at native right-edge text size; enlarge only
           // the axis caption, without lowering confirmation gates.
-          scheduleRightAxisTfOcr(copy, observedAt)
+          scheduleRightAxisTfOcr(copy, now)
         }
 
         if (values.size != 1 && tfAutomatic && tfVerified &&
@@ -8063,7 +8066,7 @@ class ScalpOverlayService : Service() {
       cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),
         "LIVE_DEMO_REJECT_"+reason)
     }
-    if(!liveDemoEnabled724)return
+    if(!liveDemoEnabled724){reject("AUTO_OFF");return}
     if(entry.epoch!=marketEpoch || generation!=chartIdentityGeneration560 ||
         android.os.SystemClock.elapsedRealtime()-entry.tick !in 0L..1200L ||
         !cfIdentity713(System.currentTimeMillis(),pair) || realAccountSafetyStop517 ||
@@ -8147,6 +8150,7 @@ class ScalpOverlayService : Service() {
   }
   @Volatile private var cfM5First713 = 0L
   private fun cfTimeframe713(found: String, at: Long) {
+    if(at<cfM5First713 || at<cfM5At713)return
     if(found!="M5"){cfM5At713=0L;cfM5First713=0L;return}
     if(cfM5First713<=0L || at-cfM5First713>9000L){cfM5First713=at;return}
     if(at-cfM5First713>=400L){cfM5At713=at;cfM5First713=at}
@@ -8160,16 +8164,18 @@ class ScalpOverlayService : Service() {
     TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
   }
 
-  private fun cfIdentity713(now: Long, pair: String): Boolean {
-    return !shuttingDown && mediaProjection != null && !historyPageVisible433 &&
-      !fxRotationNavigating && !manualTfConflict &&
-      selectedTimeframe == "M5" && cfM5At713>0L &&
-      now-cfM5At713 in 0L..TF_STALE_MS && pair != "NEIDENTIFICAT" &&
-      pairReady(now) && currentPair(now)==pair &&
-      TouchTestService.demoFxAccountInForeground() &&
-      !TouchTestService.realFxAccountVisible() && !TouchTestService.fxListVisible(false) &&
-      TouchTestService.readVisibleDemoPair()==pair
+  private fun cfIdentityReason725(now: Long, pair: String): String? = when {
+    shuttingDown || mediaProjection == null -> "CAPTURE_OFF"
+    historyPageVisible433 -> "HISTORY"
+    fxRotationNavigating || TouchTestService.fxListVisible(false) -> "ROTATING"
+    TouchTestService.realFxAccountVisible() || !TouchTestService.demoFxAccountInForeground() -> "DEMO_UNCONFIRMED"
+    manualTfConflict || selectedTimeframe != "M5" -> "M5_CONFLICT"
+    cfM5At713<=0L || now-cfM5At713 !in 0L..TF_STALE_MS -> "M5_UNCONFIRMED"
+    pair == "NEIDENTIFICAT" || !pairReady(now) || currentPair(now)!=pair -> "PAIR_STABILIZING"
+    TouchTestService.readVisibleDemoPair()!=pair -> "PAIR_UNCONFIRMED"
+    else -> null
   }
+  private fun cfIdentity713(now: Long, pair: String): Boolean = cfIdentityReason725(now,pair)==null
 
   // SA715: a real price badge can be inset in an Android capture. Scan the
   // full right chart band, not a narrow strip at a hardcoded frame edge.
@@ -8214,8 +8220,9 @@ class ScalpOverlayService : Service() {
     if(cfBusy713 || attemptTick-cfLastAttempt713<CandleForceCore.LIVE_SAMPLE_MS)return
     cfLastAttempt713=attemptTick
     val pair=currentPair(wall)
-    if(!cfIdentity713(wall,pair)){
-      cfDiagnostic717(pair,wall,attemptTick,"IDENTITY_M5_DEMO_PAIR_UNCONFIRMED")
+    val identityReason725=cfIdentityReason725(wall,pair)
+    if(identityReason725!=null){
+      cfDiagnostic717(pair,wall,attemptTick,"IDENTITY_"+identityReason725)
       cfCore713.invalidate("M5 / DEMO / PERECHE NECONFIRMATĂ")
       cfStatus713="CF • VERIFIC M5 ȘI QT DEMO"
       return
@@ -8295,6 +8302,7 @@ class ScalpOverlayService : Service() {
         try {
         val now=System.currentTimeMillis()
         if(epoch!=marketEpoch || generation!=chartIdentityGeneration560 || !cfIdentity713(now,pair)){
+          cfDiagnostic717(pair,wall,tick,"IDENTITY_CALLBACK_REJECTED")
           cfCore713.invalidate("CADRU EXPIRAT / ALTĂ PERECHE")
           return@addOnSuccessListener
         }
@@ -8588,7 +8596,9 @@ class ScalpOverlayService : Service() {
         // All existing per-frame account and pair guards remain required.
         val identityFresh719=cfM5At713>0L && now-cfM5At713 in 0L..10000L &&
           latestMarketAt>0L && now-latestMarketAt in 0L..6000L
-        if(!identityFresh719 || now-lastOcrAttemptAt>=5000L) scheduleTimeframeOcr(fullFrame,now)
+        if(!identityFresh719 || now-lastOcrAttemptAt>=5000L) {
+          scheduleTimeframeOcr(fullFrame,now)
+        }
         try{cfFrame713(fullFrame,now)}catch(_:Throwable){cfStatus713="CF • CADRU NECITIBIL"}
       }
       if(!trendDue720){

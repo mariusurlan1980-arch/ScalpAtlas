@@ -73,6 +73,27 @@ public final class CandleForceCoreTest {
         check(flat.liveWatchDeadline("X/Y",7,9000,10000)==0,"flat leaves normal 10s scan");
         System.out.println("PASS SA723 watch: 10s normal, 60s total on fresh potential, no entry from watch");
     }
+    private static void sustainedTests(){
+        for(int side:new int[]{1,-1}){
+            CandleForceCore q=new CandleForceCore(true);
+            // Smooth expansion (2 screen pixels per second) without a
+            // late acceleration spike; no entry until enough net growth.
+            int[] sizes={5,7,9,11,13,15};
+            for(int t=0;t<sizes.length;t++){
+                sample(q,side,t,sizes[t],92);
+                if(t<4)check(q.takeLiveEntry("X/Y",7,t*1000L)==null,"no early sustained entry");
+            }
+            check(q.csvSnapshot().contains("LIVE_GATE=SUSTAINED"),"sustained growth recognised");
+            check(q.csvSnapshot().lines().filter(line->line.startsWith("ENTRY,")).count()==5,"single virtual signal, five horizons");
+        }
+        CandleForceCore slow=new CandleForceCore(true);
+        for(int t=0;t<6;t++)sample(slow,1,t,5+t,92);
+        check(!slow.csvSnapshot().contains("ENTRY,"),"slow body rejected");
+        CandleForceCore missing=new CandleForceCore(true);
+        for(int t=0;t<6;t++)sample(missing,1,t,5+2*t,t==3?91:92);
+        check(!missing.csvSnapshot().contains("ENTRY,"),"no entry across payout failure");
+        System.out.println("PASS SA725 sustained expansion and rejection cases");
+    }
     private static void pressureTests(){
         for(int side:new int[]{1,-1}){
             CandleForceCore q=new CandleForceCore(true);
@@ -126,6 +147,7 @@ public final class CandleForceCoreTest {
     }
     public static void main(String[] args) {
         pressureTests();
+        sustainedTests();
         liveWatchTests();
         geometryTests();
         check(CandleForceCore.parsePrice("0.0076394").equals(new BigDecimal("0.0076394")),"quote");
