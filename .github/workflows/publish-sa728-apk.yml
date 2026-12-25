@@ -1,0 +1,29 @@
+name: Publish verified SA728 APK
+on:
+  push:
+    branches: [research/demo-live-candle728]
+    paths: ['.github/workflows/publish-sa728-apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download previously verified APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 51804811265 --repo "${{ github.repository }}" --name ScalpAtlas-728-LUMANARE-VIE-G24-DEMO --dir verified
+          cd verified
+          sha256sum -c ScalpAtlas-728-SHA256.txt
+          echo "81a24768f36214de73e964450673cb53ef828ffb1828578ab47a386989893d0f  ScalpAtlas-728-LUMANARE-VIE-G24-DEMO.apk" | sha256sum -c -
+          mv ScalpAtlas-728-LUMANARE-VIE-G24-DEMO.apk SA728.apk
+      - name: Publish direct download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create SA728 verified/SA728.apk --repo "${{ github.repository }}" --target 45b0e8aee8d4d3b9c183a287acc4b5cc6c82d002 --title "SA728 LUMANARE VIE QT DEMO" --notes "Previously compiled and signature-verified SA728; exclusively QT Demo. Physical G24 validation pending." --latest=false
