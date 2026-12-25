@@ -8103,14 +8103,15 @@ class ScalpOverlayService : Service() {
     val priceOnly719=cfPriceOnlyRetry719
     cfPriceOnlyRetry719=false
     val scale=(420f/badge.width()).roundToInt().coerceIn(2,6)
-    // SA718: previous crop excluded everything under/right of the price
-    // badge. Include the immediate chart neighbourhood, never the order controls.
-    // SA721 video 25547: timer sits directly below M5, left of the blue price badge.
-    // Avoid the axis, other labels and the fixed 00:03:00 order expiry.
-    val timerArea=Rect((badge.left-frame.width*.23f).toInt().coerceAtLeast(0),
-      max((frame.height*.135f).toInt(),(badge.top-frame.height*.035f).toInt()),
-      badge.left.coerceAtMost(frame.width),
-      (badge.bottom+frame.height*.035f).toInt().coerceAtMost((frame.height*.735f).toInt()))
+    // SA721 video 25547: the detector can include the thin price line and
+    // overestimate badge width. Keep the wide proven OCR crop; locate the
+    // countdown relative to the stable RIGHT edge, not the variable left edge.
+    val timerArea=Rect((badge.left-frame.width*.28f).toInt().coerceAtLeast(0),
+      max((frame.height*.135f).toInt(),(badge.top-frame.height*.055f).toInt()),
+      (badge.right+frame.width*.04f).toInt().coerceAtMost(frame.width),
+      (badge.bottom+frame.height*.060f).toInt().coerceAtMost((frame.height*.735f).toInt()))
+    val timerMinX721=badge.right-frame.width*.37f
+    val timerMaxX721=badge.right-frame.width*.06f
     val timerScale=(640f/timerArea.width()).roundToInt().coerceIn(2,3)
     val pad=24
     val priceHeight=badge.height()*scale
@@ -8178,8 +8179,20 @@ class ScalpOverlayService : Service() {
         // Never guess or prefer one of two contradictory decimal prices.
         val quote=CandleForceCore.agreePrice(raw,mono)
         val timerLines=lines.filter{(it.boundingBox?.centerY() ?: -1)>=timerTop}
-        val timers=timerLines.flatMap{line->listOf(line.text)+line.elements.map{it.text}}
-          .map{CandleForceCore.parseCountdown(it)}.filter{it>=0}.distinct()
+        fun timerCandidate721(text:String, box:Rect?):Int {
+          if(box==null)return -1
+          val centerX=timerArea.left+(box.centerX()-pad).toFloat()/timerScale
+          if(centerX<timerMinX721 || centerX>timerMaxX721)return -1
+          val imageTop=if(box.centerY()>=timerMonoTop)timerMonoTop else timerTop
+          val centerY=timerArea.top+(box.centerY()-imageTop).toFloat()/timerScale
+          // The timer is near the active price level, never the order expiry.
+          if(centerY !in (badge.top-frame.height*.035f)..(badge.bottom+frame.height*.035f))return -1
+          return CandleForceCore.parseCountdown(text)
+        }
+        val timers=timerLines.flatMap{line->
+          listOf(timerCandidate721(line.text,line.boundingBox))+
+            line.elements.map{timerCandidate721(it.text,it.boundingBox)}
+        }.filter{it>=0}.distinct()
         if(quote==null){
           if(!priceOnly719) cfPriceOnlyRetry719=true
           val a=CandleForceCore.parsePrice(raw);val b=CandleForceCore.parsePrice(mono)
