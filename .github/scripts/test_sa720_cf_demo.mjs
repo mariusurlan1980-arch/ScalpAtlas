@@ -36,3 +36,14 @@ const e=part('private fun exportCfOptical721(', 'private fun handleResult(');
 assert(e.includes('cfIdentity713(now,frameMarket)')&&e.includes('!=92)return'));
 for(const prohibited of ['pressVerified','pressAuto','autoDemoArmed =','lockedAt ='])assert(!e.includes(prohibited));
 console.log('PASS SA721 diagnostic-only bounded sample and optical export wiring');
+
+assert(s.includes('private val pressureVirtual722 = true'));
+assert(s.includes('CandleForceCore(pressureVirtual722)'));
+assert(s.includes('autoDemoSessionRequested = !pressureVirtual722 && !cfResearch713'));
+assert(s.includes('if(cfResearch713 || pressureVirtual722) return'));
+assert(s.includes('if(!pressureVirtual722 && cfCollect720 && identityGeneration560'));
+assert(s.includes('cfCore713.pressureUntil(pair,marketEpoch,payoutClock559)'));
+assert(s.includes('if(pressureVirtual722 && !b.optBoolean("forming",false))continue'));
+assert(s.includes('if(pressureVirtual722){\n      updateOverlay("AȘTEAPTĂ",cfStatus713,"PRESIUNE VIRTUALĂ")\n      return'));
+assert(s.includes('if(cfResearch713 || pressureVirtual722){\n        compactStatusText'));
+console.log('PASS SA722 virtual-only pressure, rotation hold, no sentiment input');

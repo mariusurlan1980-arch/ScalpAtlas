@@ -8238,7 +8238,8 @@ class ScalpOverlayService : Service() {
           if(cfResearch713) { lastAnalysisResultAt=now;resultCount+=1 }
           maybeCfCheckpoint716()
         }
-        if(cfResearch713 || pressureVirtual722) updateOverlay("AȘTEAPTĂ", "CF OBS", "FĂRĂ ORDINE")
+        if(cfResearch713) updateOverlay("AȘTEAPTĂ", "CF OBS", "FĂRĂ ORDINE")
+        else if(pressureVirtual722) updateOverlay("AȘTEAPTĂ", "PRESIUNE", "FĂRĂ ORDINE")
         }catch(_:Throwable){if(epoch==marketEpoch && cfIdentity713(System.currentTimeMillis(),pair))cfDiagnostic717(pair,wall,tick,"OCR_CALLBACK_ERROR");cfStatus713="CF • OCR INVALID"}
       }
       .addOnFailureListener {
