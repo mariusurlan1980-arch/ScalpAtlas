@@ -726,7 +726,8 @@ class ScalpOverlayService : Service() {
   private enum class AudioMode710(val label: String, val icon: String) {
     SILENT("Silențios • mod noapte", "🔕"),
     BIP("Bip clasic", "🔔"),
-    ALINA("Voce Alina", "🔔")
+    ALINA("Voce Alina", "🔔"),
+    CLAUDIA("Voce Claudia", "🔔")
   }
   @Volatile private var audioMode710 = AudioMode710.ALINA
   private val bellEnabled: Boolean get() = audioMode710 != AudioMode710.SILENT
@@ -870,6 +871,9 @@ class ScalpOverlayService : Service() {
     // Previously enabled/new installations start in the requested Alina mode.
     audioMode710 = AudioMode710.values().firstOrNull { it.name == savedAudio710 }
       ?: if (soundPrefs710.getBoolean(bellPrefsKey, true)) AudioMode710.ALINA else AudioMode710.SILENT
+    if(audioMode710!=AudioMode710.SILENT && claudiaReady729() &&
+        (savedAudio710==null||savedAudio710=="ALINA"))audioMode710=AudioMode710.CLAUDIA
+    if(audioMode710==AudioMode710.CLAUDIA&&!claudiaReady729())audioMode710=AudioMode710.ALINA
     createNotificationChannel()
     createOverlay()
     createAnalyzer()
@@ -4505,7 +4509,7 @@ class ScalpOverlayService : Service() {
       }
     }
     audioOptions710 = audioMenu710
-    AudioMode710.values().forEach { mode ->
+    AudioMode710.values().filter { it!=AudioMode710.CLAUDIA||claudiaReady729() }.forEach { mode ->
       val choice = TextView(this).apply {
         textSize = 13f
         setTextColor(Color.rgb(27, 55, 75))
@@ -5321,7 +5325,7 @@ class ScalpOverlayService : Service() {
                 !TouchTestService.realFxAccountVisible() && !TouchTestService.fxListVisible(false)) {
               if (allowAlternate705 && chartPair548 !in visited && chartPair548 !in rejectedPairs &&
                   TouchTestService.isPreferredFxPair517(chartPair548) &&
-                  TouchTestService.readFxChartPayout(chartPair548,false)==92) {
+                  (TouchTestService.readFxChartPayout(chartPair548,false) ?: -1) in 92..100) {
                 beginNavigation()
                 verifyChart(chartPair548, 0, false)
               } else {
@@ -5337,7 +5341,7 @@ class ScalpOverlayService : Service() {
         // Rotation eligibility is independent of permission to leave a chart.
         val payout = TouchTestService.readFxChartPayout(pair, false)
         if (!TouchTestService.isPreferredFxPair517(pair) ||
-            (payout != null && payout != 92)) {
+            (payout != null && payout !in 92..100)) {
           visited.add(pair)
           rejectedPairs.add(pair)
           beginNavigation()
@@ -5418,7 +5422,7 @@ class ScalpOverlayService : Service() {
           recordVisiblePair(visiblePair, now)
         }
         if (!demo || (visiblePair != null && visiblePair != pair) ||
-            (payout != null && payout != 92) || elapsed >= identityDeadline) {
+            (payout != null && payout !in 92..100) || elapsed >= identityDeadline) {
           rejectedPairs.add(pair)
           visited.add(pair)
           autoDemoArmed = false
@@ -5429,7 +5433,7 @@ class ScalpOverlayService : Service() {
         }
         val tfReady560 = selectedTimeframe == "M5" && !manualTfConflict &&
           (!tfAutomatic || (tfVerified && now-confirmedTfAt in 0L..TF_STALE_MS))
-        if (visiblePair == pair && payout == 92 && pairReady(now) &&
+        if (visiblePair == pair && payout != null && payout in 92..100 && pairReady(now) &&
             currentPair(now) == pair && tfReady560 &&
             (!pressureVirtual722 || (cfIdentity713(now,pair) &&
               cfCore713.sampleReady(pair,marketEpoch,elapsed)))) {
@@ -5466,7 +5470,7 @@ class ScalpOverlayService : Service() {
           if (livePair559 == pair) recordVisiblePair(pair, System.currentTimeMillis())
           val livePayout559 = if (livePair559 == pair)
             TouchTestService.readFxChartPayout(pair,false) else null
-          if (livePayout559 == 92) payoutMissingSince559 = 0L
+          if (livePayout559 != null && livePayout559 in 92..100) payoutMissingSince559 = 0L
           else {
             autoDemoArmed = false
             resetSignalState()
@@ -5517,12 +5521,12 @@ class ScalpOverlayService : Service() {
             return
           }
           if(remaining>0L){
-            val mode=if(watch723)"POTENȚIAL" else "PRESIUNE"
+            val mode=if(watch723)"POTENȚIAL" else "SCĂRIȚĂ"
             fxButton.text="$pair • $mode ${(remaining+999L)/1000L} S"
             after(minOf(remaining,500L)){dwell(pair,deadline,retries,watch723)}
             return
           }
-          channelLastScan561="$pair • PRESIUNE • SCAN FINAL"
+          channelLastScan561="$pair • SCĂRIȚĂ • SCAN FINAL"
           beginNavigation()
           openList(pair,false)
           return
@@ -5786,7 +5790,7 @@ class ScalpOverlayService : Service() {
           TouchTestService.readFxChartPayout(it, false)
         }
         if (current == pair && TouchTestService.isPreferredFxPair517(pair) &&
-            currentPayout != null && currentPayout == 92 &&
+            currentPayout != null && currentPayout in 92..100 &&
             !TouchTestService.realFxAccountVisible()) {
           restoreOverlay()
           fxRotationNavigating = false
@@ -5918,7 +5922,7 @@ class ScalpOverlayService : Service() {
                  TouchTestService.demoFxAccountInForeground() &&
                  !TouchTestService.realFxAccountVisible() && !TouchTestService.fxListVisible(false) &&
                  TouchTestService.isPreferredFxPair517(actual) &&
-                 TouchTestService.readFxChartPayout(actual,false)==92) {
+                 (TouchTestService.readFxChartPayout(actual,false) ?: -1) in 92..100) {
                 visited.remove(actual)
                 restoreOverlay()
                 verifyChart(actual,4)
@@ -8098,7 +8102,7 @@ class ScalpOverlayService : Service() {
   @Volatile private var liveDemoEnabled724=false
   @Volatile private var liveDemoAutoPending726=false
   @Volatile private var liveDemoStatus724="AUTO OFF • QT DEMO"
-  private val cfCore713 = CandleForceCore(pressureVirtual722)
+  private val cfCore713 = CandleForceCore(pressureVirtual722, true)
 
   private fun sendLiveDemo724(entry:CandleForceCore.LiveEntry, generation:Long) {
     // All ML Kit callbacks run on main. No retry, queued signal, or fallback tap.
@@ -8131,7 +8135,7 @@ class ScalpOverlayService : Service() {
     val order=TouchTestService.readBrokerDemoOrder476(pair)
     val pkg=TouchTestService.activeDemoExecutorPackageForReview()
     val preflight=TouchTestService.inspectBrokerDemoOrder488(pair,currentOverlayBounds488())
-    if(order==null || order.second!=92 || order.first<=0L || pkg==null ||
+    if(order==null || order.second !in 92..100 || order.first<=0L || pkg==null ||
         !preflight.startsWith("PREGĂTIT AUTO DEMO") ||
         !TouchTestService.confirmedThreeMinuteDemoExpiry651()) {
       reject(preflight.take(100));return
@@ -8145,7 +8149,7 @@ class ScalpOverlayService : Service() {
     if(!prefs.edit().putBoolean("attempted",true).putBoolean("liveDemo724",true)
         .putString("expectedPair429",pair).putString("expectedPackage429",pkg)
         .putString("expectedSide437",entry.side).putLong("expectedStakeCents429",order.first)
-        .putInt("expectedPayout429",92).putBoolean("brokerStake476",true)
+        .putInt("expectedPayout429",order.second).putBoolean("brokerStake476",true)
         .putLong("expectedExpiryMs703",TREND_EXPIRY_MS_703)
         .putLong("attemptedAt429",android.os.SystemClock.elapsedRealtime())
         .putLong("attemptedWallAt454",attemptedWall).commit()){
@@ -8156,7 +8160,7 @@ class ScalpOverlayService : Service() {
       if(!liveDemoEnabled724 || !cfIdentity713(System.currentTimeMillis(),pair) ||
           generation!=chartIdentityGeneration560)
         "PRECHECK_NO_GESTURE: IDENTITATE SCHIMBATĂ"
-      else TouchTestService.pressVerifiedDemoStakeOnce429(entry.side,pair,order.first,92,
+      else TouchTestService.pressVerifiedDemoStakeOnce429(entry.side,pair,order.first,order.second,
         requireExpiry649=true,liveDemo724=true,signalTick724=entry.tick)
     } catch(_:Throwable) { "GEST ANDROID NECONFIRMAT • FĂRĂ REPETARE" }
     if(result.startsWith("PRECHECK_NO_GESTURE:")){
@@ -8294,8 +8298,8 @@ class ScalpOverlayService : Service() {
     val epoch=marketEpoch
     val generation=chartIdentityGeneration560
     val tick=android.os.SystemClock.elapsedRealtime()
-    // Direct native optical read of the rightmost body only; no WebView history
-    // or sentiment values. Fixed crop prevents a changing chart denominator.
+    // Direct native optical read of closed staircase pivots and the live body;
+    // no sentiment values or WebView history. Fixed crop prevents a changing chart denominator.
     val liveBody723=if(pressureVirtual722) try {
       val w=frame.width;val h=frame.height
       val top=(h*.17f).toInt();val bottom=(h*.62f).toInt()
@@ -8429,7 +8433,7 @@ class ScalpOverlayService : Service() {
         // Auto-arm once after fresh verified Demo data. No automatic rearm
         // after pause or Real; persisted position guards remain independent.
         if(liveDemoAutoPending726 && pressureVirtual722 && !realAccountSafetyStop517 &&
-            !accountRecheckPending && payout==92 &&
+            !accountRecheckPending && payout in 92..100 &&
             cfCore713.sampleReady(pair,epoch,android.os.SystemClock.elapsedRealtime()) &&
             cfIdentity713(System.currentTimeMillis(),pair)){
           liveDemoAutoPending726=false
@@ -9651,6 +9655,7 @@ class ScalpOverlayService : Service() {
       AudioMode710.SILENT -> Toast.makeText(this, "Mod silențios • niciun sunet", Toast.LENGTH_SHORT).show()
       AudioMode710.BIP -> enqueueAudio710(R.raw.scalp_buy_bip, AudioMode710.BIP)
       AudioMode710.ALINA -> enqueueAudio710(R.raw.alina_trend_buy, AudioMode710.ALINA)
+      AudioMode710.CLAUDIA -> playClaudia729("buy")
     }
     if (bellEnabled)
       Toast.makeText(this, "TEST AUDIO • nu este semnal de tranzacționare", Toast.LENGTH_SHORT).show()
@@ -9674,7 +9679,19 @@ class ScalpOverlayService : Service() {
     enqueueAudio710(resource, AudioMode710.ALINA)
   }
 
+  private fun claudiaResource729(name:String):Int =
+    resources.getIdentifier("claudia_"+name,"raw",packageName)
+  private fun claudiaReady729():Boolean =
+    listOf("buy","sell","win","loss").all { claudiaResource729(it)!=0 }
+  private fun playClaudia729(name:String) {
+    val id=claudiaResource729(name)
+    if(id!=0)enqueueAudio710(id,AudioMode710.CLAUDIA)
+  }
   private fun playExecuted710(direction: String?) {
+    if(audioMode710==AudioMode710.CLAUDIA){
+      when(direction){"BUY"->playClaudia729("buy");"SELL"->playClaudia729("sell")}
+      return
+    }
     val resource = when (direction) {
       "BUY" -> R.raw.alina_executed_buy
       "SELL" -> R.raw.alina_executed_sell
@@ -9694,6 +9711,10 @@ class ScalpOverlayService : Service() {
   }
 
   private fun playResult710(netProfitCents: Long) {
+    if(audioMode710==AudioMode710.CLAUDIA){
+      if(netProfitCents>0L)playClaudia729("win") else if(netProfitCents<0L)playClaudia729("loss")
+      return
+    }
     val resource = when {
       netProfitCents > 0L -> R.raw.alina_win
       netProfitCents < 0L -> R.raw.alina_loss

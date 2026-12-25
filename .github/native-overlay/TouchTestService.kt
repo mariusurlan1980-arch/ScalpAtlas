@@ -896,12 +896,12 @@ open class TouchTestService : AccessibilityService() {
       val visible707=viewportRows707(rows,header707)
       // Viewport tracking must reflect only actual geometrically safe rows.
       observedViewports?.add(visible707.map { it.quote.pair })
-      rows.filter { it.quote.payout == 92 && isPreferredFxPair517(it.quote.pair) }.forEach {
+      rows.filter { it.quote.payout in 92..100 && isPreferredFxPair517(it.quote.pair) }.forEach {
         observedEligible?.add(it.quote.pair)
       }
       if(visible707.isEmpty()) return DemoFxNavigation(message="RÂNDURI VALUTE NECITITE")
       val next = visible707.firstOrNull {
-        it.quote.payout == 92 && isPreferredFxPair517(it.quote.pair) && it.quote.pair !in excluded &&
+        it.quote.payout in 92..100 && isPreferredFxPair517(it.quote.pair) && it.quote.pair !in excluded &&
           (onlyPair == null || onlyPair == it.quote.pair ||
             (allowSearchVariant && onlyPair.removeSuffix(" OTC") == it.quote.pair.removeSuffix(" OTC")))
       }
@@ -2318,7 +2318,7 @@ open class TouchTestService : AccessibilityService() {
       val echoFromLowerButtons = editableValues.isEmpty() &&
         exactOneNodes.isNotEmpty() && otherNodes.isNotEmpty() &&
         earliestOneY != null && verifiedPayout != null &&
-        verifiedPayout == 92 &&
+        verifiedPayout in 92..100 &&
         exactOneNodes.any {
           it.rect.centerY() >= caption.rect.bottom - (h * 0.015f).toInt() &&
             it.rect.centerY() <= actionTop - (h * 0.012f).toInt() &&
@@ -2457,9 +2457,9 @@ open class TouchTestService : AccessibilityService() {
             match.groupValues[1].toIntOrNull()
           }.toList()
         }.distinct()
-        if (payoutValues.size != 1 || payoutValues[0] != 92)
+        if (payoutValues.size != 1 || payoutValues[0] !in 92..100)
           return DemoOrderCheck(
-            reason = "BLOCAT: PAYOUT " + side + " NECONFIRMAT EXACT 92%"
+            reason = "BLOCAT: PAYOUT " + side + " NECONFIRMAT MINIM 92%"
           )
       }
       if (svc.rootInActiveWindow?.packageName?.toString() != pkg)
@@ -3140,7 +3140,7 @@ open class TouchTestService : AccessibilityService() {
       // All older callers, including manual tests, remain blocked.
       if (virtualOnly723 && !liveDemo724)
         return "PRECHECK_NO_GESTURE: CALE VECHE BLOCATĂ"
-      if (liveDemo724 && (brokerPayout != 92 || !requireExpiry649 ||
+      if (liveDemo724 && ((brokerPayout==null || brokerPayout !in 92..100) || !requireExpiry649 ||
           !demoFxAccountInForeground() || realFxAccountVisible() ||
           !isPreferredFxPair517(expectedPair) || signalTick724<0L ||
           android.os.SystemClock.elapsedRealtime()-signalTick724 !in 0L..1500L))
@@ -3200,7 +3200,7 @@ open class TouchTestService : AccessibilityService() {
       val tick = android.os.SystemClock.elapsedRealtime()
       if (!priorDemoGestureCooldownComplete())
         return "PRECHECK_NO_GESTURE: AȘTEPT EXPIRAREA DEMO"
-      val window703 = if (requireExpiry649 && brokerPayout == 92) 185_000L else DEMO_TEST_LOCK_MS
+      val window703 = if (requireExpiry649 && brokerPayout!=null && brokerPayout in 92..100) 185_000L else DEMO_TEST_LOCK_MS
       val previousAt728=store.getLong("lastAcceptedAt",0L)
       val previousWindow728=store.getLong("lastAcceptedWindow703",0L)
       if (!store.edit().putLong("lastAcceptedAt", tick)

@@ -38,7 +38,7 @@ for(const prohibited of ['pressVerified','pressAuto','autoDemoArmed =','lockedAt
 console.log('PASS SA721 diagnostic-only bounded sample and optical export wiring');
 
 assert(s.includes('private val pressureVirtual722 = true'));
-assert(s.includes('CandleForceCore(pressureVirtual722)'));
+assert(s.includes('CandleForceCore(pressureVirtual722, true)'));
 assert(s.includes('autoDemoSessionRequested = !pressureVirtual722 && !cfResearch713'));
 assert(s.includes('if(cfResearch713 || pressureVirtual722) return'));
 assert(s.includes('if(!pressureVirtual722 && cfCollect720 && identityGeneration560'));
@@ -74,14 +74,14 @@ const live=part('private fun sendLiveDemo724(', '@Volatile private var cfM5At713
 const gesture=touch.slice(touch.indexOf('fun pressVerifiedDemoStakeOnce429('),touch.indexOf('fun previewOneDollarDemoOrder('));
 assert(live.includes('if(!liveDemoEnabled724){reject("AUTO_OFF");return}'));
 assert(live.includes('cfIdentity713(System.currentTimeMillis(),pair)'));
-assert(live.includes('order.second!=92'));
+assert(live.includes('order.second !in 92..100'));
 assert(live.includes('tradePositionGate.beginAttempt()'));
 assert(live.indexOf('.putBoolean("attempted",true)')<live.indexOf('TouchTestService.pressVerifiedDemoStakeOnce429'));
 assert(live.includes('requireExpiry649=true,liveDemo724=true,signalTick724=entry.tick'));
 assert(live.includes('tradePositionGate.uncertainResult()'));
 assert(live.includes('result.startsWith("PRECHECK_NO_GESTURE:")'));
 assert(gesture.includes('if (virtualOnly723 && !liveDemo724)'));
-for(const condition of ['brokerPayout != 92','!requireExpiry649','!demoFxAccountInForeground()','realFxAccountVisible()','!confirmedThreeMinuteDemoExpiry651()','signalTick724 !in 0L..1500L'])
+for(const condition of ['brokerPayout !in 92..100','!requireExpiry649','!demoFxAccountInForeground()','realFxAccountVisible()','!confirmedThreeMinuteDemoExpiry651()','signalTick724 !in 0L..1500L'])
   assert(gesture.includes(condition),condition);
 assert(cf.includes('cfCore713.takeLiveEntry(pair,epoch,tick)?.let{sendLiveDemo724(it,generation)}'));
 assert(s.includes('liveDemoEnabled724 = false // arm only after LIVE and verified QT Demo'));
