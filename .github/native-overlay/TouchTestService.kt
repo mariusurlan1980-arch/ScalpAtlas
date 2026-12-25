@@ -19,6 +19,7 @@ import android.view.accessibility.AccessibilityWindowInfo
 /** A user-invoked read-only broker-label probe and isolated test gestures. No broker orders. */
 open class TouchTestService : AccessibilityService() {
   companion object {
+    private val virtualOnly723 = true
     @Volatile private var connected: TouchTestService? = null
     fun ready(): Boolean = connected != null
     @Volatile private var demoEmptyReviewStatus = "DESCHIDE TRANZACȚII > DESCHIS"
@@ -2509,6 +2510,7 @@ open class TouchTestService : AccessibilityService() {
       expectedPair: String,
       stakeCents: Long
     ): String {
+      if (virtualOnly723) return "BLOCAT: SA723 SIMULARE VIRTUALĂ • FĂRĂ ORDINE"
       val svc = connected ?: return "ACCESIBILITATE NECONECTATĂ • FĂRĂ MODIFICARE"
       if (expectedPair.isBlank() || expectedPair == "NEIDENTIFICAT")
         return "PERECHE NECONFIRMATĂ • FĂRĂ MODIFICARE"
@@ -2592,6 +2594,7 @@ open class TouchTestService : AccessibilityService() {
 
     @Synchronized
     fun pressAnyPairDemoBuyOnce(onResult: (String) -> Unit): String {
+      if (virtualOnly723) return "BLOCAT: SA723 SIMULARE VIRTUALĂ • FĂRĂ ORDINE"
       val svc = connected ?: return "BLOCAT: ACCESIBILITATE NECONECTATĂ"
       val now = android.os.SystemClock.elapsedRealtime()
       val store = svc.getSharedPreferences("scalp_demo_order_safety", Context.MODE_PRIVATE)
@@ -2657,6 +2660,7 @@ open class TouchTestService : AccessibilityService() {
     /** 397: one physical SELL gesture, with the same strict DEMO checks as BUY. */
     @Synchronized
     fun pressAnyPairDemoSellOnce(onResult: (String) -> Unit): String {
+      if (virtualOnly723) return "BLOCAT: SA723 SIMULARE VIRTUALĂ • FĂRĂ ORDINE"
       val svc = connected ?: return "BLOCAT: ACCESIBILITATE NECONECTATĂ"
       val now = android.os.SystemClock.elapsedRealtime()
       val store = svc.getSharedPreferences("scalp_demo_order_safety", Context.MODE_PRIVATE)
@@ -2808,6 +2812,7 @@ open class TouchTestService : AccessibilityService() {
       expectedPair: String,
       onResult: (String) -> Unit
     ): String {
+      if (virtualOnly723) return "BLOCAT: SA723 SIMULARE VIRTUALĂ • FĂRĂ ORDINE"
       val svc = connected ?: return "SELL BLOCAT: ACCESIBILITATE NECONECTATĂ"
       if (expectedPair.isBlank() || readVisibleDemoPair() != expectedPair)
         return "SELL BLOCAT: PERECHE QT DEMO NECONFIRMATĂ"
@@ -3057,6 +3062,7 @@ open class TouchTestService : AccessibilityService() {
      */
     @Synchronized
     fun pressAutoOneDollarDemoOrderOnce(side: String, expectedPair: String): String {
+      if (virtualOnly723) return "BLOCAT: SA723 SIMULARE VIRTUALĂ • FĂRĂ ORDINE"
       // 400: physical gesture follows the verified Qt Demo broker controls.
       // A WebView ACTION_CLICK may be accepted without placing a trade.
       // No gesture is ever permitted on QT Real or unknown broker packages.
@@ -3128,6 +3134,7 @@ open class TouchTestService : AccessibilityService() {
       brokerPayout: Int? = null,
       requireExpiry649: Boolean = false
     ): String {
+      if (virtualOnly723) return "BLOCAT: SA723 SIMULARE VIRTUALĂ • FĂRĂ ORDINE"
       if (side != "BUY" && side != "SELL")
         return "PRECHECK_NO_GESTURE: DIRECȚIE INVALIDĂ"
       if (requireExpiry649 && !confirmedThreeMinuteDemoExpiry651())
@@ -3209,6 +3216,7 @@ open class TouchTestService : AccessibilityService() {
 
     @Synchronized
     fun pressOneDollarDemoOrderOnce(side: String): String {
+      if (virtualOnly723) return "BLOCAT: SA723 SIMULARE VIRTUALĂ • FĂRĂ ORDINE"
       val svc = connected ?: return "ROBOT NECONECTAT"
       val at = android.os.SystemClock.elapsedRealtime()
       val store = svc.getSharedPreferences("scalp_demo_order_safety", Context.MODE_PRIVATE)

@@ -4302,7 +4302,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA722 • PRESIUNE VIRTUALĂ"
+      text = "SA723 • LUMÂNARE VIE"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -5398,7 +5398,7 @@ class ScalpOverlayService : Service() {
         after(500L) { waitForScanIdentity560(pair,identityDeadline) }
       }
 
-      fun dwell(pair: String, deadline: Long, retries: Int) {
+      fun dwell(pair: String, deadline: Long, retries: Int, watch723: Boolean = false) {
         if (stopOnReal517() || pauseForTrade516()) return
         // 559: eligibility is dynamic, not a promise from the selector.
         // Never interrupt an active trade; that guard runs above this check.
@@ -5451,12 +5451,25 @@ class ScalpOverlayService : Service() {
             cfCore713.pressureUntil(pair,marketEpoch,payoutClock559) else 0L
           if(hold>payoutClock559){
             fxButton.text="$pair • TEST VIRTUAL ${(hold-payoutClock559+999L)/1000L} S"
-            after(500L){dwell(pair,deadline,retries)}
+            after(500L){dwell(pair,deadline,retries,watch723)}
+            return
+          }
+          // SA723: nominate an early live candle during the normal 10 s scan.
+          // Extend once to 60 s TOTAL, never another 60 s on each new frame.
+          val watchDeadline723=if(!watch723 && payoutMissingSince559==0L &&
+            cfIdentity713(System.currentTimeMillis(),pair))
+            cfCore713.liveWatchDeadline(pair,marketEpoch,payoutClock559,deadline) else 0L
+          if(watchDeadline723>payoutClock559){
+            channelScanDeadline558=watchDeadline723
+            cfDiagnostic717(pair,System.currentTimeMillis(),payoutClock559,"LIVE_WATCH_60S")
+            fxButton.text="$pair • POTENȚIAL ${(watchDeadline723-payoutClock559+999L)/1000L} S"
+            after(500L){dwell(pair,watchDeadline723,retries,true)}
             return
           }
           if(remaining>0L){
-            fxButton.text="$pair • PRESIUNE ${(remaining+999L)/1000L} S"
-            after(minOf(remaining,500L)){dwell(pair,deadline,retries)}
+            val mode=if(watch723)"POTENȚIAL" else "PRESIUNE"
+            fxButton.text="$pair • $mode ${(remaining+999L)/1000L} S"
+            after(minOf(remaining,500L)){dwell(pair,deadline,retries,watch723)}
             return
           }
           channelLastScan561="$pair • PRESIUNE • SCAN FINAL"
@@ -6046,7 +6059,7 @@ class ScalpOverlayService : Service() {
     var armedDemoMarket: String? = null
     var armedDemoAt = 0L
     fun confirmDemoOrder(side: String) {
-      if(pressureVirtual722){probeStatus.text="SA722 • TEST VIRTUAL • FĂRĂ ORDINE";return}
+      if(pressureVirtual722){probeStatus.text="SA723 • TEST VIRTUAL • FĂRĂ ORDINE";return}
       if (onePairEvalEnabled || autoDemoArmed) {
         probeStatus.text = "OPREȘTE AUTO SIM/AUTO DEMO ÎNAINTE DE PROBA MANUALĂ"
         return
@@ -8100,7 +8113,7 @@ class ScalpOverlayService : Service() {
   private fun cfFrame713(frame: Bitmap, wall: Long) {
     if(!cfCollect720 || cfCore713.full())return
     val attemptTick=android.os.SystemClock.elapsedRealtime()
-    if(cfBusy713 || attemptTick-cfLastAttempt713<350L)return
+    if(cfBusy713 || attemptTick-cfLastAttempt713<CandleForceCore.LIVE_SAMPLE_MS)return
     cfLastAttempt713=attemptTick
     val pair=currentPair(wall)
     if(!cfIdentity713(wall,pair)){
@@ -8118,6 +8131,16 @@ class ScalpOverlayService : Service() {
     val epoch=marketEpoch
     val generation=chartIdentityGeneration560
     val tick=android.os.SystemClock.elapsedRealtime()
+    // Direct native optical read of the rightmost body only; no WebView history
+    // or sentiment values. Fixed crop prevents a changing chart denominator.
+    val liveBody723=if(pressureVirtual722) try {
+      val w=frame.width;val h=frame.height
+      val top=(h*.17f).toInt();val bottom=(h*.62f).toInt()
+      val pixels=IntArray(w*(bottom-top))
+      frame.getPixels(pixels,0,w,0,top,w,bottom-top)
+      CandleForceCore.findLiveBody(pixels,w,bottom-top,badge.centerY()-top,
+        (badge.right-w*.06f).toInt())
+    }catch(_:Throwable){null} else null
     // On a rejected composite OCR, retry on the NEXT fresh frame using a
     // price-only bitmap. Alternate with full timer reads; never replay a quote.
     val priceOnly719=cfPriceOnlyRetry719
@@ -8229,9 +8252,10 @@ class ScalpOverlayService : Service() {
         else if(timers.isEmpty())cfDiagnostic717(pair,wall,tick,"M5_TIMER_NO_OCR_CANDIDATE")
         val payout=TouchTestService.readFxChartPayout(pair,false) ?: -1
         val before=cfCore713.quoteCount()
-        cfStatus713=cfCore713.ingest(pair,epoch,wall,tick,quote,
+        cfStatus713=cfCore713.ingestLive(pair,epoch,wall,tick,quote,
           payout,timers.singleOrNull() ?: -1,
-          if(cfSentEpoch713==epoch)cfSentBuy713 else -1, wall-cfSentAt713)
+          if(cfSentEpoch713==epoch)cfSentBuy713 else -1, wall-cfSentAt713,
+          if(ocrAge<=1200L)liveBody723 else null)
         if(cfCore713.quoteCount()>before){
           cfLastAccepted713=wall
           // A CF quote never counts as a fresh trend analyzer result or entry frame.
@@ -8239,7 +8263,7 @@ class ScalpOverlayService : Service() {
           maybeCfCheckpoint716()
         }
         if(cfResearch713) updateOverlay("AȘTEAPTĂ", "CF OBS", "FĂRĂ ORDINE")
-        else if(pressureVirtual722) updateOverlay("AȘTEAPTĂ", "PRESIUNE", "FĂRĂ ORDINE")
+        else if(pressureVirtual722) updateOverlay("AȘTEAPTĂ", cfStatus713, "LUMÂNARE VIE • FĂRĂ ORDINE")
         }catch(_:Throwable){if(epoch==marketEpoch && cfIdentity713(System.currentTimeMillis(),pair))cfDiagnostic717(pair,wall,tick,"OCR_CALLBACK_ERROR");cfStatus713="CF • OCR INVALID"}
       }
       .addOnFailureListener {
@@ -8427,10 +8451,10 @@ class ScalpOverlayService : Service() {
       }
       // Independent cadences: CF must neither stall the trend analyzer nor
       // increment its frame counters / refresh its order evidence.
-      val trendDue720 = !cfResearch713 && analyzerReady && !analysisBusy &&
+      val trendDue720 = !pressureVirtual722 && !cfResearch713 && analyzerReady && !analysisBusy &&
         now-lastFrameAt >= MIN_FRAME_INTERVAL_MS
       val cfDue720 = cfCollect720 && !cfBusy713 && !cfCore713.full() &&
-        android.os.SystemClock.elapsedRealtime()-cfLastAttempt713 >= 350L
+        android.os.SystemClock.elapsedRealtime()-cfLastAttempt713 >= CandleForceCore.LIVE_SAMPLE_MS
       if(!trendDue720 && !cfDue720)return
 
       val plane = image.planes.firstOrNull() ?: return
@@ -9542,7 +9566,7 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        compactStatusText?.text=if(pressureVirtual722) "SA722 • PRESIUNE VIRTUALĂ" else "CF 180 • OBSERVARE 719"
+        compactStatusText?.text=if(pressureVirtual722) "SA723 • LUMÂNARE VIE" else "CF 180 • OBSERVARE 719"
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         signalText?.text="OBS"
@@ -10094,10 +10118,10 @@ class ScalpOverlayService : Service() {
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
           activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • TREND SCALPING")
-        freshStaircase574(now) -> "SA722 • PRESIUNE VIRTUALĂ"
+        freshStaircase574(now) -> "SA723 • LUMÂNARE VIE"
         channelWatchActive558() -> "SA • WATCH " + channelWatchDirection561
         channelScanDeadline558 > android.os.SystemClock.elapsedRealtime() -> "SA • SCAN " + currentDwellPair549.take(17)
-        else -> "SA722 • PRESIUNE VIRTUALĂ"
+        else -> "SA723 • LUMÂNARE VIE"
       }
       staircaseScoreText576?.visibility = View.GONE
       val fibDemoDisplay592 = lastBrokerAccountStatus.contains("QT DEMO IDENTIFICAT") &&

@@ -47,3 +47,23 @@ assert(s.includes('if(pressureVirtual722 && !b.optBoolean("forming",false))conti
 assert(s.includes('if(pressureVirtual722){\n      updateOverlay("AȘTEAPTĂ",cfStatus713,"PRESIUNE VIRTUALĂ")\n      return'));
 assert(s.includes('if(cfResearch713 || pressureVirtual722){\n        compactStatusText'));
 console.log('PASS SA722 virtual-only pressure, rotation hold, no sentiment input');
+
+// SA723: direct, virtual-only forming body; no legacy analyzer in live mode.
+assert(s.includes('val trendDue720 = !pressureVirtual722 && !cfResearch713'));
+assert(cf.includes('CandleForceCore.findLiveBody(pixels,w,bottom-top'));
+assert(cf.includes('cfCore713.ingestLive(pair,epoch,wall,tick,quote,'));
+assert(cf.includes('if(ocrAge<=1200L)liveBody723 else null'));
+for(const name of ['pressAnyPairDemoBuyOnce','pressAnyPairDemoSellOnce','pressVerifiedFollowupDemoSell','pressAutoOneDollarDemoOrderOnce','pressVerifiedDemoStakeOnce429','pressOneDollarDemoOrderOnce','setVerifiedDemoRecoveryStakeOnBroker']){
+  const start=touch.indexOf('fun '+name+'(');
+  assert(start>=0&&touch.slice(start,touch.indexOf('{',start)+120).includes('if (virtualOnly723) return'),name);
+}
+assert(touch.includes('private val virtualOnly723 = true'));
+console.log('PASS SA723 native live-only source and hard virtual order guards');
+
+// Adaptive watch is a single extension, not a new order signal.
+assert(s.includes('val watchDeadline723=if(!watch723 && payoutMissingSince559==0L'));
+assert(s.includes('cfCore713.liveWatchDeadline(pair,marketEpoch,payoutClock559,deadline)'));
+assert(s.includes('dwell(pair,watchDeadline723,retries,true)'));
+assert(s.includes('dwell(pair,deadline,retries,watch723)'));
+assert(s.includes('channelScanDeadline558 = android.os.SystemClock.elapsedRealtime()+10_000L'));
+console.log('PASS SA723 adaptive 10s/60s watch wiring, one bounded extension');

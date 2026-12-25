@@ -28,6 +28,120 @@ public final class CandleForceCore {
         if(!pressureMode || !sampleAlive(instrument,epoch,tick) || pending.isEmpty())return 0;
         return pending.get(pending.size()-1).entry.tick+300000L+MAX_GAP_MS;
     }
+    // SA723: use only the rightmost filled body in the same capture as the quote.
+    // These are screen coordinates, not order-flow volume or broker OHLC.
+    public static final long LIVE_SAMPLE_MS=250L;
+    public static final long LIVE_SCAN_MS=10000L,LIVE_WATCH_MS=60000L;
+    private long livePotentialAt=-1L;
+    /** One bounded watch extension, based on fresh early body growth; never an entry. */
+    public synchronized long liveWatchDeadline(String instrument,long epoch,long tick,long initialDeadline) {
+        if(!pressureMode||pressureIssued||!sampleReady(instrument,epoch,tick)||
+            livePotentialAt<initialDeadline-LIVE_SCAN_MS||livePotentialAt>initialDeadline||
+            livePotentialAt<0||tick-livePotentialAt<0||tick-livePotentialAt>MAX_GAP_MS)return 0L;
+        return initialDeadline+(LIVE_WATCH_MS-LIVE_SCAN_MS);
+    }
+    public static final class LiveBody {
+        public final int side,x,width,open,close,chartHeight;
+        public LiveBody(int side,int x,int width,int open,int close,int chartHeight) {
+            this.side=side;this.x=x;this.width=width;this.open=open;this.close=close;this.chartHeight=chartHeight;
+        }
+        double size(){return Math.abs(open-close)/(double)chartHeight;}
+    }
+    private static int candleColor(int c) {
+        int r=(c>>>16)&255,g=(c>>>8)&255,b=c&255;
+        return g>=78&&g>r*1.38&&g>b*1.15&&g-r>34?1:
+            r>=95&&r>g*1.42&&r>b*1.25&&r-g>34?-1:0;
+    }
+    /** Crop ends above sentiment/buttons; reject the last group if not a body.
+     * The filled close must line up with the live price badge, never fall back
+     * to an earlier viable candle. No previous candle values are read. */
+    public static LiveBody findLiveBody(int[] px,int w,int h,int badgeY,int rightLimit) {
+        if(px==null||w<240||h<100||px.length!=w*h)return null;
+        int left=(int)(w*.40), right=Math.min((int)(w*.91),rightLimit);
+        if(right<=left)return null;
+        int start=-1,end=-1,side=0,lastStart=-1,lastEnd=-1,lastSide=0;
+        for(int x=left;x<=right;x++){
+            int green=0,red=0;
+            if(x<right)for(int y=0;y<h;y++){
+                int c=candleColor(px[y*w+x]);if(c>0)green++;else if(c<0)red++;
+            }
+            int dir=green>=3&&green>2*red?1:red>=3&&red>2*green?-1:0;
+            if(dir==0||dir!=side){
+                if(start>=0){lastStart=start;lastEnd=end;lastSide=side;start=-1;}
+            }
+            if(dir!=0){if(start<0)start=x;end=x;side=dir;}
+        }
+        if(lastStart<0)return null;
+        int width=lastEnd-lastStart+1;
+        if(width<Math.max(3,(int)(w*.005))||width>Math.max(18,(int)(w*.065))||
+            lastEnd>=right-1)return null;
+        int first=-1,last=-1,run=0,best=0,bestTop=-1,bestBottom=-1;
+        for(int y=0;y<h;y++){
+            int n=0;
+            for(int x=lastStart;x<=lastEnd;x++)if(candleColor(px[y*w+x])==lastSide)n++;
+            if(n>=Math.ceil(width*.8)){
+                if(run==0)first=y;
+                last=y;run++;
+                if(run>best){best=run;bestTop=first;bestBottom=last;}
+            }else run=0;
+        }
+        if(best<4||best>h*.35||bestTop<=0||bestBottom>=h-1)return null;
+        int close=lastSide>0?bestTop:bestBottom, open=lastSide>0?bestBottom:bestTop;
+        if(Math.abs(close-badgeY)>Math.max(5,h*.025))return null;
+        return new LiveBody(lastSide,(lastStart+lastEnd)/2,width,open,close,h);
+    }
+    private static final class LiveSample {
+        final Q q;final LiveBody b;
+        LiveSample(Q q,LiveBody b){this.q=q;this.b=b;}
+    }
+    private final ArrayDeque<LiveSample> live=new ArrayDeque<>();
+    private String liveNote="";
+    private void resetLive(){live.clear();liveNote="";livePotentialAt=-1L;}
+    // Experimental thresholds, not a proven optimal time: 2–5 seconds, >=4 frames,
+    // monotone extension and an accelerating second half. No historical candles.
+    private boolean liveSignal(Q q,LiveBody b) {
+        liveNote="";livePotentialAt=-1L;
+        if(b==null||q.payout!=92||q.left<=2||b.side==0||b.chartHeight<=0||
+            b.width<3||(b.open-b.close)*b.side<=0){
+            resetLive();liveNote="LIVE_EVIDENCE_UNCONFIRMED";return false;
+        }
+        LiveSample prev=live.peekLast();
+        if(prev!=null&&(q.tick<=prev.q.tick||q.tick-prev.q.tick>MAX_GAP_MS||q.left>prev.q.left||
+            b.side!=prev.b.side||b.chartHeight!=prev.b.chartHeight||
+            Math.abs(b.x-prev.b.x)>2||Math.abs(b.width-prev.b.width)>2||
+            Math.abs(b.open-prev.b.open)>2||b.size()+1d/b.chartHeight<prev.b.size())){
+            resetLive();
+        }
+        live.addLast(new LiveSample(q,b));
+        while(!live.isEmpty()&&q.tick-live.peekFirst().q.tick>5000)live.removeFirst();
+        LiveSample first=live.peekFirst();
+        long span=q.tick-first.q.tick;
+        // Less strict than the entry: just enough fresh, directional expansion
+        // to retain the chart. The entry thresholds below remain unchanged.
+        if(live.size()>=2&&span>=500&&prev!=null&&live.contains(prev)&&
+            first.b.size()<=.12&&b.size()<=.20&&b.size()-first.b.size()>=.003&&
+            b.size()>prev.b.size()&&q.p.compareTo(first.q.p)==b.side)
+            livePotentialAt=q.tick;
+        if(live.size()<4||span<2000){liveNote="LIVE_WAIT_SAMPLES;N="+live.size()+";SPAN_MS="+span;return false;}
+        LiveSample mid=first,previous=first;
+        double path=0;int rising=0,steps=0;
+        for(LiveSample v:live){
+            if(v.q.tick<=first.q.tick+span/2)mid=v;
+            if(v==first)continue;
+            double d=v.b.size()-previous.b.size();path+=Math.abs(d);if(d>0)rising++;steps++;previous=v;
+        }
+        if(mid==first||mid.q.tick==q.tick){liveNote="LIVE_WAIT_MIDPOINT";return false;}
+        double v1=(mid.b.size()-first.b.size())*1000/(mid.q.tick-first.q.tick);
+        double v2=(b.size()-mid.b.size())*1000/(q.tick-mid.q.tick);
+        double accel=(v2-v1)*2000/span;
+        double net=b.size()-first.b.size(),continuity=path>0?net/path:0;
+        liveNote="LIVE_V_EARLY="+fmt(v1)+";LIVE_V_LATE="+fmt(v2)+";LIVE_ACCEL="+fmt(accel)+
+            ";LIVE_CONT="+fmt(continuity)+";LIVE_BODY="+fmt(b.size())+";N="+live.size()+";SPAN_MS="+span;
+        boolean quoteAgrees=q.p.compareTo(first.q.p)==b.side;
+        // Reject after a long body is already present or when growth is flattening.
+        return first.b.size()<=.12&&b.size()<=.20&&net>=.012&&v2>=.006&&
+            v2-v1>=.002&&continuity>=.85&&rising>=Math.ceil(steps*.66)&&quoteAgrees;
+    }
     private BigDecimal observedOpen = null;
     private int lastTimer = -1;
     private long lastTimerTick = -1, lastTimerChangeTick = -1;
@@ -283,10 +397,10 @@ public final class CandleForceCore {
         if(!history.isEmpty() || !pending.isEmpty()) {
             for(Pending p:pending) {
                 unknown++;
-                event("RESULT",p.entry,pair,p.side,"UNKNOWN",pressureMode?"VIRTUAL_PRESSURE;HORIZON_S="+p.horizon/1000+";"+why:why);
+                event("RESULT",p.entry,pair,p.side,"UNKNOWN",pressureMode?"VIRTUAL_LIVE;HORIZON_S="+p.horizon/1000+";"+why:why);
             }
         }
-        history.clear();pending.clear();
+        history.clear();pending.clear();resetLive();
     }
     public synchronized void invalidate(String why) {
         cutQuoteWindow(why);
@@ -298,6 +412,9 @@ public final class CandleForceCore {
         return ingest(instrument,epoch,wall,tick,price,payout,countdown,-1,-1);
     }
     public synchronized String ingest(String instrument,long epoch,long wall,long tick,BigDecimal price,int payout,int countdown,int sentimentBuy,long sentimentAgeMs) {
+        return ingestLive(instrument,epoch,wall,tick,price,payout,countdown,sentimentBuy,sentimentAgeMs,null);
+    }
+    public synchronized String ingestLive(String instrument,long epoch,long wall,long tick,BigDecimal price,int payout,int countdown,int sentimentBuy,long sentimentAgeMs,LiveBody bodyNow) {
         if(full()) {lastStatus="CF • LIMITĂ CSV • SALVEAZĂ";return lastStatus;}
         if(instrument==null || instrument.isEmpty() || price==null || price.signum()<=0) return lastStatus;
         if(!instrument.equals(pair)||epoch!=identity) {
@@ -338,7 +455,7 @@ public final class CandleForceCore {
                 boolean sameCandle=timerGap>0 && timerGap<=MAX_TIMER_RECOVERY_MS &&
                     countdown<=lastTimer && Math.abs(lastTimer-countdown-seconds)<=1.25;
                 if(rollover) {
-                    opticalAt=-1;opticalSide=0;
+                    opticalAt=-1;opticalSide=0;resetLive();
                     // First observed price after the verified M5 boundary,
                     // not the broker's exact OHLC open.
                     if(timerConfirmed) observedOpen=price;
@@ -388,24 +505,19 @@ public final class CandleForceCore {
             r[24]=Integer.toString(sentimentBuy);r[25]=Long.toString(sentimentAgeMs);
         }
         if(pressureMode) {
-            // Strictly virtual: candle color from a recent forming-candle frame;
-            // two consecutive same-candle price observations confirm expansion.
-            int delta=prev==null?0:price.compareTo(prev.p);
-            boolean validColor=opticalSide!=0 && opticalAt>=0 && tick-opticalAt>=0 && tick-opticalAt<=MAX_GAP_MS;
-            boolean sameM5=prev!=null && prev.left>=0 && countdown>2 && countdown<=prev.left;
-            boolean directionAgrees=observedOpen==null || price.compareTo(observedOpen)==opticalSide;
-            boolean trigger=!pressureIssued && payout==92 && sameM5 && validColor && directionAgrees && delta==opticalSide;
-            String why=trigger?"VIRTUAL_PRESSURE_SIGNAL":pressureIssued?"VIRTUAL_PRESSURE_MONITOR":
-                payout!=92?"PAYOUT_NOT_92":!sameM5?"M5_TIMER_OR_SAME_CANDLE_UNCONFIRMED":
-                !validColor?"FORMING_COLOR_UNREADABLE":!directionAgrees?"OPEN_COLOR_CONFLICT":"WAIT_BODY_EXPANSION";
-            r[23]=csv(why+";COLOR="+(validColor?(opticalSide>0?"GREEN":"RED"):"UNKNOWN")+
-                (prev==null?"":";DELTA="+price.subtract(prev.p).toPlainString()));
+            // Strictly virtual, using only fresh geometry and the same-frame quote.
+            boolean trigger=liveSignal(q,bodyNow)&&!pressureIssued;
+            String why=trigger?"VIRTUAL_LIVE_SIGNAL":pressureIssued?"VIRTUAL_LIVE_MONITOR":"WAIT_LIVE_ACCELERATION";
+            int side=bodyNow==null?0:bodyNow.side;
+            r[23]=csv(why+";COLOR="+(side>0?"GREEN":side<0?"RED":"UNKNOWN")+
+                (bodyNow==null?"":";OPTICAL_BODY_Y="+fmt(bodyNow.size())+";OPTICAL_X="+bodyNow.x+
+                ";OPTICAL_OPEN_PX="+bodyNow.open+";OPTICAL_CLOSE_PX="+bodyNow.close)+";"+liveNote+";LIVE_POTENTIAL="+(livePotentialAt==tick&&!pressureIssued));
             row(String.join(",",r));
             if(trigger) {
                 pressureIssued=true;
                 for(long h=60000L;h<=300000L;h+=60000L){
-                    pending.add(new Pending(q,opticalSide,h));
-                    event("ENTRY",q,pair,opticalSide,"","VIRTUAL_PRESSURE;HORIZON_S="+h/1000);
+                    pending.add(new Pending(q,side,h));
+                    event("ENTRY",q,pair,side,"","VIRTUAL_LIVE;HORIZON_S="+h/1000);
                 }
             }
             for(int i=pending.size()-1;i>=0;i--){
@@ -415,11 +527,11 @@ public final class CandleForceCore {
                 int cmp=q.p.compareTo(p.entry.p)*p.side;
                 String result=age>p.horizon+MAX_GAP_MS?"UNKNOWN":cmp>0?"WIN":cmp<0?"LOSS":"TIE";
                 if(result.equals("UNKNOWN"))unknown++;else if(cmp>0)wins++;else if(cmp<0)losses++;else ties++;
-                event("RESULT",p.entry,pair,p.side,result,"VIRTUAL_PRESSURE;HORIZON_S="+p.horizon/1000+
+                event("RESULT",p.entry,pair,p.side,result,"VIRTUAL_LIVE;HORIZON_S="+p.horizon/1000+
                     ";settlement_ms="+tick+";exit="+price.toPlainString());
                 pending.remove(i);
             }
-            lastStatus="PRESIUNE • "+(trigger?(opticalSide>0?"BUY":"SELL")+" VIRTUAL":why)+
+            lastStatus="LUMÂNARE VIE • "+(trigger?(side>0?"BUY":"SELL")+" VIRTUAL":why)+
                 " • "+pending.size()+" teste";
             return lastStatus;
         }

@@ -37,42 +37,88 @@ public final class CandleForceCoreTest {
         check(CandleForceCore.agreePrice("0.0076789","0.0076788")==null,"contradictory renderings fail closed");
         check(new BigDecimal("0.0076789").equals(CandleForceCore.agreePrice("","0.0076789")),"one readable rendering for observation");
     }
-    private static void pressureTests(){
-        CandleForceCore q=new CandleForceCore(true);
-        q.ingest("X/Y",7,0,0,p(0),92,250);
-        q.ingest("X/Y",7,1000,1000,p(1),92,249);
-        q.opticalCandle("X/Y",1000,1000,6,true,.6,.3,.7,.4);
-        q.ingest("X/Y",7,2000,2000,p(2),92,248,99,0);
-        check(q.csvSnapshot().contains("VIRTUAL_PRESSURE_SIGNAL"),"forming green with increasing quote");
-        check(q.pressureUntil("X/Y",7,2000)>300000,"hold for five horizons");
-        check(!q.csvSnapshot().contains("WAIT_BASELINE_60S"),"no old baseline in pressure mode");
-        for(int i=3;i<=302;i++)q.ingest("X/Y",7,i*1000L,i*1000L,p(i),92,(250-i+600)%300);
-        String csv=q.csvSnapshot();
-        for(int h=60;h<=300;h+=60){
-            final String tag="HORIZON_S="+h;
-            check(csv.lines().filter(line->line.startsWith("ENTRY,")&&line.contains(tag+"\"")).count()==1,"one virtual entry "+h);
-            check(csv.lines().filter(line->line.startsWith("RESULT,")&&line.contains(tag+";")&&line.contains(",WIN,")).count()==1,"settlement "+h);
+    private static CandleForceCore.LiveBody body(int side,int pixels) {
+        return new CandleForceCore.LiveBody(side,350,10,250,250-side*pixels,400);
+    }
+    private static void sample(CandleForceCore core,int side,int t,int body,int payout) {
+        core.ingestLive("X/Y",7,t*1000L,t*1000L,p(side*t),payout,(250-t+600)%300,
+            99,0,body(side,body));
+    }
+    private static void liveWatchTests(){
+        for(int side:new int[]{1,-1}){
+            CandleForceCore q=new CandleForceCore(true);
+            sample(q,side,0,5,92);
+            sample(q,side,1,6,92);
+            check(q.liveWatchDeadline("X/Y",7,1000,10000)==0,"single valid frame cannot extend");
+            sample(q,side,2,8,92);
+            check(q.liveWatchDeadline("X/Y",7,2000,10000)==60000,"potential extends to 60s total");
+            check(!q.csvSnapshot().contains("ENTRY,"),"watch is not entry");
+            check(q.csvSnapshot().contains("LIVE_POTENTIAL=true"),"potential recorded in CSV");
+            check(q.liveWatchDeadline("OTHER",7,2000,10000)==0,"wrong pair");
+            check(q.liveWatchDeadline("X/Y",8,2000,10000)==0,"wrong epoch");
+            check(q.liveWatchDeadline("X/Y",7,5000,10000)==0,"stale potential");
+            sample(q,side,3,8,92);
+            check(q.liveWatchDeadline("X/Y",7,3000,10000)==0,"stalled body");
+            sample(q,side,4,10,91);
+            check(q.liveWatchDeadline("X/Y",7,4000,10000)==0,"payout too low");
+            q.invalidate("pair changed");
+            check(q.liveWatchDeadline("X/Y",7,4000,10000)==0,"identity reset");
         }
-        check(q.pressureUntil("X/Y",7,302000)==0,"release rotation");
+        CandleForceCore flat=new CandleForceCore(true);
+        for(int t=0;t<10;t++)sample(flat,1,t,10,92);
+        check(flat.liveWatchDeadline("X/Y",7,9000,10000)==0,"flat leaves normal 10s scan");
+        System.out.println("PASS SA723 watch: 10s normal, 60s total on fresh potential, no entry from watch");
+    }
+    private static void pressureTests(){
+        for(int side:new int[]{1,-1}){
+            CandleForceCore q=new CandleForceCore(true);
+            sample(q,side,0,5,92);
+            sample(q,side,1,6,92);
+            sample(q,side,2,7,92);
+            sample(q,side,3,10,92);
+            check(!q.csvSnapshot().contains("ENTRY,"),"no premature sample");
+            sample(q,side,4,16,92);
+            check(q.csvSnapshot().contains("VIRTUAL_LIVE_SIGNAL"),"accelerating body entry");
+            check(q.csvSnapshot().contains(side>0?",BUY,,":",SELL,,"),"mirrored direction");
+            check(q.pressureUntil("X/Y",7,4000)>300000,"hold for five horizons");
+            check(!q.csvSnapshot().contains("WAIT_BASELINE_60S"),"no old baseline in pressure mode");
+            for(int i=5;i<=304;i++)q.ingest("X/Y",7,i*1000L,i*1000L,p(side*i),92,(250-i+600)%300);
+            String csv=q.csvSnapshot();
+            for(int h=60;h<=300;h+=60){
+                final String tag="HORIZON_S="+h;
+                check(csv.lines().filter(line->line.startsWith("ENTRY,")&&line.contains(tag+"\"")).count()==1,"one virtual entry "+h);
+                check(csv.lines().filter(line->line.startsWith("RESULT,")&&line.contains(tag+";")&&line.contains(",WIN,")).count()==1,"settlement "+h);
+            }
+            check(q.pressureUntil("X/Y",7,304000)==0,"release rotation");
+        }
+        // Falling, flat, late, interrupted and payout mismatch cannot trigger.
+        for(int[] sizes:new int[][]{{6,8,12,14,15},{10,10,10,10,10},{60,61,62,69,80},{5,6,12,4,16}}){
+            CandleForceCore c=new CandleForceCore(true);
+            for(int t=0;t<sizes.length;t++)sample(c,1,t,sizes[t],92);
+            check(!c.csvSnapshot().contains("ENTRY,"),"reject weak/late/reversing impulse");
+        }
+        CandleForceCore blocked=new CandleForceCore(true);
+        for(int t=0;t<5;t++)sample(blocked,1,t,new int[]{5,6,7,10,16}[t],t==3?91:92);
+        check(!blocked.csvSnapshot().contains("ENTRY,"),"payout interrupted");
         CandleForceCore red=new CandleForceCore(true);
-        red.ingest("X/Y",1,0,0,p(0),92,250);
-        red.ingest("X/Y",1,1000,1000,p(-1),92,249);
-        red.opticalCandle("X/Y",1000,1000,6,true,.4,.3,.7,.6);
-        red.ingest("X/Y",1,2000,2000,p(-2),92,248);
-        check(red.csvSnapshot().contains(",SELL,,"),"red falling quote");
+        for(int t=0;t<5;t++)sample(red,-1,t,new int[]{5,6,7,10,16}[t],92);
         red.invalidate("PAIR_CHANGED");
         check(red.csvSnapshot().lines().filter(line->line.startsWith("RESULT,")&&line.contains("UNKNOWN")).count()==5,"invalidate all horizons");
-        CandleForceCore blocked=new CandleForceCore(true);
-        blocked.ingest("X/Y",1,0,0,p(0),92,250);
-        blocked.ingest("X/Y",1,1000,1000,p(1),92,249);
-        blocked.opticalCandle("X/Y",1000,1000,6,true,.6,.3,.7,.4);
-        blocked.ingest("X/Y",1,2000,2000,p(0),92,248);
-        blocked.ingest("X/Y",1,3000,3000,p(1),91,247);
-        blocked.ingest("X/Y",1,4000,4000,p(2),92,246);
-        check(!blocked.csvSnapshot().contains("ENTRY,"),"wrong direction, payout, stale frame blocked");
+        int w=480,h=400;
+        int[] pixels=new int[w*h];
+        // Prior body is ignored. Forming green is at quote level.
+        for(int x=290;x<300;x++)for(int y=180;y<230;y++)pixels[y*w+x]=0xffee2222;
+        for(int x=340;x<350;x++)for(int y=200;y<216;y++)pixels[y*w+x]=0xff22bb44;
+        CandleForceCore.LiveBody b=CandleForceCore.findLiveBody(pixels,w,h,200,420);
+        check(b!=null&&b.side==1&&b.open==215&&b.close==200,"read only rightmost body");
+        check(CandleForceCore.findLiveBody(pixels,w,h,180,420)==null,"badge disagreement");
+        for(int y=200;y<215;y++)pixels[y*w+365]=0xffee2222;
+        check(CandleForceCore.findLiveBody(pixels,w,h,200,420)==null,"rightmost thin wick rejects older body");
+        System.out.println("PASS SA723 live-body geometry, early mirrored signals, five settlements, no late or interrupted signal");
     }
     public static void main(String[] args) {
         pressureTests();
+        liveWatchTests();
         geometryTests();
         check(CandleForceCore.parsePrice("0.0076394").equals(new BigDecimal("0.0076394")),"quote");
         check(CandleForceCore.parsePrice("92%")==null,"reject payout");
