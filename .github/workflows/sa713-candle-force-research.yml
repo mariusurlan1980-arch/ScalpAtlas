@@ -1,8 +1,8 @@
-name: SA729 INTOARCERE DINAMICA AUTO QT DEMO 180S
+name: SA730 INTOARCERE SIMPLIFICATA AUTO QT DEMO 180S
 
 on:
   push:
-    branches: [research/demo-dynamic-reversal729]
+    branches: [research/demo-local-reversal730]
     paths:
       - '.github/workflows/sa713-candle-force-research.yml'
       - '.github/native-overlay/ScalpOverlayService.kt'
@@ -15,11 +15,11 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa729-dynamic-reversal-demo
+  group: sa730-local-reversal-demo
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -71,10 +71,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.91'
+          expo['version']='3.3.92'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=729
+          expo['android']['versionCode']=730
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -480,7 +480,7 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='729'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='730'"
           unzip -p "$APK" 'classes*.dex' > /tmp/sa720-dex.bin
           grep -aFq 'Lcom/scalpatlas/livealerts/CandleForceCore;' /tmp/sa720-dex.bin
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
@@ -507,24 +507,14 @@ jobs:
                   assert len(matches)==1, f'{clip.name}: exact audio missing or duplicated: {matches}'
                   print(f'PASS APK audio {clip.name} -> {matches[0]} {expected}')
           PY710
-          cp "$APK" ScalpAtlas-729-INTOARCERE-DINAMICA-G24-DEMO.apk
-          sha256sum ScalpAtlas-729-INTOARCERE-DINAMICA-G24-DEMO.apk > ScalpAtlas-729-SHA256.txt
+          cp "$APK" ScalpAtlas-730-INTOARCERE-SIMPLIFICATA-G24-DEMO.apk
+          sha256sum ScalpAtlas-730-INTOARCERE-SIMPLIFICATA-G24-DEMO.apk > ScalpAtlas-730-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-729-INTOARCERE-DINAMICA-G24-DEMO
+          name: ScalpAtlas-730-INTOARCERE-SIMPLIFICATA-G24-DEMO
           path: |
-            ScalpAtlas-729-INTOARCERE-DINAMICA-G24-DEMO.apk
-            ScalpAtlas-729-SHA256.txt
+            ScalpAtlas-730-INTOARCERE-SIMPLIFICATA-G24-DEMO.apk
+            ScalpAtlas-730-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
-
-      - name: Publish only the verified SA729 APK
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          sha256sum -c ScalpAtlas-729-SHA256.txt
-          cp ScalpAtlas-729-INTOARCERE-DINAMICA-G24-DEMO.apk SA729.apk
-          sha256sum SA729.apk > SA729-SHA256.txt
-          gh release create SA729 SA729.apk SA729-SHA256.txt signing.txt --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "SA729 INTOARCERE DINAMICA QT DEMO" --notes "Tested offline; Android physical G24 verification pending. Claudia assets pending; Alina retained. Exclusively QT Demo." --latest=false

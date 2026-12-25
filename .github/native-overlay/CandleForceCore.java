@@ -126,23 +126,25 @@ public final class CandleForceCore {
             findDynamicLevel(px,w,h,lastStart,lastEnd,lastSide,open,close));
     }
 
-    /** Screen Y increases downwards. All pivots are completed, visible candles.
-     * Fit the last two higher lows/highs (or lower highs/lows) without future data. */
+    /** Screen Y increases downwards. A zone is a recent, already-confirmed
+     * local extreme of closed candles; no staircase or trend is required. */
     public static final class DynamicLevel {
         public final int side;
         public final double level, tolerance, distance;
-        DynamicLevel(int side,double level,double tolerance,double distance){
-            this.side=side;this.level=level;this.tolerance=tolerance;this.distance=distance;
+        public final boolean rejected;
+        DynamicLevel(int side,double level,double tolerance,double distance,boolean rejected){
+            this.side=side;this.level=level;this.tolerance=tolerance;this.distance=distance;this.rejected=rejected;
         }
     }
     static final class Bar {
         final int x,top,bottom;
         Bar(int x,int top,int bottom){this.x=x;this.top=top;this.bottom=bottom;}
     }
-    static DynamicLevel staircase(java.util.List<Bar> bars,Bar live,int open,int close,int h) {
-        if(bars.size()<6||h<=0)return null;
+    static DynamicLevel localReversal(java.util.List<Bar> bars,Bar live,int open,int close,int h) {
+        if(bars.size()<4||h<=0||live==null||live.bottom<=live.top||
+           open<live.top||open>live.bottom||close<live.top||close>live.bottom)return null;
         int from=Math.max(0,bars.size()-24);
-        ArrayList<Bar> highs=new ArrayList<>(),lows=new ArrayList<>();
+        Bar high=null,low=null;
         ArrayList<Integer> ranges=new ArrayList<>(),spaces=new ArrayList<>();
         for(int i=from;i<bars.size();i++){
             Bar b=bars.get(i);if(b.bottom<=b.top)return null;
@@ -150,35 +152,39 @@ public final class CandleForceCore {
             if(i>from){int dx=b.x-bars.get(i-1).x;if(dx<=0)return null;spaces.add(dx);}
             if(i==from||i==bars.size()-1)continue;
             Bar a=bars.get(i-1),z=bars.get(i+1);
-            if(b.top<a.top&&b.top<z.top)highs.add(b);
-            if(b.bottom>a.bottom&&b.bottom>z.bottom)lows.add(b);
+            if(b.top<a.top&&b.top<z.top)high=b;
+            if(b.bottom>a.bottom&&b.bottom>z.bottom)low=b;
         }
-        if(highs.size()<2||lows.size()<2)return null;
         java.util.Collections.sort(ranges);java.util.Collections.sort(spaces);
         double typical=ranges.get(ranges.size()/2),spacing=spaces.get(spaces.size()/2);
-        if(typical<3||spacing<3||live.x-bars.get(bars.size()-1).x>2.0*spacing)return null;
+        int nearest=live.x-bars.get(bars.size()-1).x;
+        if(typical<3||spacing<3||nearest<=0||nearest>2.0*spacing)return null;
         for(int dx:spaces)if(dx>2.1*spacing)return null;
-        Bar h1=highs.get(highs.size()-2),h2=highs.get(highs.size()-1);
-        Bar l1=lows.get(lows.size()-2),l2=lows.get(lows.size()-1);
-        double minMove=Math.max(2,typical*.12),tol=Math.max(3,typical*.35);
-        int side=(h1.top-h2.top>=minMove&&l1.bottom-l2.bottom>=minMove)?1:
-            (h2.top-h1.top>=minMove&&l2.bottom-l1.bottom>=minMove)?-1:0;
-        if(side==0)return null;
-        Bar p1=side>0?l1:h1,p2=side>0?l2:h2;
-        int y1=side>0?p1.bottom:p1.top,y2=side>0?p2.bottom:p2.top;
-        if(p2.x<=p1.x||live.x-p2.x>8*spacing)return null;
-        double slope=(y2-y1)/(double)(p2.x-p1.x);
-        double level=y2+slope*(live.x-p2.x);
+        DynamicLevel buy=touchLocalPivot(low,1,live,open,close,typical,spacing,h);
+        DynamicLevel sell=touchLocalPivot(high,-1,live,open,close,typical,spacing,h);
+        // If both levels were contacted on this same candle, the order of
+        // intrabar extremes is unknown. Do not select a direction by hindsight.
+        if(buy!=null&&sell!=null)return null;
+        return buy!=null?buy:sell;
+    }
+    private static DynamicLevel touchLocalPivot(Bar pivot,int side,Bar live,int open,int close,
+        double typical,double spacing,int h){
+        if(pivot==null||live.x-pivot.x<=0||live.x-pivot.x>8*spacing)return null;
+        double level=side>0?pivot.bottom:pivot.top,tol=Math.max(3,typical*.35);
         if(level<0||level>=h)return null;
-        // Wick/body samples are screen geometry, not broker OHLC.
         int extreme=side>0?live.bottom:live.top;
         double distance=side*(level-extreme);
-        // Positive distance is departure into the channel; negative is a break.
+        // Touch without breaking through the zone.
         if(distance < -tol || distance > tol)return null;
         double openDistance=side*(level-open),closeDistance=side*(level-close);
-        if(openDistance < -tol||openDistance>typical*.85||
+        if(openDistance < -tol||openDistance>typical*1.25||
            closeDistance < -tol||closeDistance>typical*1.25)return null;
-        return new DynamicLevel(side,level,tol,distance);
+        int wick=side>0?live.bottom-Math.max(open,close):Math.min(open,close)-live.top;
+        // A visible rejecting wick plus return away from the contacted extreme.
+        // For BUY, extreme is the bottom (larger Y), so extreme-close > 0;
+        // for SELL, extreme is top (smaller Y), so -(extreme-close) > 0.
+        boolean rejected=wick>=Math.max(2,typical*.05)&&side*(extreme-close)>=Math.max(2,typical*.08);
+        return new DynamicLevel(side,level,tol,distance,rejected);
     }
     private static DynamicLevel findDynamicLevel(int[] px,int w,int h,int liveStart,int liveEnd,int side,int open,int close) {
         ArrayList<Bar> bars=new ArrayList<>();
@@ -201,7 +207,7 @@ public final class CandleForceCore {
             if(next!=0){if(start<0)start=x;end=x;dir=next;}
         }
         Bar live=readBar(px,w,h,liveStart,liveEnd,side);
-        return live==null?null:staircase(bars,live,open,close,h);
+        return live==null?null:localReversal(bars,live,open,close,h);
     }
     private static Bar readBar(int[] px,int w,int h,int start,int end,int side) {
         int top=h,bottom=-1,filled=0;
@@ -246,11 +252,11 @@ public final class CandleForceCore {
             resetLive();liveNote="LIVE_EVIDENCE_UNCONFIRMED;LIVE_GATE=BODY_INVALID";return false;
         }
         if(dynamicMode){
-            if(b.dynamic==null){resetLive();liveNote="DYNAMIC_NO_STAIRCASE_OR_TOUCH";return false;}
-            // Watch a retracing or newly departing candle; entry only in trend direction.
-            if(b.side!=b.dynamic.side||!earlyConfirmed){
+            if(b.dynamic==null){resetLive();liveNote="DYNAMIC_NO_LOCAL_PIVOT_OR_TOUCH";return false;}
+            // A touched zone arms WATCH; only a rejecting wick and departure can confirm.
+            if(b.side!=b.dynamic.side||!b.dynamic.rejected||!earlyConfirmed){
                 resetLive();livePotentialAt=q.tick;
-                liveNote="DYNAMIC_WATCH;EARLY="+earlyConfirmed+";SIDE="+b.dynamic.side;
+                liveNote="DYNAMIC_WATCH;EARLY="+earlyConfirmed+";WICK="+b.dynamic.rejected+";SIDE="+b.dynamic.side;
                 return false;
             }
             if(prev!=null&&(prev.b.dynamic==null||prev.b.dynamic.side!=b.dynamic.side||
@@ -699,7 +705,7 @@ public final class CandleForceCore {
                 pending.remove(i);
             }
             if(!trigger&&pressureIssued&&pending.isEmpty()){pressureIssued=false;resetLive();}
-            lastStatus=(dynamicMode?"ÎNTOARCERE DINAMICĂ • ":"LUMÂNARE VIE • ")+(trigger?(side>0?"BUY":"SELL")+" VIRTUAL":why)+
+            lastStatus=(dynamicMode?"ÎNTOARCERE SIMPLĂ • ":"LUMÂNARE VIE • ")+(trigger?(side>0?"BUY":"SELL")+" VIRTUAL":why)+
                 " • "+pending.size()+" teste";
             return lastStatus;
         }

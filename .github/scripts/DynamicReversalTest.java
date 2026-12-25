@@ -5,20 +5,45 @@ import java.util.List;
 public final class DynamicReversalTest {
   static void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
   static List<CandleForceCore.Bar> series(boolean sell){
-    int[][] y={{145,165},{115,140},{130,155},{95,120},{110,145},{75,100},{95,135},{80,110}};
+    int[][] y={{125,150},{100,120},{115,145},{95,120},{110,145},{100,120},{105,130},{100,120}};
     List<CandleForceCore.Bar> bars=new ArrayList<>();
     for(int i=0;i<y.length;i++)bars.add(new CandleForceCore.Bar(35+15*i,sell?220-y[i][1]:y[i][0],sell?220-y[i][0]:y[i][1]));
     return bars;
   }
   static CandleForceCore.DynamicLevel context(boolean sell,int extreme,int open,int close){
-    return CandleForceCore.staircase(series(sell),new CandleForceCore.Bar(155,sell?220-extreme:close,sell?220-close:extreme),sell?220-open:open,sell?220-close:close,220);
+    return CandleForceCore.localReversal(series(sell),new CandleForceCore.Bar(155,sell?220-extreme:close,sell?220-close:extreme),sell?220-open:open,sell?220-close:close,220);
+  }
+  static void optical(boolean sell){
+    int w=240,h=220;
+    int[] pixels=new int[w*h];
+    int color=sell?0xffef3322:0xff23cf51;
+    for(CandleForceCore.Bar b:series(sell)){
+      for(int y=b.top;y<=b.bottom;y++)pixels[y*w+b.x]=color;
+      for(int y=b.top+2;y<=b.bottom-2;y++)for(int x=b.x-3;x<=b.x+4;x++)pixels[y*w+x]=color;
+    }
+    int open=sell?92:128,close=sell?96:124,extreme=sell?90:130;
+    for(int y=Math.min(extreme,close);y<=Math.max(extreme,close);y++)pixels[y*w+155]=color;
+    for(int y=Math.min(open,close);y<=Math.max(open,close);y++)for(int x=152;x<=159;x++)pixels[y*w+x]=color;
+    CandleForceCore.LiveBody b=CandleForceCore.findLiveBody(pixels,w,h,close,180);
+    check(b!=null&&b.dynamic!=null&&b.dynamic.rejected&&b.dynamic.side==(sell?-1:1),"same-frame pixel wick/local pivot");
   }
   static void run(boolean sell){
     CandleForceCore core=new CandleForceCore(true,true);
     CandleForceCore.DynamicLevel d=context(sell,130,128,124);
-    check(d!=null&&d.side==(sell?-1:1),"staircase side");
+    check(d!=null&&d.rejected&&d.side==(sell?-1:1),"local pivot without staircase");
     check(context(sell,165,165,160)==null,"break rejected");
     check(context(sell,95,95,90)==null,"far rejected");
+    CandleForceCore.DynamicLevel noWick=context(sell,130,130,124);
+    check(noWick!=null&&!noWick.rejected,"touch without wick is watch only");
+    CandleForceCore noWickCore=new CandleForceCore(true,true);
+    for(int i=0;i<6;i++){
+      long tick=1000+i*1000;
+      int close=124-i;
+      CandleForceCore.DynamicLevel level=context(sell,130,130,close);
+      noWickCore.ingestLive("TEST",1,100000+tick,tick,new BigDecimal("1.23456"),92,299-i,-1,-1,
+        new CandleForceCore.LiveBody(sell?-1:1,155,8,sell?90:130,sell?220-close:close,220,level));
+      check(noWickCore.takeLiveEntry("TEST",1,tick)==null,"no wick no entry");
+    }
     long wall=1000000,t=1000;
     BigDecimal price=new BigDecimal("1.23456");
     // Confirm M5 progression; four/five fresh frames grow away from the level.
@@ -36,7 +61,7 @@ public final class DynamicReversalTest {
     }
   }
   public static void main(String[] args){
-    run(false);run(true);
+    run(false);run(true);optical(false);optical(true);
     CandleForceCore c=new CandleForceCore(true,true);
     for(int i=0;i<6;i++){
       long tick=1000+i*1000;
@@ -64,6 +89,6 @@ public final class DynamicReversalTest {
       }
       check(entered==(payout>=92),"minimum payout");
     }
-    System.out.println("PASS dynamic staircase BUY/SELL, early confirmation, broken/far level, no double order");
+    System.out.println("PASS local pivot BUY/SELL without staircase, wick, early confirmation, broken/far level, no double order");
   }
 }
