@@ -53,12 +53,12 @@ assert(s.includes('val trendDue720 = !pressureVirtual722 && !cfResearch713'));
 assert(cf.includes('CandleForceCore.findLiveBody(pixels,w,bottom-top'));
 assert(cf.includes('cfCore713.ingestLive(pair,epoch,wall,tick,quote,'));
 assert(cf.includes('if(ocrAge<=1200L)liveBody723 else null'));
-for(const name of ['pressAnyPairDemoBuyOnce','pressAnyPairDemoSellOnce','pressVerifiedFollowupDemoSell','pressAutoOneDollarDemoOrderOnce','pressVerifiedDemoStakeOnce429','pressOneDollarDemoOrderOnce','setVerifiedDemoRecoveryStakeOnBroker']){
+for(const name of ['pressAnyPairDemoBuyOnce','pressAnyPairDemoSellOnce','pressVerifiedFollowupDemoSell','pressAutoOneDollarDemoOrderOnce','pressOneDollarDemoOrderOnce','setVerifiedDemoRecoveryStakeOnBroker']){
   const start=touch.indexOf('fun '+name+'(');
   assert(start>=0&&touch.slice(start,touch.indexOf('{',start)+120).includes('if (virtualOnly723) return'),name);
 }
 assert(touch.includes('private val virtualOnly723 = true'));
-console.log('PASS SA723 native live-only source and hard virtual order guards');
+console.log('PASS SA723 native live-only source and hard legacy order guards');
 
 // Adaptive watch is a single extension, not a new order signal.
 assert(s.includes('val watchDeadline723=if(!watch723 && payoutMissingSince559==0L'));
@@ -67,3 +67,24 @@ assert(s.includes('dwell(pair,watchDeadline723,retries,true)'));
 assert(s.includes('dwell(pair,deadline,retries,watch723)'));
 assert(s.includes('channelScanDeadline558 = android.os.SystemClock.elapsedRealtime()+10_000L'));
 console.log('PASS SA723 adaptive 10s/60s watch wiring, one bounded extension');
+
+// SA724: exactly one isolated, explicitly armed, freshly verified QT Demo path.
+// The old virtual-only strategy/executor guards still remain in place.
+const live=part('private fun sendLiveDemo724(', '@Volatile private var cfM5At713');
+const gesture=touch.slice(touch.indexOf('fun pressVerifiedDemoStakeOnce429('),touch.indexOf('fun previewOneDollarDemoOrder('));
+assert(live.includes('if(!liveDemoEnabled724)return'));
+assert(live.includes('cfIdentity713(System.currentTimeMillis(),pair)'));
+assert(live.includes('order.second!=92'));
+assert(live.includes('tradePositionGate.beginAttempt()'));
+assert(live.indexOf('.putBoolean("attempted",true)')<live.indexOf('TouchTestService.pressVerifiedDemoStakeOnce429'));
+assert(live.includes('requireExpiry649=true,liveDemo724=true,signalTick724=entry.tick'));
+assert(live.includes('tradePositionGate.uncertainResult()'));
+assert(live.includes('result.startsWith("PRECHECK_NO_GESTURE:")'));
+assert(gesture.includes('if (virtualOnly723 && !liveDemo724)'));
+for(const condition of ['brokerPayout != 92','!requireExpiry649','!demoFxAccountInForeground()','realFxAccountVisible()','!confirmedThreeMinuteDemoExpiry651()','signalTick724 !in 0L..1500L'])
+  assert(gesture.includes(condition),condition);
+assert(cf.includes('cfCore713.takeLiveEntry(pair,epoch,tick)?.let{sendLiveDemo724(it,generation)}'));
+assert(s.includes('liveDemoEnabled724 = false // explicit AUTO ON after LIVE capture'));
+assert(s.includes('if (pressureVirtual722 && prefs.getBoolean("attempted",false))'));
+assert(s.includes('val trendDue720 = !pressureVirtual722 && !cfResearch713'));
+console.log('PASS SA724 single fresh, explicit QT Demo 180s path; previous attempt blocks; no timer-only rearm or legacy order');

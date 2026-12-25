@@ -64,6 +64,10 @@ public final class CandleForceCoreTest {
             q.invalidate("pair changed");
             check(q.liveWatchDeadline("X/Y",7,4000,10000)==0,"identity reset");
         }
+        CandleForceCore stale=new CandleForceCore(true);
+        for(int t=0;t<5;t++)sample(stale,1,t,new int[]{5,6,7,10,16}[t],92);
+        check(stale.takeLiveEntry("X/Y",7,5000)==null,"wrong frame cannot dispatch");
+        check(stale.takeLiveEntry("X/Y",7,4000)==null,"stale notification discarded");
         CandleForceCore flat=new CandleForceCore(true);
         for(int t=0;t<10;t++)sample(flat,1,t,10,92);
         check(flat.liveWatchDeadline("X/Y",7,9000,10000)==0,"flat leaves normal 10s scan");
@@ -80,6 +84,10 @@ public final class CandleForceCoreTest {
             sample(q,side,4,16,92);
             check(q.csvSnapshot().contains("VIRTUAL_LIVE_SIGNAL"),"accelerating body entry");
             check(q.csvSnapshot().contains(side>0?",BUY,,":",SELL,,"),"mirrored direction");
+            CandleForceCore.LiveEntry e=q.takeLiveEntry("X/Y",7,4000);
+            check(e!=null&&e.side.equals(side>0?"BUY":"SELL")&&e.epoch==7&&e.tick==4000,"typed current signal");
+            check(q.takeLiveEntry("X/Y",7,4000)==null,"no replay of signal");
+
             check(q.pressureUntil("X/Y",7,4000)>300000,"hold for five horizons");
             check(!q.csvSnapshot().contains("WAIT_BASELINE_60S"),"no old baseline in pressure mode");
             for(int i=5;i<=304;i++)q.ingest("X/Y",7,i*1000L,i*1000L,p(side*i),92,(250-i+600)%300);

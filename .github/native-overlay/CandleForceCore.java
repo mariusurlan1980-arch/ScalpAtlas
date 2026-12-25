@@ -22,6 +22,21 @@ public final class CandleForceCore {
     private int opticalSide=0;
     private long opticalAt=-1;
     private boolean pressureIssued=false;
+    // Single-use typed notification; the core never submits a broker gesture.
+    public static final class LiveEntry {
+        public final String instrument,side;
+        public final long epoch,tick;
+        LiveEntry(String instrument,String side,long epoch,long tick){
+            this.instrument=instrument;this.side=side;this.epoch=epoch;this.tick=tick;
+        }
+    }
+    private LiveEntry freshEntry;
+    public synchronized LiveEntry takeLiveEntry(String instrument,long epoch,long tick){
+        LiveEntry e=freshEntry;
+        freshEntry=null;
+        return e!=null&&e.instrument.equals(instrument)&&e.epoch==epoch&&e.tick==tick?e:null;
+    }
+
     public CandleForceCore(){this(false);}
     public CandleForceCore(boolean pressureMode){this.pressureMode=pressureMode;}
     public synchronized long pressureUntil(String instrument,long epoch,long tick) {
@@ -400,7 +415,7 @@ public final class CandleForceCore {
                 event("RESULT",p.entry,pair,p.side,"UNKNOWN",pressureMode?"VIRTUAL_LIVE;HORIZON_S="+p.horizon/1000+";"+why:why);
             }
         }
-        history.clear();pending.clear();resetLive();
+        history.clear();pending.clear();resetLive();freshEntry=null;
     }
     public synchronized void invalidate(String why) {
         cutQuoteWindow(why);
@@ -415,6 +430,7 @@ public final class CandleForceCore {
         return ingestLive(instrument,epoch,wall,tick,price,payout,countdown,sentimentBuy,sentimentAgeMs,null);
     }
     public synchronized String ingestLive(String instrument,long epoch,long wall,long tick,BigDecimal price,int payout,int countdown,int sentimentBuy,long sentimentAgeMs,LiveBody bodyNow) {
+        freshEntry=null; // never retain a notification beyond its capture
         if(full()) {lastStatus="CF • LIMITĂ CSV • SALVEAZĂ";return lastStatus;}
         if(instrument==null || instrument.isEmpty() || price==null || price.signum()<=0) return lastStatus;
         if(!instrument.equals(pair)||epoch!=identity) {
@@ -515,6 +531,7 @@ public final class CandleForceCore {
             row(String.join(",",r));
             if(trigger) {
                 pressureIssued=true;
+                freshEntry=new LiveEntry(pair,side>0?"BUY":"SELL",identity,tick);
                 for(long h=60000L;h<=300000L;h+=60000L){
                     pending.add(new Pending(q,side,h));
                     event("ENTRY",q,pair,side,"","VIRTUAL_LIVE;HORIZON_S="+h/1000);

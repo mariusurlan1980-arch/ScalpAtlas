@@ -3132,9 +3132,19 @@ open class TouchTestService : AccessibilityService() {
       expectedPair: String,
       stakeCents: Long,
       brokerPayout: Int? = null,
-      requireExpiry649: Boolean = false
+      requireExpiry649: Boolean = false,
+      liveDemo724: Boolean = false,
+      signalTick724: Long = -1L
     ): String {
-      if (virtualOnly723) return "BLOCAT: SA723 SIMULARE VIRTUALĂ • FĂRĂ ORDINE"
+      // Only the dedicated live-candle caller may use this narrow DEMO path.
+      // All older callers, including manual tests, remain blocked.
+      if (virtualOnly723 && !liveDemo724)
+        return "PRECHECK_NO_GESTURE: CALE VECHE BLOCATĂ"
+      if (liveDemo724 && (brokerPayout != 92 || !requireExpiry649 ||
+          !demoFxAccountInForeground() || realFxAccountVisible() ||
+          !isPreferredFxPair517(expectedPair) || signalTick724<0L ||
+          android.os.SystemClock.elapsedRealtime()-signalTick724 !in 0L..1500L))
+        return "PRECHECK_NO_GESTURE: QT DEMO / SEMNAL / 180 S NECONFIRMATE"
       if (side != "BUY" && side != "SELL")
         return "PRECHECK_NO_GESTURE: DIRECȚIE INVALIDĂ"
       if (requireExpiry649 && !confirmedThreeMinuteDemoExpiry651())
@@ -3181,6 +3191,11 @@ open class TouchTestService : AccessibilityService() {
         return "PRECHECK_NO_GESTURE: BROKER / SUMĂ SCHIMBATĂ"
       if (requireExpiry649 && !confirmedThreeMinuteDemoExpiry651())
         return "PRECHECK_NO_GESTURE: EXPIRARE 180 S SCHIMBATĂ"
+      if(liveDemo724 && (!demoFxAccountInForeground() || realFxAccountVisible() ||
+          readVisibleDemoPair()!=expectedPair || !confirmedThreeMinuteDemoExpiry651() ||
+          android.os.SystemClock.elapsedRealtime()-signalTick724 !in 0L..1500L ||
+          inspectVisibleDemoOpenBadgeReadOnly().startsWith("QT DEMO • INDICATOR ")))
+        return "PRECHECK_NO_GESTURE: CONT / SEMNAL / POZIȚIE SCHIMBATĂ"
       val store = svc.getSharedPreferences("scalp_demo_order_safety", Context.MODE_PRIVATE)
       val tick = android.os.SystemClock.elapsedRealtime()
       if (!priorDemoGestureCooldownComplete())
@@ -3189,8 +3204,11 @@ open class TouchTestService : AccessibilityService() {
       if (!store.edit().putLong("lastAcceptedAt", tick)
           .putLong("lastAcceptedWindow703", window703).commit())
         return "PRECHECK_NO_GESTURE: BLOCARE NESALVATĂ"
-      // The attempt is consumed even when Android rejects the gesture.
-      if (svc.rootInActiveWindow?.packageName?.toString() != target.activePackage)
+      // An interrupted final check remains uncertain and is never retried.
+      if (svc.rootInActiveWindow?.packageName?.toString() != target.activePackage ||
+          (liveDemo724 && (!demoFxAccountInForeground() || realFxAccountVisible() ||
+            readVisibleDemoPair()!=expectedPair || !confirmedThreeMinuteDemoExpiry651() ||
+            android.os.SystemClock.elapsedRealtime()-signalTick724 !in 0L..1500L)))
         return "GEST NECONFIRMAT • BROKER SCHIMBAT • FĂRĂ REPETARE"
       val path = Path().apply { moveTo(x, y) }
       val gesture = GestureDescription.Builder()

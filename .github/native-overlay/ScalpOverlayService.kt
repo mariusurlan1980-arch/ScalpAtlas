@@ -959,6 +959,8 @@ class ScalpOverlayService : Service() {
           demoDiagLastGesture546 = "FĂRĂ VERIFICARE GEST"
           manualDemoTapStatus552 = null
           manualDemoDiagnosticActive552 = false
+          liveDemoEnabled724 = false // explicit AUTO ON after LIVE capture
+          liveDemoStatus724="AUTO OFF • QT DEMO"
           robotArmedContinuously513 = !cfResearch713 && !pressureVirtual722
           autoDemoSessionRequested = !pressureVirtual722 && !cfResearch713 && !priorAutoShockAttempt && !priorSell404Attempt
           autoDemoSessionConsumed = priorAutoShockAttempt || priorSell404Attempt
@@ -974,7 +976,7 @@ class ScalpOverlayService : Service() {
           mainHandler.post {
             touchProbeStatus?.text = if (autoDemoSessionConsumed)
               "🤖 TRANZACȚIE DEMO ANTERIOARĂ • VERIFIC ÎNCHIDEREA"
-            else "🤖 LIVE • DEMO AUTO LA ȘOC • REAL BLOCAT"
+            else "🤖 LIVE • APASĂ AUTO ON • QT DEMO EXCLUSIV"
           }
           // Stay eligible while the Android-authorized LIVE screen capture
           // exists. Only a user stop, OS capture revocation, or service death
@@ -1583,7 +1585,7 @@ class ScalpOverlayService : Service() {
 
     // Exact proof and ledger are durable before clearing the gesture flag.
     val audioAttemptWall711 = prefs.getLong("attemptedWallAt454", -1L)
-    val cleared = prefs.edit().putBoolean("attempted", false)
+    val cleared = prefs.edit().putBoolean("attempted", false).remove("liveDemo724")
       .remove("expectedPair429").remove("expectedPackage429")
       .remove("expectedStakeCents429").remove("expectedPayout429")
       .remove("brokerStake476").remove("expectedSide437").remove("attemptedAt429")
@@ -1607,6 +1609,7 @@ class ScalpOverlayService : Service() {
       demoRecoveryLedger.quote(payout).stakeCents == 100L))
     autoDemoSessionRequested = canRearmBase
     autoDemoSessionConsumed = !canRearmBase
+    if(pressureVirtual722)liveDemoStatus724=if(canRearmBase)"ÎNCHIDERE CONFIRMATĂ • AȘTEPT SEMNAL NOU" else "ORDINE BLOCATE • FĂRĂ MG"
     autoDemoArmed = false
     autoDemoMarket = null
     autoDemoLastPreflightAt = 0L
@@ -1649,6 +1652,8 @@ class ScalpOverlayService : Service() {
         !lastBrokerAccountStatus.startsWith("QT DEMO IDENTIFICAT"))
       return "464 • QT DEMO NECONFIRMAT PE GRAFIC"
 
+    if (pressureVirtual722 && prefs.getBoolean("attempted",false))
+      return "SA724 • AȘTEPT ÎNCHIDERE CONFIRMATĂ ÎN ISTORIC DEMO"
     if (!prefs.getBoolean("attempted", false)) {
       if (!robotArmedContinuously513 || mediaProjection == null || shuttingDown ||
           realAccountSafetyStop517 || accountRecheckPending ||
@@ -1876,6 +1881,7 @@ class ScalpOverlayService : Service() {
             lastAutoDemoHistoryNavStatusAt = proofNow463
           }
           if (autoDemoSessionConsumed) {
+            if(pressureVirtual722)liveDemoStatus724=demoOrderVerificationStatus()
             touchProbeStatus?.text = demoOrderVerificationStatus()
           } else if (pilotStatus464 != null) {
             touchProbeStatus?.text = "ARMAT"
@@ -4302,7 +4308,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA723 • LUMÂNARE VIE"
+      text = "SA724 • LUMÂNARE VIE"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -5054,6 +5060,8 @@ class ScalpOverlayService : Service() {
             }
             if (TouchTestService.realFxAccountInForeground()) {
               realAccountSafetyStop517 = true
+              liveDemoEnabled724=false
+              liveDemoStatus724="AUTO OFF • QT REAL BLOCAT"
               autoDemoSessionRequested = false
               autoDemoSessionConsumed = true
               accountRecheckPending = false
@@ -6059,7 +6067,7 @@ class ScalpOverlayService : Service() {
     var armedDemoMarket: String? = null
     var armedDemoAt = 0L
     fun confirmDemoOrder(side: String) {
-      if(pressureVirtual722){probeStatus.text="SA723 • TEST VIRTUAL • FĂRĂ ORDINE";return}
+      if(pressureVirtual722){probeStatus.text="SA724 • TEST MANUAL BLOCAT • AUTO QT DEMO";return}
       if (onePairEvalEnabled || autoDemoArmed) {
         probeStatus.text = "OPREȘTE AUTO SIM/AUTO DEMO ÎNAINTE DE PROBA MANUALĂ"
         return
@@ -6361,7 +6369,22 @@ class ScalpOverlayService : Service() {
       }
     }
     if (cfCollect720) {
-      if(cfResearch713 || pressureVirtual722) {
+      if(pressureVirtual722) {
+        brokerAutoButton.isEnabled=true
+        brokerAutoButton.text="AUTO OFF • QT DEMO"
+        brokerAutoButton.contentDescription="Activează/oprește apăsările automate exclusiv QT Demo, expirare 3 minute"
+        brokerAutoButton.setOnClickListener {
+          if(liveDemoEnabled724) {
+            liveDemoEnabled724=false
+            liveDemoStatus724="AUTO OFF • OBSERVARE VIRTUALĂ"
+          } else if(mediaProjection!=null && !shuttingDown &&
+            TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible()) {
+            liveDemoEnabled724=true
+            liveDemoStatus724="AUTO ON • AȘTEPT SEMNAL NOU • QT DEMO"
+          } else liveDemoStatus724="BLOCAT: DESCHIDE QT DEMO ȘI LIVE"
+          updateOverlay("AȘTEAPTĂ",cfStatus713,liveDemoStatus724)
+        }
+      } else if(cfResearch713) {
         brokerAutoButton.isEnabled=false
         brokerAutoButton.text="DEMO AUTO • PAUZĂ CF"
       }
@@ -7829,6 +7852,7 @@ class ScalpOverlayService : Service() {
         // or attempt trades without a new explicit user consent.
         if (shuttingDown) return
         stopDiagnosticRec566()
+        liveDemoEnabled724=false
         if(cfCollect720)cfCore713.invalidate("CAPTURĂ OPRITĂ")
         robotArmedContinuously513 = false
         mainHandler.post { clearMoneyBurst512() }
@@ -8025,7 +8049,81 @@ class ScalpOverlayService : Service() {
   private val cfResearch713 = false
   private val cfCollect720 = true
   private val pressureVirtual722 = true
+  // The legacy analyzer/executor remains disabled. SA724 uses only typed CF signals.
+  @Volatile private var liveDemoEnabled724=false
+  @Volatile private var liveDemoStatus724="AUTO OFF • QT DEMO"
   private val cfCore713 = CandleForceCore(pressureVirtual722)
+
+  private fun sendLiveDemo724(entry:CandleForceCore.LiveEntry, generation:Long) {
+    // All ML Kit callbacks run on main. No retry, queued signal, or fallback tap.
+    val pair=entry.instrument
+    val prefs=getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
+    fun reject(reason:String){
+      liveDemoStatus724="FĂRĂ ORDIN • "+reason
+      cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),
+        "LIVE_DEMO_REJECT_"+reason)
+    }
+    if(!liveDemoEnabled724)return
+    if(entry.epoch!=marketEpoch || generation!=chartIdentityGeneration560 ||
+        android.os.SystemClock.elapsedRealtime()-entry.tick !in 0L..1200L ||
+        !cfIdentity713(System.currentTimeMillis(),pair) || realAccountSafetyStop517 ||
+        accountRecheckPending || fxRotationTradePaused516 || closedHistoryInspectionInProgress ||
+        !TouchTestService.isPreferredFxPair517(pair)) {
+      reject("IDENTITATE / CADRU");return
+    }
+    if(prefs.getBoolean("attempted",false) || autoDemoSessionConsumed ||
+        tradePositionGate.state()!=TradePositionGate.State.READY ||
+        demoRecoveryLedger.verifiedOpenPositionId429()!=null ||
+        getSharedPreferences(sell404TestPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false) ||
+        readDemoBadgeForEffect512()!=0) {
+      reject("POZIȚIE ANTERIOARĂ / INDICATOR");return
+    }
+    val order=TouchTestService.readBrokerDemoOrder476(pair)
+    val pkg=TouchTestService.activeDemoExecutorPackageForReview()
+    val preflight=TouchTestService.inspectBrokerDemoOrder488(pair,currentOverlayBounds488())
+    if(order==null || order.second!=92 || order.first<=0L || pkg==null ||
+        !preflight.startsWith("PREGĂTIT AUTO DEMO") ||
+        !TouchTestService.confirmedThreeMinuteDemoExpiry651()) {
+      reject(preflight.take(100));return
+    }
+    if(!liveDemoEnabled724 || android.os.SystemClock.elapsedRealtime()-entry.tick !in 0L..1200L ||
+        !cfIdentity713(System.currentTimeMillis(),pair) || generation!=chartIdentityGeneration560 ||
+        !tradePositionGate.beginAttempt()) {
+      reject("SEMNAL EXPIRAT / GARDĂ");return
+    }
+    val attemptedWall=System.currentTimeMillis()
+    if(!prefs.edit().putBoolean("attempted",true).putBoolean("liveDemo724",true)
+        .putString("expectedPair429",pair).putString("expectedPackage429",pkg)
+        .putString("expectedSide437",entry.side).putLong("expectedStakeCents429",order.first)
+        .putInt("expectedPayout429",92).putBoolean("brokerStake476",true)
+        .putLong("expectedExpiryMs703",TREND_EXPIRY_MS_703)
+        .putLong("attemptedAt429",android.os.SystemClock.elapsedRealtime())
+        .putLong("attemptedWallAt454",attemptedWall).commit()){
+      tradePositionGate.cancelBeforeDispatch();reject("BLOCARE NESALVATĂ");return
+    }
+    autoDemoSessionConsumed=true
+    val result=try {
+      if(!liveDemoEnabled724 || !cfIdentity713(System.currentTimeMillis(),pair) ||
+          generation!=chartIdentityGeneration560)
+        "PRECHECK_NO_GESTURE: IDENTITATE SCHIMBATĂ"
+      else TouchTestService.pressVerifiedDemoStakeOnce429(entry.side,pair,order.first,92,
+        requireExpiry649=true,liveDemo724=true,signalTick724=entry.tick)
+    } catch(_:Throwable) { "GEST ANDROID NECONFIRMAT • FĂRĂ REPETARE" }
+    if(result.startsWith("PRECHECK_NO_GESTURE:")){
+      if(prefs.edit().putBoolean("attempted",false).remove("liveDemo724").commit() &&
+          tradePositionGate.cancelBeforeDispatch())autoDemoSessionConsumed=false
+      else tradePositionGate.uncertainResult()
+    }else{
+      tradePositionGate.uncertainResult()
+      if(result.contains("TRANSMIS • AȘTEPT ID OPEN")){
+        verifyNewVisualDemoBadge512(pair,attemptedWall,0)
+        if(audioMode710==AudioMode710.BIP)playBip(entry.side)
+      }
+    }
+    liveDemoStatus724=result
+    cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),
+      "LIVE_DEMO_"+result.take(100))
+  }
   @Volatile private var cfM5At713 = 0L
   @Volatile private var cfSentBuy713 = -1
   @Volatile private var cfSentAt713 = 0L
@@ -8256,6 +8354,8 @@ class ScalpOverlayService : Service() {
           payout,timers.singleOrNull() ?: -1,
           if(cfSentEpoch713==epoch)cfSentBuy713 else -1, wall-cfSentAt713,
           if(ocrAge<=1200L)liveBody723 else null)
+        // Consume once even when OFF or blocked; never replay an older signal.
+        cfCore713.takeLiveEntry(pair,epoch,tick)?.let{sendLiveDemo724(it,generation)}
         if(cfCore713.quoteCount()>before){
           cfLastAccepted713=wall
           // A CF quote never counts as a fresh trend analyzer result or entry frame.
@@ -8263,7 +8363,7 @@ class ScalpOverlayService : Service() {
           maybeCfCheckpoint716()
         }
         if(cfResearch713) updateOverlay("AȘTEAPTĂ", "CF OBS", "FĂRĂ ORDINE")
-        else if(pressureVirtual722) updateOverlay("AȘTEAPTĂ", cfStatus713, "LUMÂNARE VIE • FĂRĂ ORDINE")
+        else if(pressureVirtual722) updateOverlay("AȘTEAPTĂ", cfStatus713, liveDemoStatus724)
         }catch(_:Throwable){if(epoch==marketEpoch && cfIdentity713(System.currentTimeMillis(),pair))cfDiagnostic717(pair,wall,tick,"OCR_CALLBACK_ERROR");cfStatus713="CF • OCR INVALID"}
       }
       .addOnFailureListener {
@@ -8492,6 +8592,8 @@ class ScalpOverlayService : Service() {
         try{cfFrame713(fullFrame,now)}catch(_:Throwable){cfStatus713="CF • CADRU NECITIBIL"}
       }
       if(!trendDue720){
+        if(pressureVirtual722 && getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
+            .getBoolean("attempted",false))try{observeChartWinVisual553(fullFrame,now)}catch(_:Throwable){}
         fullFrame.recycle()
         if(cfResearch713){
           lastFrameAt=now;frameCount+=1
@@ -9566,12 +9668,12 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        compactStatusText?.text=if(pressureVirtual722) "SA723 • LUMÂNARE VIE" else "CF 180 • OBSERVARE 719"
+        compactStatusText?.text=if(pressureVirtual722) "SA724 • LUMÂNARE VIE" else "CF 180 • OBSERVARE 719"
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
-        touchProbeStatus?.text=cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
+        touchProbeStatus?.text=if(pressureVirtual722)liveDemoStatus724 else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         signalText?.text="OBS"
         captureStatusText?.text=if(mediaProjection!=null) "LIVE" else "PAUZĂ"
-        autoDemoButton?.text=if(pressureVirtual722)"TEST 1–5 MIN • FĂRĂ ORDINE" else "DEMO AUTO • PAUZĂ CF"
+        autoDemoButton?.text=if(pressureVirtual722) (if(liveDemoEnabled724)"AUTO ON • QT DEMO • 3 MIN" else "AUTO OFF • QT DEMO") else "DEMO AUTO • PAUZĂ CF"
         return@Runnable
       }
       // The accessibility service can bind/unbind while LIVE is running.
