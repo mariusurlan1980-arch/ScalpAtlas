@@ -84,7 +84,7 @@ assert(gesture.includes('if (virtualOnly723 && !liveDemo724)'));
 for(const condition of ['brokerPayout != 92','!requireExpiry649','!demoFxAccountInForeground()','realFxAccountVisible()','!confirmedThreeMinuteDemoExpiry651()','signalTick724 !in 0L..1500L'])
   assert(gesture.includes(condition),condition);
 assert(cf.includes('cfCore713.takeLiveEntry(pair,epoch,tick)?.let{sendLiveDemo724(it,generation)}'));
-assert(s.includes('liveDemoEnabled724 = false // explicit AUTO ON after LIVE capture'));
+assert(s.includes('liveDemoEnabled724 = false // arm only after LIVE and verified QT Demo'));
 assert(s.includes('if (pressureVirtual722 && prefs.getBoolean("attempted",false))'));
 assert(s.includes('val trendDue720 = !pressureVirtual722 && !cfResearch713'));
 console.log('PASS SA724 single fresh, explicit QT Demo 180s path; previous attempt blocks; no timer-only rearm or legacy order');
@@ -96,3 +96,11 @@ assert(s.includes('"IDENTITY_"+identityReason725'));
 assert(s.includes('reject("AUTO_OFF")'));
 assert(s.includes('recordVisibleTimeframe(values[0], now, "ECRAN")'));
 console.log('PASS SA725: 10s scan starts after confirmed M5, valid countdown and fresh quote; explicit off and identity diagnostics.');
+
+assert(s.includes('liveDemoAutoPending726 = pressureVirtual722'));
+assert(cf.includes('if(liveDemoAutoPending726 && pressureVirtual722 && !realAccountSafetyStop517'));
+assert(cf.includes('cfCore713.sampleReady(pair,epoch,android.os.SystemClock.elapsedRealtime())'));
+assert(cf.includes('cfDiagnostic717(pair,now,tick,"LIVE_AUTO_ARM_DEMO")'));
+assert(s.includes('if(liveDemoEnabled724 || liveDemoAutoPending726)'));
+assert(cf.includes('TouchTestService.realFxAccountVisible()'));
+console.log('PASS SA726 auto arm only after fresh verified QT Demo, pause and Real cancel pending arm');

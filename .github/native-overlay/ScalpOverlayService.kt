@@ -959,8 +959,9 @@ class ScalpOverlayService : Service() {
           demoDiagLastGesture546 = "FĂRĂ VERIFICARE GEST"
           manualDemoTapStatus552 = null
           manualDemoDiagnosticActive552 = false
-          liveDemoEnabled724 = false // explicit AUTO ON after LIVE capture
-          liveDemoStatus724="AUTO OFF • QT DEMO"
+          liveDemoEnabled724 = false // arm only after LIVE and verified QT Demo
+          liveDemoAutoPending726 = pressureVirtual722
+          liveDemoStatus724="PORNIRE AUTOMATĂ • AȘTEPT QT DEMO"
           robotArmedContinuously513 = !cfResearch713 && !pressureVirtual722
           autoDemoSessionRequested = !pressureVirtual722 && !cfResearch713 && !priorAutoShockAttempt && !priorSell404Attempt
           autoDemoSessionConsumed = priorAutoShockAttempt || priorSell404Attempt
@@ -976,7 +977,7 @@ class ScalpOverlayService : Service() {
           mainHandler.post {
             touchProbeStatus?.text = if (autoDemoSessionConsumed)
               "🤖 TRANZACȚIE DEMO ANTERIOARĂ • VERIFIC ÎNCHIDEREA"
-            else "🤖 LIVE • APASĂ AUTO ON • QT DEMO EXCLUSIV"
+            else "🤖 LIVE • PORNIRE AUTOMATĂ • QT DEMO EXCLUSIV"
           }
           // Stay eligible while the Android-authorized LIVE screen capture
           // exists. Only a user stop, OS capture revocation, or service death
@@ -5061,6 +5062,7 @@ class ScalpOverlayService : Service() {
             if (TouchTestService.realFxAccountInForeground()) {
               realAccountSafetyStop517 = true
               liveDemoEnabled724=false
+              liveDemoAutoPending726=false
               liveDemoStatus724="AUTO OFF • QT REAL BLOCAT"
               autoDemoSessionRequested = false
               autoDemoSessionConsumed = true
@@ -6377,11 +6379,13 @@ class ScalpOverlayService : Service() {
         brokerAutoButton.text="AUTO OFF • QT DEMO"
         brokerAutoButton.contentDescription="Activează/oprește apăsările automate exclusiv QT Demo, expirare 3 minute"
         brokerAutoButton.setOnClickListener {
-          if(liveDemoEnabled724) {
+          if(liveDemoEnabled724 || liveDemoAutoPending726) {
+            liveDemoAutoPending726=false
             liveDemoEnabled724=false
             liveDemoStatus724="AUTO OFF • OBSERVARE VIRTUALĂ"
           } else if(mediaProjection!=null && !shuttingDown &&
             TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible()) {
+            liveDemoAutoPending726=false
             liveDemoEnabled724=true
             liveDemoStatus724="AUTO ON • AȘTEPT SEMNAL NOU • QT DEMO"
           } else liveDemoStatus724="BLOCAT: DESCHIDE QT DEMO ȘI LIVE"
@@ -7856,6 +7860,7 @@ class ScalpOverlayService : Service() {
         if (shuttingDown) return
         stopDiagnosticRec566()
         liveDemoEnabled724=false
+        liveDemoAutoPending726=false
         if(cfCollect720)cfCore713.invalidate("CAPTURĂ OPRITĂ")
         robotArmedContinuously513 = false
         mainHandler.post { clearMoneyBurst512() }
@@ -8054,6 +8059,7 @@ class ScalpOverlayService : Service() {
   private val pressureVirtual722 = true
   // The legacy analyzer/executor remains disabled. SA724 uses only typed CF signals.
   @Volatile private var liveDemoEnabled724=false
+  @Volatile private var liveDemoAutoPending726=false
   @Volatile private var liveDemoStatus724="AUTO OFF • QT DEMO"
   private val cfCore713 = CandleForceCore(pressureVirtual722)
 
@@ -8221,6 +8227,13 @@ class ScalpOverlayService : Service() {
     cfLastAttempt713=attemptTick
     val pair=currentPair(wall)
     val identityReason725=cfIdentityReason725(wall,pair)
+    // Only the user-authorized LIVE projection can request this one-time
+    // automatic arm. Real account visibility cancels it; pause stays paused.
+    if(pressureVirtual722 && TouchTestService.realFxAccountVisible()){
+      liveDemoAutoPending726=false
+      liveDemoEnabled724=false
+      liveDemoStatus724="AUTO OFF • QT REAL BLOCAT"
+    }
     if(identityReason725!=null){
       cfDiagnostic717(pair,wall,attemptTick,"IDENTITY_"+identityReason725)
       cfCore713.invalidate("M5 / DEMO / PERECHE NECONFIRMATĂ")
@@ -8362,6 +8375,17 @@ class ScalpOverlayService : Service() {
           payout,timers.singleOrNull() ?: -1,
           if(cfSentEpoch713==epoch)cfSentBuy713 else -1, wall-cfSentAt713,
           if(ocrAge<=1200L)liveBody723 else null)
+        // Auto-arm once after fresh verified Demo data. No automatic rearm
+        // after pause or Real; persisted position guards remain independent.
+        if(liveDemoAutoPending726 && pressureVirtual722 && !realAccountSafetyStop517 &&
+            !accountRecheckPending && payout==92 &&
+            cfCore713.sampleReady(pair,epoch,android.os.SystemClock.elapsedRealtime()) &&
+            cfIdentity713(System.currentTimeMillis(),pair)){
+          liveDemoAutoPending726=false
+          liveDemoEnabled724=true
+          liveDemoStatus724="AUTO ON • QT DEMO • 3 MIN"
+          cfDiagnostic717(pair,now,tick,"LIVE_AUTO_ARM_DEMO")
+        }
         // Consume once even when OFF or blocked; never replay an older signal.
         cfCore713.takeLiveEntry(pair,epoch,tick)?.let{sendLiveDemo724(it,generation)}
         if(cfCore713.quoteCount()>before){
@@ -9683,7 +9707,7 @@ class ScalpOverlayService : Service() {
         touchProbeStatus?.text=if(pressureVirtual722)liveDemoStatus724 else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         signalText?.text="OBS"
         captureStatusText?.text=if(mediaProjection!=null) "LIVE" else "PAUZĂ"
-        autoDemoButton?.text=if(pressureVirtual722) (if(liveDemoEnabled724)"AUTO ON • QT DEMO • 3 MIN" else "AUTO OFF • QT DEMO") else "DEMO AUTO • PAUZĂ CF"
+        autoDemoButton?.text=if(pressureVirtual722) (if(liveDemoEnabled724)"AUTO ON • QT DEMO • 3 MIN" else if(liveDemoAutoPending726)"AȘTEPT QT DEMO • OPREȘTE" else "AUTO OFF • QT DEMO") else "DEMO AUTO • PAUZĂ CF"
         return@Runnable
       }
       // The accessibility service can bind/unbind while LIVE is running.
