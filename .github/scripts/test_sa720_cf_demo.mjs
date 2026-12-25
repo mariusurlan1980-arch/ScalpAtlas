@@ -95,7 +95,7 @@ assert(s.includes('"LIVE_SCAN_10S"'));
 assert(s.includes('"IDENTITY_"+identityReason725'));
 assert(s.includes('reject("AUTO_OFF")'));
 assert(s.includes('recordVisibleTimeframe(values[0], now, "ECRAN")'));
-console.log('PASS SA725: 10s scan starts after confirmed M5, valid countdown and fresh quote; explicit off and identity diagnostics.');
+console.log('PASS SA725: 10s scan starts after confirmed M5 and fresh quote; explicit off and identity diagnostics.');
 
 assert(s.includes('liveDemoAutoPending726 = pressureVirtual722'));
 assert(cf.includes('if(liveDemoAutoPending726 && pressureVirtual722 && !realAccountSafetyStop517'));
@@ -104,3 +104,8 @@ assert(cf.includes('cfDiagnostic717(pair,now,tick,"LIVE_AUTO_ARM_DEMO")'));
 assert(s.includes('if(liveDemoEnabled724 || liveDemoAutoPending726)'));
 assert(cf.includes('TouchTestService.realFxAccountVisible()'));
 console.log('PASS SA726 auto arm only after fresh verified QT Demo, pause and Real cancel pending arm');
+
+assert(cf.includes("tick-cfLastTimerAttempt727<2500L"));
+assert(cf.includes("LIVE_PRICE_BODY_FRAME"));
+assert(identity.includes('selectedTimeframe != "M5"'));
+console.log("PASS SA727 periodic timer, independent M5/Demo verification and live body collection");
