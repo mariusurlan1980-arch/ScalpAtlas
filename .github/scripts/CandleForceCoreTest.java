@@ -49,7 +49,7 @@ public final class CandleForceCoreTest {
             CandleForceCore q=new CandleForceCore(true);
             sample(q,side,0,5,92);
             sample(q,side,1,6,92);
-            check(q.liveWatchDeadline("X/Y",7,1000,10000)==0,"single valid frame cannot extend");
+            check(q.liveWatchDeadline("X/Y",7,1000,10000)==0,"insufficient growth cannot extend");
             sample(q,side,2,8,92);
             check(q.liveWatchDeadline("X/Y",7,2000,10000)==60000,"potential extends to 60s total");
             check(!q.csvSnapshot().contains("ENTRY,"),"watch is not entry");
@@ -145,7 +145,38 @@ public final class CandleForceCoreTest {
         check(CandleForceCore.findLiveBody(pixels,w,h,200,420)==null,"rightmost thin wick rejects older body");
         System.out.println("PASS SA723 live-body geometry, early mirrored signals, five settlements, no late or interrupted signal");
     }
+    private static void optionalTimerTests(){
+        for(int side:new int[]{1,-1}){
+            CandleForceCore q=new CandleForceCore(true);
+            int[] sizes={5,6,7,10,16};
+            for(int t=0;t<sizes.length;t++){
+                q.ingestLive("X/Y",7,t*1000L,t*1000L,p(side*t),92,-1,-1,-1,body(side,sizes[t]));
+                if(t<4)check(q.takeLiveEntry("X/Y",7,t*1000L)==null,"no premature entry");
+            }
+            check(q.takeLiveEntry("X/Y",7,4000)!=null,"verified M5 optical signal without countdown");
+            check(q.sampleReady("X/Y",7,4000),"scan ready with no countdown");
+            check(q.csvSnapshot().contains("M5_TIMER_OPTIONAL"),"record missing timer explicitly");
+        }
+        CandleForceCore gap=new CandleForceCore(true);
+        int[] sizes={5,6,7,10,16,24};
+        for(int t=0;t<sizes.length;t++){
+            gap.ingestLive("X/Y",7,t*1000L,t*1000L,p(t),92,-1,-1,-1,t==2?null:body(1,sizes[t]));
+            if(t==2)check(gap.takeLiveEntry("X/Y",7,2000)==null,"no entry on missing body");
+        }
+        check(gap.csvSnapshot().contains("VIRTUAL_LIVE_SIGNAL"),"short missing body recovers");
+        CandleForceCore boundary=new CandleForceCore(true);
+        for(int t=0;t<5;t++)
+            boundary.ingestLive("X/Y",7,t*1000L,t*1000L,p(t),92,t==3?2:-1,-1,-1,body(1,sizes[t]));
+        check(!boundary.csvSnapshot().contains("ENTRY,"),"known boundary blocks");
+        CandleForceCore changed=new CandleForceCore(true);
+        for(int t=0;t<5;t++)
+            changed.ingestLive("X/Y",7,t*1000L,t*1000L,p(t),92,-1,-1,-1,
+                t==3?new CandleForceCore.LiveBody(1,370,10,250,240,400):body(1,sizes[t]));
+        check(!changed.csvSnapshot().contains("ENTRY,"),"changed optical anchor resets");
+        System.out.println("PASS SA727 optional countdown, missing body recovery, rollover and identity guards");
+    }
     public static void main(String[] args) {
+        optionalTimerTests();
         pressureTests();
         sustainedTests();
         liveWatchTests();
