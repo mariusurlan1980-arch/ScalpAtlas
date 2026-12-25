@@ -114,14 +114,27 @@ public final class CandleForceCore {
     private void resetLive(){live.clear();liveNote="";livePotentialAt=-1L;}
     // Experimental thresholds, not a proven optimal time: 2–5 seconds, >=4 frames,
     // monotone extension and an accelerating second half. No historical candles.
-    private boolean liveSignal(Q q,LiveBody b) {
+    private boolean liveSignal(Q q,LiveBody b,boolean boundaryUnsafe) {
         liveNote="";livePotentialAt=-1L;
-        if(b==null||q.payout!=92||q.left<=2||b.side==0||b.chartHeight<=0||
-            b.width<3||(b.open-b.close)*b.side<=0){
-            resetLive();liveNote="LIVE_EVIDENCE_UNCONFIRMED;LIVE_GATE="+(q.payout!=92?"PAYOUT":q.left<=2?"M5_TIMER":b==null?"BODY_UNREADABLE":"BODY_INVALID");return false;
+        // The caller independently verifies the M5 chart and Demo identity.
+        // Missing timer OCR is not itself a new candle. A known boundary,
+        // contradictory countdown, or changed optical anchor still resets.
+        if(q.payout!=92||boundaryUnsafe){
+            resetLive();liveNote="LIVE_EVIDENCE_UNCONFIRMED;LIVE_GATE="+
+                (q.payout!=92?"PAYOUT":"M5_BOUNDARY");return false;
         }
         LiveSample prev=live.peekLast();
-        if(prev!=null&&(q.tick<=prev.q.tick||q.tick-prev.q.tick>MAX_GAP_MS||q.left>prev.q.left||
+        if(b==null){
+            // No fabricated sample, no entry from an unreadable frame.
+            // Retain only a short gap to a real, compatible next body.
+            if(prev!=null&&q.tick-prev.q.tick>MAX_GAP_MS)resetLive();
+            liveNote="LIVE_EVIDENCE_UNCONFIRMED;LIVE_GATE=BODY_UNREADABLE;N="+live.size();
+            return false;
+        }
+        if(b.side==0||b.chartHeight<=0||b.width<3||(b.open-b.close)*b.side<=0){
+            resetLive();liveNote="LIVE_EVIDENCE_UNCONFIRMED;LIVE_GATE=BODY_INVALID";return false;
+        }
+        if(prev!=null&&(q.tick<=prev.q.tick||q.tick-prev.q.tick>MAX_GAP_MS||
             b.side!=prev.b.side||b.chartHeight!=prev.b.chartHeight||
             Math.abs(b.x-prev.b.x)>2||Math.abs(b.width-prev.b.width)>2||
             Math.abs(b.open-prev.b.open)>2||b.size()+1d/b.chartHeight<prev.b.size())){
@@ -386,7 +399,7 @@ public final class CandleForceCore {
     public synchronized boolean sampleReady(String instrument,long epoch,long tick) {
         Q last=history.peekLast();
         return !full() && instrument.equals(pair) && epoch==identity && last!=null &&
-                last.payout==92 && last.left>=0 && tick-last.tick>=0 && tick-last.tick<=MAX_GAP_MS;
+                last.payout==92 && (pressureMode || last.left>=0) && tick-last.tick>=0 && tick-last.tick<=MAX_GAP_MS;
     }
     public synchronized boolean sampleAlive(String instrument,long epoch,long tick) {
         Q last=history.peekLast();
@@ -532,7 +545,14 @@ public final class CandleForceCore {
         }
         if(pressureMode) {
             // Strictly virtual, using only fresh geometry and the same-frame quote.
-            boolean trigger=liveSignal(q,bodyNow)&&!pressureIssued;
+            // Preserve raw near-boundary protection even when timer OCR is
+            // not confirmed; a short missing read after it stays blocked.
+            boolean boundaryUnsafe=timerInconsistent || (rawCountdown>=0&&!timerConfirmed) ||
+                (rawCountdown>=0&&rawCountdown<=2) ||
+                (rawCountdown<0&&lastTimer>=0&&lastTimerTick>=0&&
+                 lastTimer-(tick-lastTimerTick)/1000d<=2);
+            boolean trigger=liveSignal(q,bodyNow,boundaryUnsafe)&&!pressureIssued;
+            if(countdown<0)liveNote+=";M5_TIMER_OPTIONAL";
             String why=trigger?"VIRTUAL_LIVE_SIGNAL":pressureIssued?"VIRTUAL_LIVE_MONITOR":"WAIT_LIVE_ACCELERATION";
             int side=bodyNow==null?0:bodyNow.side;
             r[23]=csv(why+";COLOR="+(side>0?"GREEN":side<0?"RED":"UNKNOWN")+
