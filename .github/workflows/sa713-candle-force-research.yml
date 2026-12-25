@@ -460,8 +460,7 @@ jobs:
       - name: Verify experimental APK and unchanged order safeguards
         run: |
           set -euo pipefail
-          # Preserve
- the reviewed position/account safeguards from SA647.
+          # Preserve the reviewed position/account safeguards from SA647.
           git diff --exit-code 88e76e157b8a202c8b933e6f2534a94c7bf9c333 HEAD -- .github/native-overlay/TradePositionGate.kt .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/DemoRecoveryLedger.kt .github/native-overlay/DemoStakeEditor.kt
           node .github/scripts/test_sa709_clean_candle.mjs
           node .github/scripts/test_sa710_audio.mjs
@@ -510,4 +509,3 @@ jobs:
             signing.txt
           if-no-files-found: error
           retention-days: 7
-
