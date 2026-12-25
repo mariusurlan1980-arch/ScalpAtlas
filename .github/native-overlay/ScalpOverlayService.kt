@@ -8164,6 +8164,7 @@ class ScalpOverlayService : Service() {
   @Volatile private var cfBusy713 = false
   @Volatile private var cfPriceOnlyRetry719 = false
   @Volatile private var cfLastAttempt713 = 0L
+  @Volatile private var cfLastTimerAttempt727 = -3000L
   @Volatile private var cfLastAccepted713 = 0L
   @Volatile private var cfStatus713 = "CF • AȘTEPT GRAFIC QT DEMO"
   private val cfRecognizer713 by lazy {
@@ -8261,7 +8262,12 @@ class ScalpOverlayService : Service() {
     }catch(_:Throwable){null} else null
     // On a rejected composite OCR, retry on the NEXT fresh frame using a
     // price-only bitmap. Alternate with full timer reads; never replay a quote.
-    val priceOnly719=cfPriceOnlyRetry719
+    val retryPrice719=cfPriceOnlyRetry719
+    // Keep timer OCR as a periodic boundary observation, not a per-frame
+    // dependency. Interleave smaller, fresh price/body captures.
+    val priceOnly719=retryPrice719 || (pressureVirtual722 &&
+      tick-cfLastTimerAttempt727<2500L)
+    if(!priceOnly719)cfLastTimerAttempt727=tick
     cfPriceOnlyRetry719=false
     val scale=(420f/badge.width()).roundToInt().coerceIn(2,6)
     // SA721 video 25547: the detector can include the thin price line and
@@ -8366,7 +8372,8 @@ class ScalpOverlayService : Service() {
           }
           return@addOnSuccessListener
         }
-        if(priceOnly719)cfDiagnostic717(pair,wall,tick,"PRICE_ONLY_RETRY_ACCEPTED")
+        if(retryPrice719)cfDiagnostic717(pair,wall,tick,"PRICE_ONLY_RETRY_ACCEPTED")
+        else if(priceOnly719)cfDiagnostic717(pair,wall,tick,"LIVE_PRICE_BODY_FRAME")
         else if(timers.size>1)cfDiagnostic717(pair,wall,tick,"M5_TIMER_AMBIGUOUS")
         else if(timers.isEmpty())cfDiagnostic717(pair,wall,tick,"M5_TIMER_NO_OCR_CANDIDATE")
         val payout=TouchTestService.readFxChartPayout(pair,false) ?: -1
