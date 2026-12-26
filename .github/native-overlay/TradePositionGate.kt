@@ -96,6 +96,16 @@ class TradePositionGate {
     return true
   }
 
+  /** SA742: only a strictly matched fresh result for the one observed Demo
+   * position, plus two clear chart footer observations, releases UNKNOWN.
+   * Never clears a known ID, SUBMITTING or READY, or books profit/loss. */
+  @Synchronized
+  fun releaseChartResultDemo742(matchedResult:Boolean, singleOpen:Boolean, twoClearReads:Boolean):Boolean {
+    if(!matchedResult || !singleOpen || !twoClearReads || state!=State.UNKNOWN || currentId!=null) return false
+    state=State.READY
+    return true
+  }
+
   @Synchronized
   fun resetOnNewVerifiedAccount() {
     currentId = null
