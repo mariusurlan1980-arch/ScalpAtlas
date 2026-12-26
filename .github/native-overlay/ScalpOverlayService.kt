@@ -1543,7 +1543,7 @@ class ScalpOverlayService : Service() {
     val children=(0 until view.childCount).map { view.getChildAt(it) }
     reviewChildren735=children
     val indicator=TextView(this).apply {
-      text="SA746 • DEMO\nVERIFIC ISTORIC"
+      text="SA747 • DEMO\nVERIFIC ISTORIC"
       textSize=11f
       setTextColor(Color.rgb(48,57,79))
       gravity=Gravity.CENTER
@@ -5406,11 +5406,38 @@ class ScalpOverlayService : Service() {
         rotationTarget744=null
         rotationEvidence744=null
       }
-      fun rotationBlocked744(): Boolean =
-        tradeBusy() || tradePositionGate.state()!=TradePositionGate.State.READY ||
-          getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false) ||
-          readDemoBadgeForEffect512()!=0 || reviewUntil734>0L || reviewChildren735!=null ||
-          diagnosticArm732!=null || closedHistoryInspectionInProgress
+      // SA747: moving to another currency is navigation, never an order.
+      // A stale UNKNOWN slot continues to block every BUY/SELL but must not
+      // freeze read-only rotation after the chart result observation window.
+      fun rotationBlocked744(): Boolean {
+        val state=tradePositionGate.state()
+        if(state==TradePositionGate.State.OPEN || state==TradePositionGate.State.SUBMITTING ||
+            demoRecoveryLedger.verifiedOpenPositionId429()!=null ||
+            getSharedPreferences(sell404TestPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false) ||
+            readDemoBadgeForEffect512()!=0 || reviewUntil734>0L || reviewChildren735!=null ||
+            diagnosticArm732!=null || closedHistoryInspectionInProgress)return true
+        val prefs=getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
+        if(!prefs.getBoolean("attempted",false))
+          return state!=TradePositionGate.State.READY && state!=TradePositionGate.State.UNKNOWN
+        // Keep the entire 180s order and result proof window on its chart.
+        // Missing badge is only a navigation hint, NEVER closure evidence.
+        val elapsed=android.os.SystemClock.elapsedRealtime()
+        val attemptWall=prefs.getLong("attemptedWallAt454",-1L)
+        val attemptTick=prefs.getLong("attemptedAt429",-1L)
+        val minAge=attemptExpiry703(prefs)+60_000L
+        val wallAge=System.currentTimeMillis()-attemptWall
+        val elapsedAge=elapsed-attemptTick
+        if(attemptWall<=0L || wallAge<minAge || tradeBadgeMissingReads516<2)return true
+        val sameClock=attemptTick>0L && elapsedAge>=minAge &&
+          kotlin.math.abs(wallAge-elapsedAge)<=10_000L
+        // A reboot may reset elapsedRealtime; wait a full result window on
+        // the new clock before allowing navigation only, not any new order.
+        if(!sameClock && elapsed<minAge)return true
+        val proof=chartResultProof743
+        if(proof!=null && proof.attempt==attemptWall &&
+            System.currentTimeMillis()-proof.capturedAt in 0L..30_000L)return true
+        return false
+      }
       fun leavePair744(pair:String,reason:String,low:Boolean) {
         if(rotationBlocked744() || !TouchTestService.demoFxAccountInForeground() ||
             TouchTestService.realFxAccountVisible() || TouchTestService.readVisibleDemoPair()!=pair) {
@@ -5649,7 +5676,7 @@ class ScalpOverlayService : Service() {
           return
         }
         // SA744: separate read-only selection from the unchanged entry strategy.
-        // An unresolved order always keeps the current chart for direct result proof.
+        // Active/result-window orders keep the chart; expired UNKNOWN can scan only.
         if (pressureVirtual722 && !listOpen && pair!=null) {
           if (!TouchTestService.demoFxAccountInForeground() || TouchTestService.realFxAccountVisible() ||
               TouchTestService.readVisibleDemoPair()!=pair) {
@@ -5657,12 +5684,14 @@ class ScalpOverlayService : Service() {
           }
           fxRotationNavigating=false
           rotationPermitPair744=null
+          val payout738=TouchTestService.readFxChartPayout(pair,false)
           if(rotationBlocked744()) {
             rotationTarget744=null
-            fxButton.text="$pair • AȘTEPT FINALIZAREA ORDINULUI"
+            fxButton.text=if(payout738!=null && payout738<92)
+              "$pair • $payout738% • AȘTEPT POZIȚIA / REZULTATUL"
+              else "$pair • AȘTEPT FINALIZAREA ORDINULUI"
             after(1000L){seekChart()};return
           }
-          val payout738=TouchTestService.readFxChartPayout(pair,false)
           if (payout738!=null && payout738 !in 92..100) {
             if (lowPayoutPair738!=pair) { lowPayoutPair738=pair;lowPayoutReads738=0 }
             lowPayoutReads738++
@@ -10514,7 +10543,7 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        compactStatusText?.text=if(pressureVirtual722) "SA746 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
+        compactStatusText?.text=if(pressureVirtual722) "SA747 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         diagnosticButtons738.forEach { (side,button) ->
