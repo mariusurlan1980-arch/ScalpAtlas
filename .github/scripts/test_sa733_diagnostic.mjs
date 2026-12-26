@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const s=readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
+const footer=s.slice(s.indexOf('val dockFooter553 ='),s.indexOf('val minimized = true',s.indexOf('val dockFooter553 =')));
+for(const x of ['listOf("BUY","SELL")','TEST $side733','requestDemoDiagnostic732(side733)','bindDirectTouch733(button733)','dp(44)','tapTestRow552'])assert(footer.includes(x),x);
+assert(s.includes('bindDirectTouch733(minimizeToggle)'));
+assert(s.includes('LIVE_DEMO_TEST_REJECT_PREVIOUS_POSITION'));
+assert(s.includes('getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false)'));
+assert(s.includes('diagnosticStatus733?.takeIf'));
+console.log('PASS SA733: permanent BUY/SELL diagnostics and explicit touch; existing position guard retained.');

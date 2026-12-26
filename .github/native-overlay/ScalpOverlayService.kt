@@ -4573,6 +4573,8 @@ class ScalpOverlayService : Service() {
         setTextColor(Color.rgb(27,55,75))
         setOnClickListener {
           diagnosticArm732=null
+          diagnosticStatus733=null
+          diagnosticStatusUntil733=0L
           audioMenu710.visibility=View.GONE
           root.post { positionSavedCorner498() }
           if (cfIdentity713(System.currentTimeMillis(),currentPair(System.currentTimeMillis())) &&
@@ -4588,6 +4590,8 @@ class ScalpOverlayService : Service() {
         audioMenu710.visibility=if(audioMenu710.visibility==View.VISIBLE)View.GONE else View.VISIBLE
         root.post { positionSavedCorner498() }
       }
+      bindDirectTouch733(minimizeToggle)
+      for(i in 0 until audioMenu710.childCount)bindDirectTouch733(audioMenu710.getChildAt(i))
     }
     root.addView(audioMenu710, LinearLayout.LayoutParams(-1, -2))
     refreshAudioMode710()
@@ -6560,7 +6564,25 @@ class ScalpOverlayService : Service() {
     tapTestRow552.setPadding(0, 0, 0, 0)
     tapTestButton552.layoutParams = LinearLayout.LayoutParams(-1, dp(24))
     tapTestButton552.textSize = 9f
-    dockFooter553.addView(tapTestRow552, LinearLayout.LayoutParams(dp(88), dp(24)))
+    // SA733: test buttons in the permanent footer; no expansion or hidden
+    // menu is required. Preserve the existing overall height and CSV control.
+    dockFooter553.addView(tapTestRow552, LinearLayout.LayoutParams(dp(if(pressureVirtual722)58 else 88), dp(28)))
+    if(pressureVirtual722) {
+      tapTestButton552.textSize=8f
+      for(side733 in listOf("BUY","SELL")) {
+        val color733=if(side733=="BUY")Color.rgb(16,112,71) else Color.rgb(155,43,61)
+        val button733=localButton("TEST $side733",color733).apply {
+          textSize=9f
+          contentDescription="Test $side733 exclusiv QT Demo, două apăsări"
+          setOnClickListener {
+            audioMenu710.visibility=View.GONE
+            requestDemoDiagnostic732(side733)
+          }
+        }
+        bindDirectTouch733(button733)
+        dockFooter553.addView(button733,LinearLayout.LayoutParams(dp(66),dp(40)).apply {marginEnd=dp(2)})
+      }
+    }
     dockFooter553.addView(probeStatus, LinearLayout.LayoutParams(0, dp(42), 1f))
     root.addView(dockFooter553, LinearLayout.LayoutParams(-1, dp(44)))
     val minimized = true
@@ -8145,6 +8167,26 @@ class ScalpOverlayService : Service() {
 
   private data class DiagnosticArm732(val side:String,val pair:String,val epoch:Long,val generation:Long,val tick:Long)
   private var diagnosticArm732:DiagnosticArm732?=null
+  @Volatile private var diagnosticStatus733:String?=null
+  @Volatile private var diagnosticStatusUntil733=0L
+  // Explicit local touch handling: same pattern as the working CF CSV button.
+  private fun bindDirectTouch733(v:View) {
+    v.isClickable=true
+    v.setOnTouchListener { view,event ->
+      when(event.actionMasked) {
+        MotionEvent.ACTION_DOWN->{view.isPressed=true;true}
+        MotionEvent.ACTION_MOVE->{view.isPressed=event.x>=0&&event.x<view.width&&event.y>=0&&event.y<view.height;true}
+        MotionEvent.ACTION_UP->{
+          val inside=view.isPressed&&event.x>=0&&event.x<view.width&&event.y>=0&&event.y<view.height
+          view.isPressed=false
+          if(inside)view.performClick()
+          true
+        }
+        MotionEvent.ACTION_CANCEL->{view.isPressed=false;true}
+        else->true
+      }
+    }
+  }
   private fun requestDemoDiagnostic732(side:String) {
     if(side!="BUY" && side!="SELL")return
     // Deliberate user selection pauses the strategy, not just its display.
@@ -8157,15 +8199,27 @@ class ScalpOverlayService : Service() {
     diagnosticArm732=null
     fun status(message:String) {
       liveDemoStatus724=message
+      diagnosticStatus733=message
+      diagnosticStatusUntil733=android.os.SystemClock.elapsedRealtime()+15000L
+      touchProbeStatus?.text=message
       updateOverlay("AȘTEAPTĂ",cfStatus713,liveDemoStatus724)
     }
+    cfDiagnostic717(pair,now,tick,"LIVE_DEMO_TEST_TOUCH_"+side)
     if (!cfIdentity713(now,pair) || realAccountSafetyStop517 || accountRecheckPending) {
       status("TEST BLOCAT • QT DEMO / M5 / PERECHE");return
+    }
+    // Never use the diagnostic to clear a preexisting attempt or unknown position.
+    if(autoDemoSessionConsumed || getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false) ||
+       tradePositionGate.state()!=TradePositionGate.State.READY ||
+       demoRecoveryLedger.verifiedOpenPositionId429()!=null) {
+      status("TEST BLOCAT • TRANZACȚII > DESCHISE (0)")
+      cfDiagnostic717(pair,now,tick,"LIVE_DEMO_TEST_REJECT_PREVIOUS_POSITION")
+      return
     }
     if(arm==null || arm.side!=side || arm.pair!=pair || arm.epoch!=marketEpoch ||
        arm.generation!=chartIdentityGeneration560 || tick-arm.tick !in 0L..15000L) {
       diagnosticArm732=DiagnosticArm732(side,pair,marketEpoch,chartIdentityGeneration560,tick)
-      status("CONFIRMĂ TEST $side • 0 POZIȚII • MENIU 15s")
+      status("REAPASĂ TEST $side • 0 POZIȚII • 15s")
       return
     }
     // Never queue a strategy signal: the test runs once after the menu closes.
@@ -8181,7 +8235,7 @@ class ScalpOverlayService : Service() {
       } else {
         cfDiagnostic717(pair,System.currentTimeMillis(),freshTick,"LIVE_DEMO_TEST_REQUEST_"+side)
         sendLiveDemo724(CandleForceCore.LiveEntry(pair,side,arm.epoch,freshTick),arm.generation,true)
-        updateOverlay("AȘTEAPTĂ",cfStatus713,liveDemoStatus724)
+        status(liveDemoStatus724)
       }
     },350L)
   }
@@ -9863,9 +9917,9 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        compactStatusText?.text=if(pressureVirtual722) "SA732 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
+        compactStatusText?.text=if(pressureVirtual722) "SA733 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
-        touchProbeStatus?.text=if(pressureVirtual722)liveDemoStatus724 else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
+        touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         signalText?.text="OBS"
         captureStatusText?.text=if(mediaProjection!=null) "LIVE" else "PAUZĂ"
         autoDemoButton?.text=if(pressureVirtual722) (if(liveDemoEnabled724)"AUTO ON • QT DEMO • 3 MIN" else if(liveDemoAutoPending726)"AȘTEPT QT DEMO • OPREȘTE" else "AUTO OFF • QT DEMO") else "DEMO AUTO • PAUZĂ CF"
