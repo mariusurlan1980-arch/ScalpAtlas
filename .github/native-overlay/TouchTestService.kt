@@ -736,7 +736,12 @@ open class TouchTestService : AccessibilityService() {
       }
       // SA631: one different semantic target is eligible only when it is
       // completely left of the verified account tile with a gap. No coordinate tap.
-      val first = safeTargets.firstOrNull() ?: return reject(
+      // SA750: prefer an actual enabled clickable control over a text
+      // leaf that WebView may acknowledge without opening the selector.
+      // All candidates have already passed the same strict account-gap checks.
+      val first = safeTargets.firstOrNull { candidate ->
+        candidate.isClickable && candidate.className?.toString()?.contains("Button",ignoreCase=true)==true
+      } ?: safeTargets.firstOrNull { it.isClickable } ?: safeTargets.firstOrNull() ?: return reject(
         if (ranked.isEmpty()) "SELECTOR FĂRĂ ACȚIUNE ANDROID" else "SELECTOR PREA APROAPE DE CONT / MACHETĂ")
       val target = first
       val finalState = demoRotationNodes629() ?: return false
@@ -1949,7 +1954,9 @@ open class TouchTestService : AccessibilityService() {
         // explicitly naming zero open positions, and no positive badge.
         val explicitZeroPattern=Regex("""(?i)^(?:0\s+(?:tranzacții deschise|tranzactii deschise|poziții deschise|pozitii deschise|open trades|open positions)|(?:tranzacții deschise|tranzactii deschise|poziții deschise|pozitii deschise|open trades|open positions)\s*[:=]?\s*0)$""")
         val explicitZeros=labels.filter { item ->
-          explicitZeroPattern.matches(item.value) && item.rect.centerY()>h*.80f &&
+          (explicitZeroPattern.matches(item.value.replace(Regex("""\s+""")," ").trim().trimEnd('.')) ||
+            Regex("""(?i)^(?:nu există tranzacții deschise|nu exista tranzactii deschise|nu există poziții deschise|nu exista pozitii deschise|no open trades|no open positions)$""")
+              .matches(item.value.replace(Regex("""\s+""")," ").trim().trimEnd('.'))) && item.rect.centerY()>h*.80f &&
           tradeLabels.any { tab ->
             kotlin.math.abs(item.rect.centerX()-tab.rect.centerX())<w*.25f &&
               kotlin.math.abs(item.rect.centerY()-tab.rect.centerY())<h*.10f
