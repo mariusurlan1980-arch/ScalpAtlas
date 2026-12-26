@@ -870,8 +870,7 @@ class ScalpOverlayService : Service() {
     // Previously enabled/new installations start in the requested Alina mode.
     audioMode710 = AudioMode710.values().firstOrNull { it.name == savedAudio710 }
       ?: if (soundPrefs710.getBoolean(bellPrefsKey, true)) AudioMode710.ALINA else AudioMode710.SILENT
-    if(audioMode710!=AudioMode710.SILENT && claudiaReady729() &&
-        (savedAudio710==null||savedAudio710=="ALINA"))audioMode710=AudioMode710.CLAUDIA
+    // SA741: respect the saved selection; default remains Alina.
     if(audioMode710==AudioMode710.CLAUDIA&&!claudiaReady729())audioMode710=AudioMode710.ALINA
     createNotificationChannel()
     createOverlay()
@@ -1648,6 +1647,7 @@ class ScalpOverlayService : Service() {
           receipt737.netProfitCents==null && demoRecoveryLedger.onVerifiedDemoOpened(
             brokerAccountKey="QT_DEMO:"+expectedPackage,positionId=receipt737.positionId,
             stakeCents=stake,payoutPercent=payout,receiptIndependentlyVerified=true)) {
+        try { playConfirmedEntry741(prefs.getString("expectedSide437",null),prefs.getLong("attemptedWallAt454",-1L)) } catch(_:Throwable) {}
         cfDiagnostic717(expectedPair,System.currentTimeMillis(),nowElapsed,"LIVE_DEMO_BROKER_OPEN_ID_VERIFIED_2_OF_2")
         liveDemoStatus724="ORDIN DESCHIS DEMO • ID VERIFICAT 2/2"
         diagnosticStatus733=liveDemoStatus724
@@ -4151,13 +4151,14 @@ class ScalpOverlayService : Service() {
         if (consecutive >= 2) {
           // An observed increase in open orders confirms submission, NOT P/L.
           confirmedAudioAttemptWall711 = attemptedWall
-          playExecuted710(prefs.getString("expectedSide437", null))
+          if(prefs.getBoolean("liveDemo724",false))
+            playConfirmedEntry741(prefs.getString("expectedSide437",null),attemptedWall)
+          else playExecuted710(prefs.getString("expectedSide437", null))
           if(prefs.getBoolean("liveDemo724",false)) {
             cfDiagnostic717(expectedPair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_DEMO_BROKER_BADGE_2_OF_2_NOT_OPEN_ID")
             liveDemoStatus724="INDICATOR DEMO CONFIRMAT 2/2 • ID OPEN ÎNCĂ NECITIT"
             diagnosticStatus733=liveDemoStatus724
             diagnosticStatusUntil733=android.os.SystemClock.elapsedRealtime()+15000L
-            if(audioMode710==AudioMode710.BIP)playBip(prefs.getString("expectedSide437", null) ?: "")
           }
         } else {
           mainHandler.postDelayed(this, 700L)
@@ -8582,7 +8583,11 @@ class ScalpOverlayService : Service() {
              cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_DEMO_"+entry.side+"_"+feedback)
              liveDemoStatus724=if(feedback=="ANDROID_COMPLETED") "GEST FINALIZAT ANDROID • ORDIN ÎNCĂ NECONFIRMAT" else "GEST ANULAT ANDROID • FĂRĂ REPETARE"
              if(diagnostic732){diagnosticStatus733=liveDemoStatus724;diagnosticStatusUntil733=android.os.SystemClock.elapsedRealtime()+15000L}
-             if(feedback=="ANDROID_COMPLETED")verifyNewVisualDemoBadge512(pair,attemptedWall,0)
+             if(feedback=="ANDROID_COMPLETED") {
+               // Sound is independent of broker confirmation, and never authorizes a tap.
+               try { playLiveGestureAudio741(entry.side,attemptedWall) } catch(_:Throwable) {}
+               verifyNewVisualDemoBadge512(pair,attemptedWall,0)
+             }
            }
          })
     } catch(_:Throwable) { "GEST ANDROID NECONFIRMAT • FĂRĂ REPETARE" }
@@ -10122,6 +10127,24 @@ class ScalpOverlayService : Service() {
     val id=claudiaResource729(name)
     if(id!=0)enqueueAudio710(id,AudioMode710.CLAUDIA)
   }
+  // One immediate alert per completed LIVE gesture; no replay on cancellation or badge.
+  private var lastGestureAudioWall741 = -1L
+  private var lastConfirmedEntryAudioWall741 = -1L
+  @Synchronized private fun playLiveGestureAudio741(direction:String, attemptWall:Long) {
+    if(attemptWall<=0L || direction !in listOf("BUY","SELL") || attemptWall==lastGestureAudioWall741 || shuttingDown) return
+    lastGestureAudioWall741=attemptWall
+    when(audioMode710) {
+      AudioMode710.BIP -> playBip(direction)
+      AudioMode710.ALINA -> playTrend710(direction) // original Marius/attention recording; not order proof
+      AudioMode710.SILENT, AudioMode710.CLAUDIA -> Unit // Claudia existing confirmation only
+    }
+  }
+  @Synchronized private fun playConfirmedEntry741(direction:String?, attemptWall:Long) {
+    if(attemptWall<=0L || direction==null || direction !in listOf("BUY","SELL") || attemptWall==lastConfirmedEntryAudioWall741 || shuttingDown) return
+    lastConfirmedEntryAudioWall741=attemptWall
+    if(audioMode710==AudioMode710.BIP) playLiveGestureAudio741(direction,attemptWall)
+    else if(audioMode710!=AudioMode710.SILENT) playExecuted710(direction)
+  }
   private fun playExecuted710(direction: String?) {
     if(audioMode710==AudioMode710.CLAUDIA){
       when(direction){"BUY"->playClaudia729("buy");"SELL"->playClaudia729("sell")}
@@ -10210,7 +10233,7 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        compactStatusText?.text=if(pressureVirtual722) "SA740 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
+        compactStatusText?.text=if(pressureVirtual722) "SA741 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         diagnosticButtons738.forEach { (side,button) ->
