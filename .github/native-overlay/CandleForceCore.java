@@ -20,6 +20,7 @@ public final class CandleForceCore {
     private long identity = -1, nextBaseline = -1;
     private final boolean pressureMode;
     private final boolean dynamicMode;
+    private final boolean rapidMode;
     private int opticalSide=0;
     private long opticalAt=-1;
     private boolean pressureIssued=false;
@@ -52,7 +53,8 @@ public final class CandleForceCore {
 
     public CandleForceCore(){this(false);}
     public CandleForceCore(boolean pressureMode){this(pressureMode,false);}
-    public CandleForceCore(boolean pressureMode,boolean dynamicMode){this.pressureMode=pressureMode;this.dynamicMode=dynamicMode;}
+    public CandleForceCore(boolean pressureMode,boolean dynamicMode){this(pressureMode,dynamicMode,false);}
+    public CandleForceCore(boolean pressureMode,boolean dynamicMode,boolean rapidMode){this.pressureMode=pressureMode;this.dynamicMode=dynamicMode;this.rapidMode=rapidMode;}
     public synchronized long pressureUntil(String instrument,long epoch,long tick) {
         if(!pressureMode || !sampleAlive(instrument,epoch,tick) || pending.isEmpty())return 0;
         return pending.get(pending.size()-1).entry.tick+HORIZON_MS+MAX_GAP_MS;
@@ -89,6 +91,9 @@ public final class CandleForceCore {
      * The filled close must line up with the live price badge, never fall back
      * to an earlier viable candle. No previous candle values are read. */
     public static LiveBody findLiveBody(int[] px,int w,int h,int badgeY,int rightLimit) {
+        return findLiveBody(px,w,h,badgeY,rightLimit,false);
+    }
+    public static LiveBody findLiveBody(int[] px,int w,int h,int badgeY,int rightLimit,boolean rapid) {
         if(px==null||w<240||h<100||px.length!=w*h)return null;
         int left=(int)(w*.40), right=Math.min((int)(w*.91),rightLimit);
         if(right<=left)return null;
@@ -123,7 +128,7 @@ public final class CandleForceCore {
         if(Math.abs(close-badgeY)>Math.max(5,h*.025))return null;
         int x=(lastStart+lastEnd)/2;
         return new LiveBody(lastSide,x,width,open,close,h,
-            findDynamicLevel(px,w,h,lastStart,lastEnd,lastSide,open,close));
+            findDynamicLevel(px,w,h,lastStart,lastEnd,lastSide,open,close,rapid));
     }
 
     /** Screen Y increases downwards. A zone is a recent, already-confirmed
@@ -186,7 +191,7 @@ public final class CandleForceCore {
         boolean rejected=wick>=Math.max(2,typical*.05)&&side*(extreme-close)>=Math.max(2,typical*.08);
         return new DynamicLevel(side,level,tol,distance,rejected);
     }
-    private static DynamicLevel findDynamicLevel(int[] px,int w,int h,int liveStart,int liveEnd,int side,int open,int close) {
+    private static DynamicLevel findDynamicLevel(int[] px,int w,int h,int liveStart,int liveEnd,int side,int open,int close,boolean rapid) {
         ArrayList<Bar> bars=new ArrayList<>();
         int start=-1,end=-1,dir=0;
         int liveWidth=liveEnd-liveStart+1;
@@ -207,7 +212,64 @@ public final class CandleForceCore {
             if(next!=0){if(start<0)start=x;end=x;dir=next;}
         }
         Bar live=readBar(px,w,h,liveStart,liveEnd,side);
-        return live==null?null:localReversal(bars,live,open,close,h);
+        return live==null?null:rapid?rapidPullback(bars,live,open,close,h):localReversal(bars,live,open,close,h);
+    }
+    // The last six CLOSED bars establish directional structure without fixed levels.
+    // The current close must be moving into a moderate retracement, not away from it.
+    static DynamicLevel rapidPullback(java.util.List<Bar> bars,Bar live,int open,int close,int h) {
+        if(bars.size()<6||live==null||h<=0||live.bottom<=live.top||
+           open<live.top||open>live.bottom||close<live.top||close>live.bottom)return null;
+        int n=bars.size(), start=n-6;
+        ArrayList<Integer> ranges=new ArrayList<>(), gaps=new ArrayList<>();
+        int up=0,down=0;
+        for(int i=start;i<n;i++){
+            Bar b=bars.get(i);if(b.bottom<=b.top)return null;
+            ranges.add(b.bottom-b.top);
+            if(i>start){
+                Bar a=bars.get(i-1);int dx=b.x-a.x;if(dx<=0)return null;gaps.add(dx);
+                if(b.top<a.top&&b.bottom<a.bottom)up++;
+                if(b.top>a.top&&b.bottom>a.bottom)down++;
+            }
+        }
+        java.util.Collections.sort(ranges);java.util.Collections.sort(gaps);
+        double typical=ranges.get(3), spacing=gaps.get(2);
+        Bar first=bars.get(start),last=bars.get(n-1);
+        if(typical<4||spacing<3||live.x<=last.x||live.x-last.x>1.8*spacing)return null;
+        for(int dx:gaps)if(dx>1.8*spacing||dx<.55*spacing)return null;
+        double move=((first.top+first.bottom)-(last.top+last.bottom))/2d;
+        int trend=up>=3&&move>=typical*1.25?1:down>=3&&move<=-typical*1.25?-1:0;
+        if(trend==0)return null;
+        int extreme=trend>0?live.top:live.bottom;
+        double depth=trend*(close-extreme);
+        // Screen coordinates: BUY lower means larger Y; SELL higher means smaller Y.
+        // Exclude shallow noise, oversize countertrend candles, and already resumed moves.
+        if(depth<Math.max(3,typical*.35)||depth>typical*1.20)return null;
+        if(trend>0&&close>last.bottom+typical*.20 || trend<0&&close<last.top-typical*.20)return null;
+        return new DynamicLevel(trend,extreme,typical,depth,true);
+    }
+    private boolean rapidSignal(Q q,LiveBody b,boolean boundaryUnsafe){
+        liveNote="";livePotentialAt=-1L;
+        if(boundaryUnsafe||q.payout<92||q.payout>100||b==null||b.dynamic==null||
+           b.chartHeight<=0||b.width<3||!b.dynamic.rejected){
+            resetLive();liveNote="RAPID_WAIT_TREND_PULLBACK_OR_GATE";return false;
+        }
+        LiveSample p=live.peekLast();
+        if(p!=null&&(p.b.dynamic.side!=b.dynamic.side||q.tick<=p.q.tick||
+            q.tick-p.q.tick>MAX_GAP_MS||b.chartHeight!=p.b.chartHeight||
+            Math.abs(b.x-p.b.x)>2||Math.abs(b.width-p.b.width)>2||
+            Math.abs(b.open-p.b.open)>2||Math.abs(b.dynamic.level-p.b.dynamic.level)>2||
+            b.dynamic.side*(b.close-p.b.close)<0||q.p.compareTo(p.q.p)*b.dynamic.side>0)){
+            resetLive();p=null;
+        }
+        live.addLast(new LiveSample(q,b));
+        while(!live.isEmpty()&&q.tick-live.peekFirst().q.tick>2500)live.removeFirst();
+        LiveSample first=live.peekFirst();
+        int side=b.dynamic.side;
+        boolean accepted=live.size()>=3&&q.tick-first.q.tick>=500&&
+            side*(b.close-first.b.close)>=Math.max(2,b.dynamic.tolerance*.08)&&
+            q.p.compareTo(first.q.p)*side<0;
+        liveNote="RAPID_TREND="+side+";DEPTH="+fmt(b.dynamic.distance)+";SAMPLES="+live.size();
+        return accepted;
     }
     private static Bar readBar(int[] px,int w,int h,int start,int end,int side) {
         int top=h,bottom=-1,filled=0;
@@ -237,6 +299,7 @@ public final class CandleForceCore {
         return dynamicMode && b.dynamic!=null ? -b.dynamic.side*b.close/(double)b.chartHeight : b.size();
     }
     private boolean liveSignal(Q q,LiveBody b,boolean boundaryUnsafe,boolean earlyConfirmed) {
+        if(rapidMode)return rapidSignal(q,b,boundaryUnsafe);
         liveNote="";livePotentialAt=-1L;
         // The caller independently verifies the M5 chart and Demo identity.
         // Missing timer OCR is not itself a new candle. A known boundary,
@@ -717,7 +780,7 @@ public final class CandleForceCore {
                 pending.remove(i);
             }
             if(!trigger&&pressureIssued&&pending.isEmpty()){pressureIssued=false;resetLive();}
-            lastStatus=(dynamicMode?"ÎNTOARCERE SIMPLĂ • ":"LUMÂNARE VIE • ")+(trigger?(side>0?"BUY":"SELL")+" VIRTUAL":why)+
+            lastStatus=(rapidMode?"RETRAGERE RAPIDĂ • ":dynamicMode?"ÎNTOARCERE SIMPLĂ • ":"LUMÂNARE VIE • ")+(trigger?(side>0?"BUY":"SELL")+" VIRTUAL":why)+
                 " • "+pending.size()+" teste";
             return lastStatus;
         }

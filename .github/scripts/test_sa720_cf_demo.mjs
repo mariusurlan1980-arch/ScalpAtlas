@@ -38,7 +38,7 @@ for(const prohibited of ['pressVerified','pressAuto','autoDemoArmed =','lockedAt
 console.log('PASS SA721 diagnostic-only bounded sample and optical export wiring');
 
 assert(s.includes('private val pressureVirtual722 = true'));
-assert(s.includes('CandleForceCore(pressureVirtual722, true)'));
+assert(s.includes('CandleForceCore(pressureVirtual722, true, true)'));
 assert(s.includes('autoDemoSessionRequested = !pressureVirtual722 && !cfResearch713'));
 assert(s.includes('if(cfResearch713 || pressureVirtual722) return'));
 assert(s.includes('if(!pressureVirtual722 && cfCollect720 && identityGeneration560'));
@@ -131,3 +131,9 @@ assert(!unknown.includes('playResult'));
 assert(unknown.indexOf('brokerVerifiedEmptyDemoReview(true)')<unknown.indexOf('putBoolean("attempted",false)'));
 assert(gesture.split('inspectVisibleDemoOpenBadgeReadOnly()!="QT DEMO • NR. TRANZACȚII NEVERIFICAT • NU DUBLEZ"').length===3);
 console.log('PASS SA728 no-gesture release, explicit empty proof, legacy locks and final Demo guards');
+
+assert(s.includes('private val manualPairRapid731 = true'));
+assert(s.includes('if (manualPairRapid731) { fxButton.text="PERECHE MANUALĂ • FĂRĂ ROTAȚIE"; return }'));
+assert(s.includes('if(manualPairRapid731 || cfResearch713)return@setOnClickListener'));
+assert(s.includes('if (!manualPairRapid731 && overlayView === root'));
+console.log('PASS SA731 manual pair, no rotation start, existing Demo safeguards');

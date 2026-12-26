@@ -4954,11 +4954,11 @@ class ScalpOverlayService : Service() {
     // 1 USD, adequate demo balance, and a unique clickable trade button exist.
     // Verify account and exactly 1 USD without starting a transaction.
     // The current fail-closed error is shown verbatim to diagnose WebView nodes.
-    val fxButton = localButton("SCAN 10 S • WATCH 60 S", Color.rgb(71, 88, 118))
+    val fxButton = localButton("PERECHE MANUALĂ • FĂRĂ ROTAȚIE", Color.rgb(71, 88, 118))
     fxRotationStatusButton513 = fxButton
     // 502: the robot is continuous; the large draggable status bar must NOT
     // silently turn FX rotation off on an accidental tap or tiny drag.
-    fxButton.contentDescription = "Status rotație continuă; trage panoul sau atinge pentru a relua rotația QT Demo"
+    fxButton.contentDescription = "Pereche selectată manual; rotația este dezactivată"
     val fxRotation = object {
       val visited = mutableSetOf<String>()
       // 505: cycle-wide proof of distinct accessible FX list pages; never
@@ -5224,6 +5224,7 @@ class ScalpOverlayService : Service() {
       }
 
       fun start() {
+        if (manualPairRapid731) { fxButton.text="PERECHE MANUALĂ • FĂRĂ ROTAȚIE"; return }
         cfSampleUntil721=0L
         if (cfResearch713) { stop("CF OBS • ALEGE PERECHE MANUAL"); return }
         if (stopOnReal517()) return
@@ -6060,7 +6061,7 @@ class ScalpOverlayService : Service() {
       }
     }
     fxButton.setOnClickListener {
-      if(cfResearch713)return@setOnClickListener
+      if(manualPairRapid731 || cfResearch713)return@setOnClickListener
       // 502: one-way restart, never a hidden stop. The user's requested
       // continuous scanning starts automatically with LIVE; tapping the bar
       // when already running must not turn rotation off during a drag.
@@ -6649,6 +6650,7 @@ class ScalpOverlayService : Service() {
     root.post { positionSavedCorner498() }
     startNeonEdge434()
     retryDemoRotationAfterLiveRestart = retry@{
+      if(manualPairRapid731)return@retry
       val projection = mediaProjection ?: return@retry
       if (!realAccountSafetyStop517) return@retry
 
@@ -6676,7 +6678,7 @@ class ScalpOverlayService : Service() {
     // Defer until the overlay is attached; seekChart retries transient focus
     // gaps without a broker gesture and never unlocks unresolved orders.
     mainHandler.postDelayed({
-      if (overlayView === root && !shuttingDown &&
+      if (!manualPairRapid731 && overlayView === root && !shuttingDown &&
           mediaProjection != null && !realAccountSafetyStop517 && !fxRotation.running) {
         try { fxRotation.start() }
         catch (_: Exception) { fxRotation.stop("ROTAȚIE • VERIFICĂ ACCESIBILITATE") }
@@ -8098,11 +8100,12 @@ class ScalpOverlayService : Service() {
   private val cfResearch713 = false
   private val cfCollect720 = true
   private val pressureVirtual722 = true
+  private val manualPairRapid731 = true
   // The legacy analyzer/executor remains disabled. SA724 uses only typed CF signals.
   @Volatile private var liveDemoEnabled724=false
   @Volatile private var liveDemoAutoPending726=false
   @Volatile private var liveDemoStatus724="AUTO OFF • QT DEMO"
-  private val cfCore713 = CandleForceCore(pressureVirtual722, true)
+  private val cfCore713 = CandleForceCore(pressureVirtual722, true, true)
 
   private fun sendLiveDemo724(entry:CandleForceCore.LiveEntry, generation:Long) {
     // All ML Kit callbacks run on main. No retry, queued signal, or fallback tap.
@@ -8306,7 +8309,7 @@ class ScalpOverlayService : Service() {
       val pixels=IntArray(w*(bottom-top))
       frame.getPixels(pixels,0,w,0,top,w,bottom-top)
       CandleForceCore.findLiveBody(pixels,w,bottom-top,badge.centerY()-top,
-        (badge.right-w*.06f).toInt())
+        (badge.right-w*.06f).toInt(), true)
     }catch(_:Throwable){null} else null
     // On a rejected composite OCR, retry on the NEXT fresh frame using a
     // price-only bitmap. Alternate with full timer reads; never replay a quote.
@@ -9774,7 +9777,7 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        compactStatusText?.text=if(pressureVirtual722) "SA724 • LUMÂNARE VIE" else "CF 180 • OBSERVARE 719"
+        compactStatusText?.text=if(pressureVirtual722) "SA731 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722)liveDemoStatus724 else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         signalText?.text="OBS"

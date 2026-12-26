@@ -1,8 +1,8 @@
-name: SA730 INTOARCERE SIMPLIFICATA AUTO QT DEMO 180S
+name: SA731 RETRAGERE RAPIDA AUTO QT DEMO 180S
 
 on:
   push:
-    branches: [research/demo-local-reversal730]
+    branches: [research/demo-rapid-pullback731]
     paths:
       - '.github/workflows/sa713-candle-force-research.yml'
       - '.github/native-overlay/ScalpOverlayService.kt'
@@ -10,12 +10,13 @@ on:
       - '.github/native-overlay/TouchTestService.kt'
       - '.github/scripts/CandleForceCoreTest.java'
       - '.github/scripts/DynamicReversalTest.java'
+      - '.github/scripts/RapidPullbackTest.java'
       - '.github/native-overlay/claudia/**'
       - '.github/scripts/integrate_scarita_observer600.mjs'
   workflow_dispatch:
 
 concurrency:
-  group: sa730-local-reversal-demo
+  group: sa731-rapid-pullback-demo
   cancel-in-progress: true
 
 permissions:
@@ -71,10 +72,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.92'
+          expo['version']='3.3.93'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=730
+          expo['android']['versionCode']=731
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -109,9 +110,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/cf-test"
-          javac -encoding UTF-8 -d "$RUNNER_TEMP/cf-test" .github/native-overlay/CandleForceCore.java .github/scripts/CandleForceCoreTest.java .github/scripts/DynamicReversalTest.java
+          javac -encoding UTF-8 -d "$RUNNER_TEMP/cf-test" .github/native-overlay/CandleForceCore.java .github/scripts/CandleForceCoreTest.java .github/scripts/DynamicReversalTest.java .github/scripts/RapidPullbackTest.java
           java -cp "$RUNNER_TEMP/cf-test" com.scalpatlas.app.CandleForceCoreTest
           java -cp "$RUNNER_TEMP/cf-test" com.scalpatlas.app.DynamicReversalTest
+          java -cp "$RUNNER_TEMP/cf-test" com.scalpatlas.app.RapidPullbackTest
+          grep -Fq 'private val manualPairRapid731 = true' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'CandleForceCore(pressureVirtual722, true, true)' .github/native-overlay/ScalpOverlayService.kt
           python3 research/candle-force/candle_force.py --selftest
           grep -Fq 'private val cfResearch713 = false' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'private val cfCollect720 = true' .github/native-overlay/ScalpOverlayService.kt
@@ -480,7 +484,7 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='730'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='731'"
           unzip -p "$APK" 'classes*.dex' > /tmp/sa720-dex.bin
           grep -aFq 'Lcom/scalpatlas/livealerts/CandleForceCore;' /tmp/sa720-dex.bin
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
@@ -507,14 +511,14 @@ jobs:
                   assert len(matches)==1, f'{clip.name}: exact audio missing or duplicated: {matches}'
                   print(f'PASS APK audio {clip.name} -> {matches[0]} {expected}')
           PY710
-          cp "$APK" ScalpAtlas-730-INTOARCERE-SIMPLIFICATA-G24-DEMO.apk
-          sha256sum ScalpAtlas-730-INTOARCERE-SIMPLIFICATA-G24-DEMO.apk > ScalpAtlas-730-SHA256.txt
+          cp "$APK" ScalpAtlas-731-RETRAGERE-RAPIDA-G24-DEMO.apk
+          sha256sum ScalpAtlas-731-RETRAGERE-RAPIDA-G24-DEMO.apk > ScalpAtlas-731-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-730-INTOARCERE-SIMPLIFICATA-G24-DEMO
+          name: ScalpAtlas-731-RETRAGERE-RAPIDA-G24-DEMO
           path: |
-            ScalpAtlas-730-INTOARCERE-SIMPLIFICATA-G24-DEMO.apk
-            ScalpAtlas-730-SHA256.txt
+            ScalpAtlas-731-RETRAGERE-RAPIDA-G24-DEMO.apk
+            ScalpAtlas-731-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
