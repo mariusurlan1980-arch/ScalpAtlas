@@ -2992,7 +2992,7 @@ open class TouchTestService : AccessibilityService() {
         for ((side, target) in listOf("BUY" to buyTarget, "SELL" to sellTarget)) {
           val bounds = Rect()
           target.node.getBoundsInScreen(bounds)
-          if (overlayBounds.contains(bounds.centerX(), bounds.centerY()))
+          if (Rect.intersects(overlayBounds, bounds))
             return null to "BLOCAT: PANOU PESTE $side • MUTĂ PANOU"
         }
       }
@@ -3234,7 +3234,9 @@ open class TouchTestService : AccessibilityService() {
           android.os.SystemClock.elapsedRealtime()-signalTick724 !in 0L..1500L)) {
         store.edit().putLong("lastAcceptedAt",previousAt728)
           .putLong("lastAcceptedWindow703",previousWindow728).commit()
-        return "PRECHECK_NO_GESTURE: ȚINTĂ / OVERLAY / CONT SCHIMBAT • MUTĂ PANOU"
+        return if(panel737!=null && Rect.intersects(panel737,currentRect737))
+          "PRECHECK_NO_GESTURE: OVERLAY PESTE "+side+" • MUTĂ PANOU DIN ANTET"
+        else "PRECHECK_NO_GESTURE: ȚINTĂ / CONT / SEMNAL SCHIMBAT"
       }
       val path = Path().apply { moveTo(x, y) }
       val gesture = GestureDescription.Builder()

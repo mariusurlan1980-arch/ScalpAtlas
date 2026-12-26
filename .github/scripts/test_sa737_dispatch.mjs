@@ -11,5 +11,17 @@ for(const x of ['ANDROID_CALLBACK_TIMEOUT','callbackSeen737','tradePositionGate.
 assert(s.includes('LIVE_DEMO_BROKER_BADGE_2_OF_2_NOT_OPEN_ID'));
 assert(s.includes('LIVE_DEMO_BROKER_BADGE_TIMEOUT_NO_OPEN_ID'));
 assert(s.includes('LIVE_DEMO_BROKER_OPEN_ID_VERIFIED_2_OF_2'));
-assert(s.includes('private val manualPairRapid731 = true'));
+assert(s.includes('private val manualPairRapid731 = false'));
 console.log('PASS SA737 source invariants: one gesture, current overlay/target checks, callback & broker-confirmation separation, no retry, demo only.');
+
+const seek=s.slice(s.indexOf('fun seekChart()'),s.indexOf('fun start() {',s.indexOf('fun seekChart()')));
+assert(seek.includes('payout738==null || payout738 in 92..100'));
+assert(seek.includes('lowPayoutReads738<2'));
+assert(seek.includes('tradePositionGate.state()!=TradePositionGate.State.READY'));
+assert(seek.indexOf('lowPayoutReads738<2')<seek.indexOf('LIVE_ROTATE_PAYOUT_BELOW_92_'));
+assert(seek.includes('if(pressureVirtual722 && !fxRotationNavigating)'));
+assert(t.includes('Rect.intersects(overlayBounds, bounds)'));
+assert(s.includes('dockInset738=(downInset738+'));
+assert(s.includes('LIVE_DEMO_TEST_ARMED_') && s.includes('LIVE_DEMO_TEST_ARM_EXPIRED_'));
+assert(order.includes('_ANDROID_SUBMITTED'));
+console.log('PASS SA738: payout retention, two low readings, no switch with unresolved position, overlay drag and explicit arm diagnostics');

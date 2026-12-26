@@ -132,8 +132,8 @@ assert(unknown.indexOf('brokerVerifiedEmptyDemoReview(true)')<unknown.indexOf('p
 assert(gesture.split('inspectVisibleDemoOpenBadgeReadOnly()!="QT DEMO • NR. TRANZACȚII NEVERIFICAT • NU DUBLEZ"').length===3);
 console.log('PASS SA728 no-gesture release, explicit empty proof, legacy locks and final Demo guards');
 
-assert(s.includes('private val manualPairRapid731 = true'));
+assert(s.includes('private val manualPairRapid731 = false'));
 assert(s.includes('if (manualPairRapid731) { fxButton.text="PERECHE MANUALĂ • FĂRĂ ROTAȚIE"; return }'));
 assert(s.includes('if(manualPairRapid731 || cfResearch713)return@setOnClickListener'));
 assert(s.includes('if (!manualPairRapid731 && overlayView === root'));
-console.log('PASS SA731 manual pair, no rotation start, existing Demo safeguards');
+console.log('PASS SA738 payout-driven rotation, existing Demo safeguards');
