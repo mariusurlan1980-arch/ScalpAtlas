@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const s=readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
+const review=s.slice(s.indexOf('private fun beginDemoReview734('),s.indexOf('private fun inspectPassiveDemoProof463('));
+for(const x of ['demoFxAccountInForeground()','realFxAccountVisible()','expectedPackage429','reviewUntil734=now+45000L','view.visibility=View.INVISIBLE','FLAG_NOT_TOUCHABLE','view.visibility=View.VISIBLE','liveDemoEnabled724=false','liveDemoAutoPending726=false','emptyOpenOcrConsecutive=0'])assert(review.includes(x),x);
+assert(!review.includes('pressVerifiedDemo'));
+assert(s.includes('navigateVerifiedDemoHistory431(true,proofNow463)'));
+assert(s.includes('reviewUntil734>0L){reject("VERIFICARE ISTORIC")'));
+assert(s.includes('lastEmptyOpenOcrAt<=demoEmptyReviewFirstOcr728'));
+assert(s.includes('waitedAfterRestart734=nowElapsed>=max(305000L,minAge)'));
+assert(s.includes('tradePositionGate.brokerVerifiedEmptyDemoReview(true)'));
+assert(s.includes('if(!beginDemoReview734(false))'));
+assert(s.includes('if(view.visibility!=View.VISIBLE)return source'));
+console.log('PASS SA734: bounded Demo history review, two-frame empty proof, overlay restored, no order during review.');

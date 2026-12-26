@@ -1,8 +1,8 @@
-name: SA733 RETRAGERE RAPIDA AUTO QT DEMO 180S
+name: SA734 RETRAGERE RAPIDA AUTO QT DEMO 180S
 
 on:
   push:
-    branches: [research/demo-rapid-pullback733]
+    branches: [research/demo-rapid-pullback734]
     paths:
       - '.github/workflows/sa713-candle-force-research.yml'
       - '.github/native-overlay/ScalpOverlayService.kt'
@@ -13,12 +13,13 @@ on:
       - '.github/scripts/RapidPullbackTest.java'
       - '.github/scripts/test_sa732_diagnostic.mjs'
       - '.github/scripts/test_sa733_diagnostic.mjs'
+      - '.github/scripts/test_sa734_diagnostic.mjs'
       - '.github/native-overlay/claudia/**'
       - '.github/scripts/integrate_scarita_observer600.mjs'
   workflow_dispatch:
 
 concurrency:
-  group: sa733-rapid-pullback-demo
+  group: sa734-rapid-pullback-demo
   cancel-in-progress: true
 
 permissions:
@@ -74,10 +75,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.95'
+          expo['version']='3.3.96'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=733
+          expo['android']['versionCode']=734
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -109,6 +110,7 @@ jobs:
           node .github/scripts/test_sa720_cf_demo.mjs
           node .github/scripts/test_sa732_diagnostic.mjs
           node .github/scripts/test_sa733_diagnostic.mjs
+          node .github/scripts/test_sa734_diagnostic.mjs
 
       - name: Verify CANDLE FORCE offline Java and Python research
         run: |
@@ -488,7 +490,7 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='733'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='734'"
           unzip -p "$APK" 'classes*.dex' > /tmp/sa720-dex.bin
           grep -aFq 'Lcom/scalpatlas/livealerts/CandleForceCore;' /tmp/sa720-dex.bin
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
@@ -515,14 +517,14 @@ jobs:
                   assert len(matches)==1, f'{clip.name}: exact audio missing or duplicated: {matches}'
                   print(f'PASS APK audio {clip.name} -> {matches[0]} {expected}')
           PY710
-          cp "$APK" ScalpAtlas-733-TEST-APASARE-G24-DEMO.apk
-          sha256sum ScalpAtlas-733-TEST-APASARE-G24-DEMO.apk > ScalpAtlas-733-SHA256.txt
+          cp "$APK" ScalpAtlas-734-TEST-APASARE-G24-DEMO.apk
+          sha256sum ScalpAtlas-734-TEST-APASARE-G24-DEMO.apk > ScalpAtlas-734-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-733-TEST-APASARE-G24-DEMO
+          name: ScalpAtlas-734-TEST-APASARE-G24-DEMO
           path: |
-            ScalpAtlas-733-TEST-APASARE-G24-DEMO.apk
-            ScalpAtlas-733-SHA256.txt
+            ScalpAtlas-734-TEST-APASARE-G24-DEMO.apk
+            ScalpAtlas-734-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7

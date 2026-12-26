@@ -1489,6 +1489,84 @@ class ScalpOverlayService : Service() {
    * a trade. This is not a substitute for a broker-supported order-status API.
    */
   private var demoEmptyReviewFirstOcr728=0L
+  // SA734: one bounded, navigation-only reconciliation requested by the user.
+  // Never send a broker order during this review. A hidden/non-touchable
+  // overlay exposes the actual Transactions footer to Accessibility and OCR.
+  @Volatile private var reviewUntil734=0L
+  private var reviewPackage734:String?=null
+  private var reviewRestoreAuto734=false
+  private var reviewAutoTried734=false
+  private fun beginDemoReview734(restoreAuto:Boolean):Boolean {
+    val now=android.os.SystemClock.elapsedRealtime()
+    if(reviewUntil734>now)return true
+    if(shuttingDown || mediaProjection==null || !TouchTestService.ready() ||
+       !TouchTestService.demoFxAccountInForeground() || TouchTestService.realFxAccountVisible() ||
+       realAccountSafetyStop517 || accountRecheckPending)return false
+    val prefs=getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
+    if(!prefs.getBoolean("attempted",false) ||
+       getSharedPreferences(sell404TestPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false))return false
+    val priorWall734=prefs.getLong("attemptedWallAt454",-1L)
+    if(priorWall734<=0L || System.currentTimeMillis()-priorWall734<attemptExpiry703(prefs)+SETTLE_MARGIN_MS_703 ||
+       !TouchTestService.priorDemoGestureCooldownComplete())return false
+    val pkg=TouchTestService.activeDemoExecutorPackageForReview() ?: return false
+    if(prefs.getString("expectedPackage429",null)!=pkg)return false
+    val view=overlayView ?: return false
+    val params=overlayWindowParams ?: return false
+    reviewPackage734=pkg
+    reviewRestoreAuto734=restoreAuto
+    reviewAutoTried734=true
+    reviewUntil734=now+45000L
+    verifiedDemoAccountAt=now
+    verifiedDemoAccountPackage=pkg
+    diagnosticArm732=null
+    liveDemoEnabled724=false
+    liveDemoAutoPending726=false
+    demoEmptyReviewReads=0
+    demoEmptyReviewFirstAt=0L
+    demoEmptyReviewFirstOcr728=0L
+    lastEmptyOpenOcrAt=0L
+    emptyOpenOcrConsecutive=0
+    openTabVisualConsecutive429=0
+    lastOpenTabVisualAt429=0L
+    historyNavPending431=false
+    historyNavPendingAt431=0L
+    historyNavFailed431=0
+    historyNavStalled431=false
+    historyReturnPauseUntil457=0L
+    lastAutoDemoHistoryNavAt=0L
+    liveDemoStatus724="VERIFIC TRANZACȚII DEMO • FĂRĂ ORDINE"
+    android.widget.Toast.makeText(this,"Verific pozițiile Demo. Panoul revine automat.",android.widget.Toast.LENGTH_SHORT).show()
+    view.visibility=View.INVISIBLE
+    params.flags=params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+    try {windowManager.updateViewLayout(view,params)}catch(_:Throwable){
+      finishDemoReview734(false,"VERIFICARE NEPORNITĂ");return false
+    }
+    cfDiagnostic717(currentPair(System.currentTimeMillis()),System.currentTimeMillis(),now,"LIVE_DEMO_REVIEW_START")
+    return true
+  }
+  private fun finishDemoReview734(verified:Boolean,message:String) {
+    val restore=reviewRestoreAuto734
+    reviewUntil734=0L
+    reviewPackage734=null
+    reviewRestoreAuto734=false
+    diagnosticStatus733=message
+    diagnosticStatusUntil733=android.os.SystemClock.elapsedRealtime()+15000L
+    liveDemoStatus724=message
+    // Allow any verified navigation gesture to finish before restoring the dock.
+    mainHandler.postDelayed({
+      val view=overlayView
+      val params=overlayWindowParams
+      if(view!=null && params!=null && reviewUntil734==0L) {
+        params.flags=params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        view.visibility=View.VISIBLE
+        try {windowManager.updateViewLayout(view,params)}catch(_:Throwable){}
+        positionSavedCorner498()
+      }
+      if(verified && restore && !shuttingDown && !realAccountSafetyStop517 &&
+         !accountRecheckPending && reviewUntil734==0L)liveDemoAutoPending726=true
+      updateOverlay("AȘTEAPTĂ",cfStatus713,liveDemoStatus724)
+    },500L)
+  }
   private fun inspectPassiveDemoProof463(
     nowElapsed: Long,
     reviewPackage: String?,
@@ -1566,12 +1644,16 @@ class ScalpOverlayService : Service() {
       val wallAge=System.currentTimeMillis()-priorWall
       val elapsedAge=nowElapsed-attemptedAt
       val minAge=attemptExpiry703(prefs)+SETTLE_MARGIN_MS_703
+      // After Android restart the old monotonic clock cannot be compared.
+      // Keep at least a full conservative cooldown AFTER boot plus old wall
+      // age, persistent cooldown, and independent explicit empty proof.
+      val waitedAfterRestart734=nowElapsed>=max(305000L,minAge) && priorWall>0L && wallAge>=minAge
       if(demoRecoveryLedger.verifiedOpenPositionId429()!=null ||
           state==TradePositionGate.State.OPEN || state==TradePositionGate.State.SUBMITTING ||
           demoRecoveryLedger.isRecovering429() || realAccountSafetyStop517 ||
           accountRecheckPending || TouchTestService.realFxAccountVisible() ||
-          priorWall<=0L || wallAge<minAge || elapsedAge<minAge ||
-          kotlin.math.abs(wallAge-elapsedAge)>10_000L ||
+          priorWall<=0L || wallAge<minAge ||
+          ((elapsedAge<minAge || kotlin.math.abs(wallAge-elapsedAge)>10_000L) && !waitedAfterRestart734) ||
           !TouchTestService.priorDemoGestureCooldownComplete())
         return "SA728 • ZERO DESCHISE • ORDIN VECHI ÎNCĂ BLOCAT"
       if(!tradePositionGate.brokerVerifiedEmptyDemoReview(true))
@@ -1580,7 +1662,7 @@ class ScalpOverlayService : Service() {
           .remove("expectedPair429").remove("expectedPackage429")
           .remove("expectedStakeCents429").remove("expectedPayout429")
           .remove("brokerStake476").remove("expectedSide437").remove("attemptedAt429")
-          .remove("expectedWallAt454").remove("expectedExpiryMs703").commit())
+          .remove("expectedWallAt454").remove("attemptedWallAt454").remove("expectedExpiryMs703").commit())
         return "SA728 • BLOCAREA NU S-A SALVAT"
       autoDemoSessionConsumed=false
       autoDemoSessionRequested=false
@@ -1912,6 +1994,33 @@ class ScalpOverlayService : Service() {
           val passiveStatus463 = inspectPassiveDemoProof463(
             proofNow463, proofPackage463, chartCache463
           )
+          // SA734 uses ONLY the existing verified history-navigation functions.
+          // No clearing for a positive/unknown count, lost account, or timeout.
+          if(reviewUntil734>0L) {
+            val sameDemo734=chartCache463 && proofPackage463==reviewPackage734 &&
+              !TouchTestService.realFxAccountVisible() && !realAccountSafetyStop517 &&
+              !accountRecheckPending
+            if(!sameDemo734 || proofNow463>=reviewUntil734) {
+              finishDemoReview734(false,passiveStatus463 ?: "REARMARE NECONFIRMATĂ • REVINO LA GRAFIC")
+            } else if(!getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false) &&
+                !autoDemoSessionConsumed && tradePositionGate.state()==TradePositionGate.State.READY) {
+              if(historyPageVisible433 && historyPageTab433=="DESCHIS")
+                returnToChartAfterReview458(true,true)
+              finishDemoReview734(true,"ZERO DESCHISE CONFIRMAT • TEST DISPONIBIL")
+            } else {
+              val reviewStatus734=navigateVerifiedDemoHistory431(true,proofNow463)
+              if(passiveStatus463!=null)liveDemoStatus724=passiveStatus463
+              else liveDemoStatus724=reviewStatus734
+            }
+            mainHandler.postDelayed(this,2500L)
+            return
+          }
+          if(pressureVirtual722 && !reviewAutoTried734 && autoDemoSessionConsumed &&
+             (liveDemoAutoPending726 || liveDemoEnabled724) && chartCache463 && demoChart463 &&
+             beginDemoReview734(true)) {
+            mainHandler.postDelayed(this,2500L)
+            return
+          }
           val pilotStatus464 = if (passiveStatus463 == null && autoDemoSessionConsumed)
             maybeRearmExpiredDemoPilot464(proofNow463, proofPackage463, chartCache463)
           else null
@@ -8128,6 +8237,7 @@ class ScalpOverlayService : Service() {
    */
   private fun maskSelfOverlay(source: Bitmap, screenWidth: Int, cropTop: Int): Bitmap {
     val view = overlayView ?: return source
+    if(view.visibility!=View.VISIBLE)return source
     val w = view.width
     val h = view.height
     if (w <= 0 || h <= 0) return source
@@ -8214,6 +8324,7 @@ class ScalpOverlayService : Service() {
        demoRecoveryLedger.verifiedOpenPositionId429()!=null) {
       status("TEST BLOCAT • TRANZACȚII > DESCHISE (0)")
       cfDiagnostic717(pair,now,tick,"LIVE_DEMO_TEST_REJECT_PREVIOUS_POSITION")
+      if(!beginDemoReview734(false))status("REARMARE BLOCATĂ • VERIFICĂ ISTORIC DEMO")
       return
     }
     if(arm==null || arm.side!=side || arm.pair!=pair || arm.epoch!=marketEpoch ||
@@ -8258,6 +8369,7 @@ class ScalpOverlayService : Service() {
     } else {
       if(!liveDemoEnabled724){reject("AUTO_OFF");return}
     }
+    if(reviewUntil734>0L){reject("VERIFICARE ISTORIC");return}
     if(entry.epoch!=marketEpoch || generation!=chartIdentityGeneration560 ||
         android.os.SystemClock.elapsedRealtime()-entry.tick !in 0L..1200L ||
         !cfIdentity713(System.currentTimeMillis(),pair) || realAccountSafetyStop517 ||
@@ -8783,8 +8895,9 @@ class ScalpOverlayService : Service() {
       // increment its frame counters / refresh its order evidence.
       val trendDue720 = !pressureVirtual722 && !cfResearch713 && analyzerReady && !analysisBusy &&
         now-lastFrameAt >= MIN_FRAME_INTERVAL_MS
-      val cfDue720 = cfCollect720 && !cfBusy713 && !cfCore713.full() &&
-        android.os.SystemClock.elapsedRealtime()-cfLastAttempt713 >= CandleForceCore.LIVE_SAMPLE_MS
+      val reviewDue734=reviewUntil734>0L && !ocrBusy && now-lastOcrAttemptAt>=OCR_INTERVAL_MS
+      val cfDue720 = reviewDue734 || (cfCollect720 && !cfBusy713 && !cfCore713.full() &&
+        android.os.SystemClock.elapsedRealtime()-cfLastAttempt713 >= CandleForceCore.LIVE_SAMPLE_MS)
       if(!trendDue720 && !cfDue720)return
 
       val plane = image.planes.firstOrNull() ?: return
@@ -8818,13 +8931,13 @@ class ScalpOverlayService : Service() {
         // All existing per-frame account and pair guards remain required.
         val identityFresh719=cfM5At713>0L && now-cfM5At713 in 0L..10000L &&
           latestMarketAt>0L && now-latestMarketAt in 0L..6000L
-        if(!identityFresh719 || now-lastOcrAttemptAt>=5000L) {
+        if(reviewUntil734>0L || !identityFresh719 || now-lastOcrAttemptAt>=5000L) {
           scheduleTimeframeOcr(fullFrame,now)
         }
-        try{cfFrame713(fullFrame,now)}catch(_:Throwable){cfStatus713="CF • CADRU NECITIBIL"}
+        if(reviewUntil734==0L)try{cfFrame713(fullFrame,now)}catch(_:Throwable){cfStatus713="CF • CADRU NECITIBIL"}
       }
       if(!trendDue720){
-        if(pressureVirtual722 && getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
+        if(pressureVirtual722 && reviewUntil734==0L && getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
             .getBoolean("attempted",false))try{observeChartWinVisual553(fullFrame,now)}catch(_:Throwable){}
         fullFrame.recycle()
         if(cfResearch713){
@@ -9917,7 +10030,7 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        compactStatusText?.text=if(pressureVirtual722) "SA733 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
+        compactStatusText?.text=if(pressureVirtual722) "SA734 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         signalText?.text="OBS"
