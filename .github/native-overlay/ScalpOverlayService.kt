@@ -167,12 +167,12 @@ class ScalpOverlayService : Service() {
     startDiagnosticRec566(90_000L, null)
   }
 
-  private fun startTradeDiagnosticRec618(pair: String, side: String) {
+  private fun startTradeDiagnosticRec618(pair: String, side: String, diagnostic740: Boolean = false) {
     // Diagnostic only: this is called after Android accepted the existing
     // automatic DEMO gesture. It never authorizes or confirms an order.
     if (shuttingDown || mediaProjection == null ||
         side !in listOf("BUY","SELL")) return
-    val label = "AUTO_" + pair.replace(Regex("[^A-Za-z0-9_-]"), "_").take(40) + "_" + side
+    val label = (if(diagnostic740) "TEST_" else "AUTO_") + pair.replace(Regex("[^A-Za-z0-9_-]"), "_").take(40) + "_" + side
     val duration = TREND_EXPIRY_MS_703 + SETTLE_MARGIN_MS_703 // full 180 s trade + observation
     val current = diagnosticRec566
     if (current == null) {
@@ -195,21 +195,20 @@ class ScalpOverlayService : Service() {
     if (Build.VERSION.SDK_INT < 29 || mediaProjection == null ||
         !TouchTestService.demoFxAccountInForeground() ||
         TouchTestService.realFxAccountVisible()) {
-      if (label == null) Toast.makeText(this, "REC: pornește LIVE pe QT Demo", Toast.LENGTH_SHORT).show()
+      Toast.makeText(this, "REC indisponibil: pornește LIVE pe QT Demo", Toast.LENGTH_SHORT).show()
       return
     }
     diagnosticTradeRec618 = label != null
     val rec = DiagnosticRec566(applicationContext, durationMs, label) { ok, message ->
       mainHandler.post {
-        val wasTrade = diagnosticTradeRec618
         diagnosticRec566 = null
         diagnosticTradeRec618 = false
         diagnosticRecButton566?.apply {
-          text = "REC"; isEnabled = true
+          text = if(ok) "REC✓" else "REC!"; isEnabled = true
           setTextColor(Color.rgb(185, 35, 45))
         }
-        // Avoid a success toast over the chart on each automatic recording.
-        if (!shuttingDown && (!wasTrade || !ok))
+        // Visible confirmation once the recording is published (or fails).
+        if (!shuttingDown)
           Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
         val next = pendingTradeRec618
         val left = pendingTradeDeadline618 - android.os.SystemClock.elapsedRealtime()
@@ -4720,6 +4719,22 @@ class ScalpOverlayService : Service() {
         }
       }
       audioMenu710.addView(export719,LinearLayout.LayoutParams(-1,dp(37)))
+      val lastRec740=TextView(this).apply {
+        text="Deschide ultima filmare Demo"
+        textSize=13f; gravity=Gravity.CENTER_VERTICAL
+        setPadding(dp(12),0,dp(12),0); setTextColor(Color.rgb(27,55,75))
+        setOnClickListener {
+          audioMenu710.visibility=View.GONE
+          root.post { positionSavedCorner498() }
+          val saved=getSharedPreferences("scalpatlas_rec740",Context.MODE_PRIVATE).getString("lastUri",null)
+          if(saved==null) Toast.makeText(this@ScalpOverlayService,"Nicio filmare salvată încă • Galerie / ScalpAtlas",Toast.LENGTH_LONG).show()
+          else try {
+            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(android.net.Uri.parse(saved),"video/mp4")
+              .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
+          } catch(_:Throwable) { Toast.makeText(this@ScalpOverlayService,"Deschide Galerie / ScalpAtlas",Toast.LENGTH_LONG).show() }
+        }
+      }
+      audioMenu710.addView(lastRec740,LinearLayout.LayoutParams(-1,dp(37)))
       // SA732: deliberate two-step diagnostic, isolated from the strategy.
       for (side732 in listOf("BUY","SELL")) {
         val test732=TextView(this).apply {
@@ -8581,6 +8596,9 @@ class ScalpOverlayService : Service() {
     }else{
       tradePositionGate.uncertainResult()
       if(result.contains("TRANSMIS • AȘTEPT ID OPEN")){
+        // SA740: observe the submitted gesture; recording is not order proof.
+        try { startTradeDiagnosticRec618(pair,entry.side,diagnostic732) }
+        catch(e:Throwable) { android.util.Log.w("ScalpAtlasRec618","Auto REC failed",e) }
         cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_DEMO_"+entry.side+"_ANDROID_SUBMITTED")
         mainHandler.postDelayed({
           if(!callbackSeen737 && !shuttingDown && prefs.getBoolean("attempted",false) && prefs.getLong("attemptedWallAt454",-1L)==attemptedWall) {
@@ -9057,7 +9075,8 @@ class ScalpOverlayService : Service() {
       val reviewDue734=reviewUntil734>0L && !ocrBusy && now-lastOcrAttemptAt>=OCR_INTERVAL_MS
       val cfDue720 = reviewDue734 || (cfCollect720 && !cfBusy713 && !cfCore713.full() &&
         android.os.SystemClock.elapsedRealtime()-cfLastAttempt713 >= CandleForceCore.LIVE_SAMPLE_MS)
-      if(!trendDue720 && !cfDue720)return
+      val recDue740=diagnosticRec566?.sampleDue740()==true
+      if(!trendDue720 && !cfDue720 && !recDue740)return
 
       val plane = image.planes.firstOrNull() ?: return
       val buffer = plane.buffer
@@ -9078,6 +9097,7 @@ class ScalpOverlayService : Service() {
           TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible()
         }
       } catch (_: Throwable) { /* recording never interrupts analysis */ }
+      if(!trendDue720 && !cfDue720) { fullFrame.recycle(); return }
       // MediaProjection captures the floating panel as well as the broker.
       // Never let our BUY/SELL colors/text contaminate OCR or candle evidence.
       fullFrame = maskSelfOverlay(fullFrame, width, 0)
@@ -10190,7 +10210,7 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        compactStatusText?.text=if(pressureVirtual722) "SA739 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
+        compactStatusText?.text=if(pressureVirtual722) "SA740 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         diagnosticButtons738.forEach { (side,button) ->
@@ -11296,6 +11316,8 @@ private class DiagnosticRec566(
   private var pixels = IntArray(0)
   private val info = MediaCodec.BufferInfo()
   fun isAccepting() = accepting
+  @Synchronized fun sampleDue740(): Boolean = accepting &&
+    android.os.SystemClock.elapsedRealtime()-started-lastSample>=1000L
   fun remainingMs618() = (deadline618 - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L)
 
   @Synchronized fun extendForTrade618(durationMs: Long, label: String): Boolean {
@@ -11457,6 +11479,9 @@ private class DiagnosticRec566(
           val complete=ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING,0) }
           if(resolver.update(uri,complete,null,null)<=0) error("Publicare eșuată")
           published=true
+          // A local pointer only; the gallery owns the published MP4.
+          try { context.getSharedPreferences("scalpatlas_rec740",Context.MODE_PRIVATE).edit()
+            .putString("lastUri",uri.toString()).apply() } catch(_:Throwable) {}
         } catch(e:Throwable) { resolver.delete(uri,null,null);throw e }
       }
     } catch(e:Throwable) {
