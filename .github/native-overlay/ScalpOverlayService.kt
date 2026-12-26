@@ -1797,6 +1797,59 @@ class ScalpOverlayService : Service() {
    * Reject changed/unknown expiry, QT Real and mismatched account, amount,
    * pair or payout. This is ONLY an experimental DEMO simulator workflow.
    */
+  // Direct chart settlement for a strictly matched single Demo gesture. This
+  // releases ONLY an UNKNOWN pilot slot, never a known OPEN ID or the ledger.
+  private fun tryChartCompletion742(nowElapsed:Long,pkg:String?):String? {
+    val prefs=getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
+    val attempt=prefs.getLong("attemptedWallAt454",-1L)
+    val pair=prefs.getString("expectedPair429",null) ?: return null
+    if(!prefs.getBoolean("attempted",false) || !prefs.getBoolean("liveDemo724",false) ||
+       attempt<=0L || chartEntryWall742!=attempt || chartEntryEpoch742!=marketEpoch ||
+       pkg==null || pkg!=prefs.getString("expectedPackage429",null) ||
+       historyPageVisible433 || fxRotationNavigating || shuttingDown || mediaProjection==null ||
+       realAccountSafetyStop517 || accountRecheckPending || closedHistoryInspectionInProgress ||
+       !TouchTestService.demoFxAccountInForeground() || TouchTestService.realFxAccountVisible() ||
+       TouchTestService.activeDemoExecutorPackageForReview()!=pkg || TouchTestService.readVisibleDemoPair()!=pair)
+      return null
+    // Any additional visible open position permanently disqualifies this attempt.
+    val count=readDemoBadgeForEffect512()
+    if(count!=null && count>1) {chartSingleOpenAttempt742=-1L;chartWinProof742=null}
+    val proof=chartWinProof742 ?: return null
+    val wall=System.currentTimeMillis();val age=wall-attempt
+    val elapsedAge=nowElapsed-prefs.getLong("attemptedAt429",-1L)
+    val minAge=TREND_EXPIRY_MS_703+SETTLE_MARGIN_MS_703
+    val stake=prefs.getLong("expectedStakeCents429",-1L);val payout=prefs.getInt("expectedPayout429",-1)
+    if(proof.attempt!=attempt || proof.pair!=pair || proof.pkg!=pkg || proof.epoch!=marketEpoch ||
+       chartSingleOpenAttempt742!=attempt || prefs.getLong("expectedExpiryMs703",0L)!=TREND_EXPIRY_MS_703 ||
+       wall-proof.capturedAt !in 0L..15_000L || stake !in 1L..9_999_999_999L || payout !in 92..100 ||
+       kotlin.math.abs(proof.gross-(stake*(100+payout)+50L)/100L)>1L ||
+       age !in minAge..207_000L || elapsedAge !in minAge..207_000L || kotlin.math.abs(age-elapsedAge)>10_000L ||
+       !TouchTestService.priorDemoGestureCooldownComplete() ||
+       demoRecoveryLedger.verifiedOpenPositionId429()!=null || demoRecoveryLedger.isRecovering429() ||
+       getSharedPreferences(sell404TestPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false) ||
+       tradePositionGate.state()!=TradePositionGate.State.UNKNOWN) return null
+    // Footer absence alone is NEVER a result: require the matching fresh WIN
+    // plus the prior 1/2+2/2 open count and two clear footer observations.
+    if(count!=0) {chartClearAttempt742=-1L;return "WIN CITIT • AȘTEPT INDICATOR LIBER"}
+    if(chartClearAttempt742!=attempt || nowElapsed-chartClearRead742 !in 0L..8_000L) {
+      chartClearAttempt742=attempt;chartClearRead742=nowElapsed
+      return "WIN CITIT • INDICATOR LIBER 1/2"
+    }
+    if(nowElapsed-chartClearRead742<2_000L)return "WIN CITIT • AȘTEPT CITIREA 2/2"
+    if(!tradePositionGate.releaseChartResultDemo742(true,true,true))return null
+    if(!prefs.edit().putBoolean("attempted",false).remove("liveDemo724")
+       .remove("expectedPair429").remove("expectedPackage429").remove("expectedStakeCents429")
+       .remove("expectedPayout429").remove("brokerStake476").remove("expectedSide437")
+       .remove("attemptedAt429").remove("attemptedWallAt454").remove("expectedExpiryMs703").commit())
+      return "WIN CITIT • BLOCAREA NU S-A SALVAT"
+    autoDemoSessionConsumed=false;autoDemoSessionRequested=false;autoDemoArmed=false
+    chartWinProof742=null;chartClearAttempt742=-1L;chartSingleOpenAttempt742=-1L
+    cfCore713.invalidate("LIVE_DEMO_CHART_WIN_COMPLETE742")
+    cfDiagnostic717(pair,wall,nowElapsed,"LIVE_DEMO_CHART_WIN_REARM_2_OF_2")
+    liveDemoStatus724="WIN PE GRAFIC • DEMO PREGĂTIT"
+    diagnosticStatus733=liveDemoStatus724;diagnosticStatusUntil733=nowElapsed+15000L
+    return liveDemoStatus724
+  }
   private fun maybeRearmExpiredDemoPilot464(
     nowElapsed: Long,
     visiblePackage: String?,
@@ -1819,8 +1872,11 @@ class ScalpOverlayService : Service() {
         !lastBrokerAccountStatus.startsWith("QT DEMO IDENTIFICAT"))
       return "464 • QT DEMO NECONFIRMAT PE GRAFIC"
 
-    if (pressureVirtual722 && prefs.getBoolean("attempted",false))
-      return "SA728 • VERIFICĂ TRANZACȚII > DESCHISE (0) PENTRU REARMARE"
+    if (pressureVirtual722 && prefs.getBoolean("attempted",false)) {
+      val age742=System.currentTimeMillis()-prefs.getLong("attemptedWallAt454",-1L)
+      return if(age742 in 0L..192_000L) "AȘTEPT REZULTAT BROKER PE GRAFIC"
+        else "REZULTAT NECONFIRMAT • VERIFICĂ ISTORIC MANUAL"
+    }
     if (!prefs.getBoolean("attempted", false)) {
       if (!robotArmedContinuously513 || mediaProjection == null || shuttingDown ||
           realAccountSafetyStop517 || accountRecheckPending ||
@@ -2059,15 +2115,10 @@ class ScalpOverlayService : Service() {
             mainHandler.postDelayed(this,2500L)
             return
           }
-          val autoReviewWall734=getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getLong("attemptedWallAt454",-1L)
-          if(pressureVirtual722 && autoReviewWall734>0L && autoReviewWall734!=reviewAutoAttemptWall734 &&
-             autoDemoSessionConsumed && (liveDemoAutoPending726 || liveDemoEnabled724) &&
-             chartCache463 && demoChart463 && beginDemoReview734(true)) {
-            mainHandler.postDelayed(this,2500L)
-            return
-          }
+          // SA742: never navigate to history automatically. Read the current chart.
           val pilotStatus464 = if (passiveStatus463 == null && autoDemoSessionConsumed)
-            maybeRearmExpiredDemoPilot464(proofNow463, proofPackage463, chartCache463)
+            (if(pressureVirtual722 && chartCache463 && demoChart463) tryChartCompletion742(proofNow463,proofPackage463) else null)
+              ?: maybeRearmExpiredDemoPilot464(proofNow463, proofPackage463, chartCache463)
           else null
           val effectiveStatus464 = passiveStatus463 ?: pilotStatus464
           demoOrderVerificationReason = effectiveStatus464.takeIf { autoDemoSessionConsumed }
@@ -3880,7 +3931,7 @@ class ScalpOverlayService : Service() {
       }
       return if (count == 0) 0.0 else hit.toDouble()/count
     }
-    val start = (.175*h).toInt()
+    val start = (.12*h).toInt() // SA742: upper chart result badge (25849)
     val end = (.735*h).toInt()
     val minW = maxOf(20,(.08*w).toInt())
     val maxW = (.4*w).toInt()
@@ -3938,6 +3989,13 @@ class ScalpOverlayService : Service() {
 
   @Volatile private var winBadgeOcrBusy553 = false
   @Volatile private var confirmedAudioAttemptWall711 = 0L
+  private data class ChartWinProof742(val attempt:Long,val pair:String,val pkg:String,val gross:Long,val capturedAt:Long,val epoch:Long)
+  @Volatile private var chartWinProof742:ChartWinProof742?=null
+  private var chartEntryWall742=-1L
+  private var chartEntryEpoch742=-1L
+  private var chartSingleOpenAttempt742=-1L
+  private var chartClearAttempt742=-1L
+  private var chartClearRead742=0L
   private var winBadgeLastScan553 = 0L
   private var winObservedAttempt711 = 0L
   private var winBaselineClear711 = false
@@ -4020,8 +4078,12 @@ class ScalpOverlayService : Service() {
           if (amount <= stake || kotlin.math.abs(amount-expectedGross) > 1L) return@addOnSuccessListener
           val spacing = capturedAt-winOcrCapturedAt711
           if (winOcrAttempt711 == attempt && winOcrAmount711 == amount && spacing in 500L..5_000L) {
+            if(prefs.getBoolean("liveDemo724",false) && chartEntryWall742==attempt && chartEntryEpoch742==marketEpoch && chartSingleOpenAttempt742==attempt) {
+              chartWinProof742=ChartWinProof742(attempt,pair,pkg,amount,capturedAt,marketEpoch)
+              cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_DEMO_CHART_WIN_GROSS_CENTS_"+amount)
+            }
             playResultForAttempt711(amount-stake, attempt)
-            android.util.Log.i("ScalpAtlasWIN", "SA711: two fresh matching chart WIN badges; audio only")
+            android.util.Log.i("ScalpAtlasWIN", "Two fresh matching chart WIN badges")
           } else {
             winOcrAttempt711 = attempt
             winOcrAmount711 = amount
@@ -4125,6 +4187,7 @@ class ScalpOverlayService : Service() {
     mainHandler.postDelayed(object : Runnable {
       var checks = 0
       var consecutive = 0
+      var singleConsecutive742 = 0
       override fun run() {
         if (checks >= 18) {
           if(!shuttingDown && prefs.getBoolean("attempted",false) && prefs.getLong("attemptedWallAt454",-1L)==attemptedWall && prefs.getBoolean("liveDemo724",false)) {
@@ -4148,7 +4211,10 @@ class ScalpOverlayService : Service() {
         consecutive = if (newPair == expectedPair &&
             currentBadge != null && currentBadge > beforeCount)
           consecutive + 1 else 0
+        singleConsecutive742=if(newPair==expectedPair && currentBadge==1 && beforeCount==0) singleConsecutive742+1 else 0
         if (consecutive >= 2) {
+          if(singleConsecutive742>=2 && chartEntryWall742==attemptedWall && chartEntryEpoch742==marketEpoch)
+            chartSingleOpenAttempt742=attemptedWall
           // An observed increase in open orders confirms submission, NOT P/L.
           confirmedAudioAttemptWall711 = attemptedWall
           if(prefs.getBoolean("liveDemo724",false))
@@ -4774,6 +4840,18 @@ class ScalpOverlayService : Service() {
         }
       }
       audioMenu710.addView(resume732,LinearLayout.LayoutParams(-1,dp(37)))
+      val manualReview742=TextView(this).apply {
+        text="Verifică istoric Demo (manual)";textSize=13f;gravity=Gravity.CENTER_VERTICAL
+        setPadding(dp(12),0,dp(12),0);setTextColor(Color.rgb(27,55,75))
+        setOnClickListener {
+          audioMenu710.visibility=View.GONE
+          root.post { positionSavedCorner498()
+            if(!beginDemoReview734(liveDemoEnabled724||liveDemoAutoPending726))
+              Toast.makeText(this@ScalpOverlayService,"Verificare indisponibilă • așteaptă expirarea sau deschide istoricul",Toast.LENGTH_LONG).show()
+          }
+        }
+      }
+      audioMenu710.addView(manualReview742,LinearLayout.LayoutParams(-1,dp(37)))
       minimizeToggle.setOnClickListener {
         audioMenu710.visibility=if(audioMenu710.visibility==View.VISIBLE)View.GONE else View.VISIBLE
         root.post { positionSavedCorner498() }
@@ -8569,6 +8647,8 @@ class ScalpOverlayService : Service() {
       tradePositionGate.cancelBeforeDispatch();reject("BLOCARE NESALVATĂ");return
     }
     autoDemoSessionConsumed=true
+    chartEntryWall742=attemptedWall;chartEntryEpoch742=entry.epoch
+    chartSingleOpenAttempt742=-1L;chartWinProof742=null;chartClearAttempt742=-1L;chartClearRead742=0L
     var callbackSeen737=false
     val result=try {
       if((if(diagnostic732) (liveDemoEnabled724 || liveDemoAutoPending726) else !liveDemoEnabled724) || !cfIdentity713(System.currentTimeMillis(),pair) ||
@@ -10233,7 +10313,7 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        compactStatusText?.text=if(pressureVirtual722) "SA741 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
+        compactStatusText?.text=if(pressureVirtual722) "SA742 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         diagnosticButtons738.forEach { (side,button) ->
