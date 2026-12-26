@@ -45,10 +45,10 @@ assert(s.includes('val cfDue720 = resultDue745 || reviewDue734'));
 assert(s.includes('if(resultDue745)try{observeChartWinVisual553(fullFrame,now)}'));
 assert(obs.includes('chartMultipleAttempt745!=attempt'));
 assert(!obs.includes('lastResultAudioWall711'));
-assert(s.includes('SA751 • RETRAGERE RAPIDĂ'));
+assert(s.includes('SA752 • RETRAGERE RAPIDĂ'));
 const touch=readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
 assert(touch.includes('explicitZeroPattern.matches(item.value.replace'));
-assert(touch.includes('positives.isEmpty() && explicitZeros.map{it.rect}.distinct().size==1'));
+assert(touch.includes('positives.isEmpty() && oneZero752'));
 console.log('PASS SA746: direct chart WIN/LOSS, independent capture, explicit zero only, no history calls');
 
 assert(zero.includes('visiblePair749==null'));
@@ -81,3 +81,11 @@ assert(s.includes('if(scanPair744!=pair)'));
 assert(s.includes('if(age>=5000L) {\n            leavePair744(pair,"LIVE_ROTATE_SCAN_UNREADABLE"'));
 assert(s.includes('selectorRetryAt750=android.os.SystemClock.elapsedRealtime()+3_000L'));
 console.log('PASS SA751 explicit direct-chart zero/positive conflict, restored clock window, bounded navigation, Demo safety');
+
+assert(touch.includes('readVisibleDemoTimeframe752'));
+assert(touch.includes('it != first && it.isClickable'));
+assert(touch.includes('realOption748(svc.rootInActiveWindow) == false'));
+assert(s.includes('alternateClickable519=selectorAlternate752'));
+assert(s.includes('M5_SENSOR_CONFLICT752'));
+assert(s.includes('LIVE_ROTATE_CHANGED_CHART752'));
+console.log('PASS SA752: independent semantic M5, bounded alternate selector, direct zero duplicate labels and Real veto');

@@ -97,11 +97,11 @@ object DemoStakeEditor {
     val (_, _, w, h, labels) = chart
     val actionLabels = labels.filter {
       it.rect.centerY() > h * .76f && it.rect.centerY() < h * .97f &&
-        Regex("""(?i)^(?:CUMPĂRAȚI|CUMPARATI|VINDEȚI|VINDETI)(?:\s+\d{1,3}\s*%)?$""")
+        Regex("""(?i)^(?:CUMPĂRAȚI|CUMPARATI|VINDEȚI|VINDETI|BUY|SELL|CUMPĂRĂ|CUMPARA|VINDE)(?:\s+\+?\d{1,3}\s*%)?$""")
           .matches(it.value.replace('\n', ' ').trim())
     }
-    if (!actionLabels.any { it.rect.centerX() < w * .49f } ||
-        !actionLabels.any { it.rect.centerX() > w * .51f })
+    if (!actionLabels.any { it.rect.centerX() < w * .49f && Regex("(?i)^(?:BUY|CUMP)").containsMatchIn(it.value) } ||
+        !actionLabels.any { it.rect.centerX() > w * .51f && Regex("(?i)^(?:SELL|VINDE)").containsMatchIn(it.value) })
       return null to "BLOCAT: BUTOANE BUY/SELL NEIDENTIFICATE"
     val payoutPattern = Regex("""(?<!\d)(\d{1,3})\s*%(?!\d)""")
     fun pct(isBuy: Boolean) = labels.filter {

@@ -479,6 +479,27 @@ open class TouchTestService : AccessibilityService() {
       return realOption748(state.second) == false && state.first.rootInActiveWindow == state.second
     }
 
+    /** Independent broker-only chart timeframe, never the order expiration. */
+    fun readVisibleDemoTimeframe752(pair:String):String? {
+      if(readVisibleDemoPair()!=pair || fxListVisible(false))return null
+      val (svc,root,labels)=demoRotationNodes629()?:return null
+      val dm=android.util.DisplayMetrics()
+      val wm=svc.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
+      @Suppress("DEPRECATION")
+      wm.defaultDisplay.getRealMetrics(dm)
+      val pattern=Regex("""(?i)^\s*M\s*(5|10|15)(?:\s+\d{1,2}:\d{2})?\s*$""")
+      val values=labels.flatMap { (node,r) ->
+        if(r.centerY() !in (dm.heightPixels*.17f).toInt()..(dm.heightPixels*.72f).toInt() ||
+            r.centerX()<dm.widthPixels*.55f || r.height()>dm.heightPixels*.08f) emptyList()
+        else listOfNotNull(node.text,node.contentDescription).mapNotNull {
+          pattern.matchEntire(it.toString())?.groupValues?.get(1)?.let { m -> "M"+m }
+        }
+      }.distinct()
+      return values.singleOrNull()?.takeIf {
+        svc.rootInActiveWindow==root && realOption748(root)==false && readVisibleDemoPair()==pair && !fxListVisible(false)
+      }
+    }
+
     fun readFxChartPayout(pair: String, realAccount: Boolean): Int? {
       val svc = connected ?: return null
       if (readVisibleFxPair(realAccount) != pair || fxListVisible(realAccount)) return null
@@ -494,7 +515,8 @@ open class TouchTestService : AccessibilityService() {
     private fun hasFxCurrencyHeader(node: AccessibilityNodeInfo): Boolean =
       listOfNotNull(node.text, node.contentDescription).any {
         val label = it.toString().trim()
-        label.equals("Valute", true) || label.equals("Currencies", true)
+        label.equals("Valute", true) || label.equals("Currencies", true) ||
+          label.equals("Valutare", true) || label.equals("Currency pairs", true)
       }
 
     private fun visibleDemoFxRows(
@@ -604,7 +626,7 @@ open class TouchTestService : AccessibilityService() {
     fun reopenFxList(pair: String, overlayBounds: Rect, physicalOnly: Boolean, realAccount: Boolean,
       alternateClickable519: Boolean = false, verifiedLabelTap635: Boolean = false): Boolean {
       fun reject(reason: String): Boolean { fxSelectorReason633 = reason; return false }
-      if (realAccount || physicalOnly || verifiedLabelTap635 || alternateClickable519 || realFxAccountVisible()) return reject("CONT / GEST RESPINS")
+      if (realAccount || physicalOnly || verifiedLabelTap635 || realFxAccountVisible()) return reject("CONT / GEST RESPINS")
       if (readVisibleFxPair(realAccount) != pair) return reject("PERECHE NECONFIRMATĂ")
       val (svc, root, labels) = demoRotationNodes629() ?: return reject("DEMO / FEREASTRĂ NECONFIRMATĂ")
       if (svc.rootInActiveWindow != root ||
@@ -743,7 +765,11 @@ open class TouchTestService : AccessibilityService() {
         candidate.isClickable && candidate.className?.toString()?.contains("Button",ignoreCase=true)==true
       } ?: safeTargets.firstOrNull { it.isClickable } ?: safeTargets.firstOrNull() ?: return reject(
         if (ranked.isEmpty()) "SELECTOR FĂRĂ ACȚIUNE ANDROID" else "SELECTOR PREA APROAPE DE CONT / MACHETĂ")
-      val target = first
+      // A successful accessibility response alone is not navigation. On a
+      // confirmed no-change retry, try a distinct, already validated semantic control.
+      val target = if(alternateClickable519) safeTargets.firstOrNull {
+        it != first && it.isClickable
+      } ?: first else first
       val finalState = demoRotationNodes629() ?: return false
       val targetBounds = Rect()
       target.getBoundsInScreen(targetBounds)
@@ -1929,8 +1955,6 @@ open class TouchTestService : AccessibilityService() {
           Regex("""(?i)^(?:Tranzacții|Tranzactii|Transactions|Trades)$""")
             .matches(it.value.replace(Regex("""\s+"""), " ").trim())
       }
-      if (tradeLabels.isEmpty())
-        return "QT DEMO • ISTORICUL NU ESTE VIZIBIL • ÎNCHIDERE NECONFIRMATĂ"
       // 407: only read a genuine SMALL single-digit badge immediately
       // adjacent to the "Tranzacții" bottom-navigation tab. The wide 92%
       // BUY/SELL payout buttons occupy the panel just ABOVE this nav strip,
@@ -1947,8 +1971,12 @@ open class TouchTestService : AccessibilityService() {
               item.rect.centerY() <= tab.rect.centerY() + h * 0.015f
           }
       }.mapNotNull { it.value.toIntOrNull() }.distinct()
-      if(requireExplicitZero746) {
-        if(truncated749 || queue.isNotEmpty() || realFxAccountVisible() || !demoFxAccountInForeground())
+      val namedPositive752=Regex("""(?i)^(?:[1-9][0-9]*\s+(?:open|active)\s+(?:trades|positions)|(?:open|active)\s+(?:trades|positions)\s*[:=]?\s*\(?\s*[1-9][0-9]*\s*\)?|(?:tranzacții|tranzactii|poziții|pozitii)\s+deschise\s*[:=]?\s*\(?\s*[1-9][0-9]*\s*\)?)$""")
+      if(!requireExplicitZero746 && positives.isEmpty() && labels.any { namedPositive752.matches(it.value.replace(Regex("""\s+""")," ").trim().trimEnd('.')) })
+        return "QT DEMO • INDICATOR AMBIGUU • ÎNCHIDERE NEVERIFICATĂ"
+      if(requireExplicitZero746 || tradeLabels.isEmpty()) {
+        if(truncated749 || queue.isNotEmpty() || realFxAccountVisible() || !demoFxAccountInForeground() ||
+            fxListVisible(false) || readVisibleDemoPair()==null)
           return "QT DEMO • ZERO EXPLICIT NECONFIRMAT"
         // A missing badge or isolated 0 is NOT zero. Require a broker label
         // explicitly naming zero open positions, and no positive badge.
@@ -1961,15 +1989,18 @@ open class TouchTestService : AccessibilityService() {
         val explicitZeros=labels.filter { item ->
           (explicitZeroPattern.matches(item.value.replace(Regex("""\s+""")," ").trim().trimEnd('.')) ||
             Regex("""(?i)^(?:nu există tranzacții deschise|nu exista tranzactii deschise|nu există poziții deschise|nu exista pozitii deschise|no open trades|no open positions|no active trades|no active positions)$""")
-              .matches(item.value.replace(Regex("""\s+""")," ").trim().trimEnd('.'))) && item.rect.centerY()>h*.80f &&
-          tradeLabels.any { tab ->
+              .matches(item.value.replace(Regex("""\s+""")," ").trim().trimEnd('.'))) && item.rect.centerY()>h*.76f && item.rect.centerY()<h*.99f &&
+          (tradeLabels.isEmpty() || tradeLabels.any { tab ->
             kotlin.math.abs(item.rect.centerX()-tab.rect.centerX())<w*.25f &&
-              kotlin.math.abs(item.rect.centerY()-tab.rect.centerY())<h*.10f
-          }
+              kotlin.math.abs(item.rect.centerY()-tab.rect.centerY())<h*.13f
+          })
         }
         // Broker accessibility may duplicate the same label as text + description.
-        return if(positives.isEmpty() && explicitZeros.map{it.rect}.distinct().size==1)
-          "QT DEMO • ZERO POZIȚII EXPLICIT PE GRAFIC"
+        val zeroBounds752=explicitZeros.map{it.rect}.distinct()
+        val oneZero752=zeroBounds752.isNotEmpty() && zeroBounds752.all { a -> zeroBounds752.all { b -> Rect.intersects(a,b) } }
+        return if(positives.isEmpty() && oneZero752)
+          if(requireExplicitZero746) "QT DEMO • ZERO POZIȚII EXPLICIT PE GRAFIC"
+          else "QT DEMO • NR. TRANZACȚII NEVERIFICAT • NU DUBLEZ"
         else "QT DEMO • ZERO EXPLICIT NECONFIRMAT"
       }
       return when {
