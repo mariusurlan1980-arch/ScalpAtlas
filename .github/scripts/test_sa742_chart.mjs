@@ -45,7 +45,7 @@ assert(s.includes('val cfDue720 = resultDue745 || reviewDue734'));
 assert(s.includes('if(resultDue745)try{observeChartWinVisual553(fullFrame,now)}'));
 assert(obs.includes('chartMultipleAttempt745!=attempt'));
 assert(!obs.includes('lastResultAudioWall711'));
-assert(s.includes('SA746 • RETRAGERE RAPIDĂ'));
+assert(s.includes('SA747 • RETRAGERE RAPIDĂ'));
 const touch=readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
 assert(touch.includes('explicitZeroPattern.matches(item.value)'));
 assert(touch.includes('positives.isEmpty() && explicitZeros.map{it.rect}.distinct().size==1'));
