@@ -1813,8 +1813,8 @@ class ScalpOverlayService : Service() {
       return null
     // Any additional visible open position permanently disqualifies this attempt.
     val count=readDemoBadgeForEffect512()
-    if(count!=null && count>1) {chartSingleOpenAttempt742=-1L;chartWinProof742=null}
-    val proof=chartWinProof742 ?: return null
+    if(count!=null && count>1) {chartSingleOpenAttempt742=-1L;chartResultProof743=null}
+    val proof=chartResultProof743 ?: return null
     val wall=System.currentTimeMillis();val age=wall-attempt
     val elapsedAge=nowElapsed-prefs.getLong("attemptedAt429",-1L)
     val minAge=TREND_EXPIRY_MS_703+SETTLE_MARGIN_MS_703
@@ -1822,31 +1822,32 @@ class ScalpOverlayService : Service() {
     if(proof.attempt!=attempt || proof.pair!=pair || proof.pkg!=pkg || proof.epoch!=marketEpoch ||
        chartSingleOpenAttempt742!=attempt || prefs.getLong("expectedExpiryMs703",0L)!=TREND_EXPIRY_MS_703 ||
        wall-proof.capturedAt !in 0L..15_000L || stake !in 1L..9_999_999_999L || payout !in 92..100 ||
-       kotlin.math.abs(proof.gross-(stake*(100+payout)+50L)/100L)>1L ||
+       (if(proof.loss) proof.gross!=0L else proof.gross<=stake || kotlin.math.abs(proof.gross-(stake*(100+payout)+50L)/100L)>1L) ||
        age !in minAge..207_000L || elapsedAge !in minAge..207_000L || kotlin.math.abs(age-elapsedAge)>10_000L ||
        !TouchTestService.priorDemoGestureCooldownComplete() ||
        demoRecoveryLedger.verifiedOpenPositionId429()!=null || demoRecoveryLedger.isRecovering429() ||
        getSharedPreferences(sell404TestPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false) ||
        tradePositionGate.state()!=TradePositionGate.State.UNKNOWN) return null
-    // Footer absence alone is NEVER a result: require the matching fresh WIN
+    val resultLabel=if(proof.loss)"LOSS" else "WIN"
+    // Footer absence alone is NEVER a result: require the matching fresh result
     // plus the prior 1/2+2/2 open count and two clear footer observations.
-    if(count!=0) {chartClearAttempt742=-1L;return "WIN CITIT • AȘTEPT INDICATOR LIBER"}
+    if(count!=0) {chartClearAttempt742=-1L;return "$resultLabel CITIT • AȘTEPT INDICATOR LIBER"}
     if(chartClearAttempt742!=attempt || nowElapsed-chartClearRead742 !in 0L..8_000L) {
       chartClearAttempt742=attempt;chartClearRead742=nowElapsed
-      return "WIN CITIT • INDICATOR LIBER 1/2"
+      return "$resultLabel CITIT • INDICATOR LIBER 1/2"
     }
-    if(nowElapsed-chartClearRead742<2_000L)return "WIN CITIT • AȘTEPT CITIREA 2/2"
+    if(nowElapsed-chartClearRead742<2_000L)return "$resultLabel CITIT • AȘTEPT CITIREA 2/2"
     if(!tradePositionGate.releaseChartResultDemo742(true,true,true))return null
     if(!prefs.edit().putBoolean("attempted",false).remove("liveDemo724")
        .remove("expectedPair429").remove("expectedPackage429").remove("expectedStakeCents429")
        .remove("expectedPayout429").remove("brokerStake476").remove("expectedSide437")
        .remove("attemptedAt429").remove("attemptedWallAt454").remove("expectedExpiryMs703").commit())
-      return "WIN CITIT • BLOCAREA NU S-A SALVAT"
+      return "$resultLabel CITIT • BLOCAREA NU S-A SALVAT"
     autoDemoSessionConsumed=false;autoDemoSessionRequested=false;autoDemoArmed=false
-    chartWinProof742=null;chartClearAttempt742=-1L;chartSingleOpenAttempt742=-1L
-    cfCore713.invalidate("LIVE_DEMO_CHART_WIN_COMPLETE742")
-    cfDiagnostic717(pair,wall,nowElapsed,"LIVE_DEMO_CHART_WIN_REARM_2_OF_2")
-    liveDemoStatus724="WIN PE GRAFIC • DEMO PREGĂTIT"
+    chartResultProof743=null;chartClearAttempt742=-1L;chartSingleOpenAttempt742=-1L
+    cfCore713.invalidate("LIVE_DEMO_CHART_"+resultLabel+"_COMPLETE743")
+    cfDiagnostic717(pair,wall,nowElapsed,"LIVE_DEMO_CHART_"+resultLabel+"_REARM_2_OF_2")
+    liveDemoStatus724="$resultLabel PE GRAFIC • DEMO PREGĂTIT"
     diagnosticStatus733=liveDemoStatus724;diagnosticStatusUntil733=nowElapsed+15000L
     return liveDemoStatus724
   }
@@ -3907,14 +3908,15 @@ class ScalpOverlayService : Service() {
     moneyBurstView512 = null
   }
 
-  private fun findChartWinBadge553(pixels: IntArray, w: Int, h: Int): IntArray? {
+  private fun findChartResultBadge743(pixels: IntArray, w: Int, h: Int, loss:Boolean): IntArray? {
     if (w < 200 || h < 300 || pixels.size != w*h) return null
     fun red(c: Int) = (c ushr 16) and 255
     fun green(c: Int) = (c ushr 8) and 255
     fun blue(c: Int) = c and 255
-    fun isGreen(c: Int): Boolean {
-      val g = green(c)
-      return g > 65 && g*10 > red(c)*12 && g*100 > blue(c)*110
+    fun isResultColor(c: Int): Boolean {
+      val r=red(c);val g=green(c);val b=blue(c)
+      return if(loss) r>100 && r*10>g*14 && r*10>b*13
+        else g>65 && g*10>r*12 && g*100>b*110
     }
     fun isDark(c: Int) = maxOf(red(c),green(c),blue(c)) < 75
     fun isWhite(c: Int): Boolean {
@@ -3942,12 +3944,12 @@ class ScalpOverlayService : Service() {
     for (y in start until end) {
       var x = 0
       while (x < w) {
-        if (!isGreen(pixels[y*w+x])) { x++; continue }
+        if (!isResultColor(pixels[y*w+x])) { x++; continue }
         val l = x
         var lastGreen = x
         var greenCount = 0
         while (x < w && x-lastGreen <= maxGap+1) {
-          if (isGreen(pixels[y*w+x])) { lastGreen = x; greenCount++ }
+          if (isResultColor(pixels[y*w+x])) { lastGreen = x; greenCount++ }
           x++
         }
         val r = lastGreen+1
@@ -3970,7 +3972,7 @@ class ScalpOverlayService : Service() {
         val right = minOf(w,r+(.08*width).toInt())
         if (fraction(l,t,x,b,::isDark) < .45 ||
             fraction(l,t,x,b,::isWhite) < .035 ||
-            fraction(x,t,right,b,::isGreen) < .28 ||
+            fraction(x,t,right,b,::isResultColor) < .28 ||
             fraction(x,t,right,b,::isWhite) < .025) continue
         return intArrayOf(l,y,r,by)
       }
@@ -3987,10 +3989,16 @@ class ScalpOverlayService : Service() {
     return amount.takeIf { it > 0L }
   }
 
+  // LOSS is the red broker completion badge with explicit zero gross payout.
+  // Bare zero, a missing badge or an arbitrary negative quote are never LOSS.
+  private fun chartZeroBadgeAmount743(text:String):Long? {
+    val normalized=text.replace(Regex("""\s+"""),"")
+    return if(Regex("""^[S$]0(?:[.,]00)?$""").matches(normalized)) 0L else null
+  }
   @Volatile private var winBadgeOcrBusy553 = false
   @Volatile private var confirmedAudioAttemptWall711 = 0L
-  private data class ChartWinProof742(val attempt:Long,val pair:String,val pkg:String,val gross:Long,val capturedAt:Long,val epoch:Long)
-  @Volatile private var chartWinProof742:ChartWinProof742?=null
+  private data class ChartResultProof743(val attempt:Long,val pair:String,val pkg:String,val gross:Long,val capturedAt:Long,val epoch:Long,val loss:Boolean)
+  @Volatile private var chartResultProof743:ChartResultProof743?=null
   private var chartEntryWall742=-1L
   private var chartEntryEpoch742=-1L
   private var chartSingleOpenAttempt742=-1L
@@ -4037,10 +4045,13 @@ class ScalpOverlayService : Service() {
     }
     val pixels = IntArray(frame.width*frame.height)
     frame.getPixels(pixels,0,frame.width,0,0,frame.width,frame.height)
-    val badge = findChartWinBadge553(pixels,frame.width,frame.height)
-    // Observe a clean chart BEFORE expiry, then recognize a fresh result.
+    val winBadge=findChartResultBadge743(pixels,frame.width,frame.height,false)
+    val lossBadge=findChartResultBadge743(pixels,frame.width,frame.height,true)
+    val isLoss=lossBadge!=null
+    val badge=if(winBadge!=null && lossBadge!=null)null else winBadge ?: lossBadge
+    // Observe a clean chart BEFORE expiry; ambiguous red + green never qualifies.
     if (age < TREND_EXPIRY_MS_703-2_000L) {
-      winBaselineClear711 = badge == null
+      winBaselineClear711 = winBadge == null && lossBadge == null
       return
     }
     if (!winBaselineClear711 || badge == null) return
@@ -4049,10 +4060,11 @@ class ScalpOverlayService : Service() {
     val t = badge[1]
     val w = badge[2]-l
     val h = badge[3]-t
-    val left = (l-2).coerceAtLeast(0)
-    val top = (t+1).coerceAtLeast(0)
-    val right = (l+(.79*w).toInt()).coerceAtMost(frame.width)
-    val bottom = (t+h).coerceAtMost(frame.height)
+    // Remove colored border and right check icon to isolate the currency text.
+    val left = (l+maxOf(1,(.03*w).toInt())).coerceAtLeast(0)
+    val top = (t+maxOf(3,(.14*h).toInt())).coerceAtLeast(0)
+    val right = (l+((if(isLoss) .69 else .74)*w).toInt()).coerceAtMost(frame.width)
+    val bottom = (t+h-maxOf(2,(.1*h).toInt())).coerceAtMost(frame.height)
     if (right <= left || bottom <= top) return
     val crop = Bitmap.createBitmap(frame,left,top,right-left,bottom-top)
     val enlarged = Bitmap.createScaledBitmap(crop,crop.width*3,crop.height*3,true)
@@ -4072,18 +4084,20 @@ class ScalpOverlayService : Service() {
               TouchTestService.activeDemoExecutorPackageForReview() != pkg ||
               TouchTestService.readVisibleDemoPair() != pair) return@addOnSuccessListener
           val amounts = (result.textBlocks.flatMap { it.lines }.map { it.text } +
-            result.text).mapNotNull { chartPositiveBadgeAmount553(it) }.distinct()
+            result.text).mapNotNull { if(isLoss)chartZeroBadgeAmount743(it) else chartPositiveBadgeAmount553(it) }.distinct()
           val amount = amounts.singleOrNull() ?: return@addOnSuccessListener
           // Compare gross payout, NOT balance; allow one cent of broker rounding.
-          if (amount <= stake || kotlin.math.abs(amount-expectedGross) > 1L) return@addOnSuccessListener
+          if(isLoss) { if(amount!=0L)return@addOnSuccessListener }
+          else if (amount <= stake || kotlin.math.abs(amount-expectedGross) > 1L) return@addOnSuccessListener
           val spacing = capturedAt-winOcrCapturedAt711
           if (winOcrAttempt711 == attempt && winOcrAmount711 == amount && spacing in 500L..5_000L) {
             if(prefs.getBoolean("liveDemo724",false) && chartEntryWall742==attempt && chartEntryEpoch742==marketEpoch && chartSingleOpenAttempt742==attempt) {
-              chartWinProof742=ChartWinProof742(attempt,pair,pkg,amount,capturedAt,marketEpoch)
-              cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_DEMO_CHART_WIN_GROSS_CENTS_"+amount)
+              chartResultProof743=ChartResultProof743(attempt,pair,pkg,amount,capturedAt,marketEpoch,isLoss)
+              cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),
+                "LIVE_DEMO_CHART_"+(if(isLoss)"LOSS" else "WIN")+"_GROSS_CENTS_"+amount)
             }
             playResultForAttempt711(amount-stake, attempt)
-            android.util.Log.i("ScalpAtlasWIN", "Two fresh matching chart WIN badges")
+            android.util.Log.i("ScalpAtlasResult", "Two fresh matching chart result badges")
           } else {
             winOcrAttempt711 = attempt
             winOcrAmount711 = amount
@@ -8648,7 +8662,7 @@ class ScalpOverlayService : Service() {
     }
     autoDemoSessionConsumed=true
     chartEntryWall742=attemptedWall;chartEntryEpoch742=entry.epoch
-    chartSingleOpenAttempt742=-1L;chartWinProof742=null;chartClearAttempt742=-1L;chartClearRead742=0L
+    chartSingleOpenAttempt742=-1L;chartResultProof743=null;chartClearAttempt742=-1L;chartClearRead742=0L
     var callbackSeen737=false
     val result=try {
       if((if(diagnostic732) (liveDemoEnabled724 || liveDemoAutoPending726) else !liveDemoEnabled724) || !cfIdentity713(System.currentTimeMillis(),pair) ||
@@ -10313,7 +10327,7 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        compactStatusText?.text=if(pressureVirtual722) "SA742 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
+        compactStatusText?.text=if(pressureVirtual722) "SA743 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         diagnosticButtons738.forEach { (side,button) ->
