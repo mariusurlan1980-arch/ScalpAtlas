@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 const src=readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
 const part=(a,b)=>{const i=src.indexOf(a), j=src.indexOf(b,i+1);assert(i>=0&&j>i);return src.slice(i,j)};
 const observer=part('private fun observeChartWinVisual553','// Do not defer to a different chart:');
-for(const invariant of ['confirmedAudioAttemptWall711 != attempt','expectedExpiryMs703','TouchTestService.readVisibleDemoPair() != pair','TouchTestService.activeDemoExecutorPackageForReview() != pkg','winBaselineClear711 = badge == null','!winBaselineClear711 || badge == null','kotlin.math.abs(amount-expectedGross) > 1L','winOcrAttempt711 == attempt && winOcrAmount711 == amount && spacing in 500L..5_000L','playResultForAttempt711(amount-stake, attempt)']) assert(observer.includes(invariant),invariant);
+for(const invariant of ['confirmedAudioAttemptWall711 != attempt','expectedExpiryMs703','TouchTestService.readVisibleDemoPair() != pair','TouchTestService.activeDemoExecutorPackageForReview() != pkg','winBaselineClear711 = winBadge == null && lossBadge == null','!winBaselineClear711 || badge == null','kotlin.math.abs(amount-expectedGross) > 1L','winOcrAttempt711 == attempt && winOcrAmount711 == amount && spacing in 500L..5_000L','playResultForAttempt711(amount-stake, attempt)']) assert(observer.includes(invariant),invariant);
 for(const forbidden of ['tradePositionGate.','demoRecoveryLedger.','pressVerified','autoDemoSessionConsumed =','queueVerifiedWinVisual553(','.commit()','playResult710(-']) assert(!observer.includes(forbidden),forbidden);
 const pattern=src.match(/val m = Regex\("""(\^\\\+\[S\$\].*?)"""\)\.matchEntire\(normalized\)/);
 assert(pattern,'derive strict positive OCR pattern from Kotlin');
