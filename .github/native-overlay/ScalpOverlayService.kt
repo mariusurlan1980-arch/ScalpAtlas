@@ -1548,7 +1548,7 @@ class ScalpOverlayService : Service() {
     val children=(0 until view.childCount).map { view.getChildAt(it) }
     reviewChildren735=children
     val indicator=TextView(this).apply {
-      text="SA753 • DEMO\nVERIFIC GRAFIC"
+      text="SA754 • DEMO\nVERIFIC GRAFIC"
       textSize=11f
       setTextColor(Color.rgb(48,57,79))
       gravity=Gravity.CENTER
@@ -1888,7 +1888,7 @@ class ScalpOverlayService : Service() {
     chartFooterOldFlags753=params.flags
     reviewChildren735=(0 until view.childCount).map { view.getChildAt(it) }
     val message=TextView(this).apply {
-      text="SA753 • DEMO\nCITESC POZIȚII"
+      text="SA754 • DEMO\nCITESC POZIȚII"
       textSize=11f;gravity=Gravity.CENTER
       setTextColor(Color.rgb(48,57,79))
       importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -5500,9 +5500,7 @@ class ScalpOverlayService : Service() {
       var selectorRetryPair750: String? = null
       var selectorRetryAt750 = 0L
       var selectorAlternate752=false
-      var selectorFailurePair753:String?=null
-      var selectorFailureCount753=0
-      var selectorPhysicalUsed753=false
+      var manualSelectorWait754:String?=null
       fun resetScan744() {
         scanPair744=null;scanGeneration744=-1L;scanEpoch744=-1L
         scanStarted744=0L;holdUntil744=0L;holdRun744=0
@@ -5555,8 +5553,11 @@ class ScalpOverlayService : Service() {
         lastChartPair=pair
         visited.add(pair)
         if(low)rejectedPairs.add(pair)
-        beginNavigation()
-        openList(pair,false)
+        manualSelectorWait754=pair
+        fxRotationNavigating=false
+        rotationPermitPair744=null
+        fxButton.text="DESCHIDE MANUAL VALUTE"
+        after(1000L){seekChart()}
       }
       // One explicitly bounded CF sample per five minutes; normal scans stay 10 s.
       var cfSampleUntil721 = 0L
@@ -5652,7 +5653,15 @@ class ScalpOverlayService : Service() {
         }
         if (accountRecheckPending) return true
         if (!realVisible && !TouchTestService.realFxAccountInForeground() &&
-            !TouchTestService.realFxAccountVisible()) return false
+            !TouchTestService.realFxAccountVisible()) {
+          // Unknown identity never authorizes navigation or orders.
+          if (!TouchTestService.demoFxAccountInForeground()) {
+            fxButton.text="CONT NECONFIRMAT • FĂRĂ ACȚIUNI"
+            if(running)after(1000L){seekChart()}
+            return true
+          }
+          return false
+        }
         realAccountSafetyStop517 = true
         liveDemoEnabled724=false
         liveDemoAutoPending726=false
@@ -5785,6 +5794,11 @@ class ScalpOverlayService : Service() {
             return
           }
           lowPayoutPair738=null;lowPayoutReads738=0
+          if(manualSelectorWait754!=null && manualSelectorWait754!=pair)manualSelectorWait754=null
+          if(manualSelectorWait754==pair) {
+            fxButton.text="$pair • DESCHIDE MANUAL VALUTE"
+            after(1000L){seekChart()};return
+          }
           // Acknowledged selector action is not a confirmed pair change.
           // Retry the same verified semantic selector after a short cooldown,
           // instead of granting the unchanged chart another 2–5 minute hold.
@@ -5846,7 +5860,9 @@ class ScalpOverlayService : Service() {
         }
         lastChartPair = pair ?: latestMarket.takeUnless { it == "NEIDENTIFICAT" }
         if (listOpen) {
-          if(pressureVirtual722 && !fxRotationNavigating) { after(1000L){seekChart()};return }
+          if(pressureVirtual722 && !fxRotationNavigating && manualSelectorWait754==null) { after(1000L){seekChart()};return }
+          if(pressureVirtual722 && rotationBlocked744()) { after(1000L){seekChart()};return }
+          manualSelectorWait754=null
           beginNavigation()
           val current = pair ?: latestMarket.takeUnless { it == "NEIDENTIFICAT" }
           current?.let { visited.add(it) }
@@ -5858,7 +5874,7 @@ class ScalpOverlayService : Service() {
       }
 
       fun start() {
-        resetScan744();rotationPermitPair744=null
+        resetScan744();rotationPermitPair744=null;manualSelectorWait754=null
         if (manualPairRapid731) { fxButton.text="PERECHE MANUALĂ • FĂRĂ ROTAȚIE"; return }
         cfSampleUntil721=0L
         if (cfResearch713) { stop("CF OBS • ALEGE PERECHE MANUAL"); return }
@@ -6392,29 +6408,19 @@ class ScalpOverlayService : Service() {
           recoverNavigation(pair, "AȘTEPT GRAFICUL QT")
           return
         }
-        fxButton.text = "ROTAȚIE • DESCHID VALUTE"
-        if(selectorFailurePair753!=pair) {
-          selectorFailurePair753=pair;selectorFailureCount753=0;selectorPhysicalUsed753=false
-        }
-        val tap753=pressureVirtual722 && selectorFailureCount753>=2 && !selectorPhysicalUsed753 && !physicalOnly
-        if(tap753)selectorPhysicalUsed753=true
-        if (!TouchTestService.reopenFxList(pair, overlayBounds(), physicalOnly, realAccount,
-            alternateClickable519=selectorAlternate752,verifiedLabelTap635=tap753)) {
-          if(pressureVirtual722)cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_ROTATE_SELECTOR_REJECT_"+TouchTestService.fxSelectorReason633)
-          // A rejected primary click still needs the same verified alternate
-          // and chart recovery as a click that did not open the currency list.
-          awaitList(pair, 0, physicalOnly)
-          return
-        }
-        if(pressureVirtual722)cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_ROTATE_SELECTOR_ACCEPTED")
-        after(500L) { awaitList(pair, 3, physicalOnly) }
+        // SA754: never open the broker header automatically.
+        manualSelectorWait754=pair
+        fxRotationNavigating=false
+        rotationPermitPair744=null
+        restoreOverlay()
+        fxButton.text="DESCHIDE MANUAL VALUTE"
+        after(1000L){seekChart()}
       }
 
       fun awaitList(pair: String, checks: Int, physicalOnly: Boolean, verifiedTapTried: Boolean = false) {
         if (stopOnReal517() || pauseForTrade516()) return
         if (TouchTestService.fxListVisible(realAccount)) {
           selectorRetryPair750=null;selectorRetryAt750=0L;selectorAlternate752=false
-          selectorFailurePair753=null;selectorFailureCount753=0;selectorPhysicalUsed753=false
           if(pressureVirtual722)cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_ROTATE_LIST_VISIBLE750")
           select(pair)
           return
@@ -6430,7 +6436,6 @@ class ScalpOverlayService : Service() {
         // rotation attempt can only use the safe accessibility control.
         val current = TouchTestService.readVisibleFxPair(false)
         selectorAlternate752=!selectorAlternate752
-        if(current==pair)selectorFailureCount753=(selectorFailureCount753+1).coerceAtMost(3)
         val currentPayout = current?.let {
           TouchTestService.readFxChartPayout(it, false)
         }
@@ -6721,10 +6726,7 @@ class ScalpOverlayService : Service() {
         manualDemoDiagnosticActive552 = false
         manualDemoTapStatus552 = null
         if (realAccountSafetyStop517 && mediaProjection != null &&
-            TouchTestService.demoFxAccountInForeground() &&
-            !TouchTestService.realFxAccountVisible() &&
-            TouchTestService.readVisibleDemoPair() != null &&
-            !TouchTestService.fxListVisible(false)) {
+            TouchTestService.restartVerifiedDemo754()) {
           realAccountSafetyStop517 = false
         }
         try { fxRotation.start() }
@@ -10638,7 +10640,7 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        compactStatusText?.text=if(pressureVirtual722) "SA753 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
+        compactStatusText?.text=if(pressureVirtual722) "SA754 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         diagnosticButtons738.forEach { (side,button) ->

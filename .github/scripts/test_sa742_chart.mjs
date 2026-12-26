@@ -45,7 +45,7 @@ assert(s.includes('val cfDue720 = resultDue745 || reviewDue734'));
 assert(s.includes('if(resultDue745)try{observeChartWinVisual553(fullFrame,now)}'));
 assert(obs.includes('chartMultipleAttempt745!=attempt'));
 assert(!obs.includes('lastResultAudioWall711'));
-assert(s.includes('SA753 • RETRAGERE RAPIDĂ'));
+assert(s.includes('SA754 • RETRAGERE RAPIDĂ'));
 const touch=readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
 assert(touch.includes('explicitZeroPattern.matches(item.value.replace'));
 assert(touch.includes('positives.isEmpty() && oneZero752'));
@@ -56,7 +56,7 @@ assert(zero.includes('directZeroEpoch749!=marketEpoch'));
 assert(zero.includes('!stableClock749 && !rebootWait749'));
 assert(touch.includes('truncated749 || queue.isNotEmpty() || realFxAccountVisible()'));
 assert(touch.includes('PRECHECK_NO_GESTURE: ANDROID A REFUZAT GESTUL'));
-assert(touch.includes('!Rect.intersects(refreshedBounds,account)'));
+assert(touch.includes('if (realLatch754) return null'));
 console.log('PASS SA749: account-wide explicit zero twice on stable chart, strict real lock, rejected dispatch does not consume order, semantic selector only');
 
 assert(s.includes('autoDemoSessionConsumed && tradePositionGate.state()==TradePositionGate.State.READY'));
@@ -64,7 +64,7 @@ assert(s.includes('tradePositionGate.beginAttempt()) tradePositionGate.uncertain
 assert(s.includes('LIVE_ROTATE_SELECTOR_NO_CHANGE750'));
 assert(s.includes('LIVE_ROTATE_SELECTOR_RETRY750'));
 assert(s.includes('LIVE_ROTATE_LIST_VISIBLE750'));
-assert(touch.includes('candidate.isClickable && candidate.className'));
+assert(touch.includes('fxSelectorReason633 = "DESCHIDE MANUAL VALUTE"'));
 console.log('PASS SA750: restore persisted attempt as UNKNOWN, retry unchanged selector, explicit no-open footer labels, real guard preserved');
 
 const title751=touch.match(/val openTitle751="([^"]+)"/)[1];
@@ -83,12 +83,12 @@ assert(s.includes('selectorRetryAt750=android.os.SystemClock.elapsedRealtime()+3
 console.log('PASS SA751 explicit direct-chart zero/positive conflict, restored clock window, bounded navigation, Demo safety');
 
 assert(touch.includes('readVisibleDemoTimeframe752'));
-assert(touch.includes('it != first && it.isClickable'));
+assert(!touch.includes('it != first && it.isClickable'));
 assert(touch.includes('realOption748(svc.rootInActiveWindow) == false'));
-assert(s.includes('alternateClickable519=selectorAlternate752,verifiedLabelTap635=tap753'));
+assert(!s.includes('verifiedLabelTap635=tap753'));
 assert(s.includes('M5_SENSOR_CONFLICT752'));
 assert(s.includes('LIVE_ROTATE_CHANGED_CHART752'));
-console.log('PASS SA752: independent semantic M5, bounded alternate selector, direct zero duplicate labels and Real veto');
+console.log('PASS SA752: independent semantic M5, no header selector fallback, direct zero duplicate labels and Real veto');
 
 const reveal=section('private fun revealChartFooter753','private var directZeroAttempt746');
 for(const guard of ['!TouchTestService.demoFxAccountInForeground()','TouchTestService.realFxAccountVisible()','fxRotationNavigating','historyPageVisible433','FLAG_NOT_TOUCHABLE','restoreChartFooter753(token)','chartFooterProbeNext753=now+18000L'])assert(reveal.includes(guard),guard);
