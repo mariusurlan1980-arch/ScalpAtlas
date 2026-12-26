@@ -4151,15 +4151,15 @@ class ScalpOverlayService : Service() {
           consecutive + 1 else 0
         if (consecutive >= 2) {
           // An observed increase in open orders confirms submission, NOT P/L.
+          confirmedAudioAttemptWall711 = attemptedWall
+          playExecuted710(prefs.getString("expectedSide437", null))
           if(prefs.getBoolean("liveDemo724",false)) {
             cfDiagnostic717(expectedPair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_DEMO_BROKER_BADGE_2_OF_2_NOT_OPEN_ID")
             liveDemoStatus724="INDICATOR DEMO CONFIRMAT 2/2 • ID OPEN ÎNCĂ NECITIT"
             diagnosticStatus733=liveDemoStatus724
             diagnosticStatusUntil733=android.os.SystemClock.elapsedRealtime()+15000L
+            if(audioMode710==AudioMode710.BIP)playBip(prefs.getString("expectedSide437", null) ?: "")
           }
-          confirmedAudioAttemptWall711 = attemptedWall
-          if(audioMode710==AudioMode710.BIP)playBip(prefs.getString("expectedSide437", null) ?: "")
-          else playExecuted710(prefs.getString("expectedSide437", null))
         } else {
           mainHandler.postDelayed(this, 700L)
         }
