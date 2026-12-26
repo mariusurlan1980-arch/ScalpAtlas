@@ -1490,15 +1490,18 @@ class ScalpOverlayService : Service() {
    */
   private var demoEmptyReviewFirstOcr728=0L
   // SA734: one bounded, navigation-only reconciliation requested by the user.
-  // Never send a broker order during this review. A hidden/non-touchable
-  // overlay exposes the actual Transactions footer to Accessibility and OCR.
+  // Never send a broker order during this review. SA735 keeps a compact,
+  // non-touchable status visible above the Transactions footer.
   @Volatile private var reviewUntil734=0L
   private var reviewPackage734:String?=null
   private var reviewRestoreAuto734=false
   private var reviewAutoAttemptWall734=-1L
+  private var reviewChildren735:List<View>?=null
+  private var reviewIndicator735:TextView?=null
   private fun beginDemoReview734(restoreAuto:Boolean):Boolean {
     val now=android.os.SystemClock.elapsedRealtime()
     if(reviewUntil734>now)return true
+    if(reviewChildren735!=null)return false
     if(shuttingDown || mediaProjection==null || !TouchTestService.ready() ||
        !TouchTestService.demoFxAccountInForeground() || TouchTestService.realFxAccountVisible() ||
        realAccountSafetyStop517 || accountRecheckPending)return false
@@ -1510,7 +1513,8 @@ class ScalpOverlayService : Service() {
        !TouchTestService.priorDemoGestureCooldownComplete())return false
     val pkg=TouchTestService.activeDemoExecutorPackageForReview() ?: return false
     if(prefs.getString("expectedPackage429",null)!=pkg)return false
-    val view=overlayView ?: return false
+    val view=overlayView as? LinearLayout ?: return false
+    if(view.visibility!=View.VISIBLE)return false
     val params=overlayWindowParams ?: return false
     reviewPackage734=pkg
     reviewRestoreAuto734=restoreAuto
@@ -1535,12 +1539,33 @@ class ScalpOverlayService : Service() {
     historyReturnPauseUntil457=0L
     lastAutoDemoHistoryNavAt=0L
     liveDemoStatus724="VERIFIC TRANZACȚII DEMO • FĂRĂ ORDINE"
-    android.widget.Toast.makeText(this,"Verific pozițiile Demo. Panoul revine automat.",android.widget.Toast.LENGTH_SHORT).show()
-    view.visibility=View.INVISIBLE
+    // Keep a visible status, without covering the broker footer. Keep the
+    // original child views and their listeners/state; restore them unchanged.
+    val children=(0 until view.childCount).map { view.getChildAt(it) }
+    reviewChildren735=children
+    val indicator=TextView(this).apply {
+      text="SA735 • DEMO\nVERIFIC ISTORIC"
+      textSize=11f
+      setTextColor(Color.rgb(48,57,79))
+      gravity=Gravity.CENTER
+      importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    reviewIndicator735=indicator
+    view.removeAllViews()
+    view.addView(indicator,LinearLayout.LayoutParams(-1,dp(34)))
+    params.width=dp(122)
+    params.gravity=Gravity.BOTTOM or Gravity.START
+    params.x=dp(5)
+    params.y=dp(72)
     params.flags=params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
     try {windowManager.updateViewLayout(view,params)}catch(_:Throwable){
       finishDemoReview734(false,"VERIFICARE NEPORNITĂ");return false
     }
+    val deadline735=reviewUntil734
+    mainHandler.postDelayed({
+      if(reviewUntil734==deadline735 && !shuttingDown)
+        finishDemoReview734(false,"REARMARE NECONFIRMATĂ • REVINO LA GRAFIC")
+    },45000L)
     cfDiagnostic717(currentPair(System.currentTimeMillis()),System.currentTimeMillis(),now,"LIVE_DEMO_REVIEW_START")
     return true
   }
@@ -1554,13 +1579,16 @@ class ScalpOverlayService : Service() {
     liveDemoStatus724=message
     // Allow any verified navigation gesture to finish before restoring the dock.
     mainHandler.postDelayed({
-      val view=overlayView
+      val view=overlayView as? LinearLayout
       val params=overlayWindowParams
-      if(view!=null && params!=null && reviewUntil734==0L) {
+      if(view!=null && params!=null && reviewUntil734==0L && !shuttingDown) {
+        reviewIndicator735?.let { view.removeView(it) }
+        reviewChildren735?.forEach { view.addView(it) }
+        reviewIndicator735=null
+        reviewChildren735=null
         params.flags=params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
-        view.visibility=View.VISIBLE
-        try {windowManager.updateViewLayout(view,params)}catch(_:Throwable){}
         positionSavedCorner498()
+        try {windowManager.updateViewLayout(view,params)}catch(_:Throwable){}
       }
       if(verified && restore && !shuttingDown && !realAccountSafetyStop517 &&
          !accountRecheckPending && reviewUntil734==0L)liveDemoAutoPending726=true
@@ -8370,7 +8398,7 @@ class ScalpOverlayService : Service() {
     } else {
       if(!liveDemoEnabled724){reject("AUTO_OFF");return}
     }
-    if(reviewUntil734>0L){reject("VERIFICARE ISTORIC");return}
+    if(reviewUntil734>0L || reviewChildren735!=null){reject("VERIFICARE ISTORIC");return}
     if(entry.epoch!=marketEpoch || generation!=chartIdentityGeneration560 ||
         android.os.SystemClock.elapsedRealtime()-entry.tick !in 0L..1200L ||
         !cfIdentity713(System.currentTimeMillis(),pair) || realAccountSafetyStop517 ||
@@ -9994,7 +10022,7 @@ class ScalpOverlayService : Service() {
   private fun positionSavedCorner498(): Boolean {
     val view = overlayView ?: return false
     val params = overlayWindowParams ?: return false
-    if (shuttingDown) return false
+    if (shuttingDown || reviewChildren735!=null) return false
     // 577: ignore historic drag/corner preferences; Android's available
     // window defines the bottom, not raw display height or saved Y.
     val gravity577 = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
@@ -10031,7 +10059,7 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        compactStatusText?.text=if(pressureVirtual722) "SA734 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
+        compactStatusText?.text=if(pressureVirtual722) "SA735 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         signalText?.text="OBS"
