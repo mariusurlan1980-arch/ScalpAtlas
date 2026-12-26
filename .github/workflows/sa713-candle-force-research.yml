@@ -125,7 +125,7 @@ jobs:
           java -cp "$RUNNER_TEMP/cf-test" com.scalpatlas.app.CandleForceCoreTest
           java -cp "$RUNNER_TEMP/cf-test" com.scalpatlas.app.DynamicReversalTest
           java -cp "$RUNNER_TEMP/cf-test" com.scalpatlas.app.RapidPullbackTest
-          grep -Fq 'private val manualPairRapid731 = true' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'private val manualPairRapid731 = false' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'CandleForceCore(pressureVirtual722, true, true)' .github/native-overlay/ScalpOverlayService.kt
           python3 research/candle-force/candle_force.py --selftest
           grep -Fq 'private val cfResearch713 = false' .github/native-overlay/ScalpOverlayService.kt
