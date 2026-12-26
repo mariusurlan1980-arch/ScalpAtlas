@@ -1543,7 +1543,7 @@ class ScalpOverlayService : Service() {
     val children=(0 until view.childCount).map { view.getChildAt(it) }
     reviewChildren735=children
     val indicator=TextView(this).apply {
-      text="SA748 • DEMO\nVERIFIC ISTORIC"
+      text="SA749 • DEMO\nVERIFIC ISTORIC"
       textSize=11f
       setTextColor(Color.rgb(48,57,79))
       gravity=Gravity.CENTER
@@ -1863,20 +1863,27 @@ class ScalpOverlayService : Service() {
   // a missing marker, timeout or unknown count. Release only UNKNOWN slots.
   private var directZeroAttempt746=-1L
   private var directZeroReadAt746=0L
+  private var directZeroPair749:String?=null
+  private var directZeroEpoch749=-1L
   private fun recoverExplicitChartZero746(nowElapsed:Long,pkg:String?):String? {
     val prefs=getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
     val attempt=prefs.getLong("attemptedWallAt454",-1L)
     val pair=prefs.getString("expectedPair429",null)?:return null
     val age=System.currentTimeMillis()-attempt
     val minAge=attemptExpiry703(prefs)+60_000L
-    val elapsedAge=nowElapsed-prefs.getLong("attemptedAt429",-1L)
+    val storedTick=prefs.getLong("attemptedAt429",-1L)
+    val elapsedAge=nowElapsed-storedTick
+    val rebootWait749=storedTick>0L && elapsedAge<0L && nowElapsed>=max(305000L,minAge)
+    val visiblePair749=TouchTestService.readVisibleDemoPair()
+    val stableClock749=storedTick>0L && elapsedAge>=minAge && kotlin.math.abs(age-elapsedAge)<=10000L
     if(!pressureVirtual722 || !prefs.getBoolean("attempted",false) || !prefs.getBoolean("liveDemo724",false) ||
-        attempt<=0L || age<minAge || elapsedAge<minAge || kotlin.math.abs(age-elapsedAge)>10000L ||
+        attempt<=0L || age<minAge || (!stableClock749 && !rebootWait749) ||
         pkg==null || pkg!=prefs.getString("expectedPackage429",null) ||
         historyPageVisible433 || fxRotationNavigating || shuttingDown || mediaProjection==null ||
         realAccountSafetyStop517 || accountRecheckPending || closedHistoryInspectionInProgress ||
         !TouchTestService.demoFxAccountInForeground() || TouchTestService.realFxAccountVisible() ||
-        TouchTestService.activeDemoExecutorPackageForReview()!=pkg || TouchTestService.readVisibleDemoPair()!=pair ||
+        TouchTestService.activeDemoExecutorPackageForReview()!=pkg || visiblePair749==null ||
+        !TouchTestService.isPreferredFxPair517(visiblePair749) ||
         !TouchTestService.priorDemoGestureCooldownComplete() ||
         demoRecoveryLedger.verifiedOpenPositionId429()!=null || demoRecoveryLedger.isRecovering429() ||
         getSharedPreferences(sell404TestPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false) ||
@@ -1886,8 +1893,9 @@ class ScalpOverlayService : Service() {
     if(TouchTestService.inspectVisibleDemoOpenBadgeReadOnly(requireExplicitZero746=true)!="QT DEMO • ZERO POZIȚII EXPLICIT PE GRAFIC") {
       directZeroAttempt746=-1L;return null
     }
-    if(directZeroAttempt746!=attempt || nowElapsed-directZeroReadAt746 !in 0L..8000L) {
-      directZeroAttempt746=attempt;directZeroReadAt746=nowElapsed
+    // The explicit open-position footer is account-wide. Require two reads on the same verified current chart.
+    if(directZeroAttempt746!=attempt || directZeroPair749!=visiblePair749 || directZeroEpoch749!=marketEpoch || nowElapsed-directZeroReadAt746 !in 0L..8000L) {
+      directZeroAttempt746=attempt;directZeroReadAt746=nowElapsed;directZeroPair749=visiblePair749;directZeroEpoch749=marketEpoch
       return "ZERO POZIȚII PE GRAFIC • 1/2"
     }
     if(nowElapsed-directZeroReadAt746<2000L)return "ZERO POZIȚII PE GRAFIC • AȘTEPT 2/2"
@@ -2189,7 +2197,7 @@ class ScalpOverlayService : Service() {
             (if(pressureVirtual722 && chartCache463 && demoChart463) tryChartCompletion742(proofNow463,proofPackage463) else null)
               ?: maybeRearmExpiredDemoPilot464(proofNow463, proofPackage463, chartCache463)
           else null
-          val directZero746=if(pressureVirtual722 && chartCache463 && demoChart463 && autoDemoSessionConsumed)
+          val directZero746=if(pressureVirtual722 && chartCache463 && demoChart463 && getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false))
             recoverExplicitChartZero746(proofNow463,proofPackage463) else null
           val effectiveStatus464 = passiveStatus463 ?: directZero746 ?: pilotStatus464
           demoOrderVerificationReason = effectiveStatus464.takeIf { autoDemoSessionConsumed }
@@ -6283,11 +6291,13 @@ class ScalpOverlayService : Service() {
         }
         fxButton.text = "ROTAȚIE • DESCHID VALUTE"
         if (!TouchTestService.reopenFxList(pair, overlayBounds(), physicalOnly, realAccount)) {
+          if(pressureVirtual722)cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_ROTATE_SELECTOR_REJECT_"+TouchTestService.fxSelectorReason633)
           // A rejected primary click still needs the same verified alternate
           // and chart recovery as a click that did not open the currency list.
           awaitList(pair, 0, physicalOnly)
           return
         }
+        if(pressureVirtual722)cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_ROTATE_SELECTOR_ACCEPTED")
         after(500L) { awaitList(pair, 3, physicalOnly) }
       }
 
@@ -10496,7 +10506,7 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        compactStatusText?.text=if(pressureVirtual722) "SA748 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
+        compactStatusText?.text=if(pressureVirtual722) "SA749 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         diagnosticButtons738.forEach { (side,button) ->

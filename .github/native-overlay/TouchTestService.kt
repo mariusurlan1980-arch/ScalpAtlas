@@ -721,22 +721,21 @@ open class TouchTestService : AccessibilityService() {
           }
       }
       if (demoHeaders.isEmpty()) return reject("POZIȚIA CONTULUI NECONFIRMATĂ")
-      val accountGap = (height * .008f).toInt()
       val horizontalGap = (width * .025f).toInt()
       // SA748: no physical header tap and no alternate target.
       val safeTargets = ranked.filter { candidate ->
         val candidateBounds = Rect()
         candidate.getBoundsInScreen(candidateBounds)
         demoHeaders.all { (_, accountBounds) ->
-            candidateBounds.top >= accountBounds.bottom + accountGap &&
-              candidateBounds.right + horizontalGap <= accountBounds.left
+            candidateBounds.right + horizontalGap <= accountBounds.left &&
+              !Rect.intersects(candidateBounds,accountBounds)
           } &&
           candidateBounds.right <= width * .53f &&
           !Rect.intersects(candidateBounds, overlayBounds) &&
           accountFreeTarget629(candidate)
       }
       // SA631: one different semantic target is eligible only when it is
-      // both below AND left of the verified account tile. No coordinate tap.
+      // completely left of the verified account tile with a gap. No coordinate tap.
       val first = safeTargets.firstOrNull() ?: return reject(
         if (ranked.isEmpty()) "SELECTOR FĂRĂ ACȚIUNE ANDROID" else "SELECTOR PREA APROAPE DE CONT / MACHETĂ")
       val target = first
@@ -759,8 +758,8 @@ open class TouchTestService : AccessibilityService() {
       val accepted = refreshedBounds == targetBounds &&
         freshAccounts748.isNotEmpty() &&
         freshAccounts748.all { (_, account) ->
-          refreshedBounds.top >= account.bottom + accountGap &&
-          refreshedBounds.right + horizontalGap <= account.left
+          refreshedBounds.right + horizontalGap <= account.left &&
+          !Rect.intersects(refreshedBounds,account)
         } && !Rect.intersects(refreshedBounds, overlayBounds) &&
         realOption748(svc.rootInActiveWindow) == false && svc.rootInActiveWindow == root &&
         target.performAction(action)
@@ -1890,6 +1889,7 @@ open class TouchTestService : AccessibilityService() {
       val queue = ArrayDeque<AccessibilityNodeInfo>()
       queue.add(root)
       var visited = 0
+      var truncated749=false
       while (queue.isNotEmpty() && visited++ < 320) {
         val node = queue.removeFirst()
         if (node.packageName?.toString() == pkg && node.isVisibleToUser) {
@@ -1905,6 +1905,7 @@ open class TouchTestService : AccessibilityService() {
             }
           }
         }
+        if(node.childCount>40) truncated749=true
         for (i in 0 until node.childCount.coerceAtMost(40))
           node.getChild(i)?.let(queue::addLast)
       }
@@ -1942,6 +1943,8 @@ open class TouchTestService : AccessibilityService() {
           }
       }.mapNotNull { it.value.toIntOrNull() }.distinct()
       if(requireExplicitZero746) {
+        if(truncated749 || queue.isNotEmpty() || realFxAccountVisible() || !demoFxAccountInForeground())
+          return "QT DEMO • ZERO EXPLICIT NECONFIRMAT"
         // A missing badge or isolated 0 is NOT zero. Require a broker label
         // explicitly naming zero open positions, and no positive badge.
         val explicitZeroPattern=Regex("""(?i)^(?:0\s+(?:tranzacții deschise|tranzactii deschise|poziții deschise|pozitii deschise|open trades|open positions)|(?:tranzacții deschise|tranzactii deschise|poziții deschise|pozitii deschise|open trades|open positions)\s*[:=]?\s*0)$""")
@@ -3217,7 +3220,12 @@ open class TouchTestService : AccessibilityService() {
           }
         }, Handler(Looper.getMainLooper()))
         if (submitted) "GEST QT DEMO " + side + " TRANSMIS • AȘTEPT ID OPEN"
-        else "GEST ANDROID RESPINS • REZULTAT NECONFIRMAT"
+        else {
+          // Synchronous false means Android did not schedule the gesture.
+          store.edit().putLong("lastAcceptedAt",previousAt728)
+            .putLong("lastAcceptedWindow703",previousWindow728).commit()
+          "PRECHECK_NO_GESTURE: ANDROID A REFUZAT GESTUL"
+        }
       } catch (_: Throwable) {
         "GEST ANDROID NECONFIRMAT • FĂRĂ REPETARE"
       }
