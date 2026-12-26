@@ -1639,6 +1639,23 @@ class ScalpOverlayService : Service() {
     val selectedOpen = lastOpenTabVisualPackage429 == reviewPackage &&
       openTabVisualConsecutive429 >= 2 &&
       System.currentTimeMillis() - lastOpenTabVisualAt429 in 0L..5_000L
+    // In chart-only mode, read the OPEN receipt when the user displays the
+    // broker history. A badge alone is never an OPEN ID or permission to rearm.
+    if(prefs.getBoolean("liveDemo724",false) && selectedOpen &&
+        nowElapsed-attemptedAt in 0L..110000L && demoRecoveryLedger.verifiedOpenPositionId429()==null &&
+        !TouchTestService.realFxAccountVisible()) {
+      val receipt737=TouchTestService.readDoubleVerifiedDemoReceipt429(expectedPair,true,false,true)
+      if(receipt737!=null && receipt737.brokerPackage==expectedPackage && receipt737.stakeCents==stake &&
+          receipt737.netProfitCents==null && demoRecoveryLedger.onVerifiedDemoOpened(
+            brokerAccountKey="QT_DEMO:"+expectedPackage,positionId=receipt737.positionId,
+            stakeCents=stake,payoutPercent=payout,receiptIndependentlyVerified=true)) {
+        cfDiagnostic717(expectedPair,System.currentTimeMillis(),nowElapsed,"LIVE_DEMO_BROKER_OPEN_ID_VERIFIED_2_OF_2")
+        liveDemoStatus724="ORDIN DESCHIS DEMO • ID VERIFICAT 2/2"
+        diagnosticStatus733=liveDemoStatus724
+        diagnosticStatusUntil733=nowElapsed+15000L
+        return liveDemoStatus724
+      }
+    }
     if (!freshOcr || !selectedOpen) return "463 • AȘTEPT 0 DESCHISE OCR 2/2"
     val emptyRead = try {
       TouchTestService.inspectExplicitEmptyOpenDemoTabReadOnly(
@@ -4110,7 +4127,17 @@ class ScalpOverlayService : Service() {
       var checks = 0
       var consecutive = 0
       override fun run() {
-        if (checks++ >= 18 || shuttingDown || mediaProjection == null ||
+        if (checks >= 18) {
+          if(!shuttingDown && prefs.getBoolean("attempted",false) && prefs.getLong("attemptedWallAt454",-1L)==attemptedWall && prefs.getBoolean("liveDemo724",false)) {
+            cfDiagnostic717(expectedPair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_DEMO_BROKER_BADGE_TIMEOUT_NO_OPEN_ID")
+            liveDemoStatus724="GEST FINALIZAT • FĂRĂ CONFIRMARE BROKER • VERIFICĂ DESCHISE"
+            diagnosticStatus733=liveDemoStatus724
+            diagnosticStatusUntil733=android.os.SystemClock.elapsedRealtime()+15000L
+          }
+          return
+        }
+        checks++
+        if (shuttingDown || mediaProjection == null ||
             TouchTestService.realFxAccountVisible() ||
             !prefs.getBoolean("attempted", false) ||
             prefs.getLong("attemptedWallAt454", -1L) != attemptedWall ||
@@ -4124,8 +4151,15 @@ class ScalpOverlayService : Service() {
           consecutive + 1 else 0
         if (consecutive >= 2) {
           // An observed increase in open orders confirms submission, NOT P/L.
+          if(prefs.getBoolean("liveDemo724",false)) {
+            cfDiagnostic717(expectedPair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_DEMO_BROKER_BADGE_2_OF_2_NOT_OPEN_ID")
+            liveDemoStatus724="INDICATOR DEMO CONFIRMAT 2/2 • ID OPEN ÎNCĂ NECITIT"
+            diagnosticStatus733=liveDemoStatus724
+            diagnosticStatusUntil733=android.os.SystemClock.elapsedRealtime()+15000L
+          }
           confirmedAudioAttemptWall711 = attemptedWall
-          playExecuted710(prefs.getString("expectedSide437", null))
+          if(audioMode710==AudioMode710.BIP)playBip(prefs.getString("expectedSide437", null) ?: "")
+          else playExecuted710(prefs.getString("expectedSide437", null))
         } else {
           mainHandler.postDelayed(this, 700L)
         }
@@ -8440,12 +8474,23 @@ class ScalpOverlayService : Service() {
       tradePositionGate.cancelBeforeDispatch();reject("BLOCARE NESALVATĂ");return
     }
     autoDemoSessionConsumed=true
+    var callbackSeen737=false
     val result=try {
       if((if(diagnostic732) (liveDemoEnabled724 || liveDemoAutoPending726) else !liveDemoEnabled724) || !cfIdentity713(System.currentTimeMillis(),pair) ||
           generation!=chartIdentityGeneration560)
         "PRECHECK_NO_GESTURE: IDENTITATE SCHIMBATĂ"
       else TouchTestService.pressVerifiedDemoStakeOnce429(entry.side,pair,order.first,order.second,
-        requireExpiry649=true,liveDemo724=true,signalTick724=entry.tick)
+        requireExpiry649=true,liveDemo724=true,signalTick724=entry.tick,
+         overlayBounds737={ overlayView?.takeIf { it.isAttachedToWindow && it.visibility==View.VISIBLE }?.let { currentOverlayBounds488() }?.takeUnless { it.isEmpty } },
+         gestureFeedback737={ feedback ->
+           callbackSeen737=true
+           if (!shuttingDown && prefs.getBoolean("attempted",false) && prefs.getLong("attemptedWallAt454",-1L)==attemptedWall) {
+             cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_DEMO_"+entry.side+"_"+feedback)
+             liveDemoStatus724=if(feedback=="ANDROID_COMPLETED") "GEST FINALIZAT ANDROID • ORDIN ÎNCĂ NECONFIRMAT" else "GEST ANULAT ANDROID • FĂRĂ REPETARE"
+             if(diagnostic732){diagnosticStatus733=liveDemoStatus724;diagnosticStatusUntil733=android.os.SystemClock.elapsedRealtime()+15000L}
+             if(feedback=="ANDROID_COMPLETED")verifyNewVisualDemoBadge512(pair,attemptedWall,0)
+           }
+         })
     } catch(_:Throwable) { "GEST ANDROID NECONFIRMAT • FĂRĂ REPETARE" }
     if(result.startsWith("PRECHECK_NO_GESTURE:")){
       if(prefs.edit().putBoolean("attempted",false).remove("liveDemo724").commit() &&
@@ -8457,8 +8502,13 @@ class ScalpOverlayService : Service() {
     }else{
       tradePositionGate.uncertainResult()
       if(result.contains("TRANSMIS • AȘTEPT ID OPEN")){
-        verifyNewVisualDemoBadge512(pair,attemptedWall,0)
-        if(audioMode710==AudioMode710.BIP)playBip(entry.side)
+        mainHandler.postDelayed({
+          if(!callbackSeen737 && !shuttingDown && prefs.getBoolean("attempted",false) && prefs.getLong("attemptedWallAt454",-1L)==attemptedWall) {
+            cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_DEMO_"+entry.side+"_ANDROID_CALLBACK_TIMEOUT")
+            liveDemoStatus724="GEST FĂRĂ RĂSPUNS ANDROID • FĂRĂ REPETARE"
+            if(diagnostic732){diagnosticStatus733=liveDemoStatus724;diagnosticStatusUntil733=android.os.SystemClock.elapsedRealtime()+15000L}
+          }
+        },2500L)
       }
     }
     liveDemoStatus724=result
@@ -10059,7 +10109,7 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        compactStatusText?.text=if(pressureVirtual722) "SA735 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
+        compactStatusText?.text=if(pressureVirtual722) "SA737 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         signalText?.text="OBS"
