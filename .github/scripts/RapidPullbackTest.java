@@ -53,8 +53,30 @@ public final class RapidPullbackTest {
         rect(px,w,200,sell?150:100,sell?160:110,0,liveColor);
         CandleForceCore.LiveBody b=CandleForceCore.findLiveBody(px,w,h,close,300,true);
         check(b!=null && b.dynamic!=null && b.dynamic.side==(sell?-1:1),"optical two-bar trend + live pullback");
+        check(b.rotationRun744==(sell?-2:2),"optical chart rotation ignores opposing live candle");
+    }
+    static void rotation744(){
+        CandleForceCore.Bar live=new CandleForceCore.Bar(200,100,120,-1);
+        for(int dir:new int[]{1,-1})for(int count:new int[]{2,3,4,5,8}){
+            List<CandleForceCore.Bar> series=new ArrayList<>();
+            for(int i=0;i<count;i++)series.add(new CandleForceCore.Bar(200-15*(count-i),100,120,dir));
+            int run=CandleForceCore.rotationRun744(series,live);
+            check(run==dir*count,"rotation count "+count);
+            check(CandleForceCore.rotationWatchMs744(run)==Math.min(5,count)*60000L,"bounded watch");
+        }
+        List<CandleForceCore.Bar> pair=new ArrayList<>();
+        pair.add(new CandleForceCore.Bar(170,100,120,1));
+        pair.add(new CandleForceCore.Bar(185,100,120,-1));
+        check(CandleForceCore.rotationRun744(pair,live)==0,"mixed colors: skip");
+        check(CandleForceCore.rotationWatchMs744(0)==0,"no watch");
+        pair.set(0,new CandleForceCore.Bar(140,100,120,-1));
+        check(CandleForceCore.rotationRun744(pair,live)==Integer.MIN_VALUE,"missing candle: unread");
+        check(CandleForceCore.rotationWatchMs744(Integer.MIN_VALUE)==0,"unknown not a signal");
+        pair.remove(0);
+        check(CandleForceCore.rotationRun744(pair,live)==Integer.MIN_VALUE,"only one closed");
     }
     public static void main(String[] args){
+        rotation744();
         for(boolean sell:new boolean[]{false,true}){
             testOptical(sell);
             for(int count:new int[]{2,3,6,9}){
