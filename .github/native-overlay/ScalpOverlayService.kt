@@ -4548,6 +4548,42 @@ class ScalpOverlayService : Service() {
         }
       }
       audioMenu710.addView(export719,LinearLayout.LayoutParams(-1,dp(37)))
+      // SA732: deliberate two-step diagnostic, isolated from the strategy.
+      for (side732 in listOf("BUY","SELL")) {
+        val test732=TextView(this).apply {
+          text="TEST $side732 • QT DEMO"
+          textSize=13f
+          gravity=Gravity.CENTER_VERTICAL
+          setPadding(dp(12),0,dp(12),0)
+          setTextColor(Color.rgb(27,55,75))
+          contentDescription="Test diagnostic $side732 exclusiv QT Demo; cere două selectări și zero poziții deschise"
+          setOnClickListener {
+            audioMenu710.visibility=View.GONE
+            root.post { positionSavedCorner498() }
+            requestDemoDiagnostic732(side732)
+          }
+        }
+        audioMenu710.addView(test732,LinearLayout.LayoutParams(-1,dp(37)))
+      }
+      val resume732=TextView(this).apply {
+        text="Reia AUTO • QT DEMO"
+        textSize=13f
+        gravity=Gravity.CENTER_VERTICAL
+        setPadding(dp(12),0,dp(12),0)
+        setTextColor(Color.rgb(27,55,75))
+        setOnClickListener {
+          diagnosticArm732=null
+          audioMenu710.visibility=View.GONE
+          root.post { positionSavedCorner498() }
+          if (cfIdentity713(System.currentTimeMillis(),currentPair(System.currentTimeMillis())) &&
+              !realAccountSafetyStop517 && !accountRecheckPending) {
+            liveDemoAutoPending726=true
+            liveDemoStatus724="AUTO • AȘTEPT DATE QT DEMO"
+          } else liveDemoStatus724="BLOCAT: QT DEMO / M5 NECONFIRMATE"
+          updateOverlay("AȘTEAPTĂ",cfStatus713,liveDemoStatus724)
+        }
+      }
+      audioMenu710.addView(resume732,LinearLayout.LayoutParams(-1,dp(37)))
       minimizeToggle.setOnClickListener {
         audioMenu710.visibility=if(audioMenu710.visibility==View.VISIBLE)View.GONE else View.VISIBLE
         root.post { positionSavedCorner498() }
@@ -6592,7 +6628,7 @@ class ScalpOverlayService : Service() {
       minimizeToggle.visibility = if(cfCollect720) View.VISIBLE else View.GONE
       if(cfCollect720) {
         minimizeToggle.text="⋮"
-        minimizeToggle.contentDescription="Meniu Scalp Atlas: audio și CF CSV"
+        minimizeToggle.contentDescription="Meniu Scalp Atlas: audio, CF CSV și test BUY/SELL Demo"
       } else minimizeToggle.contentDescription = if (minimized)
         "Extinde panoul Scalp Atlas" else "Micșorează panoul Scalp Atlas"
       val window = overlayWindowParams ?: return
@@ -8107,17 +8143,67 @@ class ScalpOverlayService : Service() {
   @Volatile private var liveDemoStatus724="AUTO OFF • QT DEMO"
   private val cfCore713 = CandleForceCore(pressureVirtual722, true, true)
 
-  private fun sendLiveDemo724(entry:CandleForceCore.LiveEntry, generation:Long) {
+  private data class DiagnosticArm732(val side:String,val pair:String,val epoch:Long,val generation:Long,val tick:Long)
+  private var diagnosticArm732:DiagnosticArm732?=null
+  private fun requestDemoDiagnostic732(side:String) {
+    if(side!="BUY" && side!="SELL")return
+    // Deliberate user selection pauses the strategy, not just its display.
+    liveDemoEnabled724=false
+    liveDemoAutoPending726=false
+    val now=System.currentTimeMillis()
+    val tick=android.os.SystemClock.elapsedRealtime()
+    val pair=currentPair(now)
+    val arm=diagnosticArm732
+    diagnosticArm732=null
+    fun status(message:String) {
+      liveDemoStatus724=message
+      updateOverlay("AȘTEAPTĂ",cfStatus713,liveDemoStatus724)
+    }
+    if (!cfIdentity713(now,pair) || realAccountSafetyStop517 || accountRecheckPending) {
+      status("TEST BLOCAT • QT DEMO / M5 / PERECHE");return
+    }
+    if(arm==null || arm.side!=side || arm.pair!=pair || arm.epoch!=marketEpoch ||
+       arm.generation!=chartIdentityGeneration560 || tick-arm.tick !in 0L..15000L) {
+      diagnosticArm732=DiagnosticArm732(side,pair,marketEpoch,chartIdentityGeneration560,tick)
+      status("CONFIRMĂ TEST $side • 0 POZIȚII • MENIU 15s")
+      return
+    }
+    // Never queue a strategy signal: the test runs once after the menu closes.
+    status("TEST $side • VERIFIC QT DEMO")
+    mainHandler.postDelayed({
+      val freshTick=android.os.SystemClock.elapsedRealtime()
+      if(liveDemoEnabled724 || liveDemoAutoPending726 || arm.epoch!=marketEpoch ||
+          arm.generation!=chartIdentityGeneration560 || freshTick-tick !in 0L..1500L ||
+          !cfIdentity713(System.currentTimeMillis(),pair) ||
+          !cfCore713.sampleReady(pair,marketEpoch,freshTick)) {
+        status("TEST BLOCAT • DATE / CONT SCHIMBATE")
+        cfDiagnostic717(pair,System.currentTimeMillis(),freshTick,"LIVE_DEMO_TEST_REJECT_STALE_OR_IDENTITY")
+      } else {
+        cfDiagnostic717(pair,System.currentTimeMillis(),freshTick,"LIVE_DEMO_TEST_REQUEST_"+side)
+        sendLiveDemo724(CandleForceCore.LiveEntry(pair,side,arm.epoch,freshTick),arm.generation,true)
+        updateOverlay("AȘTEAPTĂ",cfStatus713,liveDemoStatus724)
+      }
+    },350L)
+  }
+
+  private fun sendLiveDemo724(entry:CandleForceCore.LiveEntry, generation:Long, diagnostic732:Boolean=false) {
     // All ML Kit callbacks run on main. No retry, queued signal, or fallback tap.
     val pair=entry.instrument
     val prefs=getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
     fun reject(reason:String){
-      cfCore713.rejectLiveEntry(entry)
+      if(!diagnostic732)cfCore713.rejectLiveEntry(entry)
       liveDemoStatus724="FĂRĂ ORDIN • "+reason
       cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),
-        "LIVE_DEMO_REJECT_"+reason)
+        (if(diagnostic732)"LIVE_DEMO_TEST_REJECT_" else "LIVE_DEMO_REJECT_")+reason)
     }
-    if(!liveDemoEnabled724){reject("AUTO_OFF");return}
+    if(diagnostic732) {
+      if(liveDemoEnabled724 || liveDemoAutoPending726 ||
+          !cfCore713.sampleReady(pair,marketEpoch,android.os.SystemClock.elapsedRealtime())) {
+        reject("TEST / AUTO / DATE");return
+      }
+    } else {
+      if(!liveDemoEnabled724){reject("AUTO_OFF");return}
+    }
     if(entry.epoch!=marketEpoch || generation!=chartIdentityGeneration560 ||
         android.os.SystemClock.elapsedRealtime()-entry.tick !in 0L..1200L ||
         !cfIdentity713(System.currentTimeMillis(),pair) || realAccountSafetyStop517 ||
@@ -8143,7 +8229,7 @@ class ScalpOverlayService : Service() {
         !TouchTestService.confirmedThreeMinuteDemoExpiry651()) {
       reject(preflight.take(100));return
     }
-    if(!liveDemoEnabled724 || android.os.SystemClock.elapsedRealtime()-entry.tick !in 0L..1200L ||
+    if((if(diagnostic732) (liveDemoEnabled724 || liveDemoAutoPending726) else !liveDemoEnabled724) || android.os.SystemClock.elapsedRealtime()-entry.tick !in 0L..1200L ||
         !cfIdentity713(System.currentTimeMillis(),pair) || generation!=chartIdentityGeneration560 ||
         !tradePositionGate.beginAttempt()) {
       reject("SEMNAL EXPIRAT / GARDĂ");return
@@ -8160,7 +8246,7 @@ class ScalpOverlayService : Service() {
     }
     autoDemoSessionConsumed=true
     val result=try {
-      if(!liveDemoEnabled724 || !cfIdentity713(System.currentTimeMillis(),pair) ||
+      if((if(diagnostic732) (liveDemoEnabled724 || liveDemoAutoPending726) else !liveDemoEnabled724) || !cfIdentity713(System.currentTimeMillis(),pair) ||
           generation!=chartIdentityGeneration560)
         "PRECHECK_NO_GESTURE: IDENTITATE SCHIMBATĂ"
       else TouchTestService.pressVerifiedDemoStakeOnce429(entry.side,pair,order.first,order.second,
@@ -8170,7 +8256,7 @@ class ScalpOverlayService : Service() {
       if(prefs.edit().putBoolean("attempted",false).remove("liveDemo724").commit() &&
           tradePositionGate.cancelBeforeDispatch()){
         autoDemoSessionConsumed=false
-        cfCore713.rejectLiveEntry(entry)
+        if(!diagnostic732)cfCore713.rejectLiveEntry(entry)
       }
       else tradePositionGate.uncertainResult()
     }else{
@@ -8182,7 +8268,7 @@ class ScalpOverlayService : Service() {
     }
     liveDemoStatus724=result
     cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),
-      "LIVE_DEMO_"+result.take(100))
+      (if(diagnostic732)"LIVE_DEMO_TEST_" else "LIVE_DEMO_")+result.take(100))
   }
   @Volatile private var cfM5At713 = 0L
   @Volatile private var cfSentBuy713 = -1
@@ -9777,7 +9863,7 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        compactStatusText?.text=if(pressureVirtual722) "SA731 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
+        compactStatusText?.text=if(pressureVirtual722) "SA732 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722)liveDemoStatus724 else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         signalText?.text="OBS"

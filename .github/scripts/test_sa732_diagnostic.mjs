@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const s=readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
+const t=readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
+const req=s.slice(s.indexOf('private fun requestDemoDiagnostic732('),s.indexOf('private fun sendLiveDemo724('));
+const order=s.slice(s.indexOf('private fun sendLiveDemo724('),s.indexOf('@Volatile private var cfM5At713'));
+assert(s.includes('listOf("BUY","SELL")'));
+for(const x of ['liveDemoEnabled724=false','liveDemoAutoPending726=false','tick-arm.tick !in 0L..15000L','arm.epoch!=marketEpoch','arm.generation!=chartIdentityGeneration560','cfIdentity713','cfCore713.sampleReady','LIVE_DEMO_TEST_REQUEST_','sendLiveDemo724(CandleForceCore.LiveEntry'])assert(req.includes(x),x);
+assert(req.indexOf('diagnosticArm732=null')<req.indexOf('sendLiveDemo724'));
+assert(s.includes('cfCore713.takeLiveEntry(pair,epoch,tick)?.let{sendLiveDemo724(it,generation)}'));
+for(const x of ['diagnostic732:Boolean=false','if(!diagnostic732)cfCore713.rejectLiveEntry(entry)','order.second !in 92..100','tradePositionGate.beginAttempt()','verifiedOpenPositionId429()!=null','confirmedThreeMinuteDemoExpiry651()','LIVE_DEMO_TEST_REJECT_','requireExpiry649=true,liveDemo724=true,signalTick724=entry.tick'])assert(order.includes(x),x);
+assert(order.indexOf('.putBoolean("attempted",true)')<order.indexOf('TouchTestService.pressVerifiedDemoStakeOnce429'));
+assert(t.includes('!demoFxAccountInForeground() || realFxAccountVisible()'));
+console.log('PASS SA732: explicit two-step diagnostic, same guarded Demo executor, separate from rapid strategy.');
