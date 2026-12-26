@@ -17,7 +17,7 @@ console.log('PASS SA737 source invariants: one gesture, current overlay/target c
 const seek=s.slice(s.indexOf('fun seekChart()'),s.indexOf('fun start() {',s.indexOf('fun seekChart()')));
 assert(seek.includes('LIVE_ROTATE_NO_SAME_COLOR_RUN'));
 assert(seek.includes('age>=5000L'));
-assert(seek.includes('age>=10000L'));
+assert(seek.includes('if(age>=5000L) {\n            leavePair744(pair,"LIVE_ROTATE_SCAN_UNREADABLE"'));
 assert(seek.includes('CandleForceCore.rotationWatchMs744(run)'));
 assert(seek.includes('evidence.reads>=2'));
 assert(seek.includes('rotationBlocked744()'));
@@ -36,7 +36,7 @@ assert(t.includes('Rect.intersects(overlayBounds, bounds)'));
 assert(s.includes('dockInset738=(downInset738+'));
 assert(s.includes('LIVE_DEMO_TEST_ARMED_') && s.includes('LIVE_DEMO_TEST_ARM_EXPIRED_'));
 assert(order.includes('_ANDROID_SUBMITTED'));
-console.log('PASS SA744: 5s color scan, 10s unreadable limit, bounded watch, two low readings, no switch with active or newly expired position, overlay drag and explicit arm diagnostics');
+console.log('PASS SA744: 5s color scan and unreadable limit, bounded watch, two low readings, no switch with active or newly expired position, overlay drag and explicit arm diagnostics');
 const rotation=t.slice(t.indexOf('fun reopenFxList('),t.indexOf('// 454:'));
 assert(!rotation.includes('dispatchGesture('),'No physical broker navigation gestures');
 assert(rotation.includes('verifiedLabelTap635 || alternateClickable519'));
