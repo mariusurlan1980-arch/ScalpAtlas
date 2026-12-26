@@ -45,9 +45,9 @@ assert(s.includes('val cfDue720 = resultDue745 || reviewDue734'));
 assert(s.includes('if(resultDue745)try{observeChartWinVisual553(fullFrame,now)}'));
 assert(obs.includes('chartMultipleAttempt745!=attempt'));
 assert(!obs.includes('lastResultAudioWall711'));
-assert(s.includes('SA749 • RETRAGERE RAPIDĂ'));
+assert(s.includes('SA750 • RETRAGERE RAPIDĂ'));
 const touch=readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
-assert(touch.includes('explicitZeroPattern.matches(item.value)'));
+assert(touch.includes('explicitZeroPattern.matches(item.value.replace'));
 assert(touch.includes('positives.isEmpty() && explicitZeros.map{it.rect}.distinct().size==1'));
 console.log('PASS SA746: direct chart WIN/LOSS, independent capture, explicit zero only, no history calls');
 
@@ -58,3 +58,11 @@ assert(touch.includes('truncated749 || queue.isNotEmpty() || realFxAccountVisibl
 assert(touch.includes('PRECHECK_NO_GESTURE: ANDROID A REFUZAT GESTUL'));
 assert(touch.includes('!Rect.intersects(refreshedBounds,account)'));
 console.log('PASS SA749: account-wide explicit zero twice on stable chart, strict real lock, rejected dispatch does not consume order, semantic selector only');
+
+assert(s.includes('autoDemoSessionConsumed && tradePositionGate.state()==TradePositionGate.State.READY'));
+assert(s.includes('tradePositionGate.beginAttempt()) tradePositionGate.uncertainResult()'));
+assert(s.includes('LIVE_ROTATE_SELECTOR_NO_CHANGE750'));
+assert(s.includes('LIVE_ROTATE_SELECTOR_RETRY750'));
+assert(s.includes('LIVE_ROTATE_LIST_VISIBLE750'));
+assert(touch.includes('candidate.isClickable && candidate.className'));
+console.log('PASS SA750: restore persisted attempt as UNKNOWN, retry unchanged selector, explicit no-open footer labels, real guard preserved');
