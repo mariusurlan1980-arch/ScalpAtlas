@@ -74,11 +74,16 @@ public final class CandleForceCore {
     public static final class LiveBody {
         public final int side,x,width,open,close,chartHeight;
         public final DynamicLevel dynamic;
+        // Scan only: signed count of consecutive closed bodies; MIN_VALUE = unreadable.
+        public final int rotationRun744;
         public LiveBody(int side,int x,int width,int open,int close,int chartHeight) {
-            this(side,x,width,open,close,chartHeight,null);
+            this(side,x,width,open,close,chartHeight,null,Integer.MIN_VALUE);
         }
         LiveBody(int side,int x,int width,int open,int close,int chartHeight,DynamicLevel dynamic) {
-            this.side=side;this.x=x;this.width=width;this.open=open;this.close=close;this.chartHeight=chartHeight;this.dynamic=dynamic;
+            this(side,x,width,open,close,chartHeight,dynamic,Integer.MIN_VALUE);
+        }
+        LiveBody(int side,int x,int width,int open,int close,int chartHeight,DynamicLevel dynamic,int run) {
+            this.side=side;this.x=x;this.width=width;this.open=open;this.close=close;this.chartHeight=chartHeight;this.dynamic=dynamic;this.rotationRun744=run;
         }
         double size(){return Math.abs(open-close)/(double)chartHeight;}
     }
@@ -127,8 +132,10 @@ public final class CandleForceCore {
         int close=lastSide>0?bestTop:bestBottom, open=lastSide>0?bestBottom:bestTop;
         if(Math.abs(close-badgeY)>Math.max(5,h*.025))return null;
         int x=(lastStart+lastEnd)/2;
-        return new LiveBody(lastSide,x,width,open,close,h,
-            findDynamicLevel(px,w,h,lastStart,lastEnd,lastSide,open,close,rapid));
+        ArrayList<Bar> bars=readClosedBars744(px,w,h,lastStart,lastEnd);
+        Bar live=readBar(px,w,h,lastStart,lastEnd,lastSide);
+        DynamicLevel level=live==null?null:rapid?rapidPullback(bars,live,open,close,h):localReversal(bars,live,open,close,h);
+        return new LiveBody(lastSide,x,width,open,close,h,level,rotationRun744(bars,live));
     }
 
     /** Screen Y increases downwards. A zone is a recent, already-confirmed
@@ -142,8 +149,9 @@ public final class CandleForceCore {
         }
     }
     static final class Bar {
-        final int x,top,bottom;
-        Bar(int x,int top,int bottom){this.x=x;this.top=top;this.bottom=bottom;}
+        final int x,top,bottom,side;
+        Bar(int x,int top,int bottom){this(x,top,bottom,0);}
+        Bar(int x,int top,int bottom,int side){this.x=x;this.top=top;this.bottom=bottom;this.side=side;}
     }
     static DynamicLevel localReversal(java.util.List<Bar> bars,Bar live,int open,int close,int h) {
         if(bars.size()<4||h<=0||live==null||live.bottom<=live.top||
@@ -191,7 +199,7 @@ public final class CandleForceCore {
         boolean rejected=wick>=Math.max(2,typical*.05)&&side*(extreme-close)>=Math.max(2,typical*.08);
         return new DynamicLevel(side,level,tol,distance,rejected);
     }
-    private static DynamicLevel findDynamicLevel(int[] px,int w,int h,int liveStart,int liveEnd,int side,int open,int close,boolean rapid) {
+    private static ArrayList<Bar> readClosedBars744(int[] px,int w,int h,int liveStart,int liveEnd) {
         ArrayList<Bar> bars=new ArrayList<>();
         int start=-1,end=-1,dir=0;
         int liveWidth=liveEnd-liveStart+1;
@@ -211,8 +219,29 @@ public final class CandleForceCore {
             }
             if(next!=0){if(start<0)start=x;end=x;dir=next;}
         }
-        Bar live=readBar(px,w,h,liveStart,liveEnd,side);
-        return live==null?null:rapid?rapidPullback(bars,live,open,close,h):localReversal(bars,live,open,close,h);
+        return bars;
+    }
+    // Navigation evidence only. Two latest CLOSED bodies must be consecutive
+    // and share a color. Never uses the live body color or authorizes orders.
+    static int rotationRun744(java.util.List<Bar> bars,Bar live) {
+        if(live==null||bars.size()<2)return Integer.MIN_VALUE;
+        int n=bars.size();
+        Bar last=bars.get(n-1), prev=bars.get(n-2);
+        int gap=live.x-last.x, prior=last.x-prev.x;
+        if(gap<3||prior<.65*gap||prior>1.5*gap||last.side==0||prev.side==0)return Integer.MIN_VALUE;
+        if(last.side!=prev.side)return 0;
+        int count=2;
+        for(int i=n-3;i>=0;i--){
+            Bar a=bars.get(i),b=bars.get(i+1);
+            int dx=b.x-a.x;
+            if(a.side!=last.side||dx<.65*gap||dx>1.5*gap)break;
+            count++;
+        }
+        return count*last.side;
+    }
+    public static long rotationWatchMs744(int run) {
+        if(run==Integer.MIN_VALUE||Math.abs(run)<2)return 0;
+        return Math.min(5,Math.abs(run))*60000L;
     }
     // SA739: the latest two closed bars must establish a direction. Extend
     // backwards through the contiguous directional run, without a fixed count.
@@ -296,7 +325,7 @@ public final class CandleForceCore {
             if(n>=Math.ceil(width*.75))filled++;
         }
         if(top<=0||bottom>=h-1||bottom-top<3||bottom-top>h*.55||filled<3)return null;
-        return new Bar((start+end)/2,top,bottom);
+        return new Bar((start+end)/2,top,bottom,side);
     }
 
     private static final class LiveSample {
