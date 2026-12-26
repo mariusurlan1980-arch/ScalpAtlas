@@ -27,7 +27,7 @@ assert(obs.includes('if(isLoss)chartZeroBadgeAmount743(it) else chartPositiveBad
 assert(obs.includes('if(isLoss) { if(amount!=0L)return@addOnSuccessListener }'));
 assert(direct.includes('if(proof.loss) proof.gross!=0L'));
 assert(direct.includes('val resultLabel=if(proof.loss)"LOSS" else "WIN"'));
-const zeroPattern=s.match(/private fun chartZeroBadgeAmount743[\\s\\S]*?Regex\\(\\"\\"\\"(\\^.*?)\\"\\"\\"\\)\\.matches/);
+const zeroPattern=s.match(/private fun chartZeroBadgeAmount743[\s\S]*?Regex\("""(\^.*?)"""\)\.matches/);
 assert(zeroPattern,'derive exact LOSS OCR pattern');
 const zeroRegex=new RegExp(zeroPattern[1]);
 for(const x of ['$0','$0.00','$0,00','S0'])assert(zeroRegex.test(x),x);
