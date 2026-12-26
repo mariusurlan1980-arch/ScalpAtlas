@@ -8,9 +8,9 @@ assert(!s.includes('beginDemoReview734(true)'),'no automatic history navigation'
 assert(s.includes('Verifică istoric Demo (manual)'));
 assert(s.includes('val start = (.12*h).toInt()'));
 const obs=section('private fun observeChartWinVisual553','// Do not defer to a different chart:');
-for(const x of ['winBaselineClear711','spacing in 500L..5_000L','kotlin.math.abs(amount-expectedGross) > 1L','chartSingleOpenAttempt742==attempt','chartEntryEpoch742==marketEpoch','chartWinProof742=ChartWinProof742']) assert(obs.includes(x),x);
+for(const x of ['winBaselineClear711','spacing in 500L..5_000L','kotlin.math.abs(amount-expectedGross) > 1L','chartSingleOpenAttempt742==attempt','chartEntryEpoch742==marketEpoch','chartResultProof743=ChartResultProof743']) assert(obs.includes(x),x);
 const direct=section('private fun tryChartCompletion742','private fun maybeRearmExpiredDemoPilot464');
-for(const x of ['chartEntryEpoch742!=marketEpoch','TouchTestService.realFxAccountVisible()','!TouchTestService.demoFxAccountInForeground()','TouchTestService.readVisibleDemoPair()!=pair','count>1','proof.gross','wall-proof.capturedAt !in 0L..15_000L','age !in minAge..207_000L','elapsedAge !in minAge..207_000L','demoRecoveryLedger.verifiedOpenPositionId429()!=null','!TouchTestService.priorDemoGestureCooldownComplete()','tradePositionGate.state()!=TradePositionGate.State.UNKNOWN','if(count!=0)','nowElapsed-chartClearRead742<2_000L','releaseChartResultDemo742(true,true,true)','cfCore713.invalidate("LIVE_DEMO_CHART_WIN_COMPLETE742")']) assert(direct.includes(x),x);
+for(const x of ['chartEntryEpoch742!=marketEpoch','TouchTestService.realFxAccountVisible()','!TouchTestService.demoFxAccountInForeground()','TouchTestService.readVisibleDemoPair()!=pair','count>1','proof.gross','wall-proof.capturedAt !in 0L..15_000L','age !in minAge..207_000L','elapsedAge !in minAge..207_000L','demoRecoveryLedger.verifiedOpenPositionId429()!=null','!TouchTestService.priorDemoGestureCooldownComplete()','tradePositionGate.state()!=TradePositionGate.State.UNKNOWN','if(count!=0)','nowElapsed-chartClearRead742<2_000L','releaseChartResultDemo742(true,true,true)','cfCore713.invalidate("LIVE_DEMO_CHART_"+resultLabel+"_COMPLETE743")']) assert(direct.includes(x),x);
 for(const x of ['pressVerified','navigateVerifiedDemoHistory','onVerifiedDemoClosed','brokerVerifiedEmptyDemoReview','liveDemoEnabled724=true']) assert(!direct.includes(x),x);
 assert(direct.indexOf('releaseChartResultDemo742')<direct.indexOf('putBoolean("attempted",false)'));
 const added=gate.match(/  \/\*\* SA742:[\s\S]*?\n  \}\n\n/);
@@ -20,3 +20,16 @@ assert.equal(gate.replace(added[0],''),old,'all original gate behavior unchanged
 assert(added[0].includes('state!=State.UNKNOWN || currentId!=null'));
 assert(added[0].includes('!matchedResult || !singleOpen || !twoClearReads'));
 console.log('PASS SA742: chart-only matched WIN evidence, safe unknown-slot release, manual history fallback; no changes to original gate methods');
+
+assert(obs.includes('findChartResultBadge743(pixels,frame.width,frame.height,true)'));
+assert(obs.includes('if(winBadge!=null && lossBadge!=null)null'));
+assert(obs.includes('if(isLoss)chartZeroBadgeAmount743(it) else chartPositiveBadgeAmount553(it)'));
+assert(obs.includes('if(isLoss) { if(amount!=0L)return@addOnSuccessListener }'));
+assert(direct.includes('if(proof.loss) proof.gross!=0L'));
+assert(direct.includes('val resultLabel=if(proof.loss)"LOSS" else "WIN"'));
+const zeroPattern=s.match(/private fun chartZeroBadgeAmount743[\\s\\S]*?Regex\\(\\"\\"\\"(\\^.*?)\\"\\"\\"\\)\\.matches/);
+assert(zeroPattern,'derive exact LOSS OCR pattern');
+const zeroRegex=new RegExp(zeroPattern[1]);
+for(const x of ['$0','$0.00','$0,00','S0'])assert(zeroRegex.test(x),x);
+for(const x of ['0','+$0','$0.01','$1','-$0','$00','$0 M5',''])assert(!zeroRegex.test(x),x);
+console.log('PASS SA743 explicit red zero result, no interpretation of missing marker, WIN/LOSS use same release gate');
