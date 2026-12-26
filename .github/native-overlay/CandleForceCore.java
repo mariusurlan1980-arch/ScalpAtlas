@@ -214,31 +214,46 @@ public final class CandleForceCore {
         Bar live=readBar(px,w,h,liveStart,liveEnd,side);
         return live==null?null:rapid?rapidPullback(bars,live,open,close,h):localReversal(bars,live,open,close,h);
     }
-    // The last six CLOSED bars establish directional structure without fixed levels.
-    // The current close must be moving into a moderate retracement, not away from it.
+    // SA739: the latest two closed bars must establish a direction. Extend
+    // backwards through the contiguous directional run, without a fixed count.
+    // The current close must be moving into a moderate retracement.
+    private static int rapidDirection739(Bar a,Bar b){
+        if(a.bottom<=a.top||b.bottom<=b.top||b.x<=a.x)return 0;
+        if(b.top<a.top&&b.bottom<a.bottom)return 1;
+        if(b.top>a.top&&b.bottom>a.bottom)return -1;
+        return 0;
+    }
     static DynamicLevel rapidPullback(java.util.List<Bar> bars,Bar live,int open,int close,int h) {
-        if(bars.size()<6||live==null||h<=0||live.bottom<=live.top||
+        if(bars.size()<2||live==null||h<=0||live.bottom<=live.top||
            open<live.top||open>live.bottom||close<live.top||close>live.bottom)return null;
-        int n=bars.size(), start=n-6;
+        int n=bars.size(), start=n-2;
+        Bar last=bars.get(n-1), previous=bars.get(n-2);
+        int trend=rapidDirection739(previous,last);
+        int recentSpacing=last.x-previous.x;
+        if(trend==0||recentSpacing<3)return null;
+        while(start>0){
+            Bar a=bars.get(start-1),b=bars.get(start);
+            int gap=b.x-a.x;
+            if(rapidDirection739(a,b)!=trend||gap<.55*recentSpacing||gap>1.8*recentSpacing)break;
+            start--;
+        }
         ArrayList<Integer> ranges=new ArrayList<>(), gaps=new ArrayList<>();
-        int up=0,down=0;
         for(int i=start;i<n;i++){
             Bar b=bars.get(i);if(b.bottom<=b.top)return null;
             ranges.add(b.bottom-b.top);
-            if(i>start){
-                Bar a=bars.get(i-1);int dx=b.x-a.x;if(dx<=0)return null;gaps.add(dx);
-                if(b.top<a.top&&b.bottom<a.bottom)up++;
-                if(b.top>a.top&&b.bottom>a.bottom)down++;
-            }
+            if(i>start)gaps.add(b.x-bars.get(i-1).x);
         }
         java.util.Collections.sort(ranges);java.util.Collections.sort(gaps);
-        double typical=ranges.get(3), spacing=gaps.get(2);
-        Bar first=bars.get(start),last=bars.get(n-1);
-        if(typical<4||spacing<3||live.x<=last.x||live.x-last.x>1.8*spacing)return null;
+        double typical=ranges.get(ranges.size()/2),spacing=gaps.get(gaps.size()/2);
+        Bar first=bars.get(start);
+        int nearest=live.x-last.x;
+        if(typical<4||spacing<3||nearest<.55*spacing||nearest>1.8*spacing)return null;
         for(int dx:gaps)if(dx>1.8*spacing||dx<.55*spacing)return null;
         double move=((first.top+first.bottom)-(last.top+last.bottom))/2d;
-        int trend=up>=3&&move>=typical*1.25?1:down>=3&&move<=-typical*1.25?-1:0;
-        if(trend==0)return null;
+        // Two clearly displaced bars qualify; longer runs also qualify.
+        // Keep a minimum displacement to reject almost-flat pixel noise.
+        double minMove=typical*Math.min(1.25,Math.max(.35,.25*(n-start-1)));
+        if(trend*move<minMove)return null;
         int extreme=trend>0?live.top:live.bottom;
         double depth=trend*(close-extreme);
         // Screen coordinates: BUY lower means larger Y; SELL higher means smaller Y.
