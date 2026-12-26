@@ -45,7 +45,7 @@ assert(s.includes('val cfDue720 = resultDue745 || reviewDue734'));
 assert(s.includes('if(resultDue745)try{observeChartWinVisual553(fullFrame,now)}'));
 assert(obs.includes('chartMultipleAttempt745!=attempt'));
 assert(!obs.includes('lastResultAudioWall711'));
-assert(s.includes('SA752 • RETRAGERE RAPIDĂ'));
+assert(s.includes('SA753 • RETRAGERE RAPIDĂ'));
 const touch=readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
 assert(touch.includes('explicitZeroPattern.matches(item.value.replace'));
 assert(touch.includes('positives.isEmpty() && oneZero752'));
@@ -85,7 +85,14 @@ console.log('PASS SA751 explicit direct-chart zero/positive conflict, restored c
 assert(touch.includes('readVisibleDemoTimeframe752'));
 assert(touch.includes('it != first && it.isClickable'));
 assert(touch.includes('realOption748(svc.rootInActiveWindow) == false'));
-assert(s.includes('alternateClickable519=selectorAlternate752'));
+assert(s.includes('alternateClickable519=selectorAlternate752,verifiedLabelTap635=tap753'));
 assert(s.includes('M5_SENSOR_CONFLICT752'));
 assert(s.includes('LIVE_ROTATE_CHANGED_CHART752'));
 console.log('PASS SA752: independent semantic M5, bounded alternate selector, direct zero duplicate labels and Real veto');
+
+const reveal=section('private fun revealChartFooter753','private var directZeroAttempt746');
+for(const guard of ['!TouchTestService.demoFxAccountInForeground()','TouchTestService.realFxAccountVisible()','fxRotationNavigating','historyPageVisible433','FLAG_NOT_TOUCHABLE','restoreChartFooter753(token)','chartFooterProbeNext753=now+18000L'])assert(reveal.includes(guard),guard);
+for(const forbidden of ['pressVerified','navigateVerifiedDemoHistory','putBoolean("attempted",false)','brokerVerifiedEmptyDemoReview','liveDemoEnabled724=true'])assert(!reveal.includes(forbidden),forbidden);
+assert(s.includes('if(chartFooterProbe753)return true'));
+assert(s.includes('if(chartFooterProbe753){reject("VERIFICARE POZIȚII");return}'));
+console.log('PASS SA753: temporary non-touchable chart footer reveal, no history, no lock clearing, no order during reveal');

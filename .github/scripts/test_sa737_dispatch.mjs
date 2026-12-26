@@ -38,8 +38,13 @@ assert(s.includes('LIVE_DEMO_TEST_ARMED_') && s.includes('LIVE_DEMO_TEST_ARM_EXP
 assert(order.includes('_ANDROID_SUBMITTED'));
 console.log('PASS SA744: 5s color scan and unreadable limit, bounded watch, two low readings, no switch with active or newly expired position, overlay drag and explicit arm diagnostics');
 const rotation=t.slice(t.indexOf('fun reopenFxList('),t.indexOf('// 454:'));
-assert(!rotation.includes('dispatchGesture('),'No physical broker navigation gestures');
-assert(rotation.includes('realAccount || physicalOnly || verifiedLabelTap635 || realFxAccountVisible()'));
+assert.equal((rotation.match(/svc\.dispatchGesture\(/g)||[]).length,1,'one bounded selector gesture only');
+assert(rotation.includes('realAccount || physicalOnly || realFxAccountVisible()'));
+const fallback=rotation.slice(rotation.indexOf('if(verifiedLabelTap635)'),rotation.indexOf('val action = AccessibilityNodeInfo.ACTION_CLICK'));
+for(const guard of ['r.right+(width*.035f).toInt()<=a.left','r.top>=a.bottom+(height*.008f).toInt()','!Rect.intersects(r,overlayBounds)','!accountFreeTarget629(label753)','!label753.refresh()','check753!=bounds','realOption748(svc.rootInActiveWindow)!=false','!demoFxAccountInForeground()','readVisibleDemoPair()!=pair','fxListVisible(false)'])assert(fallback.includes(guard),guard);
+assert(fallback.indexOf('realOption748(svc.rootInActiveWindow)!=false')<fallback.indexOf('svc.dispatchGesture('));
+assert(s.includes('selectorFailureCount753>=2 && !selectorPhysicalUsed753'));
+assert(s.includes('if(tap753)selectorPhysicalUsed753=true'));
 assert(rotation.includes('if(alternateClickable519) safeTargets.firstOrNull'));
 assert(rotation.includes('it != first && it.isClickable'));
 assert(rotation.includes('freshAccounts748.all'));
@@ -49,4 +54,4 @@ const stop=s.slice(s.indexOf('fun stopOnReal517('),s.indexOf('fun restoreOverlay
 for(const x of ['realAccountSafetyStop517 = true','liveDemoEnabled724=false','liveDemoAutoPending726=false','realFxAccountVisible()'])assert(stop.includes(x),x);
 assert(!stop.includes('start()'));
 assert(s.includes('retryDemoRotationAfterLiveRestart = null'));
-console.log('PASS SA748: strict Demo account check, no physical rotation fallback, immediate Real stop, no auto-resume');
+console.log('PASS SA748: strict Demo account check, bounded exact-pair rotation fallback, immediate Real stop, no auto-resume');

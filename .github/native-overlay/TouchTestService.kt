@@ -626,7 +626,7 @@ open class TouchTestService : AccessibilityService() {
     fun reopenFxList(pair: String, overlayBounds: Rect, physicalOnly: Boolean, realAccount: Boolean,
       alternateClickable519: Boolean = false, verifiedLabelTap635: Boolean = false): Boolean {
       fun reject(reason: String): Boolean { fxSelectorReason633 = reason; return false }
-      if (realAccount || physicalOnly || verifiedLabelTap635 || realFxAccountVisible()) return reject("CONT / GEST RESPINS")
+      if (realAccount || physicalOnly || realFxAccountVisible()) return reject("CONT / GEST RESPINS")
       if (readVisibleFxPair(realAccount) != pair) return reject("PERECHE NECONFIRMATĂ")
       val (svc, root, labels) = demoRotationNodes629() ?: return reject("DEMO / FEREASTRĂ NECONFIRMATĂ")
       if (svc.rootInActiveWindow != root ||
@@ -694,6 +694,46 @@ open class TouchTestService : AccessibilityService() {
             kotlin.math.abs(bounds.centerY() - other.centerY()) > height * .030f ||
             other.right > width * .53f
         }) return reject("ETICHETE VALUTARE AMBIGUE")
+      // SA753: WebView can acknowledge a semantic click without opening the list.
+      // Only after the caller has observed two such failures, allow one physical
+      // navigation gesture on the exact pair label, never a generic header or
+      // account selector. Both independent gaps are mandatory on the G24 layout.
+      if(verifiedLabelTap635) {
+        val fresh753=demoRotationNodes629()?:return reject("DEMO NECONFIRMAT")
+        if(fresh753.first!==svc || fresh753.second!=root || readVisibleDemoPair()!=pair ||
+            fxListVisible(false))return reject("SELECTOR SCHIMBAT")
+        val verified753=fresh753.third.filter { (node,r) ->
+          r==bounds && matchesPair(node,r) && node.isVisibleToUser && node.isEnabled
+        }
+        val label753=verified753.firstOrNull()?.first?:return reject("ETICHETĂ VALUTARĂ SCHIMBATĂ")
+        val account753=fresh753.third.filter { (node,_) ->
+          listOfNotNull(node.text,node.contentDescription).any {
+            Regex("""(?i)\bQT\s*Demo\b""").containsMatchIn(it)
+          }
+        }.map { it.second }
+        fun isolated753(r:Rect):Boolean =
+          r.width()>=12 && r.height()>=12 && r.left>=width*.03f &&
+            r.right<=width*.53f && r.centerX()<width*.42f &&
+            r.centerY() in (height*.105f).toInt()..(height*.23f).toInt() &&
+            !Rect.intersects(r,overlayBounds) && account753.isNotEmpty() &&
+            account753.all { a -> r.right+(width*.035f).toInt()<=a.left &&
+              r.top>=a.bottom+(height*.008f).toInt() && !Rect.intersects(r,a) }
+        if(!isolated753(bounds) || !accountFreeTarget629(label753) || !label753.refresh())
+          return reject("SELECTOR / CONT PREA APROAPE")
+        val check753=Rect();label753.getBoundsInScreen(check753)
+        if(check753!=bounds || !isolated753(check753) || !matchesPair(label753,check753) ||
+            svc.rootInActiveWindow!=root || realOption748(svc.rootInActiveWindow)!=false ||
+            !demoFxAccountInForeground() || readVisibleDemoPair()!=pair || fxListVisible(false))
+          return reject("SELECTOR / DEMO SCHIMBAT")
+        val path753=Path().apply { moveTo(check753.exactCenterX(),check753.exactCenterY()) }
+        val gesture753=GestureDescription.Builder()
+          .addStroke(GestureDescription.StrokeDescription(path753,0L,80L)).build()
+        // Android action receipt is NOT proof of changing pair (nor an order).
+        val accepted753=try { svc.dispatchGesture(gesture753,null,Handler(Looper.getMainLooper())) }
+          catch(_:Throwable){false}
+        fxSelectorReason633=if(accepted753)"GEST SELECTOR VERIFICAT • AȘTEPT LISTA" else "SELECTOR GEST REFUZAT"
+        return accepted753
+      }
       val action = AccessibilityNodeInfo.ACTION_CLICK
       val candidates = matches.flatMap { (pairNode, _) ->
         generateSequence(pairNode) { it.parent }.take(6).toList()
