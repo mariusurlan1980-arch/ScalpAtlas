@@ -5278,7 +5278,7 @@ class ScalpOverlayService : Service() {
     fxRotationStatusButton513 = fxButton
     // 502: the robot is continuous; the large draggable status bar must NOT
     // silently turn FX rotation off on an accidental tap or tiny drag.
-    fxButton.contentDescription = "Păstrează perechea cât timp payout-ul este minimum 92%; schimbă sub 92%"
+    fxButton.contentDescription = "Rotație Demo: scanare 5s, două lumânări închise de aceeași culoare, monitorizare 2–5 min"
     val fxRotation = object {
       val visited = mutableSetOf<String>()
       // 505: cycle-wide proof of distinct accessible FX list pages; never
@@ -5318,6 +5318,38 @@ class ScalpOverlayService : Service() {
       var payoutMissingSince559 = 0L
       var lowPayoutPair738: String? = null
       var lowPayoutReads738 = 0
+      var scanPair744: String? = null
+      var scanGeneration744 = -1L
+      var scanEpoch744 = -1L
+      var scanStarted744 = 0L
+      var holdUntil744 = 0L
+      var holdRun744 = 0
+      var rotationPermitPair744: String? = null
+      fun resetScan744() {
+        scanPair744=null;scanGeneration744=-1L;scanEpoch744=-1L
+        scanStarted744=0L;holdUntil744=0L;holdRun744=0
+        rotationTarget744=null
+        rotationEvidence744=null
+      }
+      fun rotationBlocked744(): Boolean =
+        tradeBusy() || tradePositionGate.state()!=TradePositionGate.State.READY ||
+          getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false) ||
+          readDemoBadgeForEffect512()!=0 || reviewUntil734>0L || reviewChildren735!=null ||
+          diagnosticArm732!=null || closedHistoryInspectionInProgress
+      fun leavePair744(pair:String,reason:String,low:Boolean) {
+        if(rotationBlocked744() || !TouchTestService.demoFxAccountInForeground() ||
+            TouchTestService.realFxAccountVisible() || TouchTestService.readVisibleDemoPair()!=pair) {
+          after(1000L){seekChart()};return
+        }
+        cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),reason)
+        resetScan744()
+        rotationPermitPair744=pair
+        lastChartPair=pair
+        visited.add(pair)
+        if(low)rejectedPairs.add(pair)
+        beginNavigation()
+        openList(pair,false)
+      }
       // One explicitly bounded CF sample per five minutes; normal scans stay 10 s.
       var cfSampleUntil721 = 0L
       var cfNextSampleAt721 = 0L
@@ -5455,6 +5487,7 @@ class ScalpOverlayService : Service() {
       }
 
       fun stop(message: String) {
+        resetScan744();rotationPermitPair744=null
         cfSampleUntil721=0L
         clearChannelPhase558()
         running = false
@@ -5540,39 +5573,73 @@ class ScalpOverlayService : Service() {
           after(1000L) { seekChart() }
           return
         }
-        // SA738: no timed rotation on an eligible chart. Missing OCR is not
-        // a payout drop. Two independent low readings authorize navigation.
+        // SA744: separate read-only selection from the unchanged entry strategy.
+        // An unresolved order always keeps the current chart for direct result proof.
         if (pressureVirtual722 && !listOpen && pair!=null) {
-          if (!TouchTestService.demoFxAccountInForeground() || TouchTestService.realFxAccountVisible()) {
+          if (!TouchTestService.demoFxAccountInForeground() || TouchTestService.realFxAccountVisible() ||
+              TouchTestService.readVisibleDemoPair()!=pair) {
             after(1000L) { seekChart() }; return
           }
-          val payout738=TouchTestService.readFxChartPayout(pair,false)
-          if (payout738==null || payout738 in 92..100) {
-            lowPayoutPair738=null
-            lowPayoutReads738=0
-            fxRotationNavigating=false
-            lastChartPair=pair
-            fxButton.text=if(payout738==null) "$pair • PAYOUT NECITIT • AȘTEPT"
-              else "$pair • $payout738% • PĂSTREZ PERECHEA"
-            after(1000L) { seekChart() }
-            return
-          }
-          if (lowPayoutPair738!=pair) { lowPayoutPair738=pair;lowPayoutReads738=0 }
-          lowPayoutReads738++
-          if(lowPayoutReads738<2) { after(1000L){seekChart()};return }
-          // No navigation while a verified OPEN or unresolved attempt exists.
-          if(tradeBusy() || tradePositionGate.state()!=TradePositionGate.State.READY ||
-              getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false)) {
-            fxButton.text="$pair • PAYOUT SCĂZUT • AȘTEPT CONFIRMARE ORDIN"
+          fxRotationNavigating=false
+          rotationPermitPair744=null
+          if(rotationBlocked744()) {
+            rotationTarget744=null
+            fxButton.text="$pair • AȘTEPT FINALIZAREA ORDINULUI"
             after(1000L){seekChart()};return
           }
-          cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),
-            "LIVE_ROTATE_PAYOUT_BELOW_92_"+payout738)
+          val payout738=TouchTestService.readFxChartPayout(pair,false)
+          if (payout738!=null && payout738 !in 92..100) {
+            if (lowPayoutPair738!=pair) { lowPayoutPair738=pair;lowPayoutReads738=0 }
+            lowPayoutReads738++
+            if(lowPayoutReads738<2) { after(1000L){seekChart()};return }
+            leavePair744(pair,"LIVE_ROTATE_PAYOUT_BELOW_92_"+payout738,true)
+            lowPayoutPair738=null;lowPayoutReads738=0
+            return
+          }
           lowPayoutPair738=null;lowPayoutReads738=0
+          recordVisiblePair(pair,System.currentTimeMillis())
           lastChartPair=pair
-          visited.add(pair);rejectedPairs.add(pair)
-          beginNavigation()
-          openList(pair,false)
+          val tick=android.os.SystemClock.elapsedRealtime()
+          if(scanPair744!=pair || scanGeneration744!=chartIdentityGeneration560 || scanEpoch744!=marketEpoch) {
+            resetScan744()
+            scanPair744=pair;scanGeneration744=chartIdentityGeneration560;scanEpoch744=marketEpoch
+            scanStarted744=tick
+          }
+          if(holdUntil744>tick && (payout738!=null && payout738 in 92..100)) {
+            fxButton.text="$pair • ${kotlin.math.abs(holdRun744)} LUMÂNĂRI • ${(holdUntil744-tick+999L)/1000L} S"
+            after(1000L){seekChart()};return
+          }
+          if(holdUntil744>0L && tick>=holdUntil744) {
+            leavePair744(pair,"LIVE_ROTATE_WATCH_EXPIRED",false);return
+          }
+          if(holdUntil744>tick && payout738==null) {
+            fxButton.text="$pair • PAYOUT NECITIT • VERIFIC"
+            after(1000L){seekChart()};return
+          }
+          val target=RotationTarget744(pair,scanGeneration744,scanEpoch744,scanStarted744)
+          rotationTarget744=target
+          val evidence=rotationEvidence744
+          val run=if(evidence!=null && evidence.target==target && evidence.reads>=2 &&
+              tick-evidence.tick in 0L..2500L) evidence.run else Int.MIN_VALUE
+          if((payout738!=null && payout738 in 92..100) && run!=Int.MIN_VALUE && kotlin.math.abs(run)>=2) {
+            holdRun744=run
+            holdUntil744=tick+CandleForceCore.rotationWatchMs744(run)
+            rotationTarget744=null
+            cfDiagnostic717(pair,System.currentTimeMillis(),tick,"LIVE_ROTATE_WATCH_${run}_${(holdUntil744-tick)/1000L}S")
+            fxButton.text="$pair • ${kotlin.math.abs(run)} LUMÂNĂRI • URMĂRESC"
+            after(1000L){seekChart()};return
+          }
+          val age=tick-scanStarted744
+          // 5 seconds for a negative confirmed scan; an unreadable chart
+          // gets a bounded 10-second recovery window, never a false signal.
+          if(age>=5000L && run==0 && (payout738!=null && payout738 in 92..100)) {
+            leavePair744(pair,"LIVE_ROTATE_NO_SAME_COLOR_RUN",false);return
+          }
+          if(age>=10000L) {
+            leavePair744(pair,"LIVE_ROTATE_SCAN_UNREADABLE",false);return
+          }
+          fxButton.text="$pair • SCANEZ ${(age/1000L).coerceAtLeast(0L)} S"
+          after(500L){seekChart()}
           return
         }
         lastChartPair = pair ?: latestMarket.takeUnless { it == "NEIDENTIFICAT" }
@@ -5589,6 +5656,7 @@ class ScalpOverlayService : Service() {
       }
 
       fun start() {
+        resetScan744();rotationPermitPair744=null
         if (manualPairRapid731) { fxButton.text="PERECHE MANUALĂ • FĂRĂ ROTAȚIE"; return }
         cfSampleUntil721=0L
         if (cfResearch713) { stop("CF OBS • ALEGE PERECHE MANUAL"); return }
@@ -6088,9 +6156,10 @@ class ScalpOverlayService : Service() {
       fun openList(pair: String, physicalOnly: Boolean) {
         if (stopOnReal517() || pauseForTrade516()) return
         if (pressureVirtual722 && !TouchTestService.fxListVisible(false)) {
-          val p738=TouchTestService.readFxChartPayout(pair,false)
-          if(p738==null || p738 in 92..100 || tradeBusy() ||
-            tradePositionGate.state()!=TradePositionGate.State.READY) {
+          if(rotationPermitPair744!=pair || rotationBlocked744() ||
+              !TouchTestService.demoFxAccountInForeground() ||
+              TouchTestService.realFxAccountVisible() ||
+              TouchTestService.readVisibleDemoPair()!=pair) {
             fxRotationNavigating=false;after(1000L){seekChart()};return
           }
         }
@@ -8511,7 +8580,7 @@ class ScalpOverlayService : Service() {
   private val cfResearch713 = false
   private val cfCollect720 = true
   private val pressureVirtual722 = true
-  private val manualPairRapid731 = false // SA738: payout-driven rotation, not timed scanning
+  private val manualPairRapid731 = false // SA744: color-run scanning and bounded watch
   // The legacy analyzer/executor remains disabled. SA724 uses only typed CF signals.
   @Volatile private var liveDemoEnabled724=false
   @Volatile private var liveDemoAutoPending726=false
@@ -8798,6 +8867,39 @@ class ScalpOverlayService : Service() {
   private fun cfDiagnostic717(pair:String,wall:Long,tick:Long,reason:String) {
     cfCore713.diagnostic(pair,wall,tick,reason)
     maybeCfCheckpoint716()
+  }
+
+  // SA744: independent read-only rotation observer, no order/entry calls.
+  private data class RotationTarget744(val pair:String,val generation:Long,val epoch:Long,val started:Long)
+  private data class RotationEvidence744(val target:RotationTarget744,val run:Int,val tick:Long,val reads:Int)
+  @Volatile private var rotationTarget744:RotationTarget744?=null
+  @Volatile private var rotationEvidence744:RotationEvidence744?=null
+  @Volatile private var lastRotationRead744=0L
+  private fun observeRotation744(frame:Bitmap) {
+    val target=rotationTarget744?:return
+    val tick=android.os.SystemClock.elapsedRealtime()
+    if(tick-target.started !in 300L..12000L || tick-lastRotationRead744<600L ||
+        fxRotationNavigating || historyPageVisible433 || manualTfConflict || selectedTimeframe!="M5" ||
+        target.generation!=chartIdentityGeneration560 || target.epoch!=marketEpoch ||
+        !TouchTestService.demoFxAccountInForeground() || TouchTestService.realFxAccountVisible() ||
+        TouchTestService.fxListVisible(false) || TouchTestService.readVisibleDemoPair()!=target.pair)return
+    lastRotationRead744=tick
+    val badge=cfPriceBadge713(frame)?:return
+    val w=frame.width;val h=frame.height
+    val top=(h*.17f).toInt();val bottom=(h*.62f).toInt()
+    val pixels=IntArray(w*(bottom-top))
+    frame.getPixels(pixels,0,w,0,top,w,bottom-top)
+    val body=CandleForceCore.findLiveBody(pixels,w,bottom-top,badge.centerY()-top,
+      (badge.right-w*.06f).toInt(),true)
+    val run=body?.rotationRun744 ?: Int.MIN_VALUE
+    if(rotationTarget744!=target || target.generation!=chartIdentityGeneration560 ||
+        target.epoch!=marketEpoch || fxRotationNavigating ||
+        TouchTestService.readVisibleDemoPair()!=target.pair)return
+    if(run==Int.MIN_VALUE){rotationEvidence744=null;return}
+    val prior=rotationEvidence744
+    val reads=if(prior!=null && prior.target==target && prior.run==run &&
+      tick-prior.tick in 300L..2500L) (prior.reads+1).coerceAtMost(2) else 1
+    rotationEvidence744=RotationEvidence744(target,run,tick,reads)
   }
 
   private fun cfFrame713(frame: Bitmap, wall: Long) {
@@ -9172,7 +9274,8 @@ class ScalpOverlayService : Service() {
       val trendDue720 = !pressureVirtual722 && !cfResearch713 && analyzerReady && !analysisBusy &&
         now-lastFrameAt >= MIN_FRAME_INTERVAL_MS
       val reviewDue734=reviewUntil734>0L && !ocrBusy && now-lastOcrAttemptAt>=OCR_INTERVAL_MS
-      val cfDue720 = reviewDue734 || (cfCollect720 && !cfBusy713 && !cfCore713.full() &&
+      val cfDue720 = reviewDue734 || (rotationTarget744!=null &&
+        android.os.SystemClock.elapsedRealtime()-lastRotationRead744>=600L) || (cfCollect720 && !cfBusy713 && !cfCore713.full() &&
         android.os.SystemClock.elapsedRealtime()-cfLastAttempt713 >= CandleForceCore.LIVE_SAMPLE_MS)
       val recDue740=diagnosticRec566?.sampleDue740()==true
       if(!trendDue720 && !cfDue720 && !recDue740)return
@@ -9212,6 +9315,7 @@ class ScalpOverlayService : Service() {
         if(reviewUntil734>0L || !identityFresh719 || now-lastOcrAttemptAt>=5000L) {
           scheduleTimeframeOcr(fullFrame,now)
         }
+        if(reviewUntil734==0L)try{observeRotation744(fullFrame)}catch(_:Throwable){}
         if(reviewUntil734==0L)try{cfFrame713(fullFrame,now)}catch(_:Throwable){cfStatus713="CF • CADRU NECITIBIL"}
       }
       if(!trendDue720){
