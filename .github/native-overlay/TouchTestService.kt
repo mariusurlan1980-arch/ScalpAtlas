@@ -3134,7 +3134,9 @@ open class TouchTestService : AccessibilityService() {
       brokerPayout: Int? = null,
       requireExpiry649: Boolean = false,
       liveDemo724: Boolean = false,
-      signalTick724: Long = -1L
+      signalTick724: Long = -1L,
+      overlayBounds737: (() -> Rect?)? = null,
+      gestureFeedback737: ((String) -> Unit)? = null
     ): String {
       // Only the dedicated live-candle caller may use this narrow DEMO path.
       // All older callers, including manual tests, remain blocked.
@@ -3217,11 +3219,35 @@ open class TouchTestService : AccessibilityService() {
           .putLong("lastAcceptedWindow703",previousWindow728).commit()
         return "PRECHECK_NO_GESTURE: CONT / SEMNAL / POZIȚIE SCHIMBATĂ"
       }
+      // Re-read the actual target and overlay immediately before the single gesture.
+      // Do not disable/hide Android overlays or bypass obscured-touch protection.
+      val finalCheck737 = checkOneDollarDemoTarget(side, true, stakeCents.takeIf { brokerPayout == null })
+      val currentTarget737 = finalCheck737.target
+      val currentRect737 = Rect()
+      currentTarget737?.node?.getBoundsInScreen(currentRect737)
+      val panel737 = overlayBounds737?.invoke()
+      if (liveDemo724 && (panel737 == null || gestureFeedback737 == null ||
+          currentTarget737?.activePackage != target.activePackage || currentRect737 != rect ||
+          finalCheck737.stakeCents != stakeCents || finalCheck737.payoutPercent != brokerPayout ||
+          Rect.intersects(panel737, currentRect737) || !demoFxAccountInForeground() || realFxAccountVisible() ||
+          readVisibleDemoPair()!=expectedPair || !confirmedThreeMinuteDemoExpiry651() ||
+          android.os.SystemClock.elapsedRealtime()-signalTick724 !in 0L..1500L)) {
+        store.edit().putLong("lastAcceptedAt",previousAt728)
+          .putLong("lastAcceptedWindow703",previousWindow728).commit()
+        return "PRECHECK_NO_GESTURE: ȚINTĂ / OVERLAY / CONT SCHIMBAT • MUTĂ PANOU"
+      }
       val path = Path().apply { moveTo(x, y) }
       val gesture = GestureDescription.Builder()
         .addStroke(GestureDescription.StrokeDescription(path, 0L, 85L)).build()
       return try {
-        val submitted = svc.dispatchGesture(gesture, null, Handler(Looper.getMainLooper()))
+        val submitted = svc.dispatchGesture(gesture, object : GestureResultCallback() {
+          override fun onCompleted(gestureDescription: GestureDescription?) {
+            gestureFeedback737?.invoke("ANDROID_COMPLETED")
+          }
+          override fun onCancelled(gestureDescription: GestureDescription?) {
+            gestureFeedback737?.invoke("ANDROID_CANCELLED")
+          }
+        }, Handler(Looper.getMainLooper()))
         if (submitted) "GEST QT DEMO " + side + " TRANSMIS • AȘTEPT ID OPEN"
         else "GEST ANDROID RESPINS • REZULTAT NECONFIRMAT"
       } catch (_: Throwable) {
