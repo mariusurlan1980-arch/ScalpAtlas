@@ -12,6 +12,7 @@ assert(s.includes('reviewUntil734>0L || reviewChildren735!=null){reject("VERIFIC
 assert(s.includes('lastEmptyOpenOcrAt<=demoEmptyReviewFirstOcr728'));
 assert(s.includes('waitedAfterRestart734=nowElapsed>=max(305000L,minAge)'));
 assert(s.includes('tradePositionGate.brokerVerifiedEmptyDemoReview(true)'));
-assert(s.includes('if(!beginDemoReview734(false))'));
+assert(!s.includes('if(!beginDemoReview734(false))'));
+assert(s.includes('if(pressureVirtual722)return false // SA746'));
 assert(s.includes('if(view.visibility!=View.VISIBLE)return source'));
 console.log('PASS SA735: bounded Demo history review, two-frame empty proof, overlay restored, no order during review.');
