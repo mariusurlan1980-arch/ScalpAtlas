@@ -1495,7 +1495,7 @@ class ScalpOverlayService : Service() {
   @Volatile private var reviewUntil734=0L
   private var reviewPackage734:String?=null
   private var reviewRestoreAuto734=false
-  private var reviewAutoTried734=false
+  private var reviewAutoAttemptWall734=-1L
   private fun beginDemoReview734(restoreAuto:Boolean):Boolean {
     val now=android.os.SystemClock.elapsedRealtime()
     if(reviewUntil734>now)return true
@@ -1514,7 +1514,7 @@ class ScalpOverlayService : Service() {
     val params=overlayWindowParams ?: return false
     reviewPackage734=pkg
     reviewRestoreAuto734=restoreAuto
-    reviewAutoTried734=true
+    reviewAutoAttemptWall734=priorWall734
     reviewUntil734=now+45000L
     verifiedDemoAccountAt=now
     verifiedDemoAccountPackage=pkg
@@ -2015,9 +2015,10 @@ class ScalpOverlayService : Service() {
             mainHandler.postDelayed(this,2500L)
             return
           }
-          if(pressureVirtual722 && !reviewAutoTried734 && autoDemoSessionConsumed &&
-             (liveDemoAutoPending726 || liveDemoEnabled724) && chartCache463 && demoChart463 &&
-             beginDemoReview734(true)) {
+          val autoReviewWall734=getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getLong("attemptedWallAt454",-1L)
+          if(pressureVirtual722 && autoReviewWall734>0L && autoReviewWall734!=reviewAutoAttemptWall734 &&
+             autoDemoSessionConsumed && (liveDemoAutoPending726 || liveDemoEnabled724) &&
+             chartCache463 && demoChart463 && beginDemoReview734(true)) {
             mainHandler.postDelayed(this,2500L)
             return
           }
