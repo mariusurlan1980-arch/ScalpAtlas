@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.graphics.Color
+import android.graphics.Rect
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -13,164 +14,165 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
-/** Visible test surface inside Scalp Atlas; never a trading screen. */
+/** Isolated Android gesture test. No broker, strategy or order API is called. */
 class TouchTestActivity : Activity() {
   private lateinit var status: TextView
-  private var waitingFor: String? = null
-  private var returnFromAndroidSettings = false
+  private data class PendingTap(val id: Long, val side: String, var completed: Boolean = false, var received: Boolean = false)
+  private var pending: PendingTap? = null
+  private var sequence = 0L
 
   private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-
-  private fun button(label: String, color: Int): Button = Button(this).apply {
+  private fun button(label: String, color: Int) = Button(this).apply {
     text = label
     isAllCaps = false
-    textSize = 15f
+    textSize = 14f
     setTextColor(Color.WHITE)
     setBackgroundColor(color)
   }
-  private fun textView(value: String): TextView = TextView(this).apply {
+  private fun label(value: String) = TextView(this).apply {
     text = value
-    textSize = 16f
+    textSize = 15f
     setTextColor(Color.WHITE)
     gravity = Gravity.CENTER
-    setPadding(dp(4), dp(8), dp(4), dp(8))
+    setPadding(dp(4), dp(4), dp(4), dp(4))
   }
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    // The test is deliberately standalone. Release any covering LIVE window
+    // and never clear its persisted order ledger.
+    stopService(Intent(this, ScalpOverlayService::class.java))
     val root = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER_HORIZONTAL
-      setPadding(dp(18), dp(22), dp(18), dp(18))
+      setPadding(dp(12), dp(12), dp(12), dp(12))
       setBackgroundColor(Color.rgb(14, 19, 26))
     }
-    val scroll = ScrollView(this)
+    val scroll = ScrollView(this).apply { isFillViewport = true }
     scroll.addView(root)
     setContentView(scroll)
-
-    fun add(v: View, height: Int = 55) {
-      root.addView(v, LinearLayout.LayoutParams(-1, dp(height)).apply {
-        bottomMargin = dp(9)
-      })
+    fun add(v: View, height: Int = 48) {
+      root.addView(v, LinearLayout.LayoutParams(-1, dp(height)).apply { bottomMargin = dp(6) })
     }
-
-    add(textView("TEST ATINGERE VIRTUALĂ · SCALP ATLAS"), 80)
-    add(textView("Accesibilitatea se acordă O SINGURĂ DATĂ. Nu o dezactiva după test. Android poate cere din nou permisiunea după actualizări."), 95)
-    val settings = button("VERIFICĂ / DESCHIDE ACCESIBILITATE", Color.rgb(43, 76, 104))
-    add(settings, 66)
-    settings.setOnClickListener {
-      // Do not push the user into Android settings or stop LIVE when the
-      // original one-time grant is still present. Only Android can toggle
-      // accessibility; this app never grants it or silently changes it.
-      val diagnostic = TouchTestService.accessDiagnostic(this)
-      when {
-        TouchTestService.ready() ->
-          status.text = "ROBOT CONECTAT • ACCESIBILITATE ACTIVĂ • NU O REACTIVA"
-        diagnostic.startsWith("ACCES DEJA PERMIS") -> {
-          // Explicit user action: release the overlay/capture before opening
-          // system settings. Android alone can reconnect its service.
-          stopService(Intent(this, ScalpOverlayService::class.java))
-          returnFromAndroidSettings = true
-          ScalpOverlayService.setHiddenDuringAndroidSettings(true)
-          status.text = "ANDROID NECONECTAT • LIVE OPRIT • VERIFICĂ SCALP ATLAS 622"
-          startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }
-        else -> {
-          // Hide the floating window over sensitive Android settings but
-          // DO NOT stop the foreground LIVE service or its screen capture.
-          // Android alone controls the accessibility permission.
-          returnFromAndroidSettings = true
-          ScalpOverlayService.setHiddenDuringAndroidSettings(true)
-          status.text = diagnostic + " • VERIFICĂ ACTIVAREA ÎN ANDROID"
-          startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }
-      }
+    fun row(left: View, right: View, height: Int = 56) {
+      val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+      line.addView(left, LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = dp(4) })
+      line.addView(right, LinearLayout.LayoutParams(0, -1, 1f))
+      add(line, height)
     }
-    val appInfo = button("INFORMAȚII APLICAȚIE (SETĂRI ANDROID)", Color.rgb(54, 76, 95))
-    add(appInfo, 55)
-    appInfo.setOnClickListener {
-      returnFromAndroidSettings = true
-      ScalpOverlayService.setHiddenDuringAndroidSettings(true)
-      val info = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-        Uri.parse("package:" + packageName))
-      startActivity(info)
-    }
-    val battery = button("SETĂRI BATERIE / APLICAȚIE", Color.rgb(54, 76, 95))
-    add(battery, 55)
-    battery.setOnClickListener {
-      stopService(Intent(this, ScalpOverlayService::class.java))
-      returnFromAndroidSettings = true
-      ScalpOverlayService.setHiddenDuringAndroidSettings(true)
-      startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName)))
-    }
-    status = textView("Verific dacă serviciul de test este conectat…")
-    add(status, 102)
-
-    val requestBuy = button("SIMULEAZĂ ATINGERE BUY", Color.rgb(8, 122, 71))
-    val requestSell = button("SIMULEAZĂ ATINGERE SELL", Color.rgb(155, 33, 58))
-    add(requestBuy, 52)
-    add(requestSell, 52)
-
-    add(textView("ZONE DE TEST ÎN ACEASTĂ APLICAȚIE"), 48)
-    val buy = button("ZONA TEST BUY", Color.rgb(4, 67, 40))
-    val sell = button("ZONA TEST SELL", Color.rgb(92, 19, 35))
-    add(buy, 75)
-    add(sell, 75)
+    add(label("TEST APĂSARE • SA736"), 43)
+    status = label("Verific accesibilitatea…").apply { setTextColor(Color.rgb(216,231,247)) }
+    add(status, 90)
+    add(label("Comandă manuală către ScalpAtlas"), 32)
+    val requestBuy = button("TEST BUY", Color.rgb(8, 122, 71))
+    val requestSell = button("TEST SELL", Color.rgb(155, 33, 58))
+    row(requestBuy, requestSell)
+    add(label("Ținte virtuale • nu apăsa aici"), 30)
+    val buy = button("ȚINTĂ BUY", Color.rgb(4, 67, 40))
+    val sell = button("ȚINTĂ SELL", Color.rgb(92, 19, 35))
+    row(buy, sell, 66)
     buy.setOnClickListener { received("BUY") }
     sell.setOnClickListener { received("SELL") }
     requestBuy.setOnClickListener { simulate("BUY", buy) }
     requestSell.setOnClickListener { simulate("SELL", sell) }
-    add(textView("PĂSTREAZĂ ACCESIBILITATEA ACTIVĂ. Dacă sistemul o oprește după actualizare, doar Android poate cere reactivarea."), 95)
+    val settings = button("VERIFICĂ ACCESIBILITATE", Color.rgb(43,76,104))
+    add(settings, 48)
+    settings.setOnClickListener {
+      if (TouchTestService.ready()) status.text = "ROBOT CONECTAT • ACCESIBILITATE ACTIVĂ"
+      else startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
+    val appInfo = button("INFO APLICAȚIE", Color.rgb(54,76,95))
+    val battery = button("BATERIE", Color.rgb(54,76,95))
+    row(appInfo, battery, 46)
+    val openInfo = {
+      startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName)))
+    }
+    appInfo.setOnClickListener { openInfo() }
+    battery.setOnClickListener { openInfo() }
+    add(label("Test local. Nicio tranzacție. Nu atinge țintele cu degetul."), 50)
   }
 
   override fun onResume() {
     super.onResume()
-    if (returnFromAndroidSettings) {
-      returnFromAndroidSettings = false
-      ScalpOverlayService.setHiddenDuringAndroidSettings(false)
-    }
+    val resumeSequence = sequence
     status.postDelayed({
-      if (!isFinishing) {
-        val diagnostic = TouchTestService.accessDiagnostic(this)
-        status.text = when {
-          TouchTestService.ready() -> "ROBOT CONECTAT • ACCESIBILITATE ACTIVĂ"
-          diagnostic.startsWith("ACCES DEJA PERMIS") ->
-            "ACCES ACORDAT • ANDROID NECONECTAT • FOLOSEȘTE VERIFICĂ / DESCHIDE ACCESIBILITATE"
-          else -> diagnostic
-        }
+      if (!isFinishing && pending == null && sequence == resumeSequence) {
+        status.text = if (TouchTestService.ready()) "ROBOT CONECTAT • ALEGE BUY SAU SELL"
+          else TouchTestService.accessDiagnostic(this)
       }
     }, 350L)
   }
 
+  override fun onPause() {
+    pending = null
+    super.onPause()
+  }
+
+  private fun successIfConfirmed(tap: PendingTap) {
+    if (pending?.id == tap.id && tap.completed && tap.received) {
+      pending = null
+      status.text = "SUCCES: ScalpAtlas a apăsat " + tap.side + " • gest și țintă confirmate."
+    }
+  }
+
   private fun received(direction: String) {
-    status.text = if (waitingFor == direction) "SUCCES: atingere virtuală $direction recepționată."
-      else "Atingere manuală în zona $direction."
-    waitingFor = null
+    val tap = pending
+    if (tap == null || tap.side != direction) {
+      status.text = "Atingere manuală în țintă. Folosește TEST " + direction + "."
+      return
+    }
+    tap.received = true
+    successIfConfirmed(tap)
   }
 
   private fun simulate(direction: String, target: View) {
-    if (!TouchTestService.ready() || !hasWindowFocus()) {
+    if (!TouchTestService.ready()) {
       status.text = TouchTestService.accessDiagnostic(this)
       return
     }
-    if (waitingFor != null) {
-      status.text = "Există deja o atingere în curs."
+    if (!hasWindowFocus()) {
+      status.text = "TEST BLOCAT • ECRANUL NU ESTE ACTIV"
       return
     }
-    waitingFor = direction
+    if (pending != null) {
+      status.text = "Așteaptă rezultatul atingerii în curs."
+      return
+    }
+    val visible = Rect()
+    if (!target.isShown || target.width <= 0 || target.height <= 0 ||
+        !target.getLocalVisibleRect(visible) || !visible.contains(target.width / 2, target.height / 2)) {
+      status.text = "TEST BLOCAT • CENTRUL ȚINTEI NU ESTE VIZIBIL"
+      return
+    }
+    val tap = PendingTap(++sequence, direction)
+    pending = tap
     val screen = IntArray(2)
     target.getLocationOnScreen(screen)
     val x = screen[0] + target.width / 2f
     val y = screen[1] + target.height / 2f
-    status.text = "Trimit atingerea de probă: $direction…"
+    status.text = "ScalpAtlas trimite gestul " + direction + "…"
+    // The service independently checks that its own package is foreground.
     val sent = TouchTestService.tryTestTap(x, y) { completed ->
-      if (waitingFor == direction && !completed) {
-        waitingFor = null
-        status.text = "Gest anulat de Android."
+      if (pending?.id == tap.id) {
+        if (!completed) {
+          pending = null
+          status.text = "EȘEC • gest anulat de Android."
+        } else {
+          tap.completed = true
+          successIfConfirmed(tap)
+        }
       }
     }
     if (!sent) {
-      waitingFor = null
-      status.text = "Gestul nu a pornit: verifică permisiunea și ecranul activ."
+      pending = null
+      status.text = "EȘEC • Android nu a pornit gestul; verifică accesibilitatea."
+      return
     }
+    status.postDelayed({
+      if (pending?.id == tap.id) {
+        pending = null
+        status.text = if (tap.completed) "EȘEC • gest transmis, țintă nerecepționată."
+          else "EȘEC • Android nu a confirmat gestul."
+      }
+    }, 2500L)
   }
 }

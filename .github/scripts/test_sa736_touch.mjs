@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const s=readFileSync('.github/native-overlay/TouchTestActivity.kt','utf8');
+const service=readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
+for(const check of ['stopService(Intent(this, ScalpOverlayService::class.java))','target.getLocalVisibleRect(visible)','visible.contains(target.width / 2, target.height / 2)','tap.completed && tap.received','TouchTestService.tryTestTap(x, y)','pending?.id == tap.id','2500L','row(requestBuy, requestSell)','row(buy, sell, 66)']) assert(s.includes(check),check);
+for(const forbidden of ['pressVerifiedDemo','sendLiveDemo724','dispatchGesture(','performClick()','brokerVerifiedEmptyDemoReview']) assert(!s.includes(forbidden),forbidden);
+const method=service.slice(service.indexOf('fun tryTestTap('),service.indexOf('override fun onAccessibilityEvent'));
+assert(method.includes('active != svc.packageName'));
+assert(method.includes('svc.dispatchGesture(gesture'));
+console.log('PASS SA736 local test: foreground own app only, visible targets, both Android completion and target receipt, timeout, no broker orders.');
