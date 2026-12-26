@@ -1548,7 +1548,7 @@ class ScalpOverlayService : Service() {
     val children=(0 until view.childCount).map { view.getChildAt(it) }
     reviewChildren735=children
     val indicator=TextView(this).apply {
-      text="SA750 • DEMO\nVERIFIC ISTORIC"
+      text="SA751 • DEMO\nVERIFIC GRAFIC"
       textSize=11f
       setTextColor(Color.rgb(48,57,79))
       gravity=Gravity.CENTER
@@ -1870,6 +1870,12 @@ class ScalpOverlayService : Service() {
   private var directZeroReadAt746=0L
   private var directZeroPair749:String?=null
   private var directZeroEpoch749=-1L
+  private var directZeroDiagnostic751=""
+  private fun zeroStatus751(pair:String,tick:Long,reason:String) {
+    if(directZeroDiagnostic751==reason)return
+    directZeroDiagnostic751=reason
+    cfDiagnostic717(pair,System.currentTimeMillis(),tick,"LIVE_DEMO_RECOVERY_"+reason)
+  }
   private fun recoverExplicitChartZero746(nowElapsed:Long,pkg:String?):String? {
     val prefs=getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
     val attempt=prefs.getLong("attemptedWallAt454",-1L)
@@ -1878,7 +1884,8 @@ class ScalpOverlayService : Service() {
     val minAge=attemptExpiry703(prefs)+60_000L
     val storedTick=prefs.getLong("attemptedAt429",-1L)
     val elapsedAge=nowElapsed-storedTick
-    val rebootWait749=storedTick>0L && elapsedAge<0L && nowElapsed>=max(305000L,minAge)
+    val rebootWait749=storedTick>0L && nowElapsed>=max(305000L,minAge) &&
+      (elapsedAge<0L || elapsedAge>=minAge)
     val visiblePair749=TouchTestService.readVisibleDemoPair()
     val stableClock749=storedTick>0L && elapsedAge>=minAge && kotlin.math.abs(age-elapsedAge)<=10000L
     if(!pressureVirtual722 || !prefs.getBoolean("attempted",false) || !prefs.getBoolean("liveDemo724",false) ||
@@ -1893,14 +1900,19 @@ class ScalpOverlayService : Service() {
         demoRecoveryLedger.verifiedOpenPositionId429()!=null || demoRecoveryLedger.isRecovering429() ||
         getSharedPreferences(sell404TestPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false) ||
         tradePositionGate.state()!=TradePositionGate.State.UNKNOWN) {
-      directZeroAttempt746=-1L;return null
+      directZeroAttempt746=-1L
+      zeroStatus751(pair,nowElapsed,"WAIT_SAFE_CONTEXT")
+      return null
     }
     if(TouchTestService.inspectVisibleDemoOpenBadgeReadOnly(requireExplicitZero746=true)!="QT DEMO • ZERO POZIȚII EXPLICIT PE GRAFIC") {
-      directZeroAttempt746=-1L;return null
+      directZeroAttempt746=-1L
+      zeroStatus751(pair,nowElapsed,"WAIT_EXPLICIT_ZERO")
+      return null
     }
     // The explicit open-position footer is account-wide. Require two reads on the same verified current chart.
     if(directZeroAttempt746!=attempt || directZeroPair749!=visiblePair749 || directZeroEpoch749!=marketEpoch || nowElapsed-directZeroReadAt746 !in 0L..8000L) {
       directZeroAttempt746=attempt;directZeroReadAt746=nowElapsed;directZeroPair749=visiblePair749;directZeroEpoch749=marketEpoch
+      zeroStatus751(pair,nowElapsed,"EXPLICIT_ZERO_1_OF_2")
       return "ZERO POZIȚII PE GRAFIC • 1/2"
     }
     if(nowElapsed-directZeroReadAt746<2000L)return "ZERO POZIȚII PE GRAFIC • AȘTEPT 2/2"
@@ -1912,6 +1924,7 @@ class ScalpOverlayService : Service() {
         .remove("attemptedAt429").remove("attemptedWallAt454").remove("expectedExpiryMs703").commit())
       return "ZERO CITIT • BLOCAREA NU S-A SALVAT"
     directZeroAttempt746=-1L
+    zeroStatus751(pair,nowElapsed,"EXPLICIT_ZERO_2_OF_2")
     autoDemoSessionConsumed=false;autoDemoSessionRequested=false;autoDemoArmed=false
     cfCore713.invalidate("LIVE_DEMO_EXPLICIT_CHART_ZERO_746")
     cfDiagnostic717(pair,System.currentTimeMillis(),nowElapsed,"LIVE_DEMO_EXPLICIT_CHART_ZERO_2_OF_2_UNKNOWN_RESULT746")
@@ -5454,6 +5467,8 @@ class ScalpOverlayService : Service() {
         val wallAge=System.currentTimeMillis()-attemptWall
         val elapsedAge=elapsed-attemptTick
         if(attemptWall<=0L || wallAge<minAge || tradeBadgeMissingReads516<2)return true
+        // Allow the independent direct-chart recovery to finish its second read.
+        if(directZeroAttempt746==attemptWall && elapsed-directZeroReadAt746 in 0L..8000L)return true
         val sameClock=attemptTick>0L && elapsedAge>=minAge &&
           kotlin.math.abs(wallAge-elapsedAge)<=10_000L
         // A reboot may reset elapsedRealtime; wait a full result window on
@@ -5717,10 +5732,14 @@ class ScalpOverlayService : Service() {
           recordVisiblePair(pair,System.currentTimeMillis())
           lastChartPair=pair
           val tick=android.os.SystemClock.elapsedRealtime()
-          if(scanPair744!=pair || scanGeneration744!=chartIdentityGeneration560 || scanEpoch744!=marketEpoch) {
+          if(scanPair744!=pair) {
             resetScan744()
-            scanPair744=pair;scanGeneration744=chartIdentityGeneration560;scanEpoch744=marketEpoch
-            scanStarted744=tick
+            scanPair744=pair;scanStarted744=tick
+          }
+          // Identity fluctuations invalidate frames, not the elapsed watch/scan deadline.
+          if(scanGeneration744!=chartIdentityGeneration560 || scanEpoch744!=marketEpoch) {
+            scanGeneration744=chartIdentityGeneration560;scanEpoch744=marketEpoch
+            rotationTarget744=null;rotationEvidence744=null
           }
           if(holdUntil744>tick && (payout738!=null && payout738 in 92..100)) {
             fxButton.text="$pair • ${kotlin.math.abs(holdRun744)} LUMÂNĂRI • ${(holdUntil744-tick+999L)/1000L} S"
@@ -5747,12 +5766,12 @@ class ScalpOverlayService : Service() {
             after(1000L){seekChart()};return
           }
           val age=tick-scanStarted744
-          // 5 seconds for a negative confirmed scan; an unreadable chart
-          // gets a bounded 10-second recovery window, never a false signal.
+          // Five seconds maximum to nominate a relevant pair; unreadable
+          // evidence may rotate only, never authorize an order.
           if(age>=5000L && run==0 && (payout738!=null && payout738 in 92..100)) {
             leavePair744(pair,"LIVE_ROTATE_NO_SAME_COLOR_RUN",false);return
           }
-          if(age>=10000L) {
+          if(age>=5000L) {
             leavePair744(pair,"LIVE_ROTATE_SCAN_UNREADABLE",false);return
           }
           fxButton.text="$pair • SCANEZ ${(age/1000L).coerceAtLeast(0L)} S"
@@ -6345,7 +6364,7 @@ class ScalpOverlayService : Service() {
           restoreOverlay()
           fxRotationNavigating = false
           selectorRetryPair750=pair
-          selectorRetryAt750=android.os.SystemClock.elapsedRealtime()+10_000L
+          selectorRetryAt750=android.os.SystemClock.elapsedRealtime()+3_000L
           cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_ROTATE_SELECTOR_NO_CHANGE750")
           fxButton.text = "SELECTOR • " + TouchTestService.fxSelectorReason633
           verifyChart(pair, 4)
@@ -10528,7 +10547,7 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        compactStatusText?.text=if(pressureVirtual722) "SA750 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
+        compactStatusText?.text=if(pressureVirtual722) "SA751 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         diagnosticButtons738.forEach { (side,button) ->
