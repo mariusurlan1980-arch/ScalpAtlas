@@ -1,13 +1,15 @@
-name: SA741 RETRAGERE RAPIDA AUTO QT DEMO 180S
+name: SA742 RETRAGERE RAPIDA AUTO QT DEMO 180S
 
 on:
   push:
-    branches: [research/demo-rapid-pullback741]
+    branches: [research/demo-rapid-pullback742]
     paths:
       - '.github/workflows/sa713-candle-force-research.yml'
       - '.github/native-overlay/ScalpOverlayService.kt'
       - '.github/native-overlay/CandleForceCore.java'
       - '.github/native-overlay/TouchTestService.kt'
+      - '.github/native-overlay/TradePositionGate.kt'
+      - '.github/scripts/test_sa742_chart.mjs'
       - '.github/native-overlay/TouchTestActivity.kt'
       - '.github/scripts/test_sa710_audio.mjs'
       - '.github/scripts/test_sa720_cf_demo.mjs'
@@ -24,7 +26,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa741-rapid-pullback-demo
+  group: sa742-rapid-pullback-demo
   cancel-in-progress: true
 
 permissions:
@@ -83,7 +85,7 @@ jobs:
           expo['version']='3.3.100'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=741
+          expo['android']['versionCode']=742
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -112,6 +114,7 @@ jobs:
           node .github/scripts/test_sa709_clean_candle.mjs
           node .github/scripts/test_sa710_audio.mjs
           node .github/scripts/test_sa711_win.mjs
+          node .github/scripts/test_sa742_chart.mjs
           node .github/scripts/test_sa720_cf_demo.mjs
           node .github/scripts/test_sa732_diagnostic.mjs
           node .github/scripts/test_sa733_diagnostic.mjs
@@ -487,17 +490,18 @@ jobs:
         run: |
           set -euo pipefail
           # Preserve the reviewed position/account safeguards from SA647.
-          git diff --exit-code 88e76e157b8a202c8b933e6f2534a94c7bf9c333 HEAD -- .github/native-overlay/TradePositionGate.kt .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/DemoRecoveryLedger.kt .github/native-overlay/DemoStakeEditor.kt
+          git diff --exit-code 88e76e157b8a202c8b933e6f2534a94c7bf9c333 HEAD -- .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/DemoRecoveryLedger.kt .github/native-overlay/DemoStakeEditor.kt
           node .github/scripts/test_sa709_clean_candle.mjs
           node .github/scripts/test_sa710_audio.mjs
           node .github/scripts/test_sa711_win.mjs
+          node .github/scripts/test_sa742_chart.mjs
           APK="$(find scalp-atlas-new/android/app/build/outputs/apk/release -name '*.apk' | head -1)"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='741'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='742'"
           unzip -p "$APK" 'classes*.dex' > /tmp/sa720-dex.bin
           grep -aFq 'Lcom/scalpatlas/livealerts/CandleForceCore;' /tmp/sa720-dex.bin
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
@@ -524,14 +528,14 @@ jobs:
                   assert len(matches)==1, f'{clip.name}: exact audio missing or duplicated: {matches}'
                   print(f'PASS APK audio {clip.name} -> {matches[0]} {expected}')
           PY710
-          cp "$APK" ScalpAtlas-741-TEST-APASARE-G24-DEMO.apk
-          sha256sum ScalpAtlas-741-TEST-APASARE-G24-DEMO.apk > ScalpAtlas-741-SHA256.txt
+          cp "$APK" ScalpAtlas-742-TEST-APASARE-G24-DEMO.apk
+          sha256sum ScalpAtlas-742-TEST-APASARE-G24-DEMO.apk > ScalpAtlas-742-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-741-TEST-APASARE-G24-DEMO
+          name: ScalpAtlas-742-TEST-APASARE-G24-DEMO
           path: |
-            ScalpAtlas-741-TEST-APASARE-G24-DEMO.apk
-            ScalpAtlas-741-SHA256.txt
+            ScalpAtlas-742-TEST-APASARE-G24-DEMO.apk
+            ScalpAtlas-742-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
