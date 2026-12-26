@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const t=readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
+const s=readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
+const dispatch=t.slice(t.indexOf('fun pressVerifiedDemoStakeOnce429('),t.indexOf('fun previewOneDollarDemoOrder('));
+const order=s.slice(s.indexOf('private fun sendLiveDemo724('),s.indexOf('@Volatile private var cfM5At713'));
+assert.equal((dispatch.match(/svc\.dispatchGesture\(/g)||[]).length,1);
+for(const x of ['Rect.intersects(panel737, currentRect737)','currentRect737 != rect','finalCheck737.stakeCents != stakeCents','finalCheck737.payoutPercent != brokerPayout','realFxAccountVisible()','ANDROID_COMPLETED','ANDROID_CANCELLED'])assert(dispatch.includes(x),x);
+assert(dispatch.indexOf('Rect.intersects(panel737, currentRect737)')<dispatch.indexOf('svc.dispatchGesture('));
+for(const x of ['ANDROID_CALLBACK_TIMEOUT','callbackSeen737','tradePositionGate.uncertainResult()','prefs.getLong("attemptedWallAt454",-1L)==attemptedWall','overlayBounds737=','FĂRĂ REPETARE'])assert(order.includes(x),x);
+assert(s.includes('LIVE_DEMO_BROKER_BADGE_2_OF_2_NOT_OPEN_ID'));
+assert(s.includes('LIVE_DEMO_BROKER_BADGE_TIMEOUT_NO_OPEN_ID'));
+assert(s.includes('LIVE_DEMO_BROKER_OPEN_ID_VERIFIED_2_OF_2'));
+assert(s.includes('private val manualPairRapid731 = true'));
+console.log('PASS SA737 source invariants: one gesture, current overlay/target checks, callback & broker-confirmation separation, no retry, demo only.');
