@@ -1952,10 +1952,15 @@ open class TouchTestService : AccessibilityService() {
           return "QT DEMO • ZERO EXPLICIT NECONFIRMAT"
         // A missing badge or isolated 0 is NOT zero. Require a broker label
         // explicitly naming zero open positions, and no positive badge.
-        val explicitZeroPattern=Regex("""(?i)^(?:0\s+(?:tranzacții deschise|tranzactii deschise|poziții deschise|pozitii deschise|open trades|open positions)|(?:tranzacții deschise|tranzactii deschise|poziții deschise|pozitii deschise|open trades|open positions)\s*[:=]?\s*0)$""")
+        val openTitle751="(?:tranzacții deschise|tranzactii deschise|poziții deschise|pozitii deschise|open trades|open positions|active trades|active positions)"
+        val explicitZeroPattern=Regex("""(?i)^(?:0\s+$openTitle751|$openTitle751\s*(?:[:=]\s*0|\(\s*0\s*\)|0))$""")
+        val openPositive751=Regex("""(?i)^(?:[1-9][0-9]*\s+$openTitle751|$openTitle751\s*(?:[:=]\s*)?\(?\s*[1-9][0-9]*\s*\)?)$""")
+        // Never reconcile when another explicit open count contradicts zero.
+        if(labels.any { openPositive751.matches(it.value.replace(Regex("""\s+""")," ").trim().trimEnd('.')) })
+          return "QT DEMO • ZERO EXPLICIT NECONFIRMAT"
         val explicitZeros=labels.filter { item ->
           (explicitZeroPattern.matches(item.value.replace(Regex("""\s+""")," ").trim().trimEnd('.')) ||
-            Regex("""(?i)^(?:nu există tranzacții deschise|nu exista tranzactii deschise|nu există poziții deschise|nu exista pozitii deschise|no open trades|no open positions)$""")
+            Regex("""(?i)^(?:nu există tranzacții deschise|nu exista tranzactii deschise|nu există poziții deschise|nu exista pozitii deschise|no open trades|no open positions|no active trades|no active positions)$""")
               .matches(item.value.replace(Regex("""\s+""")," ").trim().trimEnd('.'))) && item.rect.centerY()>h*.80f &&
           tradeLabels.any { tab ->
             kotlin.math.abs(item.rect.centerX()-tab.rect.centerX())<w*.25f &&
