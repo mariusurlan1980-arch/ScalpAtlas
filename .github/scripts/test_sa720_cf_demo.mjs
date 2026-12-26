@@ -12,7 +12,7 @@ assert(s.includes('tapTestButton552.setOnClickListener{saveCfCsv713()}'));
 assert(s.includes('minimizeToggle.text="⋮"'));
 const frame=part('private fun processLatestImage(', 'private fun ',);
 assert(frame.includes('val trendDue720')&&frame.includes('val cfDue720'));
-assert(frame.includes('if(!trendDue720 && !cfDue720)return'));
+assert(frame.includes('if(!trendDue720 && !cfDue720 && !recDue740)return'));
 assert(frame.includes('try{cfFrame713(fullFrame,now)}'));
 assert(frame.includes('if(!trendDue720){'));
 const cf=part('private fun cfFrame713(', 'private fun cfCsvDirectory716(');
@@ -137,3 +137,14 @@ assert(s.includes('if (manualPairRapid731) { fxButton.text="PERECHE MANUALĂ •
 assert(s.includes('if(manualPairRapid731 || cfResearch713)return@setOnClickListener'));
 assert(s.includes('if (!manualPairRapid731 && overlayView === root'));
 console.log('PASS SA738 payout-driven rotation, existing Demo safeguards');
+
+// SA740: recorder never authorizes or retries an order; it observes submitted gestures.
+assert(live.includes('if(result.contains("TRANSMIS • AȘTEPT ID OPEN")){'));
+assert(live.indexOf('startTradeDiagnosticRec618(pair,entry.side,diagnostic732)')>live.indexOf('if(result.contains("TRANSMIS • AȘTEPT ID OPEN")){'));
+assert(live.split('startTradeDiagnosticRec618(').length===2);
+assert(frame.includes('val recDue740=diagnosticRec566?.sampleDue740()==true'));
+assert(frame.includes('if(!trendDue720 && !cfDue720) { fullFrame.recycle(); return }'));
+assert(frame.includes('TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible()'));
+assert(s.includes('Environment.DIRECTORY_MOVIES+"/ScalpAtlas"'));
+assert(s.includes('Deschide ultima filmare Demo'));
+console.log('PASS SA740 automatic recording and independent frame sampling');
