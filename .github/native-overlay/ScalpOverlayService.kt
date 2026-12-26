@@ -1543,7 +1543,7 @@ class ScalpOverlayService : Service() {
     val children=(0 until view.childCount).map { view.getChildAt(it) }
     reviewChildren735=children
     val indicator=TextView(this).apply {
-      text="SA747 • DEMO\nVERIFIC ISTORIC"
+      text="SA748 • DEMO\nVERIFIC ISTORIC"
       textSize=11f
       setTextColor(Color.rgb(48,57,79))
       gravity=Gravity.CENTER
@@ -2105,6 +2105,17 @@ class ScalpOverlayService : Service() {
         } catch (error: Exception) {
           android.util.Log.e("ScalpAtlas399", "Read-only account check failed", error)
           "CONT NECONFIRMAT • FĂRĂ ORDINE"
+        }
+        // SA748: a Real option (even alongside Demo) latches OFF immediately.
+        // Never auto-resume after a broker account change.
+        if (TouchTestService.realFxAccountVisible()) {
+          realAccountSafetyStop517 = true
+          accountRecheckPending = false
+          liveDemoEnabled724 = false
+          liveDemoAutoPending726 = false
+          autoDemoArmed = false
+          autoDemoSessionRequested = false
+          liveDemoStatus724 = "AUTO OFF • QT REAL / MENIU CONT BLOCAT"
         }
         if (diagnostic != lastBrokerAccountStatus) {
           lastBrokerAccountStatus = diagnostic
@@ -5545,38 +5556,15 @@ class ScalpOverlayService : Service() {
           return true
         }
         if (accountRecheckPending) return true
-        if (!realVisible && !TouchTestService.realFxAccountInForeground()) return false
-
-        val projection = mediaProjection ?: return true
-        accountRecheckPending = true
-        autoDemoArmed = false
-        stop("CONT ÎN VERIFICARE • ROTAȚIE ÎN PAUZĂ")
-        mainHandler.postDelayed(object : Runnable {
-          override fun run() {
-            if (overlayView !== root || shuttingDown || mediaProjection !== projection) {
-              accountRecheckPending = false
-              return
-            }
-            if (TouchTestService.realFxAccountInForeground()) {
-              realAccountSafetyStop517 = true
-              liveDemoEnabled724=false
-              liveDemoAutoPending726=false
-              liveDemoStatus724="AUTO OFF • QT REAL BLOCAT"
-              autoDemoSessionRequested = false
-              autoDemoSessionConsumed = true
-              accountRecheckPending = false
-              stop("ROBOT OPRIT • VERIFICĂ QT DEMO")
-              retryDemoRotationAfterLiveRestart?.invoke()
-            } else if (TouchTestService.demoFxAccountInForeground() &&
-                !TouchTestService.realFxAccountVisible()) {
-              accountRecheckPending = false
-              autoDemoLockedAt = lockedAt
-              start()
-            } else {
-              mainHandler.postDelayed(this, 1_000L)
-            }
-          }
-        }, 1_000L)
+        if (!realVisible && !TouchTestService.realFxAccountInForeground() &&
+            !TouchTestService.realFxAccountVisible()) return false
+        realAccountSafetyStop517 = true
+        liveDemoEnabled724=false
+        liveDemoAutoPending726=false
+        autoDemoArmed=false
+        autoDemoSessionRequested=false
+        liveDemoStatus724="AUTO OFF • QT REAL / MENIU CONT BLOCAT"
+        stop("ROBOT OPRIT • REVINO MANUAL LA QT DEMO")
         return true
       }
 
@@ -6286,7 +6274,7 @@ class ScalpOverlayService : Service() {
         if (!chartVisible) {
           val freshHistory = historyPageVisible433 &&
             System.currentTimeMillis() - historyPageLastSeen433 in 0L..5_000L
-          if (!realAccount && freshHistory && !closedHistoryInspectionInProgress &&
+          if (!pressureVirtual722 && !realAccount && freshHistory && !closedHistoryInspectionInProgress &&
               TouchTestService.demoFxAccountInForeground()) {
             returnToChartAfterReview458(true, true)
           }
@@ -6313,24 +6301,7 @@ class ScalpOverlayService : Service() {
           after(500L) { awaitList(pair, checks - 1, physicalOnly, verifiedTapTried) }
           return
         }
-        // SA631: one independently verified alternate semantic FX target.
-        // No physical header gesture, no account control, no repeated alternate.
-        if (!physicalOnly && !verifiedTapTried && !realAccount &&
-            TouchTestService.reopenFxList(pair, overlayBounds(), false, false,
-              alternateClickable519 = true)) {
-          fxButton.text = "ROTAȚIE • VERIFIC AL DOILEA SELECTOR VALUTAR"
-          after(500L) { awaitList(pair, 3, true, verifiedTapTried = false) }
-          return
-        }
-        // SA635: one verified narrow currency-label tap after semantic
-        // actions failed to visibly open the list. Never tap the account.
-        if (!verifiedTapTried && !realAccount &&
-            TouchTestService.reopenFxList(pair, overlayBounds(), false, false,
-              verifiedLabelTap635 = true)) {
-          fxButton.text = "ROTAȚIE • GEST VALUTAR VERIFICAT"
-          after(500L) { awaitList(pair, 3, true, verifiedTapTried = true) }
-          return
-        }
+        // SA748: no alternate or physical header action after failure.
         // If the selector cannot be opened safely, do not remain in a
         // permanent navigation state that silences SHOCK analysis. A verified
         // preferred QT Demo chart may continue receiving analysis; the next
@@ -6619,7 +6590,10 @@ class ScalpOverlayService : Service() {
         manualDemoDiagnosticActive552 = false
         manualDemoTapStatus552 = null
         if (realAccountSafetyStop517 && mediaProjection != null &&
-            TouchTestService.demoFxAccountInForeground()) {
+            TouchTestService.demoFxAccountInForeground() &&
+            !TouchTestService.realFxAccountVisible() &&
+            TouchTestService.readVisibleDemoPair() != null &&
+            !TouchTestService.fxListVisible(false)) {
           realAccountSafetyStop517 = false
         }
         try { fxRotation.start() }
@@ -7232,30 +7206,9 @@ class ScalpOverlayService : Service() {
     // 498: restore the personally selected corner after the window is laid out.
     root.post { positionSavedCorner498() }
     startNeonEdge434()
-    retryDemoRotationAfterLiveRestart = retry@{
-      if(manualPairRapid731)return@retry
-      val projection = mediaProjection ?: return@retry
-      if (!realAccountSafetyStop517) return@retry
-
-      mainHandler.post(object : Runnable {
-
-        override fun run() {
-          if (overlayView !== root || shuttingDown || mediaProjection !== projection ||
-              !realAccountSafetyStop517 || fxRotation.running) return
-          // The app or Android's capture dialog can still own foreground focus
-          // when LIVE is started. Give the user time to return to the demo chart.
-          if (!TouchTestService.demoFxAccountInForeground() ||
-              TouchTestService.realFxAccountVisible() ||
-              TouchTestService.readVisibleFxPair(false) == null) {
-            mainHandler.postDelayed(this, 3_000L)
-            return
-          }
-          realAccountSafetyStop517 = false
-          try { fxRotation.start() }
-          catch (_: Exception) { fxRotation.stop("ROTAȚIE • VERIFICĂ ACCESIBILITATE") }
-        }
-      })
-    }
+    // SA748: the account safety latch is cleared only by a deliberate user
+    // action on a freshly verified Demo chart (or a new LIVE session).
+    retryDemoRotationAfterLiveRestart = null
     // 495: The user already authorized LIVE screen capture and requested
     // continuous 30-second QT Demo pair rotation, without a second ON press.
     // Defer until the overlay is attached; seekChart retries transient focus
@@ -10543,7 +10496,7 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        compactStatusText?.text=if(pressureVirtual722) "SA747 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
+        compactStatusText?.text=if(pressureVirtual722) "SA748 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         diagnosticButtons738.forEach { (side,button) ->
