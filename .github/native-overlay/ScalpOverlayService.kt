@@ -967,6 +967,11 @@ class ScalpOverlayService : Service() {
           robotArmedContinuously513 = !cfResearch713 && !pressureVirtual722
           autoDemoSessionRequested = !pressureVirtual722 && !cfResearch713 && !priorAutoShockAttempt && !priorSell404Attempt
           autoDemoSessionConsumed = priorAutoShockAttempt || priorSell404Attempt
+          // SA750: restore the unresolved persistent attempt into the in-memory
+          // gate after process death. READY previously made direct-zero recovery
+          // unreachable even when the broker explicitly showed no positions.
+          if (autoDemoSessionConsumed && tradePositionGate.state()==TradePositionGate.State.READY &&
+              tradePositionGate.beginAttempt()) tradePositionGate.uncertainResult()
           autoDemoEntryCycleStartedAt = if (autoDemoSessionRequested)
             System.currentTimeMillis() else 0L
           autoDemoArmed = false
@@ -1543,7 +1548,7 @@ class ScalpOverlayService : Service() {
     val children=(0 until view.childCount).map { view.getChildAt(it) }
     reviewChildren735=children
     val indicator=TextView(this).apply {
-      text="SA749 • DEMO\nVERIFIC ISTORIC"
+      text="SA750 • DEMO\nVERIFIC ISTORIC"
       textSize=11f
       setTextColor(Color.rgb(48,57,79))
       gravity=Gravity.CENTER
@@ -5419,6 +5424,8 @@ class ScalpOverlayService : Service() {
       var holdUntil744 = 0L
       var holdRun744 = 0
       var rotationPermitPair744: String? = null
+      var selectorRetryPair750: String? = null
+      var selectorRetryAt750 = 0L
       fun resetScan744() {
         scanPair744=null;scanGeneration744=-1L;scanEpoch744=-1L
         scanStarted744=0L;holdUntil744=0L;holdRun744=0
@@ -5697,6 +5704,16 @@ class ScalpOverlayService : Service() {
             return
           }
           lowPayoutPair738=null;lowPayoutReads738=0
+          // Acknowledged selector action is not a confirmed pair change.
+          // Retry the same verified semantic selector after a short cooldown,
+          // instead of granting the unchanged chart another 2–5 minute hold.
+          if(selectorRetryPair750!=null && selectorRetryPair750!=pair) {
+            selectorRetryPair750=null;selectorRetryAt750=0L
+          }
+          if(selectorRetryPair750==pair && android.os.SystemClock.elapsedRealtime()>=selectorRetryAt750) {
+            selectorRetryPair750=null;selectorRetryAt750=0L
+            leavePair744(pair,"LIVE_ROTATE_SELECTOR_RETRY750",false);return
+          }
           recordVisiblePair(pair,System.currentTimeMillis())
           lastChartPair=pair
           val tick=android.os.SystemClock.elapsedRealtime()
@@ -6304,6 +6321,8 @@ class ScalpOverlayService : Service() {
       fun awaitList(pair: String, checks: Int, physicalOnly: Boolean, verifiedTapTried: Boolean = false) {
         if (stopOnReal517() || pauseForTrade516()) return
         if (TouchTestService.fxListVisible(realAccount)) {
+          selectorRetryPair750=null;selectorRetryAt750=0L
+          if(pressureVirtual722)cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_ROTATE_LIST_VISIBLE750")
           select(pair)
           return
         }
@@ -6325,6 +6344,9 @@ class ScalpOverlayService : Service() {
             !TouchTestService.realFxAccountVisible()) {
           restoreOverlay()
           fxRotationNavigating = false
+          selectorRetryPair750=pair
+          selectorRetryAt750=android.os.SystemClock.elapsedRealtime()+10_000L
+          cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_ROTATE_SELECTOR_NO_CHANGE750")
           fxButton.text = "SELECTOR • " + TouchTestService.fxSelectorReason633
           verifyChart(pair, 4)
         } else if (current == pair && TouchTestService.demoFxAccountInForeground() &&
@@ -10506,7 +10528,7 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        compactStatusText?.text=if(pressureVirtual722) "SA749 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
+        compactStatusText?.text=if(pressureVirtual722) "SA750 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         diagnosticButtons738.forEach { (side,button) ->
