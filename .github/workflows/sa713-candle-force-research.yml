@@ -491,7 +491,23 @@ jobs:
         run: |
           set -euo pipefail
           # Preserve the reviewed position/account safeguards from SA647.
-          git diff --exit-code 88e76e157b8a202c8b933e6f2534a94c7bf9c333 HEAD -- .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/DemoRecoveryLedger.kt .github/native-overlay/DemoStakeEditor.kt
+          git diff --exit-code 88e76e157b8a202c8b933e6f2534a94c7bf9c333 HEAD -- .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/DemoRecoveryLedger.kt
+          # SA752 changes only the display-label parser; all stake/account logic must be byte-identical.
+          python3 - <<'PY752'
+          import subprocess
+          from pathlib import Path
+          path = '.github/native-overlay/DemoStakeEditor.kt'
+          old = subprocess.check_output(['git', 'show', '88e76e157b8a202c8b933e6f2534a94c7bf9c333:' + path], text=True)
+          new = Path(path).read_text()
+          def without_parser(s):
+              a=s.index('  private fun readChartPayout(')
+              b=s.index('  fun readRotationPayout(',a)
+              return s[:a]+s[b:]
+          assert without_parser(old)==without_parser(new), 'Stake/account implementation changed'
+          parser=new[new.index('  private fun readChartPayout('):new.index('  fun readRotationPayout(')]
+          for guard in ['buyPayout != sellPayout','buyPayout !in 0..100','BUY|CUMP','SELL|VINDE','distinct().singleOrNull()']:
+              assert guard in parser, guard
+          PY752
           node .github/scripts/test_sa709_clean_candle.mjs
           node .github/scripts/test_sa710_audio.mjs
           node .github/scripts/test_sa711_win.mjs
