@@ -1916,7 +1916,7 @@ open class TouchTestService : AccessibilityService() {
       return if (elapsed < 0L) uptime >= DEMO_TEST_LOCK_MS else elapsed >= window
     }
 
-    fun inspectVisibleDemoOpenBadgeReadOnly(): String {
+    fun inspectVisibleDemoOpenBadgeReadOnly(requireExplicitZero746:Boolean=false): String {
       val svc = connected ?: return "CONT NECUNOSCUT • ACCESIBILITATE OPRITĂ"
       val root = readOnlyBrokerRoot(svc)
         ?: return "CONT NECUNOSCUT • FEREASTRĂ INDISPONIBILĂ"
@@ -1991,6 +1991,22 @@ open class TouchTestService : AccessibilityService() {
               item.rect.centerY() <= tab.rect.centerY() + h * 0.015f
           }
       }.mapNotNull { it.value.toIntOrNull() }.distinct()
+      if(requireExplicitZero746) {
+        // A missing badge or isolated 0 is NOT zero. Require a broker label
+        // explicitly naming zero open positions, and no positive badge.
+        val explicitZeroPattern=Regex("""(?i)^(?:0\s+(?:tranzacții deschise|tranzactii deschise|poziții deschise|pozitii deschise|open trades|open positions)|(?:tranzacții deschise|tranzactii deschise|poziții deschise|pozitii deschise|open trades|open positions)\s*[:=]?\s*0)$""")
+        val explicitZeros=labels.filter { item ->
+          explicitZeroPattern.matches(item.value) && item.rect.centerY()>h*.80f &&
+          tradeLabels.any { tab ->
+            kotlin.math.abs(item.rect.centerX()-tab.rect.centerX())<w*.25f &&
+              kotlin.math.abs(item.rect.centerY()-tab.rect.centerY())<h*.10f
+          }
+        }
+        // Broker accessibility may duplicate the same label as text + description.
+        return if(positives.isEmpty() && explicitZeros.map{it.rect}.distinct().size==1)
+          "QT DEMO • ZERO POZIȚII EXPLICIT PE GRAFIC"
+        else "QT DEMO • ZERO EXPLICIT NECONFIRMAT"
+      }
       return when {
         positives.size == 1 -> "QT DEMO • INDICATOR " + positives[0] + " LÂNGĂ TRANZACȚII • ÎNCHIDERE NEVERIFICATĂ"
         positives.isNotEmpty() -> "QT DEMO • INDICATOR AMBIGUU • ÎNCHIDERE NEVERIFICATĂ"
