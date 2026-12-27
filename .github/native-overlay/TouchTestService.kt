@@ -579,12 +579,12 @@ open class TouchTestService : AccessibilityService() {
       val wm=svc.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
       @Suppress("DEPRECATION")
       wm.defaultDisplay.getRealMetrics(dm)
-      val pattern=Regex("""(?i)^\s*M\s*(5|10|15)(?:\s+\d{1,2}:\d{2})?\s*$""")
+      val pattern=Regex("""(?i)^\s*(?:M\s*(5|10|15)|(5|10|15)\s*M)(?:\s+\d{1,2}:\d{2})?\s*$""")
       val values=labels.flatMap { (node,r) ->
         if(r.centerY() !in (dm.heightPixels*.17f).toInt()..(dm.heightPixels*.72f).toInt() ||
             r.centerX()<dm.widthPixels*.55f || r.height()>dm.heightPixels*.08f) emptyList()
         else listOfNotNull(node.text,node.contentDescription).mapNotNull {
-          pattern.matchEntire(it.toString())?.groupValues?.get(1)?.let { m -> "M"+m }
+          pattern.matchEntire(it.toString())?.groupValues?.let { groups -> "M"+groups[1].ifEmpty { groups[2] } }
         }
       }.distinct()
       return values.singleOrNull()?.takeIf {
@@ -2104,7 +2104,7 @@ open class TouchTestService : AccessibilityService() {
       queue.add(root)
       var visited = 0
       var truncated749=false
-      while (queue.isNotEmpty() && visited++ < 320) {
+      while (queue.isNotEmpty() && visited++ < 2000) {
         val node = queue.removeFirst()
         if (node.packageName?.toString() == pkg && node.isVisibleToUser) {
           val rect = Rect()
@@ -2119,9 +2119,10 @@ open class TouchTestService : AccessibilityService() {
             }
           }
         }
-        if(node.childCount>40) truncated749=true
-        for (i in 0 until node.childCount.coerceAtMost(40))
-          node.getChild(i)?.let(queue::addLast)
+        for (i in 0 until node.childCount) {
+          val child=node.getChild(i)
+          if(child==null)truncated749=true else queue.addLast(child)
+        }
       }
       // Require QT Demo explicitly in the upper header and no QT Real marker.
       val header = labels.filter { it.rect.centerY() < h * 0.28f }
@@ -2162,7 +2163,21 @@ open class TouchTestService : AccessibilityService() {
           item.rect.centerX()<w*.55f &&
           namedPositive752.matches(item.value.replace(Regex("""\s+""")," ").trim().trimEnd('.'))
       }.mapNotNull { item -> Regex("""[1-9][0-9]*""").find(item.value)?.value?.toIntOrNull() }.distinct()
-      val combinedCounts768=(positives+namedCounts768).distinct()
+      // Some WebViews expose the badge and footer caption in a single node.
+      val combinedTab770=Regex("""(?i)^(?:Tranzacții|Tranzactii|Transactions|Trades)\s*[:·]?\s*\(?([1-9][0-9]*)\)?$""")
+      val tabCounts770=labels.filter { it.rect.centerX()<w*.36f && it.rect.centerY()>h*.83f &&
+        it.rect.centerY()<h*.99f && it.rect.height()<h*.085f && it.rect.width()<w*.40f }
+        .mapNotNull { combinedTab770.matchEntire(it.value)?.groupValues?.get(1)?.toIntOrNull() }.distinct()
+      val combinedCounts768=(positives+namedCounts768+tabCounts770).distinct()
+      if(combinedCounts768.isNotEmpty() && (truncated749 || queue.isNotEmpty() ||
+          realFxAccountVisible() || !demoFxAccountInForeground() ||
+          svc.rootInActiveWindow!=root || fxListVisible(false) || readVisibleDemoPair()==null))
+        return "QT DEMO • INDICATOR AMBIGUU • ÎNCHIDERE NEVERIFICATĂ"
+      if(tabCounts770.isNotEmpty()) {
+        if(requireExplicitZero746 || requireClearFooter757 || combinedCounts768.size!=1)
+          return "QT DEMO • INDICATOR AMBIGUU • ÎNCHIDERE NEVERIFICATĂ"
+        return "QT DEMO • INDICATOR "+combinedCounts768.single()+" LÂNGĂ TRANZACȚII • ÎNCHIDERE NEVERIFICATĂ"
+      }
       if(!requireExplicitZero746 && !requireClearFooter757 && combinedCounts768.size>1)
         return "QT DEMO • INDICATOR AMBIGUU • ÎNCHIDERE NEVERIFICATĂ"
       if(!requireExplicitZero746 && !requireClearFooter757 && namedCounts768.isNotEmpty() &&
@@ -3469,6 +3484,23 @@ open class TouchTestService : AccessibilityService() {
         store.edit().putLong("lastAcceptedAt",previousAt728)
           .putLong("lastAcceptedWindow703",previousWindow728).commit()
         return "PRECHECK_NO_GESTURE: BUTON DEMO SCHIMBAT 768"
+      }
+      // SA770: WebView may acknowledge a physical gesture without activating
+      // its actual button. Prefer the verified node's advertised CLICK action.
+      // Select exactly one transport before submitting; never retry a dubious
+      // semantic action with a physical tap (it could already have opened).
+      if(liveDemo724 && currentTarget737!=null &&
+          currentTarget737.node.actionList.any { it.id==AccessibilityNodeInfo.ACTION_CLICK }) {
+        return try {
+          val accepted770=currentTarget737.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+          if(accepted770) {
+            Handler(Looper.getMainLooper()).post { gestureFeedback737?.invoke("ACCESSIBILITY_CLICK_ACCEPTED") }
+            "GEST QT DEMO " + side + " TRANSMIS • AȘTEPT ID OPEN"
+          } else {
+            // A false accessibility response is not proof the broker did nothing.
+            "GEST ANDROID NECONFIRMAT • FĂRĂ REPETARE"
+          }
+        } catch (_:Throwable) { "GEST ANDROID NECONFIRMAT • FĂRĂ REPETARE" }
       }
       val path = Path().apply { moveTo(x, y) }
       val gesture = GestureDescription.Builder()

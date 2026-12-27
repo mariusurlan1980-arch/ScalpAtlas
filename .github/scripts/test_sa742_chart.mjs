@@ -123,7 +123,7 @@ for(const x of ['!cfIdentity713(System.currentTimeMillis(),pair)', 'realAccountS
 console.log('PASS SA767: verified chart recovery, bounded selector retry, conflicting M5 blocks, price OCR retains strict parsing and existing Demo executor guards');
 
 
-assert(touch.includes('val combinedCounts768=(positives+namedCounts768).distinct()'));
+assert(touch.includes('val combinedCounts768=(positives+namedCounts768+tabCounts770).distinct()'));
 assert(touch.includes('combinedCounts768.size>1'));
 assert(touch.includes('!requireExplicitZero746 && !requireClearFooter757 && namedCounts768.size==1'));
 assert(s.includes('val cropScreen768=Rect(left*nativeW768/frame.width'));

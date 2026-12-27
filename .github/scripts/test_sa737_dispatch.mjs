@@ -95,7 +95,7 @@ assert(chip.indexOf('realOption748(root)!=false')<chip.indexOf('svc.dispatchGest
 assert(s.includes('verifiedLabelTap635=true'));
 assert(seek.includes('recordVisiblePair(pair,System.currentTimeMillis())'));
 assert(seek.includes('age>=60_000L && !retryCooling759'));
-assert(s.includes('SA769 • DEMO') && !s.includes('SA757 • DEMO'));
+assert(s.includes('SA770 • DEMO') && !s.includes('SA757 • DEMO'));
 console.log('PASS SA759: exact fresh currency chip only, unchanged Real veto, separate 60s chart scan cooldown, no change to BUY/SELL.');
 
 // SA760: list acknowledgement is not pair confirmation; bounded safe back,
@@ -172,3 +172,14 @@ assert(s.includes('found=="M5" && cfM5At713>0L'));
 assert(s.includes('pendingTf=null;pendingTfCount=0;pendingTfAt=0L'));
 for(const marker of ['WICK769_BODY_UNREADABLE','WICK769_BODY_OK_NO_SETUP','WICK769_PAYOUT_BLOCKED','WICK769_SETUP_OBSERVED'])assert(s.includes(marker));
 console.log('PASS SA769: bounded selector recovery and explicit M5 conflict recovery; wick diagnostics separate from quote OCR.');
+
+// SA770: unique semantic CLICK OR original physical dispatch; no fallback after false/exception.
+const semantic770=dispatch.slice(dispatch.indexOf('if(liveDemo724 && currentTarget737!=null'),dispatch.indexOf('val path = Path()',dispatch.indexOf('if(liveDemo724 && currentTarget737!=null')));
+assert.equal((semantic770.match(/\.performAction\(/g)||[]).length,1);
+assert(semantic770.includes('AccessibilityNodeInfo.ACTION_CLICK') && semantic770.includes('ACCESSIBILITY_CLICK_ACCEPTED'));
+assert(semantic770.includes('FĂRĂ REPETARE') && !semantic770.includes('dispatchGesture('));
+assert(order.includes('feedback=="ACCESSIBILITY_CLICK_ACCEPTED"'));
+assert(s.includes('masked770.intersect(currentOverlayBounds488())'));
+assert(s.includes('DEMO REVERIFICAT • CADRE NOI'));
+assert(t.includes('tabCounts770') && t.includes('svc.rootInActiveWindow!=root'));
+console.log('PASS SA770: one-shot semantic or physical transport, no automatic retry, footer count and masked timeframe crop, explicit Demo restart');
