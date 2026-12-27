@@ -31,7 +31,7 @@ console.log('PASS SA747: expired unknown permits currency navigation only; no or
 assert(seek.indexOf('if(rotationBlocked744())')<seek.indexOf('LIVE_ROTATE_60S756'));
 assert(seek.includes('if(pressureVirtual722 && (!TouchTestService.demoFxAccountInForeground()'));
 assert(seek.includes('LIVE_ROTATE_LOW_PAYOUT758'));
-assert(seek.includes('lowPayoutReads738>=2 && age>=3000L'));
+assert(seek.includes('lowPayoutReads738>=2 && age>=3000L && !retryCooling759'));
 assert(seek.indexOf('if(rotationBlocked744())')<seek.indexOf('LIVE_ROTATE_LOW_PAYOUT758'));
 assert(t.includes('Rect.intersects(overlayBounds, bounds)'));
 assert(s.includes('dockInset738=(downInset738+'));
@@ -39,7 +39,7 @@ assert(s.includes('LIVE_DEMO_TEST_ARMED_') && s.includes('LIVE_DEMO_TEST_ARM_EXP
 assert(order.includes('_ANDROID_SUBMITTED'));
 console.log('PASS SA756: fixed 60s scan, order locks preserved, no switch with active or newly expired position');
 const rotation=t.slice(t.indexOf('fun reopenFxList('),t.indexOf('fun searchVisibleFxPair506('));
-for(const unsafe of ['dispatchGesture(', 'performGlobalAction(', 'generateSequence('])assert(!rotation.includes(unsafe),unsafe);
+for(const unsafe of ['performGlobalAction(', 'generateSequence('])assert(!rotation.includes(unsafe),unsafe);
 assert(rotation.includes('DESCHIDE MANUAL VALUTE'));
 assert(rotation.includes('return false'));
 assert.equal((rotation.match(/node\.performAction\(/g)||[]).length,1);
@@ -86,3 +86,13 @@ assert(s.includes('TouchTestService.readVisibleDemoPair()!=cropPair758'));
 assert(dispatch.includes('brokerPayout !in 92..100'));
 assert(dispatch.includes('!confirmedThreeMinuteDemoExpiry651()'));
 console.log('PASS SA758: guarded semantic selector retry, low payout skip, strict foreground and M5 OCR isolation; BUY/SELL unchanged.');
+
+const chip=rotation.slice(rotation.indexOf('if(verifiedLabelTap635)'),rotation.indexOf('val match=candidates757'));
+for(const x of ['exactLabels759(labels,accounts).singleOrNull()','exactLabels759(fresh.third,freshAccounts).singleOrNull()','accountFreeTarget629(first.first)','isolated(bounds,freshAccounts)','svc.rootInActiveWindow!=root','!demoFxAccountInForeground()','realFxAccountVisible()','realOption748(root)!=false','realLatch754','moveTo(bounds.exactCenterX(),bounds.exactCenterY())'])assert(chip.includes(x),x);
+assert.equal((chip.match(/svc\.dispatchGesture\(/g)||[]).length,1);
+assert(chip.indexOf('realOption748(root)!=false')<chip.indexOf('svc.dispatchGesture('));
+assert(s.includes('verifiedLabelTap635=true'));
+assert(seek.includes('recordVisiblePair(pair,System.currentTimeMillis())'));
+assert(seek.includes('age>=60_000L && !retryCooling759'));
+assert(s.includes('SA759 • DEMO') && !s.includes('SA757 • DEMO'));
+console.log('PASS SA759: exact fresh currency chip only, unchanged Real veto, separate 60s chart scan cooldown, no change to BUY/SELL.');
