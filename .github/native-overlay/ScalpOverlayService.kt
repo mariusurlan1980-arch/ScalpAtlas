@@ -5847,6 +5847,8 @@ class ScalpOverlayService : Service() {
             after(1000L) { seekChart() }; return
           }
           fxRotationNavigating=false
+          selectorStarted707=0L
+          recoveryAttempts=0
           rotationPermitPair744=null
           val payout738=rotationPayout766(pair,TouchTestService.readFxChartPayout(pair,false))
           if(scanPair744!=pair)cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_PAYOUT752_"+(payout738?.toString()?:"UNREADABLE"))
@@ -6431,6 +6433,24 @@ class ScalpOverlayService : Service() {
             recoverNavigation(previous, "VERIFIC GRAFICUL QT")
           } else {
             val current = TouchTestService.readVisibleFxPair(realAccount)
+            // SA767: recover the verified chart before any further selector action.
+            if (pressureVirtual722 && current!=null &&
+                TouchTestService.demoFxAccountInForeground() &&
+                !TouchTestService.realFxAccountVisible() &&
+                !TouchTestService.fxListVisible(false) &&
+                TouchTestService.readVisibleDemoPair()==current) {
+              restoreOverlay()
+              fxRotationNavigating=false
+              selectorStarted707=0L
+              rotationPermitPair744=null
+              recoveryAttempts=0
+              manualSelectorWait754=current
+              selectorRetryPair750=null
+              selectorRetryAt750=android.os.SystemClock.elapsedRealtime()+10_000L
+              cfDiagnostic717(current,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_ROTATE_RECOVER_CHART767")
+              after(1000L){seekChart()}
+              return@after
+            }
             if (current == null || !TouchTestService.demoFxAccountInForeground()) {
               recoverNavigation(previous, "QT DEMO / PERECHE NECONFIRMATĂ")
             } else if (current != previous && current != lastChartPair && current !in visited) {
@@ -7831,7 +7851,14 @@ class ScalpOverlayService : Service() {
         val observations = result.textBlocks.flatMap { it.lines }.mapNotNull { line ->
           pattern.matchEntire(line.text.trim())?.groupValues?.getOrNull(1)?.let { "M" + it }
         }.distinct()
-        if (observations.size == 1) {
+        if(pressureVirtual722 && cropPair758!=null) {
+          val semantic=TouchTestService.readVisibleDemoTimeframe752(cropPair758)
+          val evidence=(observations+listOfNotNull(semantic)).distinct()
+          if(evidence.size>1){
+            cfM5At713=0L;cfM5First713=0L;manualTfConflict=true
+            cfDiagnostic717(cropPair758,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"M5_SENSOR_CONFLICT752")
+          } else if(evidence.size==1)recordVisibleTimeframe(evidence[0],now,"AXĂ")
+        } else if (observations.size == 1) {
           recordVisibleTimeframe(observations[0], now, "AXĂ")
         }
       }
@@ -8672,11 +8699,8 @@ class ScalpOverlayService : Service() {
     val tfPair752=if(pressureVirtual722 && !fxRotationNavigating && !historyPageVisible433)
       TouchTestService.readVisibleDemoPair() else null
     val semanticTf752=tfPair752?.let { TouchTestService.readVisibleDemoTimeframe752(it) }
-    if(semanticTf752!=null && identityGeneration560==chartIdentityGeneration560)
-      recordVisibleTimeframe(semanticTf752,now,"BROKER")
-    if(pressureVirtual722 && tfPair752!=null && semanticTf752==null &&
-        !fxRotationNavigating && !historyPageVisible433 &&
-        TouchTestService.demoFxAccountInForeground())scheduleRightAxisTfOcr(frame,now)
+    // SA767: reconcile semantic and optical evidence from the same frame
+    // before recording M5; a conflicting image must never authorize an order.
 
     val targetWidth = minOf(840, frame.width)
     val targetHeight = max(1, (frame.height * targetWidth.toFloat() / frame.width).roundToInt())
@@ -8810,15 +8834,24 @@ class ScalpOverlayService : Service() {
           }
         }
 
-        if(semanticTf752!=null && values.isNotEmpty() && values.any { it!=semanticTf752 }) {
-          cfM5At713=0L;cfM5First713=0L
-          if(pressureVirtual722)cfDiagnostic717(currentPair(observedAt),observedAt,android.os.SystemClock.elapsedRealtime(),"M5_SENSOR_CONFLICT752")
+        if(pressureVirtual722) {
+          if(tfPair752==null || accessibilityPair!=tfPair752 ||
+              TouchTestService.readVisibleDemoPair()!=tfPair752 ||
+              identityGeneration560!=chartIdentityGeneration560)return@addOnSuccessListener
+          val semanticNow=TouchTestService.readVisibleDemoTimeframe752(tfPair752)
+          val evidence=(values+listOfNotNull(semanticTf752,semanticNow)).distinct()
+          if(evidence.size>1) {
+            cfM5At713=0L;cfM5First713=0L
+            manualTfConflict=true
+            cfDiagnostic717(tfPair752,observedAt,android.os.SystemClock.elapsedRealtime(),"M5_SENSOR_CONFLICT752")
+          } else if(evidence.size==1) {
+            recordVisibleTimeframe(evidence[0],now,if(semanticNow!=null)"BROKER" else "ECRAN")
+          } else {
+            scheduleRightAxisTfOcr(copy,now)
+          }
         } else if (values.size == 1) {
-          // Primary full-frame OCR: still needs two consistent observations.
           recordVisibleTimeframe(values[0], now, "ECRAN")
-        } else if (values.isEmpty() || values.size>1) {
-          // M5 is often too small at native right-edge text size; enlarge only
-          // the axis caption, without lowering confirmation gates.
+        } else {
           scheduleRightAxisTfOcr(copy, now)
         }
 
@@ -9483,7 +9516,8 @@ class ScalpOverlayService : Service() {
       tick-cfLastTimerAttempt727<2500L)
     if(!priceOnly719)cfLastTimerAttempt727=tick
     cfPriceOnlyRetry719=false
-    val scale=(420f/badge.width()).roundToInt().coerceIn(2,6)
+    // SA767: scale by glyph height even when the blue price line widens the badge.
+    val scale=max((420f/badge.width()).roundToInt(),(72f/badge.height()).roundToInt()).coerceIn(2,6)
     // SA721 video 25547: the detector can include the thin price line and
     // overestimate badge width. Keep the wide proven OCR crop; locate the
     // countdown relative to the stable RIGHT edge, not the variable left edge.
@@ -9576,7 +9610,9 @@ class ScalpOverlayService : Service() {
             line.elements.map{timerCandidate721(it.text,it.boundingBox)}
         }.filter{it>=0}.distinct()
         if(quote==null){
-          if(!priceOnly719) cfPriceOnlyRetry719=true
+          // Retry unreadable price-only frames too, but let the periodic timer
+          // run on the next frame once the timer interval has elapsed.
+          if(!priceOnly719 || tick-cfLastTimerAttempt727<2500L) cfPriceOnlyRetry719=true
           val a=CandleForceCore.parsePrice(raw);val b=CandleForceCore.parsePrice(mono)
           val why=if(a!=null && b!=null && a!=b)"CONFLICT" else "UNREADABLE"
           cfDiagnostic717(pair,wall,tick,"QUOTE_OCR_REJECTED_"+why)
