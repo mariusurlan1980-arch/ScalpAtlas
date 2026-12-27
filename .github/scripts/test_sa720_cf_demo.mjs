@@ -45,7 +45,7 @@ assert(s.includes('if(!pressureVirtual722 && cfCollect720 && identityGeneration5
 assert(s.includes('cfCore713.pressureUntil(pair,marketEpoch,payoutClock559)'));
 assert(s.includes('if(pressureVirtual722 && !b.optBoolean("forming",false))continue'));
 assert(s.includes('if(pressureVirtual722){\n      updateOverlay("AȘTEAPTĂ",cfStatus713,"PRESIUNE VIRTUALĂ")\n      return'));
-assert(s.includes('if(cfResearch713 || pressureVirtual722){\n        compactStatusText'));
+assert(s.includes('if(cfResearch713 || pressureVirtual722){') && s.includes('compactStatusText?.text=if(!pressureVirtual722)'));
 console.log('PASS SA722 virtual-only pressure, rotation hold, no sentiment input');
 
 // SA723: direct, virtual-only forming body; no legacy analyzer in live mode.
