@@ -490,7 +490,7 @@ open class TouchTestService : AccessibilityService() {
       val svc=connected ?: return "ACCESSIBILITY_OFF"
       val root=svc.rootInActiveWindow ?: return "FOREGROUND_MISSING"
       if (!BrokerAdapterRegistry.hasDemoExecutor(root.packageName?.toString().orEmpty()))
-        return "FOREGROUND_NOT_BROKER"
+        return "FOREGROUND_NOT_BROKER_" + brokerWindowDiagnostic446()
       when (realOption748(root)) {
         true -> return "REAL_VISIBLE"
         null -> return "TREE_INCOMPLETE"
@@ -548,7 +548,10 @@ open class TouchTestService : AccessibilityService() {
     }
 
     fun fxListVisible(realAccount: Boolean): Boolean {
-      val (_, _, labels) = activeDemoHistoryNodes(false, realAccount) ?: return false
+      // Full foreground tree for Demo: the old 350-node read-only probe
+      // could miss the selector heading while ACTION_CLICK had opened it.
+      val (_, _, labels) = (if(realAccount) activeDemoHistoryNodes(false, true)
+        else demoRotationNodes629()) ?: return false
       return labels.any { (node, _) -> hasFxCurrencyHeader(node) }
     }
 
@@ -556,7 +559,8 @@ open class TouchTestService : AccessibilityService() {
       listOfNotNull(node.text, node.contentDescription).any {
         val label = it.toString().trim()
         label.equals("Valute", true) || label.equals("Currencies", true) ||
-          label.equals("Valutare", true) || label.equals("Currency pairs", true)
+          label.equals("Valutare", true) || label.equals("Currency pairs", true) ||
+          label.equals("Perechi valutare", true)
       }
 
     private fun visibleDemoFxRows(
@@ -667,7 +671,7 @@ open class TouchTestService : AccessibilityService() {
     fun reopenFxList(pair: String, overlayBounds: Rect, physicalOnly: Boolean, realAccount: Boolean,
       alternateClickable519: Boolean = false, verifiedLabelTap635: Boolean = false): Boolean {
       fun reject(): Boolean { fxSelectorReason633 = "DESCHIDE MANUAL VALUTE"; return false }
-      if (realAccount || physicalOnly || alternateClickable519 || verifiedLabelTap635 ||
+      if (realAccount || physicalOnly || verifiedLabelTap635 ||
           realFxAccountVisible() || readVisibleDemoPair()!=pair || fxListVisible(false)) return reject()
       val (svc,root,labels)=demoRotationNodes629() ?: return reject()
       val dm=android.util.DisplayMetrics()
@@ -695,14 +699,18 @@ open class TouchTestService : AccessibilityService() {
       // isolated entirely within the same currency-control bounds. No coordinates.
       fun candidates757(nodes:List<Pair<AccessibilityNodeInfo,Rect>>, accountRects:List<Rect>):List<Pair<AccessibilityNodeInfo,Rect>> {
         val direct=nodes.filter { (node,r) -> isolated(r,accountRects) && labelMatches757(node) && clickable757(node) }.distinctBy { it.first }
-        if(direct.isNotEmpty())return direct
-        return nodes.filter { (label,r) -> labelMatches757(label) && isolated(r,accountRects) }
+        val containers=nodes.filter { (label,r) -> labelMatches757(label) && isolated(r,accountRects) }
           .mapNotNull { (label,r) ->
             val node=label.parent ?:return@mapNotNull null
             val bounds=Rect();node.getBoundsInScreen(bounds)
             if(!isolated(bounds,accountRects) || !bounds.contains(r) || !clickable757(node))null
             else node to bounds
           }.distinctBy { it.first }
+        // SA758: an accepted ACTION_CLICK on a WebView text leaf may do
+        // nothing. Alternate only to its uniquely isolated clickable parent.
+        // Never tap screen coordinates or any ancestor containing account text.
+        return if(alternateClickable519) containers.ifEmpty { direct }
+          else direct.ifEmpty { containers }
       }
       val match=candidates757(labels,accounts).singleOrNull() ?: return reject()
       val (node,bounds)=match
