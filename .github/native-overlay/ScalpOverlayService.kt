@@ -7893,7 +7893,8 @@ class ScalpOverlayService : Service() {
       !Rect.intersects(r,currentOverlayBounds488())
     val row=lines.filter { (_,r) -> chip(r) }
     val matches=row.mapNotNull { (label,r) ->
-      val m=pairPattern.matchEntire(label)?:return@mapNotNull null
+      val cleaned=label.trim().replace(Regex("""^[^A-Za-z0-9]+|[^A-Za-z0-9]+$"""),"")
+      val m=pairPattern.matchEntire(cleaned)?:return@mapNotNull null
       val nearby=row.filter { (t,z) -> otcPattern.matches(t) &&
         kotlin.math.abs(z.centerY()-r.centerY())<=maxOf(r.height(),z.height(),(h*.015f).toInt()) &&
         z.left>=r.right-w*.015f && z.left<=r.right+w*.075f }
@@ -7906,8 +7907,17 @@ class ScalpOverlayService : Service() {
           box.centerY() !in (h*.12f).toInt()..(h*.20f).toInt())return@mapNotNull null
       pair to box
     }.distinct()
-    if(matches.size>1){visualFxProof764=null;return}
-    val (pair,box)=matches.singleOrNull()?:return
+    // ML Kit may return the same chip as a line and as an element. Merge
+    // only overlapping evidence for the same base, preferring explicit OTC.
+    if(matches.isEmpty())return
+    val bases=matches.map { it.first.removeSuffix(" OTC") }.distinct()
+    if(bases.size!=1){visualFxProof764=null;return}
+    val proved=matches.filter { it.first.endsWith(" OTC") }.ifEmpty { matches }
+    val distinctPair=proved.map { it.first }.distinct().singleOrNull()?:run{visualFxProof764=null;return}
+    val (pair,box)=proved.filter { it.first==distinctPair }.minByOrNull {
+      it.second.width().toLong()*it.second.height()
+    }?:return
+    if(matches.any { !Rect.intersects(it.second,box) }){visualFxProof764=null;return}
     val actual=TouchTestService.readVisibleDemoPair()
     if(actual!=null&&actual!=pair){visualFxProof764=null;return}
     val previous=visualFxProof764
@@ -7950,9 +7960,11 @@ class ScalpOverlayService : Service() {
       .addOnSuccessListener { textResult ->
         if (historyPageVisible433 || fxRotationNavigating ||
             identityGeneration560 != chartIdentityGeneration560) return@addOnSuccessListener
-        val nativeBounds764=textResult.textBlocks.flatMap { it.lines }.mapNotNull { line ->
-          val r=line.boundingBox?:return@mapNotNull null
-          line.text to Rect((left+r.left/3)*nativeW764/frame.width,(top+r.top/3)*nativeH764/frame.height,
+        val nativeBounds764=textResult.textBlocks.flatMap { it.lines }.flatMap { line ->
+          listOf(line.text to line.boundingBox)+line.elements.map{it.text to it.boundingBox}
+        }.mapNotNull { (label,bounds) ->
+          val r=bounds?:return@mapNotNull null
+          label to Rect((left+r.left/3)*nativeW764/frame.width,(top+r.top/3)*nativeH764/frame.height,
             (left+r.right/3)*nativeW764/frame.width,(top+r.bottom/3)*nativeH764/frame.height)
         }
         rememberVisualFx764(nativeBounds764,nativeW764,nativeH764,identityGeneration560,captureTick764)
@@ -8676,9 +8688,11 @@ class ScalpOverlayService : Service() {
         // A second read-only sensor can see the header via Accessibility
         // when the floating panel has masked it in MediaProjection.
         val accessibilityPair = TouchTestService.readVisibleDemoPair()
-        val visualLabels764=result.textBlocks.flatMap { it.lines }.mapNotNull { line ->
-          val r=line.boundingBox?:return@mapNotNull null
-          line.text to Rect(r.left*frameWidth758/copy.width,r.top*frameHeight758/copy.height,
+        val visualLabels764=result.textBlocks.flatMap { it.lines }.flatMap { line ->
+          listOf(line.text to line.boundingBox)+line.elements.map{it.text to it.boundingBox}
+        }.mapNotNull { (label,bounds) ->
+          val r=bounds?:return@mapNotNull null
+          label to Rect(r.left*frameWidth758/copy.width,r.top*frameHeight758/copy.height,
             r.right*frameWidth758/copy.width,r.bottom*frameHeight758/copy.height)
         }
         rememberVisualFx764(visualLabels764,frameWidth758,frameHeight758,identityGeneration560,captureTick764)

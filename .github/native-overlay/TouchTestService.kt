@@ -318,11 +318,14 @@ open class TouchTestService : AccessibilityService() {
           r.bottom<=metrics.heightPixels*.23f && r.height()<=metrics.heightPixels*.075f
       }
       fun normalize764(value:String):String? {
-        val cleaned=value.trim().trimEnd('⌄','▾','▼').trim()
-        val m=pattern.matchEntire(cleaned)?:return null
+        // The video OCR can render AUD/NZDOTC without a space. Accept
+        // this exact concatenated suffix, not an arbitrary extra word.
+        val cleaned=value.trim().replace(Regex("""^[^A-Za-z0-9]+|[^A-Za-z0-9]+$"""),"")
+        val m=Regex("""(?i)^([A-Z]{3})\s*/\s*([A-Z]{3})(?:\s*\(?\s*(OTC)\s*\)?)?$""")
+          .matchEntire(cleaned)?:return null
         val candidate=m.groupValues[1].uppercase(java.util.Locale.ROOT)+"/"+
           m.groupValues[2].uppercase(java.util.Locale.ROOT)+
-          if(m.groupValues[3].isNotEmpty()) " OTC" else ""
+          (if(m.groupValues[3].isNotEmpty()) " OTC" else "")
         return candidate.takeIf { isPreferredFxPair517(it) }
       }
       val exact764=narrow764.mapNotNull { (value,r) ->
