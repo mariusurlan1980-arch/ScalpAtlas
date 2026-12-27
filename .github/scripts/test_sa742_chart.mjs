@@ -104,3 +104,20 @@ for(const forbidden of ['pressVerified','navigateVerifiedDemoHistory','putBoolea
 assert(s.includes('if(chartFooterProbe753)return true'));
 assert(s.includes('if(chartFooterProbe753){reject("VERIFICARE POZIȚII");return}'));
 console.log('PASS SA753: temporary non-touchable chart footer reveal, no history, no lock clearing, no order during reveal');
+
+const recovery767=section('fun recoverNavigation(', 'fun openList(');
+const verifiedRecovery767=recovery767.slice(recovery767.indexOf('if (pressureVirtual722 && current!=null'),recovery767.indexOf('if (current == null'));
+for(const x of ['demoFxAccountInForeground()', '!TouchTestService.realFxAccountVisible()', '!TouchTestService.fxListVisible(false)', 'readVisibleDemoPair()==current', 'fxRotationNavigating=false', 'rotationPermitPair744=null', 'selectorRetryAt750=android.os.SystemClock.elapsedRealtime()+10_000L', 'after(1000L){seekChart()}', 'return@after'])assert(verifiedRecovery767.includes(x),x);
+assert(!verifiedRecovery767.includes('openList('));
+const tf767=section('private fun scheduleTimeframeOcr(', 'private fun sendLiveDemo724(');
+assert(tf767.includes('accessibilityPair!=tfPair752'));
+assert(tf767.includes('val evidence=(values+listOfNotNull(semanticTf752,semanticNow)).distinct()'));
+assert(tf767.includes('cfM5At713=0L;cfM5First713=0L'));
+assert(tf767.includes('manualTfConflict=true'));
+assert(!tf767.includes('recordVisibleTimeframe(semanticTf752,now,"BROKER")'));
+assert(s.includes('(72f/badge.height()).roundToInt()'));
+assert(s.includes('CandleForceCore.agreePrice(raw,mono)'));
+assert(s.includes('if(!priceOnly719 || tick-cfLastTimerAttempt727<2500L) cfPriceOnlyRetry719=true'));
+const execute767=section('private fun sendLiveDemo724(', '@Volatile private var cfM5At713');
+for(const x of ['!cfIdentity713(System.currentTimeMillis(),pair)', 'realAccountSafetyStop517', 'order.second !in 92..100', 'confirmedThreeMinuteDemoExpiry651()', 'tradePositionGate.beginAttempt()', 'prefs.getBoolean("attempted",false)']) assert(execute767.includes(x),x);
+console.log('PASS SA767: verified chart recovery, bounded selector retry, conflicting M5 blocks, price OCR retains strict parsing and existing Demo executor guards');
