@@ -671,7 +671,7 @@ open class TouchTestService : AccessibilityService() {
     fun reopenFxList(pair: String, overlayBounds: Rect, physicalOnly: Boolean, realAccount: Boolean,
       alternateClickable519: Boolean = false, verifiedLabelTap635: Boolean = false): Boolean {
       fun reject(): Boolean { fxSelectorReason633 = "DESCHIDE MANUAL VALUTE"; return false }
-      if (realAccount || physicalOnly || verifiedLabelTap635 ||
+      if (realAccount || physicalOnly ||
           realFxAccountVisible() || readVisibleDemoPair()!=pair || fxListVisible(false)) return reject()
       val (svc,root,labels)=demoRotationNodes629() ?: return reject()
       val dm=android.util.DisplayMetrics()
@@ -711,6 +711,55 @@ open class TouchTestService : AccessibilityService() {
         // Never tap screen coordinates or any ancestor containing account text.
         return if(alternateClickable519) containers.ifEmpty { direct }
           else direct.ifEmpty { containers }
+      }
+      // SA759/G24: the captured broker screen shows the exact pair chip on
+      // the left, while the independent QT Demo account tile is above-right.
+      // ACTION_CLICK returned true but did not open the selector in SA758.
+      // Only a live, exact, isolated pair-label rectangle can authorize this
+      // physical tap. No stored coordinates, account tile, or order control.
+      if(verifiedLabelTap635) {
+        fun exactLabels759(nodes:List<Pair<AccessibilityNodeInfo,Rect>>, accountRects:List<Rect>):List<Pair<AccessibilityNodeInfo,Rect>> =
+          nodes.filter { (n,r) ->
+            n.packageName==root.packageName && n.isEnabled && labelMatches757(n) &&
+              accountFreeTarget629(n) && isolated(r,accountRects) &&
+              r.width()>=w*.05f && r.height()>=h*.008f &&
+              r.centerX() in (w*.10f).toInt()..(w*.39f).toInt() &&
+              r.centerY() in (h*.12f).toInt()..(h*.20f).toInt()
+          }.distinctBy { it.second }.let { hits ->
+            // Parent/child labels may duplicate the same currency chip.
+            // Accept the smallest ONLY when every other exact label contains it;
+            // two separated chips or competing bounds are still ambiguous.
+            val narrow=hits.minByOrNull { (_,r) -> r.width().toLong()*r.height() }
+            if(narrow!=null && hits.all { (_,r) -> r.contains(narrow.second) })
+              listOf(narrow) else emptyList()
+          }
+        val first=exactLabels759(labels,accounts).singleOrNull() ?: return reject()
+        val fresh=demoRotationNodes629() ?: return reject()
+        if(fresh.first!==svc || fresh.second!=root || readVisibleDemoPair()!=pair ||
+            fxListVisible(false) || !first.first.refresh()) return reject()
+        val freshAccounts=fresh.third.filter { (n,_) ->
+          listOfNotNull(n.text,n.contentDescription).any { account.containsMatchIn(it) }
+        }.map { it.second }
+        val second=exactLabels759(fresh.third,freshAccounts).singleOrNull() ?: return reject()
+        val bounds=Rect();first.first.getBoundsInScreen(bounds)
+        if(second.first!=first.first || second.second!=first.second || bounds!=first.second ||
+            !labelMatches757(first.first) || !accountFreeTarget629(first.first) ||
+            !isolated(bounds,freshAccounts) || svc.rootInActiveWindow!=root ||
+            !demoFxAccountInForeground() || realFxAccountVisible() ||
+            realOption748(root)!=false || realLatch754) return reject()
+        val path=Path().apply { moveTo(bounds.exactCenterX(),bounds.exactCenterY()) }
+        val gesture=GestureDescription.Builder()
+          .addStroke(GestureDescription.StrokeDescription(path,0L,65L)).build()
+        if(!svc.dispatchGesture(gesture,object:GestureResultCallback(){
+          override fun onCompleted(gestureDescription:GestureDescription?) {
+            fxSelectorReason633="GEST VALUTĂ FINALIZAT • AȘTEPT LISTA"
+          }
+          override fun onCancelled(gestureDescription:GestureDescription?) {
+            fxSelectorReason633="GEST VALUTĂ ANULAT • FĂRĂ ACȚIUNE"
+          }
+        },Handler(Looper.getMainLooper()))) return reject()
+        fxSelectorReason633="GEST VALUTĂ TRIMIS • AȘTEPT LISTA"
+        return true
       }
       val match=candidates757(labels,accounts).singleOrNull() ?: return reject()
       val (node,bounds)=match
