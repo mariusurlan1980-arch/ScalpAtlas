@@ -1,0 +1,22 @@
+OK QT Demo explicit
+OK Real and mixed menu blocked
+OK header not verified
+OK unknown app blocked
+OK Demo entry at 92%
+OK real never orders
+OK M5 required
+OK 3 minutes required
+OK 91 blocked
+OK one active position
+OK recorder required
+OK rotate only after 60s and not busy
+OK 3 min hold
+OK green upper wick + ascending -> BUY
+OK red lower wick + descending -> SELL
+OK short upper wick rejected
+OK short lower wick rejected
+OK no chart no order
+OK synthetic image BUY
+OK synthetic image SELL
+OK empty pixels blocked
+TOTAL 21 checks
