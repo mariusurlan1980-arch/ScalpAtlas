@@ -4831,7 +4831,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA759 • SCAN"
+      text = "SA760 • SCAN"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -5514,6 +5514,7 @@ class ScalpOverlayService : Service() {
       // a permanently stopped 30s rotation. Keep visited pairs intact.
       var selectorRecovery507 = 0
       var selectorStarted707 = 0L
+      var selectorBackAt759 = -30_000L
       var running = false
       var realAccount = false
       var forward = true
@@ -5771,6 +5772,7 @@ class ScalpOverlayService : Service() {
             recoverNavigation(lastChartPair, "SELECTOR NECONFIRMAT")
           }
         }
+        task?.let { mainHandler.removeCallbacks(it) }
         task = callback
         mainHandler.postDelayed(callback, delay)
       }
@@ -5885,7 +5887,7 @@ class ScalpOverlayService : Service() {
           after(1000L){seekChart()}
           return
         }
-        lastChartPair = pair ?: latestMarket.takeUnless { it == "NEIDENTIFICAT" }
+        if(!listOpen)lastChartPair = pair ?: latestMarket.takeUnless { it == "NEIDENTIFICAT" }
         if (listOpen) {
           // A manually opened, verified Demo currency list can be scanned
           // as well; no action is allowed without the same strict Real veto.
@@ -5894,7 +5896,7 @@ class ScalpOverlayService : Service() {
           if(pressureVirtual722 && rotationBlocked744()) { after(1000L){seekChart()};return }
           manualSelectorWait754=null
           beginNavigation()
-          val current = pair ?: latestMarket.takeUnless { it == "NEIDENTIFICAT" }
+          val current = lastChartPair ?: pair ?: latestMarket.takeUnless { it == "NEIDENTIFICAT" }
           current?.let { visited.add(it) }
           after(if (dockForSelector()) 350L else 0L) { select(current) }
         } else {
@@ -5966,7 +5968,7 @@ class ScalpOverlayService : Service() {
         observedShockPercent = 0
         observedShockAt = 0L
         qualityText?.text = "—%"
-        compactStatusText?.text = "SA759 • ROTAȚIE"
+        compactStatusText?.text = "SA760 • ROTAȚIE"
         // 513: suspend ONLY the per-pair execution permit. The persistent
         // robotArmedContinuously513 LIVE arm remains true while navigating.
         autoDemoArmed = false
@@ -6525,12 +6527,21 @@ class ScalpOverlayService : Service() {
       fun confirmSelection(pair: String, previous: String?, retryTap: Boolean) {
         if (stopOnReal517() || pauseForTrade516()) return
         if (!TouchTestService.fxListVisible(realAccount)) {
-          restoreOverlay()
-          verifyChart(pair, 4)
+          val actual=TouchTestService.readVisibleDemoPair()
+          if(actual!=null && TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible()) {
+            // Never authorize an order for the requested label: the actual
+            // chart is revalidated by seekChart and the independent order gate.
+            selectorStarted707=0L
+            restoreOverlay()
+            if(actual!=pair)rejectedPairs.add(pair)
+            fxRotationNavigating=false
+            after(500L){seekChart()}
+          } else after(1000L){seekChart()}
           return
         }
         val retry = if (retryTap) TouchTestService.navigateOpenFxList(
-          emptySet(), false, forward, overlayBounds(), pair, realAccount = realAccount) else null
+          emptySet(), false, forward, overlayBounds(), pair, realAccount = realAccount,
+          alternateRow759=true) else null
         if (retry?.pair == pair) {
           after(850L) { confirmSelection(pair, previous, false) }
         } else {
@@ -6538,6 +6549,15 @@ class ScalpOverlayService : Service() {
           fxButton.text = "ROTAȚIE • ÎNCERC ALTĂ PERECHE"
           after(500L) { select(previous) }
         }
+      }
+
+      fun closeSelector759(): Boolean {
+        val tick=android.os.SystemClock.elapsedRealtime()
+        if(rotationBlocked744() || tick-selectorBackAt759<15_000L ||
+            !TouchTestService.demoFxAccountInForeground() || TouchTestService.realFxAccountVisible() ||
+            !TouchTestService.fxListVisible(false))return false
+        selectorBackAt759=tick
+        return TouchTestService.closeVisibleFxList506(false)
       }
 
       fun searchUnvisited506(previous: String?) {
@@ -6574,7 +6594,7 @@ class ScalpOverlayService : Service() {
         // navigation with a truthful diagnostic. All DEMO order locks stay.
         val total = eligibleSeen505.size
         val done = visited.size
-        try { TouchTestService.closeVisibleFxList506(realAccount) }
+        try { closeSelector759() }
         catch (_: Exception) {}
         // 507: close only a verified list and retry later from the current
         // broker screen. DO NOT erase visited/eligibleSeen505/rejectedPairs.
@@ -6608,7 +6628,7 @@ class ScalpOverlayService : Service() {
           if(pendingSearch506!=null) clearSearchNext704=true
           pendingSearch506=null
           searchChecks506=0
-          if(TouchTestService.closeVisibleFxList506(false)) {
+          if(closeSelector759()) {
             fxButton.text="SELECTOR • 20 S • REIA GRAFICUL"
             after(1000L) {
               if(stopOnReal517() || pauseForTrade516()) return@after
@@ -6653,7 +6673,7 @@ class ScalpOverlayService : Service() {
               fxButton.text = "ROTAȚIE • REIA LISTA LA 92%"
               after(750L) { select(previous) }
             } else {
-              TouchTestService.closeVisibleFxList506(realAccount)
+              closeSelector759()
               recoverNavigation(previous, "CAUTARE LA 92% NECONFIRMATĂ")
             }
           }
@@ -6686,8 +6706,10 @@ class ScalpOverlayService : Service() {
           }
           result.message == "RÂNDURI VALUTE NECITITE" && rowChecks > 0 ->
             after(500L) { select(previous, rowChecks - 1) }
-          result.message == "RÂNDURI VALUTE NECITITE" ->
-            recoverNavigation(previous, result.message)
+          result.message == "RÂNDURI VALUTE NECITITE" -> {
+            if(closeSelector759()) { selectorStarted707=0L;after(1000L){seekChart()} }
+            else recoverNavigation(previous, result.message)
+          }
           result.scrolled -> after(750L) { select(previous) }
           result.endOfList && !reversed -> {
             reversed = true
@@ -10751,11 +10773,11 @@ class ScalpOverlayService : Service() {
       if(cfResearch713 || pressureVirtual722){
         // SA756 • FITIL LUNG is kept as the unchanged optical entry rule.
         compactStatusText?.text=if(!pressureVirtual722) "CF OBS" else when {
-          realAccountSafetyStop517 -> "SA759 • STOP"
-          autoDemoSessionConsumed -> "SA759 • PAUZĂ"
-          liveDemoEnabled724 -> "SA759 • DEMO"
-          liveDemoAutoPending726 -> "SA759 • SCAN"
-          else -> "SA759 • OFF"
+          realAccountSafetyStop517 -> "SA760 • STOP"
+          autoDemoSessionConsumed -> "SA760 • PAUZĂ"
+          liveDemoEnabled724 -> "SA760 • DEMO"
+          liveDemoAutoPending726 -> "SA760 • SCAN"
+          else -> "SA760 • OFF"
         }
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"

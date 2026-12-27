@@ -548,19 +548,18 @@ open class TouchTestService : AccessibilityService() {
     }
 
     fun fxListVisible(realAccount: Boolean): Boolean {
-      // Full foreground tree for Demo: the old 350-node read-only probe
-      // could miss the selector heading while ACTION_CLICK had opened it.
-      val (_, _, labels) = (if(realAccount) activeDemoHistoryNodes(false, true)
-        else demoRotationNodes629()) ?: return false
-      return labels.any { (node, _) -> hasFxCurrencyHeader(node) }
+      // Presence is read-only and can veto orders even when Android focus is
+      // temporarily elsewhere. Actual navigation still requires demoRotationNodes629.
+      val strict = if(realAccount) activeDemoHistoryNodes(false, true) else demoRotationNodes629()
+      if(strict?.third?.any { (node, _) -> hasFxCurrencyHeader(node) } == true)return true
+      val visible = activeDemoHistoryNodes(false, realAccount) ?: return false
+      return visible.third.any { (node, _) -> hasFxCurrencyHeader(node) }
     }
 
     private fun hasFxCurrencyHeader(node: AccessibilityNodeInfo): Boolean =
       listOfNotNull(node.text, node.contentDescription).any {
-        val label = it.toString().trim()
-        label.equals("Valute", true) || label.equals("Currencies", true) ||
-          label.equals("Valutare", true) || label.equals("Currency pairs", true) ||
-          label.equals("Perechi valutare", true)
+        val label = it.toString().replace(Regex("""\s+"""), " ").trim()
+        Regex("""(?i)^(?:Valute|Currencies|Valutare|Currency pairs|Perechi valutare)(?:\s*[,·]?\s*(?:tab|selected|selectat|filă|fila))?$""").matches(label)
       }
 
     private fun visibleDemoFxRows(
@@ -657,9 +656,9 @@ open class TouchTestService : AccessibilityService() {
         val n = queue.removeFirst()
         if (listOfNotNull(n.text, n.contentDescription).any { account.containsMatchIn(it) })
           return false
-        for (i in 0 until n.childCount.coerceAtMost(35))
-          n.getChild(i)?.let(queue::addLast)
         if (n.childCount > 35) return false
+        for (i in 0 until n.childCount)
+          queue.addLast(n.getChild(i) ?: return false)
       }
       return true
     }
@@ -861,7 +860,15 @@ open class TouchTestService : AccessibilityService() {
       val (svc, root, labels) = demoRotationNodes629() ?: return false
       if (svc.rootInActiveWindow != root ||
           labels.none { (node, _) -> hasFxCurrencyHeader(node) }) return false
-      return false // SA754: user closes the selector; never navigate back automatically.
+      // A verified currency selector can be dismissed without touching any
+      // account selector/order control. Re-read the same foreground before
+      // one Android Back navigation; its return value is not chart proof.
+      val fresh = demoRotationNodes629() ?: return false
+      if(fresh.first !== svc || fresh.second != root ||
+          fresh.third.none { (node, _) -> hasFxCurrencyHeader(node) } ||
+          realLatch754 || realOption748(root) != false || svc.rootInActiveWindow != root)return false
+      return try { svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK) }
+      catch (_: Throwable) { false }
     }
 
     /** A single selector action. The caller must verify the resulting chart. */
@@ -873,7 +880,8 @@ open class TouchTestService : AccessibilityService() {
       observedEligible: MutableSet<String>? = null,
       observedViewports: MutableSet<List<String>>? = null,
       realAccount: Boolean,
-      allowSearchVariant: Boolean = false
+      allowSearchVariant: Boolean = false,
+      alternateRow759: Boolean = false
     ): DemoFxNavigation {
       if (realAccount) return DemoFxNavigation(message = "QT REAL • ROTAȚIE BLOCATĂ")
       val (svc, root, labels) = demoRotationNodes629()
@@ -912,26 +920,34 @@ open class TouchTestService : AccessibilityService() {
         val action = AccessibilityNodeInfo.ACTION_CLICK
         // A row label can be nested inside a clickable row. Limit the search
         // to ancestors contained in the same vertical band as the row.
-        val target = generateSequence(next.node) { it.parent }.take(5).firstOrNull { node ->
+        fun rowTargets759(row: DemoFxRow): List<AccessibilityNodeInfo> =
+          generateSequence(row.node) { it.parent }.take(5).filter { node ->
           val rect = Rect()
           node.getBoundsInScreen(rect)
           node.isVisibleToUser && node.isEnabled && node.isClickable &&
             node.packageName == root.packageName &&
             rect.top > header707 && rect.left >= 0 &&
             rect.right <= display707.widthPixels &&
-            rect.top >= next.bounds.top - next.bounds.height() &&
-            rect.bottom <= next.bounds.bottom + next.bounds.height() &&
+            rect.top >= row.bounds.top - row.bounds.height() &&
+            rect.bottom <= row.bounds.bottom + row.bounds.height() &&
             !Rect.intersects(rect, overlayBounds) && accountFreeTarget629(node) &&
             node.actionList.any { it.id == action }
-        }
+        }.distinct().toList()
+        val candidates = rowTargets759(next)
+        val target = if(alternateRow759) candidates.lastOrNull() else candidates.firstOrNull()
         if (svc.rootInActiveWindow != root)
           return DemoFxNavigation(message = "BROKERUL NU ESTE ÎN FAȚĂ")
         val beforeClick = demoRotationNodes629()
           ?: return DemoFxNavigation(message = "CONT DEMO NECONFIRMAT")
         if (beforeClick.first !== svc || beforeClick.second != root ||
-            !beforeClick.third.any { (node, _) -> hasFxCurrencyHeader(node) } ||
-            visibleDemoFxRows(beforeClick.third).none { it.quote == next.quote && it.bounds == next.bounds })
+            !beforeClick.third.any { (node, _) -> hasFxCurrencyHeader(node) })
           return DemoFxNavigation(message = "LISTA VALUTELOR SCHIMBATĂ")
+        val freshRow = visibleDemoFxRows(beforeClick.third).singleOrNull { it.quote == next.quote && it.bounds == next.bounds }
+          ?: return DemoFxNavigation(message = "LISTA VALUTELOR SCHIMBATĂ")
+        val freshCandidates = rowTargets759(freshRow)
+        val freshTarget = if(alternateRow759) freshCandidates.lastOrNull() else freshCandidates.firstOrNull()
+        if(target == null || freshTarget != target)
+          return DemoFxNavigation(rejectedPair=next.quote.pair,message="RÂND NECONFIRMAT")
         // SA748: semantic row action only, never raw coordinate fallback.
         val beforeBounds748 = Rect()
         target?.getBoundsInScreen(beforeBounds748)

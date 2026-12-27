@@ -80,7 +80,8 @@ console.log('PASS SA757: compact right dock, bounded automatic selector retry, n
 assert(rotation.includes('if(alternateClickable519) containers.ifEmpty { direct }'));
 assert(s.includes('alternateClickable519=selectorAlternate752'));
 assert(s.includes('awaitList(pair,7,physicalOnly)'));
-assert(t.includes('else demoRotationNodes629()) ?: return false'));
+assert(t.includes('else demoRotationNodes629()'));
+assert(t.includes('val visible = activeDemoHistoryNodes(false, realAccount) ?: return false'));
 assert(s.includes('Rect.intersects(screenBounds758,overlay758)'));
 assert(s.includes('TouchTestService.readVisibleDemoPair()!=cropPair758'));
 assert(dispatch.includes('brokerPayout !in 92..100'));
@@ -94,5 +95,19 @@ assert(chip.indexOf('realOption748(root)!=false')<chip.indexOf('svc.dispatchGest
 assert(s.includes('verifiedLabelTap635=true'));
 assert(seek.includes('recordVisiblePair(pair,System.currentTimeMillis())'));
 assert(seek.includes('age>=60_000L && !retryCooling759'));
-assert(s.includes('SA759 • DEMO') && !s.includes('SA757 • DEMO'));
+assert(s.includes('SA760 • DEMO') && !s.includes('SA757 • DEMO'));
 console.log('PASS SA759: exact fresh currency chip only, unchanged Real veto, separate 60s chart scan cooldown, no change to BUY/SELL.');
+
+// SA760: list acknowledgement is not pair confirmation; bounded safe back,
+// fresh semantic row proof and alternate target retry, no change to strategy/tap path.
+const close=t.slice(t.indexOf('fun closeVisibleFxList506('),t.indexOf('fun navigateOpenFxList('));
+for(const x of ['demoRotationNodes629()', 'fresh.second != root','realLatch754','realOption748(root) != false','svc.rootInActiveWindow != root','GLOBAL_ACTION_BACK'])assert(close.includes(x),x);
+assert.equal((close.match(/performGlobalAction\(/g)||[]).length,1);
+assert(!close.includes('dispatchGesture('));
+const rows=t.slice(t.indexOf('fun navigateOpenFxList('),t.indexOf('private fun historyPageIdentity454('));
+for(const x of ['alternateRow759','freshCandidates','freshTarget != target','accountFreeTarget629(node)','realOption748(svc.rootInActiveWindow) == false'])assert(rows.includes(x),x);
+const confirm=s.slice(s.indexOf('fun confirmSelection('),s.indexOf('fun searchUnvisited506('));
+for(const x of ['actual!=null','alternateRow759=true','rotationBlocked744()','selectorBackAt759<15_000L','realFxAccountVisible()'])assert(confirm.includes(x),x);
+assert(s.includes('recordVisiblePair(pair,System.currentTimeMillis())'));
+assert(seek.includes('retryCooling759'));
+console.log('PASS SA760: bounded selector recovery, fresh Demo/Real checks, alternate semantic row, no blind coordinate actions');
