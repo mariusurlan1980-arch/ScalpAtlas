@@ -944,11 +944,69 @@ open class TouchTestService : AccessibilityService() {
           return DemoFxNavigation(message = "LISTA VALUTELOR SCHIMBATĂ")
         val freshRow = visibleDemoFxRows(beforeClick.third).singleOrNull { it.quote == next.quote && it.bounds == next.bounds }
           ?: return DemoFxNavigation(message = "LISTA VALUTELOR SCHIMBATĂ")
+        // SA761/G24: SA760 reports successive row clicks but WebView leaves
+        // the selector open. Use the same verified-label physical gesture
+        // that opened the selector successfully. Never use a saved coordinate.
+        // Both snapshots prove this exact fiat instrument and its visible payout.
+        val account761=Regex("""(?i)\bQT\s*(?:Demo|Real)\b""")
+        fun exactPair761(node:AccessibilityNodeInfo):Boolean =
+          listOfNotNull(node.text,node.contentDescription).any { value ->
+            val m=fxPairLabel.matchEntire(value.toString().trim()) ?: return@any false
+            val normalized=m.groupValues[1].uppercase(java.util.Locale.ROOT)+"/"+
+              m.groupValues[2].uppercase(java.util.Locale.ROOT)+
+              (if(m.groupValues[3].isNotEmpty()) " OTC" else "")
+            normalized==next.quote.pair
+          }
+        fun physicalRow761(snapshot:List<Pair<AccessibilityNodeInfo,Rect>>, row:DemoFxRow):Pair<AccessibilityNodeInfo,Rect>? {
+          val w=display707.widthPixels;val h=display707.heightPixels
+          val headers=snapshot.filter { (n,_) -> hasFxCurrencyHeader(n) }.map { it.second }
+          val accountRects=snapshot.filter { (n,_) ->
+            listOfNotNull(n.text,n.contentDescription).any { account761.containsMatchIn(it) }
+          }.map { it.second }
+          if(headers.isEmpty() || accountRects.isEmpty())return null
+          val floor=headers.maxOf { it.bottom }
+          val hits=snapshot.filter { (n,r) ->
+            n.isVisibleToUser && n.isEnabled && n.packageName==root.packageName && exactPair761(n) &&
+              accountFreeTarget629(n) && !r.isEmpty && r.left>=w*.10f && r.right<=w*.69f &&
+              r.top>floor && r.top>=h*.24f && r.bottom<=h*.70f &&
+              r.width()>=w*.04f && r.height()>=h*.006f && r.height()<=h*.045f &&
+              row.bounds.contains(r.centerX(),r.centerY()) && !Rect.intersects(r,overlayBounds) &&
+              accountRects.all { ar -> r.top>=ar.bottom+h*.015f && !Rect.intersects(r,ar) }
+          }.distinctBy { it.second }
+          val narrow=hits.minByOrNull { (_,r) -> r.width().toLong()*r.height() } ?:return null
+          return narrow.takeIf { hits.all { (_,r) -> r.contains(narrow.second) } }
+        }
+        val first761=physicalRow761(labels,next)
+        val second761=physicalRow761(beforeClick.third,freshRow)
+        if(first761!=null && second761!=null && first761.first==second761.first && first761.second==second761.second &&
+            first761.first.refresh()) {
+          val hit=Rect();first761.first.getBoundsInScreen(hit)
+          // Fresh foreground, exact same row and Demo safety immediately before
+          // dispatch. No account selector, BUY/SELL or blind coordinate action.
+          if(hit==first761.second && exactPair761(first761.first) && accountFreeTarget629(first761.first) &&
+              !Rect.intersects(hit,overlayBounds) && next.quote.payout in 92..100 &&
+              !realLatch754 && !realFxAccountVisible() && demoFxAccountInForeground() &&
+              realOption748(svc.rootInActiveWindow)==false && svc.rootInActiveWindow==root) {
+            val path=Path().apply { moveTo(hit.exactCenterX(),hit.exactCenterY()) }
+            val gesture=GestureDescription.Builder()
+              .addStroke(GestureDescription.StrokeDescription(path,0L,65L)).build()
+            val sent=svc.dispatchGesture(gesture,object:GestureResultCallback(){
+              override fun onCompleted(gestureDescription:GestureDescription?) {
+                fxSelectorReason633="GEST RÂND FINALIZAT • AȘTEPT GRAFICUL"
+              }
+              override fun onCancelled(gestureDescription:GestureDescription?) {
+                fxSelectorReason633="GEST RÂND ANULAT • FĂRĂ ACȚIUNE"
+              }
+            },Handler(Looper.getMainLooper()))
+            if(sent)return DemoFxNavigation(pair=next.quote.pair,message="GEST RÂND 761 • VERIFIC GRAFICUL")
+          }
+        }
+        // Semantic fallback is still allowed only for a fresh, isolated row.
         val freshCandidates = rowTargets759(freshRow)
         val freshTarget = if(alternateRow759) freshCandidates.lastOrNull() else freshCandidates.firstOrNull()
         if(target == null || freshTarget != target)
           return DemoFxNavigation(rejectedPair=next.quote.pair,message="RÂND NECONFIRMAT")
-        // SA748: semantic row action only, never raw coordinate fallback.
+        // Semantic fallback: never raw coordinates, always verified row.
         val beforeBounds748 = Rect()
         target?.getBoundsInScreen(beforeBounds748)
         if (target != null && target.refresh() && accountFreeTarget629(target)) {

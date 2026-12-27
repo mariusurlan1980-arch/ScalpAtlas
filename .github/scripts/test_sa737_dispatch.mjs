@@ -95,7 +95,7 @@ assert(chip.indexOf('realOption748(root)!=false')<chip.indexOf('svc.dispatchGest
 assert(s.includes('verifiedLabelTap635=true'));
 assert(seek.includes('recordVisiblePair(pair,System.currentTimeMillis())'));
 assert(seek.includes('age>=60_000L && !retryCooling759'));
-assert(s.includes('SA760 • DEMO') && !s.includes('SA757 • DEMO'));
+assert(s.includes('SA761 • DEMO') && !s.includes('SA757 • DEMO'));
 console.log('PASS SA759: exact fresh currency chip only, unchanged Real veto, separate 60s chart scan cooldown, no change to BUY/SELL.');
 
 // SA760: list acknowledgement is not pair confirmation; bounded safe back,
@@ -111,3 +111,13 @@ for(const x of ['actual!=null','alternateRow759=true','rotationBlocked744()','se
 assert(s.includes('recordVisiblePair(pair,System.currentTimeMillis())'));
 assert(seek.includes('retryCooling759'));
 console.log('PASS SA760: bounded selector recovery, fresh Demo/Real checks, alternate semantic row, no blind coordinate actions');
+
+// SA761: user video demonstrates semantic row clicks do not change charts.
+// A real Android tap is restricted to the freshly re-verified pair label itself.
+const rowTap=rows.slice(rows.indexOf('val account761='),rows.indexOf('val freshCandidates = rowTargets759'));
+for(const x of ['fxPairLabel.matchEntire','normalized==next.quote.pair','accountRects.isEmpty()','headers.isEmpty()','row.bounds.contains(r.centerX(),r.centerY())','r.top>=h*.24f','r.bottom<=h*.70f','!Rect.intersects(r,overlayBounds)','physicalRow761(labels,next)','physicalRow761(beforeClick.third,freshRow)','first761.first==second761.first','first761.second==second761.second','first761.first.refresh()','hit==first761.second','next.quote.payout in 92..100','!realLatch754','!realFxAccountVisible()','demoFxAccountInForeground()','realOption748(svc.rootInActiveWindow)==false','svc.rootInActiveWindow==root','moveTo(hit.exactCenterX(),hit.exactCenterY())'])assert(rowTap.includes(x),x);
+assert.equal((rowTap.match(/svc\.dispatchGesture\(/g)||[]).length,1);
+assert(rowTap.indexOf('realOption748(svc.rootInActiveWindow)==false')<rowTap.indexOf('svc.dispatchGesture('));
+assert(rowTap.includes('if(sent)return DemoFxNavigation(pair=next.quote.pair'));
+assert(s.includes('LIVE_ROTATE_ROW_GESTURE761')&&s.includes('after(1_250L) { confirmSelection(pair, previous, true) }'));
+console.log('PASS SA761: one freshly verified isolated Demo currency label tap, confirm actual chart before any orders; existing BUY/SELL path unchanged.');

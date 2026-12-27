@@ -4831,7 +4831,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA760 • SCAN"
+      text = "SA761 • SCAN"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -5968,7 +5968,7 @@ class ScalpOverlayService : Service() {
         observedShockPercent = 0
         observedShockAt = 0L
         qualityText?.text = "—%"
-        compactStatusText?.text = "SA760 • ROTAȚIE"
+        compactStatusText?.text = "SA761 • ROTAȚIE"
         // 513: suspend ONLY the per-pair execution permit. The persistent
         // robotArmedContinuously513 LIVE arm remains true while navigating.
         autoDemoArmed = false
@@ -6656,6 +6656,7 @@ class ScalpOverlayService : Service() {
             onlyPair = seeking506, realAccount = realAccount)
           val selectedPair = found506.pair
           if (selectedPair != null) {
+            if(found506.message.startsWith("GEST RÂND 761"))cfDiagnostic717(selectedPair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_ROTATE_ROW_GESTURE761")
             pendingSearch506 = null
             searchChecks506 = 0
             fxButton.text = "ROTAȚIE • VERIFIC " + selectedPair
@@ -6696,6 +6697,7 @@ class ScalpOverlayService : Service() {
         val pair = result.pair
         when {
           pair != null -> {
+            if(result.message.startsWith("GEST RÂND 761"))cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_ROTATE_ROW_GESTURE761")
             fxButton.text = "ROTAȚIE • VERIFIC $pair"
             after(1_250L) { confirmSelection(pair, previous, true) }
           }
@@ -10773,11 +10775,11 @@ class ScalpOverlayService : Service() {
       if(cfResearch713 || pressureVirtual722){
         // SA756 • FITIL LUNG is kept as the unchanged optical entry rule.
         compactStatusText?.text=if(!pressureVirtual722) "CF OBS" else when {
-          realAccountSafetyStop517 -> "SA760 • STOP"
-          autoDemoSessionConsumed -> "SA760 • PAUZĂ"
-          liveDemoEnabled724 -> "SA760 • DEMO"
-          liveDemoAutoPending726 -> "SA760 • SCAN"
-          else -> "SA760 • OFF"
+          realAccountSafetyStop517 -> "SA761 • STOP"
+          autoDemoSessionConsumed -> "SA761 • PAUZĂ"
+          liveDemoEnabled724 -> "SA761 • DEMO"
+          liveDemoAutoPending726 -> "SA761 • SCAN"
+          else -> "SA761 • OFF"
         }
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
