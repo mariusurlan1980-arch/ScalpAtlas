@@ -41,7 +41,7 @@ console.log('PASS SA743 explicit red zero result, no interpretation of missing m
 const zero=section('private fun recoverExplicitChartZero746','private fun maybeRearmExpiredDemoPilot464');
 for(const x of ['requireExplicitZero746=true','ZERO POZIȚII EXPLICIT PE GRAFIC','age<minAge','elapsedAge>=minAge','rebootWait749','directZeroPair749!=visiblePair749','directZeroEpoch749!=marketEpoch','tradePositionGate.state()!=TradePositionGate.State.UNKNOWN','demoRecoveryLedger.verifiedOpenPositionId429()!=null','nowElapsed-directZeroReadAt746<2000L','UNKNOWN_RESULT746'])assert(zero.includes(x),x);
 for(const x of ['beginDemoReview734','navigateVerifiedDemoHistory','playResultForAttempt711','pressVerified'])assert(!zero.includes(x),x);
-assert(s.includes('val cfDue720 = resultDue745 || reviewDue734'));
+assert(s.includes('val cfDue720 = wickDue756 || resultDue745 || reviewDue734'));
 assert(s.includes('if(resultDue745)try{observeChartWinVisual553(fullFrame,now)}'));
 assert(obs.includes('chartMultipleAttempt745!=attempt'));
 assert(!obs.includes('lastResultAudioWall711'));
