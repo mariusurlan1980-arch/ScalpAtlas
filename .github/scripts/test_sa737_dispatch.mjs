@@ -95,7 +95,7 @@ assert(chip.indexOf('realOption748(root)!=false')<chip.indexOf('svc.dispatchGest
 assert(s.includes('verifiedLabelTap635=true'));
 assert(seek.includes('recordVisiblePair(pair,System.currentTimeMillis())'));
 assert(seek.includes('age>=60_000L && !retryCooling759'));
-assert(s.includes('SA766 • DEMO') && !s.includes('SA757 • DEMO'));
+assert(s.includes('SA768 • DEMO') && !s.includes('SA757 • DEMO'));
 console.log('PASS SA759: exact fresh currency chip only, unchanged Real veto, separate 60s chart scan cooldown, no change to BUY/SELL.');
 
 // SA760: list acknowledgement is not pair confirmation; bounded safe back,
@@ -151,3 +151,15 @@ assert(order.includes('if(visualPayoutVeto766(pair))'));
 assert(s.includes('if(a==null || a!=b)'));
 assert(s.includes('it.reads>=2'));
 console.log('PASS SA766: guarded visual retry after selector failure and two-sided optical low payout veto, no visual order authorization.');
+
+
+// SA768: accepted selector is the only point that retires the current identity.
+const leave768=s.slice(s.indexOf('fun leavePair744('),s.indexOf('// One explicitly bounded CF sample'));
+assert(!leave768.includes('beginNavigation()'));
+const open768=s.slice(s.indexOf('fun openList('),s.indexOf('fun awaitVisualList764('));
+assert(open768.includes('if(accepted759) {\n          if(!fxRotationNavigating)beginNavigation()'));
+assert(dispatch.includes('!currentTarget737.node.refresh()'));
+assert(dispatch.includes('freshRect768!=rect'));
+assert(dispatch.indexOf('!currentTarget737.node.refresh()')<dispatch.indexOf('svc.dispatchGesture('));
+assert(order.includes('verifyNewVisualDemoBadge512(pair,attemptedWall,badge728)'));
+console.log('PASS SA768: rejected selector preserves identity; refreshed exact Demo order target and actual baseline.');
