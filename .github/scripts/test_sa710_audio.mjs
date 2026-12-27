@@ -35,7 +35,8 @@ assert(source.includes('options.visibility = if (options.visibility == View.VISI
 assert(source.includes('audioMenu710.visibility = View.GONE'));
 assert(source.includes('confirmedAudioAttemptWall711 = attemptedWall\n          if(prefs.getBoolean("liveDemo724",false))\n            playConfirmedEntry741('));
 const live=section('private fun sendLiveDemo724(', '@Volatile private var cfM5At713');
-const complete=live.slice(live.indexOf('if(feedback=="ANDROID_COMPLETED") {'),live.indexOf('verifyNewVisualDemoBadge512(pair,attemptedWall,0)'));
+assert(live.includes('feedback=="ANDROID_COMPLETED" || feedback=="ACCESSIBILITY_CLICK_ACCEPTED"'));
+const complete=live.slice(live.indexOf('if(delivered770) {'),live.indexOf('verifyNewVisualDemoBadge512(pair,attemptedWall,badge728)'));
 assert(complete.includes('playLiveGestureAudio741(entry.side,attemptedWall)'));
 assert.equal(live.split('playLiveGestureAudio741(').length,2);
 const ga=section('private fun playLiveGestureAudio741','private fun playConfirmedEntry741');
