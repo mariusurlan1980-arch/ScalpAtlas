@@ -95,7 +95,7 @@ assert(chip.indexOf('realOption748(root)!=false')<chip.indexOf('svc.dispatchGest
 assert(s.includes('verifiedLabelTap635=true'));
 assert(seek.includes('recordVisiblePair(pair,System.currentTimeMillis())'));
 assert(seek.includes('age>=60_000L && !retryCooling759'));
-assert(s.includes('SA762 • DEMO') && !s.includes('SA757 • DEMO'));
+assert(s.includes('SA763 • DEMO') && !s.includes('SA757 • DEMO'));
 console.log('PASS SA759: exact fresh currency chip only, unchanged Real veto, separate 60s chart scan cooldown, no change to BUY/SELL.');
 
 // SA760: list acknowledgement is not pair confirmation; bounded safe back,
@@ -121,3 +121,11 @@ assert(rowTap.indexOf('realOption748(svc.rootInActiveWindow)==false')<rowTap.ind
 assert(rowTap.includes('if(sent)return DemoFxNavigation(pair=next.quote.pair'));
 assert(s.includes('LIVE_ROTATE_ROW_GESTURE761')&&s.includes('after(1_250L) { confirmSelection(pair, previous, true) }'));
 console.log('PASS SA761: one freshly verified isolated Demo currency label tap, confirm actual chart before any orders; existing BUY/SELL path unchanged.');
+
+// SA763: recognize the same exact pair when OTC is a separate on-chip token.
+const match763=rotation.slice(rotation.indexOf('fun labelMatches757'),rotation.indexOf('fun clickable757'));
+for(const x of ['pairText.matches(it)','baseText763.matches(it)','otcText763.matches(it)','isolated(tr,accountRects)','token.packageName==root.packageName','accountFreeTarget629(token)','tr.left<=r.right+(w*.075f).toInt()'])assert(match763.includes(x),x);
+assert(chip.includes('labelMatches757(first.first,bounds,fresh.third,freshAccounts)'));
+assert(s.includes('selectorRetryAt750=android.os.SystemClock.elapsedRealtime()+10_000L'));
+assert(s.includes('LIVE_ROTATE_SELECTOR_REJECTED763_'));
+console.log('PASS SA763: suffix proof on isolated fresh chip only; 10s retry after a failed 60s rotation; no change to Demo veto');

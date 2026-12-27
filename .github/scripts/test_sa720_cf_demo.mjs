@@ -38,7 +38,7 @@ for(const prohibited of ['pressVerified','pressAuto','autoDemoArmed =','lockedAt
 console.log('PASS SA721 diagnostic-only bounded sample and optical export wiring');
 
 assert(s.includes('private val pressureVirtual722 = true'));
-assert(s.includes('CandleForceCore(pressureVirtual722, true, true)'));
+assert(s.includes('CandleForceCore(pressureVirtual722, true, true, true)'));
 assert(s.includes('autoDemoSessionRequested = !pressureVirtual722 && !cfResearch713'));
 assert(s.includes('if(cfResearch713 || pressureVirtual722) return'));
 assert(s.includes('if(!pressureVirtual722 && cfCollect720 && identityGeneration560'));

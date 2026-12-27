@@ -1,8 +1,8 @@
-name: SA762 ROTATIE QT DEMO 180S
+name: SA763 ROTATIE QT DEMO 180S
 
 on:
   push:
-    branches: [research/demo-rotation762]
+    branches: [research/demo-rotation763]
     paths:
       - '.github/workflows/sa713-candle-force-research.yml'
       - '.github/native-overlay/ScalpOverlayService.kt'
@@ -28,7 +28,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa762-rotation-demo
+  group: sa763-rotation-demo
   cancel-in-progress: true
 
 permissions:
@@ -87,7 +87,7 @@ jobs:
           expo['version']='3.3.102'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=762
+          expo['android']['versionCode']=763
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -138,7 +138,7 @@ jobs:
           ! grep -Fq 'observeWick756(' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'val duration = TREND_EXPIRY_MS_703 // SA756' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'private val manualPairRapid731 = false' .github/native-overlay/ScalpOverlayService.kt
-          grep -Fq 'CandleForceCore(pressureVirtual722, true, true)' .github/native-overlay/ScalpOverlayService.kt
+          grep -Fq 'CandleForceCore(pressureVirtual722, true, true, true)' .github/native-overlay/ScalpOverlayService.kt
           python3 research/candle-force/candle_force.py --selftest
           grep -Fq 'private val cfResearch713 = false' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'private val cfCollect720 = true' .github/native-overlay/ScalpOverlayService.kt
@@ -524,7 +524,7 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='762'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='763'"
           unzip -p "$APK" 'classes*.dex' > /tmp/sa720-dex.bin
           grep -aFq 'Lcom/scalpatlas/livealerts/CandleForceCore;' /tmp/sa720-dex.bin
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
@@ -551,14 +551,14 @@ jobs:
                   assert len(matches)==1, f'{clip.name}: exact audio missing or duplicated: {matches}'
                   print(f'PASS APK audio {clip.name} -> {matches[0]} {expected}')
           PY710
-          cp "$APK" ScalpAtlas-762-TEST-APASARE-G24-DEMO.apk
-          sha256sum ScalpAtlas-762-TEST-APASARE-G24-DEMO.apk > ScalpAtlas-762-SHA256.txt
+          cp "$APK" ScalpAtlas-763-TEST-APASARE-G24-DEMO.apk
+          sha256sum ScalpAtlas-763-TEST-APASARE-G24-DEMO.apk > ScalpAtlas-763-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-762-TEST-APASARE-G24-DEMO
+          name: ScalpAtlas-763-TEST-APASARE-G24-DEMO
           path: |
-            ScalpAtlas-762-TEST-APASARE-G24-DEMO.apk
-            ScalpAtlas-762-SHA256.txt
+            ScalpAtlas-763-TEST-APASARE-G24-DEMO.apk
+            ScalpAtlas-763-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7

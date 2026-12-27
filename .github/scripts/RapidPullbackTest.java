@@ -75,10 +75,53 @@ public final class RapidPullbackTest {
         pair.remove(0);
         check(CandleForceCore.rotationRun744(pair,live)==Integer.MIN_VALUE,"only one closed");
     }
+    static CandleForceCore.LiveBody wickBody763(boolean sell,int low,int close,boolean flat,int count){
+        int open=110, top=100,bottom=low;
+        int a=sell?260-bottom:top,z=sell?260-top:bottom;
+        int o=sell?260-open:open,c=sell?260-close:close;
+        CandleForceCore.DynamicLevel d=CandleForceCore.rapidWick763(bars(sell,flat,count),new CandleForceCore.Bar(200,a,z),o,c,260);
+        return new CandleForceCore.LiveBody(c<o?1:-1,200,8,o,c,260,d);
+    }
+    static void testWick763(boolean sell){
+        CandleForceCore.LiveBody before=wickBody763(sell,117,117,false,2);
+        CandleForceCore.LiveBody rejected=wickBody763(sell,117,114,false,2);
+        check(before.dynamic!=null&&!before.dynamic.rejected,"still retracing: watch only");
+        check(rejected.dynamic!=null&&rejected.dynamic.rejected,"correct rejecting wick");
+        check(wickBody763(sell,117,105,false,2).dynamic==null,"already far from extreme");
+        check(wickBody763(sell,117,114,true,2).dynamic==null,"no trend");
+        for(int payout:new int[]{91,92,95}){
+            CandleForceCore core=new CandleForceCore(true,true,true,true);
+            int[] lows={114,117,117,117}, closes={114,117,114,113}, quotes={0,-1,1,2};
+            int signals=0;
+            for(int i=0;i<closes.length;i++){
+                long tick=1000+i*500;
+                BigDecimal price=BigDecimal.valueOf(123456+(sell?-1:1)*quotes[i],5);
+                core.ingestLive("TEST",1,100000+tick,tick,price,payout,-1,-1,-1,wickBody763(sell,lows[i],closes[i],false,2));
+                CandleForceCore.LiveEntry e=core.takeLiveEntry("TEST",1,tick);
+                if(e!=null){
+                    check(i==2,"no entry until actual rejecting wick");
+                    check(e.side.equals(sell?"SELL":"BUY"),"direction");
+                    check(core.takeLiveEntry("TEST",1,tick)==null,"no replay");
+                    signals++;
+                }
+            }
+            check(signals==(payout>=92?1:0),"payout and single-use wick");
+        }
+        // Opposite numerical movement, even with a visible wick, cannot signal.
+        CandleForceCore wrong=new CandleForceCore(true,true,true,true);
+        wrong.ingestLive("TEST",1,1000,1000,new BigDecimal("1.23456"),92,-1,-1,-1,before);
+        wrong.ingestLive("TEST",1,1500,1500,new BigDecimal(sell?"1.23457":"1.23455"),92,-1,-1,-1,rejected);
+        check(wrong.takeLiveEntry("TEST",1,1500)==null,"price contradiction rejected");
+        CandleForceCore stale=new CandleForceCore(true,true,true,true);
+        stale.ingestLive("TEST",1,1000,1000,new BigDecimal("1.23456"),92,-1,-1,-1,before);
+        stale.ingestLive("TEST",1,4500,4500,new BigDecimal(sell?"1.23455":"1.23457"),92,-1,-1,-1,rejected);
+        check(stale.takeLiveEntry("TEST",1,4500)==null,"stale frame rejected");
+    }
     public static void main(String[] args){
         rotation744();
         for(boolean sell:new boolean[]{false,true}){
             testOptical(sell);
+            testWick763(sell);
             for(int count:new int[]{2,3,6,9}){
                 check(signal(sell,92,false,false,false,count),"trend pullback "+count);
                 check(signal(sell,95,false,false,false,count),"payout above minimum "+count);
@@ -103,6 +146,7 @@ public final class RapidPullbackTest {
             noise.add(new CandleForceCore.Bar(185,sell?111:109,sell?131:129));
             check(CandleForceCore.rapidPullback(noise,live,open,close,260)==null,"tiny directional drift blocked");
         }
+        System.out.println("PASS SA763 rejecting wick BUY/SELL: no ongoing pullback, no chasing; two fresh samples, payout and single-use.");
         System.out.println("PASS SA739 rapid BUY/SELL: 2, 3, 6, 9 closed bars; one/flat/noise/gaps/stale rejected; payout and single-use entry");
     }
 }

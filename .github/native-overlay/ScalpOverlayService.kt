@@ -4831,7 +4831,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA762 • SCAN"
+      text = "SA763 • SCAN"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -5968,7 +5968,7 @@ class ScalpOverlayService : Service() {
         observedShockPercent = 0
         observedShockAt = 0L
         qualityText?.text = "—%"
-        compactStatusText?.text = "SA762 • ROTAȚIE"
+        compactStatusText?.text = "SA763 • ROTAȚIE"
         // 513: suspend ONLY the per-pair execution permit. The persistent
         // robotArmedContinuously513 LIVE arm remains true while navigating.
         autoDemoArmed = false
@@ -6455,8 +6455,11 @@ class ScalpOverlayService : Service() {
         }
         selectorAlternate752=!selectorAlternate752
         manualSelectorWait754=pair
-        selectorRetryAt750=android.os.SystemClock.elapsedRealtime()+
-          (if((TouchTestService.readFxChartPayout(pair,false) ?: -1) in 92..100) 60_000L else 10_000L)
+        // The minute expired already; a failed selector does not earn another minute.
+        // Retry only after a short cooldown with a new verified QT Demo snapshot.
+        selectorRetryAt750=android.os.SystemClock.elapsedRealtime()+10_000L
+        cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),
+          "LIVE_ROTATE_SELECTOR_REJECTED763_"+TouchTestService.fxSelectorReason633)
         fxRotationNavigating=false
         rotationPermitPair744=null
         restoreOverlay()
@@ -8868,10 +8871,9 @@ class ScalpOverlayService : Service() {
   @Volatile private var liveDemoEnabled724=false
   @Volatile private var liveDemoAutoPending726=false
   @Volatile private var liveDemoStatus724="AUTO OFF • QT DEMO"
-  // SA762: restore the SA754 rapid-pullback entry engine. CF emits the
-  // single-use live signal; neither the independent wick strategy nor a
-  // second execution path is active.
-  private val cfCore713 = CandleForceCore(pressureVirtual722, true, true)
+  // SA763: retain the single guarded CF execution route; reject a still-rising
+  // SELL pullback / still-falling BUY pullback until a fresh wick rejects it.
+  private val cfCore713 = CandleForceCore(pressureVirtual722, true, true, true)
 
   private data class DiagnosticArm732(val side:String,val pair:String,val epoch:Long,val generation:Long,val tick:Long)
   private var diagnosticArm732:DiagnosticArm732?=null
@@ -9227,7 +9229,7 @@ class ScalpOverlayService : Service() {
       val pixels=IntArray(w*(bottom-top))
       frame.getPixels(pixels,0,w,0,top,w,bottom-top)
       CandleForceCore.findLiveBody(pixels,w,bottom-top,badge.centerY()-top,
-        (badge.right-w*.06f).toInt(), true)
+        (badge.right-w*.06f).toInt(), true, false, true)
     }catch(_:Throwable){null} else null
     // On a rejected composite OCR, retry on the NEXT fresh frame using a
     // price-only bitmap. Alternate with full timer reads; never replay a quote.
@@ -10728,13 +10730,13 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        // SA762 • RETRAGERE RAPIDĂ uses the restored single live-entry engine.
+        // SA763 • RETRAGERE RAPIDĂ: fresh rejecting wick, single live-entry engine.
         compactStatusText?.text=if(!pressureVirtual722) "CF OBS" else when {
-          realAccountSafetyStop517 -> "SA762 • STOP"
-          autoDemoSessionConsumed -> "SA762 • PAUZĂ"
-          liveDemoEnabled724 -> "SA762 • DEMO"
-          liveDemoAutoPending726 -> "SA762 • SCAN"
-          else -> "SA762 • OFF"
+          realAccountSafetyStop517 -> "SA763 • STOP"
+          autoDemoSessionConsumed -> "SA763 • PAUZĂ"
+          liveDemoEnabled724 -> "SA763 • DEMO"
+          liveDemoAutoPending726 -> "SA763 • SCAN"
+          else -> "SA763 • OFF"
         }
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"

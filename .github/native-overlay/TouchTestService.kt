@@ -679,7 +679,14 @@ open class TouchTestService : AccessibilityService() {
       wm.defaultDisplay.getRealMetrics(dm)
       val w=dm.widthPixels; val h=dm.heightPixels
       val account=Regex("""(?i)\bQT\s*(?:Demo|Real)\b""")
-      val pairText=Regex("""(?i)^\s*"""+Regex.escape(pair)+"""\s*[⌄▾▼]?\s*$""")
+      val basePair763=pair.removeSuffix(" OTC")
+      val pairParts763=basePair763.split("/")
+      if(pairParts763.size!=2)return reject()
+      val basePattern763=Regex.escape(pairParts763[0])+"""\s*/\s*"""+Regex.escape(pairParts763[1])
+      val pairText=Regex("""(?i)^\s*"""+basePattern763+
+        (if(pair.endsWith(" OTC"))"""\s*\(?\s*OTC\s*\)?""" else "")+"""\s*[⌄▾▼]?\s*$""")
+      val baseText763=Regex("""(?i)^\s*"""+basePattern763+"""\s*[⌄▾▼]?\s*$""")
+      val otcText763=Regex("""(?i)^\s*\(?\s*O\s*T\s*C\s*\)?\s*[⌄▾▼]?\s*$""")
       val accounts=labels.filter { (node,_) ->
         listOfNotNull(node.text,node.contentDescription).any { account.containsMatchIn(it) }
       }.map { it.second }
@@ -687,8 +694,24 @@ open class TouchTestService : AccessibilityService() {
         r.left>=w*.03f && r.right<=w*.48f && r.top>=h*.105f &&
         r.bottom<=h*.23f && r.height()<=h*.075f && !Rect.intersects(r,overlayBounds) &&
         accountBounds.all { ar -> r.right+w*.035f<=ar.left && r.top>=ar.bottom+h*.008f }
-      fun labelMatches757(node:AccessibilityNodeInfo):Boolean =
-        listOfNotNull(node.text,node.contentDescription).any { pairText.matches(it) } && node.isVisibleToUser
+      // SA763: readVisibleFxPair already joins adjacent OTC tokens on G24.
+      // Use the identical narrow, independently visible chip evidence for
+      // navigation too. No guessing a suffix, account control or coordinates.
+      fun labelMatches757(node:AccessibilityNodeInfo, r:Rect,
+          nodes:List<Pair<AccessibilityNodeInfo,Rect>>, accountRects:List<Rect>):Boolean {
+        if(!node.isVisibleToUser || !isolated(r,accountRects))return false
+        val values=listOfNotNull(node.text,node.contentDescription)
+        if(values.any { pairText.matches(it) })return true
+        if(!pair.endsWith(" OTC") || !values.any { baseText763.matches(it) })return false
+        return nodes.any { (token,tr) ->
+          token.packageName==root.packageName && token.isVisibleToUser &&
+            listOfNotNull(token.text,token.contentDescription).any { otcText763.matches(it) } &&
+            isolated(tr,accountRects) &&
+            kotlin.math.abs(tr.centerY()-r.centerY())<=maxOf(r.height(),tr.height(),(h*.024f).toInt()) &&
+            tr.left>=r.left-(w*.015f).toInt() && tr.left<=r.right+(w*.075f).toInt() &&
+            accountFreeTarget629(token)
+        }
+      }
       fun clickable757(node:AccessibilityNodeInfo):Boolean =
         node.isVisibleToUser && node.isEnabled && node.isClickable &&
         node.actionList.any { it.id==AccessibilityNodeInfo.ACTION_CLICK } &&
@@ -697,8 +720,8 @@ open class TouchTestService : AccessibilityService() {
       // Permit ONLY its immediate clickable container, if it is independently
       // isolated entirely within the same currency-control bounds. No coordinates.
       fun candidates757(nodes:List<Pair<AccessibilityNodeInfo,Rect>>, accountRects:List<Rect>):List<Pair<AccessibilityNodeInfo,Rect>> {
-        val direct=nodes.filter { (node,r) -> isolated(r,accountRects) && labelMatches757(node) && clickable757(node) }.distinctBy { it.first }
-        val containers=nodes.filter { (label,r) -> labelMatches757(label) && isolated(r,accountRects) }
+        val direct=nodes.filter { (node,r) -> isolated(r,accountRects) && labelMatches757(node,r,nodes,accountRects) && clickable757(node) }.distinctBy { it.first }
+        val containers=nodes.filter { (label,r) -> labelMatches757(label,r,nodes,accountRects) && isolated(r,accountRects) }
           .mapNotNull { (label,r) ->
             val node=label.parent ?:return@mapNotNull null
             val bounds=Rect();node.getBoundsInScreen(bounds)
@@ -719,7 +742,7 @@ open class TouchTestService : AccessibilityService() {
       if(verifiedLabelTap635) {
         fun exactLabels759(nodes:List<Pair<AccessibilityNodeInfo,Rect>>, accountRects:List<Rect>):List<Pair<AccessibilityNodeInfo,Rect>> =
           nodes.filter { (n,r) ->
-            n.packageName==root.packageName && n.isEnabled && labelMatches757(n) &&
+            n.packageName==root.packageName && n.isEnabled && labelMatches757(n,r,nodes,accountRects) &&
               accountFreeTarget629(n) && isolated(r,accountRects) &&
               r.width()>=w*.05f && r.height()>=h*.008f &&
               r.centerX() in (w*.10f).toInt()..(w*.39f).toInt() &&
@@ -742,7 +765,7 @@ open class TouchTestService : AccessibilityService() {
         val second=exactLabels759(fresh.third,freshAccounts).singleOrNull() ?: return reject()
         val bounds=Rect();first.first.getBoundsInScreen(bounds)
         if(second.first!=first.first || second.second!=first.second || bounds!=first.second ||
-            !labelMatches757(first.first) || !accountFreeTarget629(first.first) ||
+            !labelMatches757(first.first,bounds,fresh.third,freshAccounts) || !accountFreeTarget629(first.first) ||
             !isolated(bounds,freshAccounts) || svc.rootInActiveWindow!=root ||
             !demoFxAccountInForeground() || realFxAccountVisible() ||
             realOption748(root)!=false || realLatch754) return reject()
