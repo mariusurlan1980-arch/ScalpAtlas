@@ -4831,7 +4831,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA761 • SCAN"
+      text = "SA762 • SCAN"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -5968,7 +5968,7 @@ class ScalpOverlayService : Service() {
         observedShockPercent = 0
         observedShockAt = 0L
         qualityText?.text = "—%"
-        compactStatusText?.text = "SA761 • ROTAȚIE"
+        compactStatusText?.text = "SA762 • ROTAȚIE"
         // 513: suspend ONLY the per-pair execution permit. The persistent
         // robotArmedContinuously513 LIVE arm remains true while navigating.
         autoDemoArmed = false
@@ -8868,9 +8868,10 @@ class ScalpOverlayService : Service() {
   @Volatile private var liveDemoEnabled724=false
   @Volatile private var liveDemoAutoPending726=false
   @Volatile private var liveDemoStatus724="AUTO OFF • QT DEMO"
-  private val cfCore713 = CandleForceCore(pressureVirtual722, true, true).apply { observeOnly756() }
-  private val wickTracker756=CandleForceCore.WickTracker756()
-  @Volatile private var lastWickRead756=0L
+  // SA762: restore the SA754 rapid-pullback entry engine. CF emits the
+  // single-use live signal; neither the independent wick strategy nor a
+  // second execution path is active.
+  private val cfCore713 = CandleForceCore(pressureVirtual722, true, true)
 
   private data class DiagnosticArm732(val side:String,val pair:String,val epoch:Long,val generation:Long,val tick:Long)
   private var diagnosticArm732:DiagnosticArm732?=null
@@ -9187,50 +9188,6 @@ class ScalpOverlayService : Service() {
     val reads=if(prior!=null && prior.target==target && prior.run==run &&
       tick-prior.tick in 300L..2500L) (prior.reads+1).coerceAtMost(2) else 1
     rotationEvidence744=RotationEvidence744(target,run,tick,reads)
-  }
-
-  // SA756: fresh optical candle, independent of price OCR, timer countdown and CSV.
-  // Keep the existing identity gate and route through the same verified Demo executor.
-  private fun observeWick756(frame:Bitmap,wall:Long) {
-    val tick=android.os.SystemClock.elapsedRealtime()
-    if(tick-lastWickRead756<500L)return
-    lastWickRead756=tick
-    val pair=currentPair(wall)
-    val epoch=marketEpoch;val generation=chartIdentityGeneration560
-    if(!pressureVirtual722 || cfIdentityReason725(wall,pair)!=null ||
-        realAccountSafetyStop517 || accountRecheckPending || fxRotationTradePaused516 ||
-        chartFooterProbe753 || reviewUntil734>0L || reviewChildren735!=null) {
-      wickTracker756.reset();return
-    }
-    val badge=try{cfPriceBadge713(frame)}catch(_:Throwable){null}
-    if(badge==null){wickTracker756.observe(pair,epoch,generation,tick,null);return}
-    val body=try{
-      val w=frame.width;val h=frame.height
-      val top=(h*.17f).toInt();val bottom=(h*.62f).toInt()
-      val pixels=IntArray(w*(bottom-top))
-      frame.getPixels(pixels,0,w,0,top,w,bottom-top)
-      CandleForceCore.findLiveBody(pixels,w,bottom-top,badge.centerY()-top,
-        (badge.right-w*.06f).toInt(),true,true)
-    }catch(_:Throwable){null}
-    val entry=wickTracker756.observe(pair,epoch,generation,tick,body)
-    if(entry==null && !liveDemoAutoPending726)return
-    mainHandler.post{
-      if(shuttingDown || epoch!=marketEpoch || generation!=chartIdentityGeneration560 ||
-        android.os.SystemClock.elapsedRealtime()-tick !in 0L..1200L ||
-        !cfIdentity713(System.currentTimeMillis(),pair) || realAccountSafetyStop517 ||
-        accountRecheckPending || fxRotationTradePaused516)return@post
-      val payout=TouchTestService.readFxChartPayout(pair,false)?:-1
-      if(liveDemoAutoPending726 && payout in 92..100 && body!=null){
-        liveDemoAutoPending726=false
-        liveDemoEnabled724=true
-        liveDemoStatus724="AUTO ON • QT DEMO • 3 MIN"
-        cfDiagnostic717(pair,System.currentTimeMillis(),tick,"LIVE_AUTO_ARM_DEMO_WICK756")
-      }
-      if(entry!=null && liveDemoEnabled724 && payout in 92..100){
-        cfDiagnostic717(pair,System.currentTimeMillis(),tick,"WICK756_"+entry.side)
-        sendLiveDemo724(entry,generation)
-      }
-    }
   }
 
   private fun cfFrame713(frame: Bitmap, wall: Long) {
@@ -9612,8 +9569,7 @@ class ScalpOverlayService : Service() {
         resultAge745 in (TREND_EXPIRY_MS_703-25_000L)..(TREND_EXPIRY_MS_703+25_000L) &&
         confirmedAudioAttemptWall711==resultPrefs745.getLong("attemptedWallAt454",-1L) &&
         !winBadgeOcrBusy553 && android.os.SystemClock.elapsedRealtime()-winBadgeLastScan553>=500L
-      val wickDue756=pressureVirtual722 && reviewUntil734==0L && android.os.SystemClock.elapsedRealtime()-lastWickRead756>=500L
-      val cfDue720 = wickDue756 || resultDue745 || reviewDue734 || (rotationTarget744!=null &&
+      val cfDue720 = resultDue745 || reviewDue734 || (rotationTarget744!=null &&
         android.os.SystemClock.elapsedRealtime()-lastRotationRead744>=600L) || (cfCollect720 && !cfBusy713 && !cfCore713.full() &&
         android.os.SystemClock.elapsedRealtime()-cfLastAttempt713 >= CandleForceCore.LIVE_SAMPLE_MS)
       val recDue740=diagnosticRec566?.sampleDue740()==true
@@ -9655,7 +9611,6 @@ class ScalpOverlayService : Service() {
         if(reviewUntil734>0L || !identityFresh719 || now-lastOcrAttemptAt>=5000L) {
           scheduleTimeframeOcr(fullFrame,now)
         }
-        if(wickDue756)try{observeWick756(fullFrame,now)}catch(_:Throwable){}
         if(reviewUntil734==0L)try{observeRotation744(fullFrame)}catch(_:Throwable){}
         if(reviewUntil734==0L)try{cfFrame713(fullFrame,now)}catch(_:Throwable){cfStatus713="CF • CADRU NECITIBIL"}
       }
@@ -10773,13 +10728,13 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        // SA756 • FITIL LUNG is kept as the unchanged optical entry rule.
+        // SA762 • RETRAGERE RAPIDĂ uses the restored single live-entry engine.
         compactStatusText?.text=if(!pressureVirtual722) "CF OBS" else when {
-          realAccountSafetyStop517 -> "SA761 • STOP"
-          autoDemoSessionConsumed -> "SA761 • PAUZĂ"
-          liveDemoEnabled724 -> "SA761 • DEMO"
-          liveDemoAutoPending726 -> "SA761 • SCAN"
-          else -> "SA761 • OFF"
+          realAccountSafetyStop517 -> "SA762 • STOP"
+          autoDemoSessionConsumed -> "SA762 • PAUZĂ"
+          liveDemoEnabled724 -> "SA762 • DEMO"
+          liveDemoAutoPending726 -> "SA762 • SCAN"
+          else -> "SA762 • OFF"
         }
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
