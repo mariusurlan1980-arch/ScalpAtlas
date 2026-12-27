@@ -29,7 +29,10 @@ assert(order.includes('tradePositionGate.state()!=TradePositionGate.State.READY'
 assert(seek.indexOf('val payout738=')<seek.indexOf('if(rotationBlocked744())'));
 console.log('PASS SA747: expired unknown permits currency navigation only; no order reset or active position navigation');
 assert(seek.indexOf('if(rotationBlocked744())')<seek.indexOf('LIVE_ROTATE_60S756'));
-assert(seek.includes('if(pressureVirtual722 && !fxRotationNavigating && manualSelectorWait754==null)'));
+assert(seek.includes('if(pressureVirtual722 && (!TouchTestService.demoFxAccountInForeground()'));
+assert(seek.includes('LIVE_ROTATE_LOW_PAYOUT758'));
+assert(seek.includes('lowPayoutReads738>=2 && age>=3000L'));
+assert(seek.indexOf('if(rotationBlocked744())')<seek.indexOf('LIVE_ROTATE_LOW_PAYOUT758'));
 assert(t.includes('Rect.intersects(overlayBounds, bounds)'));
 assert(s.includes('dockInset738=(downInset738+'));
 assert(s.includes('LIVE_DEMO_TEST_ARMED_') && s.includes('LIVE_DEMO_TEST_ARM_EXPIRED_'));
@@ -73,3 +76,13 @@ for (const x of ['expectedExpiryMs703','age<190_000L','elapsed>=190_000L','realA
 assert(!rearm.includes('pressVerifiedDemoStakeOnce429')&&!rearm.includes('playResult'));
 assert(rotation.includes('label.parent')&&rotation.includes('bounds.contains(r)')&&rotation.includes('candidates757(fresh.third,freshAccounts).singleOrNull()'));
 console.log('PASS SA757: compact right dock, bounded automatic selector retry, no read-only rotation dependency on absent badge, expiry plus two verified clear footer reads before timed demo-only UNKNOWN release');
+
+assert(rotation.includes('if(alternateClickable519) containers.ifEmpty { direct }'));
+assert(s.includes('alternateClickable519=selectorAlternate752'));
+assert(s.includes('awaitList(pair,7,physicalOnly)'));
+assert(t.includes('else demoRotationNodes629()) ?: return false'));
+assert(s.includes('Rect.intersects(screenBounds758,overlay758)'));
+assert(s.includes('TouchTestService.readVisibleDemoPair()!=cropPair758'));
+assert(dispatch.includes('brokerPayout !in 92..100'));
+assert(dispatch.includes('!confirmedThreeMinuteDemoExpiry651()'));
+console.log('PASS SA758: guarded semantic selector retry, low payout skip, strict foreground and M5 OCR isolation; BUY/SELL unchanged.');
