@@ -164,7 +164,7 @@ class ScalpOverlayService : Service() {
 
   private fun toggleDiagnosticRec566() {
     if (diagnosticRec566 != null) { stopDiagnosticRec566(); return }
-    startDiagnosticRec566(90_000L, null)
+    startDiagnosticRec566(TREND_EXPIRY_MS_703, null)
   }
 
   private fun startTradeDiagnosticRec618(pair: String, side: String, diagnostic740: Boolean = false) {
@@ -1984,6 +1984,53 @@ class ScalpOverlayService : Service() {
     return liveDemoStatus724
   }
 
+  // SA757: a timed DEMO-only release of a persisted unknown gesture, NOT a WIN/LOSS
+  // or broker receipt. Never releases a known OPEN ID, positive badge, or ambiguous account.
+  private var simpleClearKey757=""
+  private var simpleClearTick757=0L
+  private fun recoverSimpleExpiredDemo757(tick:Long,pkg:String?):String? {
+    val prefs=getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
+    val wall=prefs.getLong("attemptedWallAt454",-1L)
+    val start=prefs.getLong("attemptedAt429",-1L)
+    val age=System.currentTimeMillis()-wall
+    val elapsed=tick-start
+    val pair=TouchTestService.readVisibleDemoPair()
+    fun waitForSafety():String? { simpleClearKey757="";simpleClearTick757=0L;return null }
+    if(!pressureVirtual722 || !prefs.getBoolean("attempted",false) || !prefs.getBoolean("liveDemo724",false) ||
+       prefs.getLong("expectedExpiryMs703",0L)!=TREND_EXPIRY_MS_703 || wall<=0L || start<=0L ||
+       age<190_000L || !((elapsed>=190_000L && kotlin.math.abs(age-elapsed)<=10_000L) ||
+          (tick>=240_000L && elapsed<0L && age>=240_000L)) ||
+       pkg==null || pkg!=prefs.getString("expectedPackage429",null) ||
+       pair==null || historyPageVisible433 || fxRotationNavigating || shuttingDown || mediaProjection==null ||
+       realAccountSafetyStop517 || accountRecheckPending || closedHistoryInspectionInProgress ||
+       !TouchTestService.demoFxAccountInForeground() || TouchTestService.realFxAccountVisible() ||
+       TouchTestService.activeDemoExecutorPackageForReview()!=pkg || TouchTestService.fxListVisible(false) ||
+       !TouchTestService.priorDemoGestureCooldownComplete() ||
+       demoRecoveryLedger.verifiedOpenPositionId429()!=null || demoRecoveryLedger.isRecovering429() ||
+       getSharedPreferences(sell404TestPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false) ||
+       tradePositionGate.state()!=TradePositionGate.State.UNKNOWN ||
+       TouchTestService.inspectVisibleDemoOpenBadgeReadOnly(requireClearFooter757=true)!="QT DEMO • FOOTER LIBER 757")return waitForSafety()
+    val key="$pkg|$wall|$pair|$marketEpoch"
+    if(simpleClearKey757!=key || tick-simpleClearTick757 !in 0L..8000L) {
+      simpleClearKey757=key;simpleClearTick757=tick;return "AȘTEPT A DOUA CITIRE DEMO"
+    }
+    if(tick-simpleClearTick757<2000L)return "AȘTEPT A DOUA CITIRE DEMO"
+    if(!tradePositionGate.releaseUnknownGestureForExpiredDemoPilot464(true,true,true))return waitForSafety()
+    if(!prefs.edit().putBoolean("attempted",false).remove("liveDemo724")
+       .remove("expectedPair429").remove("expectedPackage429").remove("expectedStakeCents429")
+       .remove("expectedPayout429").remove("brokerStake476").remove("expectedSide437")
+       .remove("attemptedAt429").remove("attemptedWallAt454").remove("expectedExpiryMs703").commit()) {
+      if(tradePositionGate.beginAttempt())tradePositionGate.uncertainResult()
+      return waitForSafety()
+    }
+    simpleClearKey757="";simpleClearTick757=0L
+    autoDemoSessionConsumed=false;autoDemoSessionRequested=false;autoDemoArmed=false
+    cfCore713.invalidate("LIVE_DEMO_TIMED_REARM757")
+    cfDiagnostic717(pair,System.currentTimeMillis(),tick,"LIVE_DEMO_TIMED_REARM757_UNKNOWN_RESULT")
+    liveDemoStatus724="DEMO • PREGĂTIT"
+    return liveDemoStatus724
+  }
+
   private fun maybeRearmExpiredDemoPilot464(
     nowElapsed: Long,
     visiblePackage: String?,
@@ -2262,7 +2309,7 @@ class ScalpOverlayService : Service() {
           }
           // SA753: uncover the actual broker footer during pending Demo orders,
           // without opening history, mutating the account or clearing a lock.
-          if(pressureVirtual722 && chartCache463 && demoChart463)revealChartFooter753(proofNow463,proofPackage463)
+          // SA757: chart footer permanently uncovered by the small right-aligned panel; no reveal cycle.
           if(chartFooterProbe753 && (!demoChart463 || TouchTestService.realFxAccountVisible() ||
               realAccountSafetyStop517 || accountRecheckPending))restoreChartFooter753(chartFooterProbeToken753)
           // SA742: never navigate to history automatically. Read the current chart.
@@ -2272,8 +2319,10 @@ class ScalpOverlayService : Service() {
             (if(pressureVirtual722 && chartCache463 && demoChart463) tryChartCompletion742(proofNow463,proofPackage463) else null)
               ?: maybeRearmExpiredDemoPilot464(proofNow463, proofPackage463, chartCache463)
           else null
+          if(!chartCache463 || !demoChart463) { simpleClearKey757="";simpleClearTick757=0L }
           val directZero746=if(pressureVirtual722 && chartCache463 && demoChart463 && getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false))
-            recoverExplicitChartZero746(proofNow463,proofPackage463) else null
+            recoverExplicitChartZero746(proofNow463,proofPackage463)
+              ?: recoverSimpleExpiredDemo757(proofNow463,proofPackage463) else null
           val effectiveStatus464 = passiveStatus463 ?: directZero746 ?: pilotStatus464
           demoOrderVerificationReason = effectiveStatus464.takeIf { autoDemoSessionConsumed }
           if (effectiveStatus464 != null) {
@@ -4721,9 +4770,9 @@ class ScalpOverlayService : Service() {
       setPadding(dp(5), dp(3), dp(5), dp(4))
       // 434: border LED stays on in compact and expanded modes.
       // It replaces only the white CARD drawable, not the broker overlay UI.
-      neonEdgeDrawable434 = TravelingNeonEdge434(resources.displayMetrics.density)
-      background = neonEdgeDrawable434
-      elevation = dp(7).toFloat()
+      neonEdgeDrawable434 = null
+      background = rounded(Color.rgb(250,252,255), Color.rgb(93,117,146))
+      elevation = dp(3).toFloat()
     }
 
     // No ScalpAtlas title. A visible close button ensures LIVE is never trapped
@@ -4741,7 +4790,7 @@ class ScalpOverlayService : Service() {
       setOnClickListener { requestOverlayStop588() }
     }
     close.visibility = View.VISIBLE // Small X immediately ends LIVE, capture and any robot arm.
-    header.addView(close, LinearLayout.LayoutParams(dp(30), dp(28)))
+    header.addView(close, LinearLayout.LayoutParams(dp(22), dp(32)))
     // 467: User-approved miniature brain (transparent blue glow and tiny stars).
     // Visual-only: the animation cannot arm, signal, or place broker orders.
     val rotatingBrain467 = ImageView(this).apply {
@@ -4765,7 +4814,7 @@ class ScalpOverlayService : Service() {
       addView(corona, android.widget.FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER))
       addView(rotatingBrain467, android.widget.FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
     }
-    header.addView(brainEclipse, LinearLayout.LayoutParams(dp(35), dp(28)))
+    header.addView(brainEclipse, LinearLayout.LayoutParams(dp(27), dp(28)))
     // 499: the brain can also be tapped to cycle corners, or dragged.
     brainEclipse.isClickable = true
     brainEclipse.contentDescription = "Creier Scalp Atlas. Panou fix jos."
@@ -4782,7 +4831,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA728 • LUMÂNARE VIE"
+      text = "SA757 • SCAN"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -4821,7 +4870,8 @@ class ScalpOverlayService : Service() {
     }
     fibObservationView592 = fibView592
     compactCenter.addView(fibView592, LinearLayout.LayoutParams(-1, dp(14)))
-    header.addView(compactCenter, LinearLayout.LayoutParams(0, dp(49), 1f))
+    fibView592.visibility = View.GONE
+    header.addView(compactCenter, LinearLayout.LayoutParams(0, dp(34), 1f))
     bellControl = TextView(this).apply {
       text = audioMode710.icon
       textSize = 23f
@@ -4913,11 +4963,11 @@ class ScalpOverlayService : Service() {
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(185,35,45))
       setTypeface(typeface, android.graphics.Typeface.BOLD)
-      contentDescription = "REC manual 90 secunde. REC automat la gest DEMO: 3 minute și 5 secunde. Atinge pentru salvare."
+      contentDescription = "REC manual 3 minute. REC automat la gest DEMO: 3 minute. Atinge pentru salvare."
       setOnClickListener { toggleDiagnosticRec566() }
     }
-    header.addView(diagnosticRecButton566, LinearLayout.LayoutParams(dp(37), dp(28)))
-    header.addView(bellControl, LinearLayout.LayoutParams(dp(34), dp(28)))
+    header.addView(diagnosticRecButton566, LinearLayout.LayoutParams(dp(30), dp(32)))
+    header.addView(bellControl, LinearLayout.LayoutParams(dp(28), dp(32)))
     val minimizeToggle = TextView(this).apply {
       text = "+"
       textSize = 22f
@@ -4925,7 +4975,7 @@ class ScalpOverlayService : Service() {
       setTextColor(Color.rgb(54, 92, 121))
       contentDescription = "Extinde Scalp Atlas"
     }
-    header.addView(minimizeToggle, LinearLayout.LayoutParams(dp(28), dp(28)))
+    header.addView(minimizeToggle, LinearLayout.LayoutParams(dp(23), dp(32)))
     root.addView(header)
 
     // Inline menu inside the existing overlay window, never a new activity or
@@ -5526,7 +5576,7 @@ class ScalpOverlayService : Service() {
         val minAge=attemptExpiry703(prefs)+60_000L
         val wallAge=System.currentTimeMillis()-attemptWall
         val elapsedAge=elapsed-attemptTick
-        if(attemptWall<=0L || wallAge<minAge || tradeBadgeMissingReads516<2)return true
+        if(attemptWall<=0L || wallAge<minAge)return true
         // Allow the independent direct-chart recovery to finish its second read.
         if(directZeroAttempt746==attemptWall && elapsed-directZeroReadAt746 in 0L..8000L)return true
         val sameClock=attemptTick>0L && elapsedAge>=minAge &&
@@ -5782,9 +5832,13 @@ class ScalpOverlayService : Service() {
           // Payout is a strict execution gate; rotation is one minute per verified pair.
           lowPayoutPair738=null;lowPayoutReads738=0
           if(manualSelectorWait754!=null && manualSelectorWait754!=pair)manualSelectorWait754=null
-          if(manualSelectorWait754==pair) {
-            fxButton.text="$pair • DESCHIDE MANUAL VALUTE"
+          if(manualSelectorWait754==pair && android.os.SystemClock.elapsedRealtime()<selectorRetryAt750) {
+            fxButton.text="SELECTOR • REÎNCERC"
             after(1000L){seekChart()};return
+          }
+          if(manualSelectorWait754==pair) {
+            manualSelectorWait754=null
+            leavePair744(pair,"LIVE_ROTATE_SELECTOR_RETRY750",false);return
           }
           // Acknowledged selector action is not a confirmed pair change.
           // Retry the same verified semantic selector after a short cooldown,
@@ -5814,7 +5868,7 @@ class ScalpOverlayService : Service() {
             leavePair744(pair,"LIVE_ROTATE_60S756",payout738!=null && payout738<92);return
           }
           val payoutText756=if(payout738==null) "?" else payout738.toString()+"%"
-          fxButton.text="$pair • $payoutText756 • ${((60_000L-age+999L)/1000L).coerceAtLeast(0L)} S"
+          fxButton.text="$payoutText756 · ${((60_000L-age+999L)/1000L).coerceAtLeast(0L)} s"
           after(1000L){seekChart()}
           return
         }
@@ -6375,10 +6429,11 @@ class ScalpOverlayService : Service() {
           return
         }
         manualSelectorWait754=pair
+        selectorRetryAt750=android.os.SystemClock.elapsedRealtime()+5_000L
         fxRotationNavigating=false
         rotationPermitPair744=null
         restoreOverlay()
-        fxButton.text="DESCHIDE MANUAL VALUTE"
+        fxButton.text="SELECTOR • REÎNCERC"
         after(1000L){seekChart()}
       }
 
@@ -6419,7 +6474,7 @@ class ScalpOverlayService : Service() {
           selectorRetryPair750=null
           selectorRetryAt750=android.os.SystemClock.elapsedRealtime()+3_000L
           cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_ROTATE_SELECTOR_NO_CHANGE750")
-          fxButton.text="DESCHIDE MANUAL VALUTE"
+          fxButton.text="SELECTOR • REÎNCERC"
           after(1000L){seekChart()}
         } else {
           // Unknown or exotic chart: no order, no blind header tap.
@@ -7159,6 +7214,8 @@ class ScalpOverlayService : Service() {
     }
     dockFooter553.addView(probeStatus, LinearLayout.LayoutParams(0, dp(42), 1f))
     root.addView(dockFooter553, LinearLayout.LayoutParams(-1, dp(44)))
+    // SA757: remove all permanent test buttons and diagnostics from the screen.
+    dockFooter553.visibility=View.GONE
     val minimized = true
     fun applyCompactMode() {
       body.visibility = if (minimized || probeModeActive) View.GONE else View.VISIBLE
@@ -7186,7 +7243,7 @@ class ScalpOverlayService : Service() {
       compactStatus.textSize = 10f
       // 552: one explicit, temporary diagnostic BUY control is visible.
       // Legacy SELL buttons remain hidden. It needs two deliberate taps.
-      tapTestRow552.visibility = View.VISIBLE // Restore explicit two-tap demo diagnostic.
+      tapTestRow552.visibility = View.GONE // SA757: diagnostic actions live only in menu.
       touchProbeToggle.visibility = View.GONE
       testBipControl.visibility = View.GONE
       brokerAutoRow.visibility = View.GONE // Session auto-arms after Android LIVE consent.
@@ -7245,7 +7302,7 @@ class ScalpOverlayService : Service() {
       PixelFormat.TRANSLUCENT
     ).apply {
       // 577: bottom of the Android available window, above system navigation.
-      gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+      gravity = Gravity.BOTTOM or (if(pressureVirtual722) Gravity.RIGHT else Gravity.CENTER_HORIZONTAL)
       x = 0
       y = dp(2)
     }
@@ -8845,6 +8902,7 @@ class ScalpOverlayService : Service() {
       if(!liveDemoEnabled724){reject("AUTO_OFF");return}
     }
     if(chartFooterProbe753){reject("VERIFICARE POZIȚII");return}
+    if(audioOptions710?.visibility==View.VISIBLE){reject("MENIU DESCHIS");return}
     if(reviewUntil734>0L || reviewChildren735!=null){reject("VERIFICARE ISTORIC");return}
     if(entry.epoch!=marketEpoch || generation!=chartIdentityGeneration560 ||
         android.os.SystemClock.elapsedRealtime()-entry.tick !in 0L..1200L ||
@@ -10603,7 +10661,8 @@ class ScalpOverlayService : Service() {
    */
   private var dockInset738:Int?=null
   private fun horizontalOverlayWidth553(): Int =
-    WindowManager.LayoutParams.MATCH_PARENT
+    if(pressureVirtual722) minOf(dp(272), (resources.displayMetrics.widthPixels-dp(82)).coerceAtLeast(dp(180)))
+    else WindowManager.LayoutParams.MATCH_PARENT
 
   private fun positionSavedCorner498(): Boolean {
     val view = overlayView ?: return false
@@ -10611,9 +10670,9 @@ class ScalpOverlayService : Service() {
     if (shuttingDown || reviewChildren735!=null) return false
     // 577: ignore historic drag/corner preferences; Android's available
     // window defines the bottom, not raw display height or saved Y.
-    val gravity577 = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+    val gravity577 = Gravity.BOTTOM or (if(pressureVirtual722) Gravity.RIGHT else Gravity.CENTER_HORIZONTAL)
     val width577 = horizontalOverlayWidth553()
-    val inset577 = dockInset738 ?: dp(2)
+    val inset577 = if(pressureVirtual722) dp(2) else (dockInset738 ?: dp(2))
     if (params.gravity == gravity577 && params.width == width577 &&
         params.x == 0 && params.y == inset577) return false
     params.gravity = gravity577
@@ -10645,7 +10704,14 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        compactStatusText?.text=if(pressureVirtual722) "SA756 • FITIL LUNG" else "CF 180 • OBSERVARE 719"
+        // SA756 • FITIL LUNG is kept as the unchanged optical entry rule.
+        compactStatusText?.text=if(!pressureVirtual722) "CF OBS" else when {
+          realAccountSafetyStop517 -> "SA757 • STOP"
+          autoDemoSessionConsumed -> "SA757 • PAUZĂ"
+          liveDemoEnabled724 -> "SA757 • DEMO"
+          liveDemoAutoPending726 -> "SA757 • SCAN"
+          else -> "SA757 • OFF"
+        }
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         diagnosticButtons738.forEach { (side,button) ->

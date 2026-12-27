@@ -684,26 +684,41 @@ open class TouchTestService : AccessibilityService() {
         r.left>=w*.03f && r.right<=w*.48f && r.top>=h*.105f &&
         r.bottom<=h*.23f && r.height()<=h*.075f && !Rect.intersects(r,overlayBounds) &&
         accountBounds.all { ar -> r.right+w*.035f<=ar.left && r.top>=ar.bottom+h*.008f }
-      fun exact(node:AccessibilityNodeInfo):Boolean =
-        listOfNotNull(node.text,node.contentDescription).any { pairText.matches(it) } &&
+      fun labelMatches757(node:AccessibilityNodeInfo):Boolean =
+        listOfNotNull(node.text,node.contentDescription).any { pairText.matches(it) } && node.isVisibleToUser
+      fun clickable757(node:AccessibilityNodeInfo):Boolean =
         node.isVisibleToUser && node.isEnabled && node.isClickable &&
         node.actionList.any { it.id==AccessibilityNodeInfo.ACTION_CLICK } &&
         accountFreeTarget629(node)
-      val match=labels.filter { (node,r) -> isolated(r) && exact(node) }.distinctBy { it.first }.singleOrNull()
-        ?: return reject()
+      // Some WebViews expose the exact currency text as a non-clickable child.
+      // Permit ONLY its immediate clickable container, if it is independently
+      // isolated entirely within the same currency-control bounds. No coordinates.
+      fun candidates757(nodes:List<Pair<AccessibilityNodeInfo,Rect>>, accountRects:List<Rect>):List<Pair<AccessibilityNodeInfo,Rect>> {
+        val direct=nodes.filter { (node,r) -> isolated(r,accountRects) && labelMatches757(node) && clickable757(node) }.distinctBy { it.first }
+        if(direct.isNotEmpty())return direct
+        return nodes.filter { (label,r) -> labelMatches757(label) && isolated(r,accountRects) }
+          .mapNotNull { (label,r) ->
+            val node=label.parent ?:return@mapNotNull null
+            val bounds=Rect();node.getBoundsInScreen(bounds)
+            if(!isolated(bounds,accountRects) || !bounds.contains(r) || !clickable757(node))null
+            else node to bounds
+          }.distinctBy { it.first }
+      }
+      val match=candidates757(labels,accounts).singleOrNull() ?: return reject()
       val (node,bounds)=match
       val fresh=demoRotationNodes629() ?: return reject()
       if (fresh.first!==svc || fresh.second!=root || readVisibleDemoPair()!=pair || fxListVisible(false) ||
-          fresh.third.none { (n,r) -> n==node && r==bounds && exact(n) } ||
-          !node.refresh() || !exact(node)) return reject()
+          !node.refresh() || !clickable757(node)) return reject()
       val freshAccounts=fresh.third.filter { (n,_) ->
         listOfNotNull(n.text,n.contentDescription).any { account.containsMatchIn(it) }
       }.map { it.second }
+      val freshMatch=candidates757(fresh.third,freshAccounts).singleOrNull() ?: return reject()
+      if(freshMatch.first!=node || freshMatch.second!=bounds)return reject()
       val after=Rect();node.getBoundsInScreen(after)
       if (after!=bounds || !isolated(after,freshAccounts) || svc.rootInActiveWindow!=root ||
           realOption748(root)!=false || realLatch754) return reject()
       // Direct accessibility action on the unique exact instrument control.
-      // No header coordinates, parent traversal, alternate target or fallback.
+      // No physical header coordinates, alternate account target or blind fallback.
       if (!node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return reject()
       fxSelectorReason633="SELECTOR VALUTE • AȘTEPT CONFIRMARE"
       return true
@@ -1806,7 +1821,7 @@ open class TouchTestService : AccessibilityService() {
       return if (elapsed < 0L) uptime >= DEMO_TEST_LOCK_MS else elapsed >= window
     }
 
-    fun inspectVisibleDemoOpenBadgeReadOnly(requireExplicitZero746:Boolean=false): String {
+    fun inspectVisibleDemoOpenBadgeReadOnly(requireExplicitZero746:Boolean=false,requireClearFooter757:Boolean=false): String {
       val svc = connected ?: return "CONT NECUNOSCUT • ACCESIBILITATE OPRITĂ"
       val root = readOnlyBrokerRoot(svc)
         ?: return "CONT NECUNOSCUT • FEREASTRĂ INDISPONIBILĂ"
@@ -1884,6 +1899,15 @@ open class TouchTestService : AccessibilityService() {
       val namedPositive752=Regex("""(?i)^(?:[1-9][0-9]*\s+(?:open|active)\s+(?:trades|positions)|(?:open|active)\s+(?:trades|positions)\s*[:=]?\s*\(?\s*[1-9][0-9]*\s*\)?|(?:tranzacții|tranzactii|poziții|pozitii)\s+deschise\s*[:=]?\s*\(?\s*[1-9][0-9]*\s*\)?)$""")
       if(!requireExplicitZero746 && positives.isEmpty() && labels.any { namedPositive752.matches(it.value.replace(Regex("""\s+""")," ").trim().trimEnd('.')) })
         return "QT DEMO • INDICATOR AMBIGUU • ÎNCHIDERE NEVERIFICATĂ"
+      // SA757: verified, completely traversed demo chart with visible footer and
+      // no positive badge. This is only a navigation/timed demo hint.
+      if(requireClearFooter757) {
+        if(truncated749 || queue.isNotEmpty() || tradeLabels.isEmpty() || positives.isNotEmpty() ||
+            labels.any { namedPositive752.matches(it.value.replace(Regex("""\s+""")," ").trim().trimEnd('.')) } ||
+            realFxAccountVisible() || !demoFxAccountInForeground() || fxListVisible(false) ||
+            readVisibleDemoPair()==null)return "QT DEMO • FOOTER NECONFIRMAT"
+        return "QT DEMO • FOOTER LIBER 757"
+      }
       if(requireExplicitZero746 || tradeLabels.isEmpty()) {
         if(truncated749 || queue.isNotEmpty() || realFxAccountVisible() || !demoFxAccountInForeground() ||
             fxListVisible(false) || readVisibleDemoPair()==null)

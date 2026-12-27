@@ -22,7 +22,7 @@ assert(!seek.includes('LIVE_ROTATE_NO_SAME_COLOR_RUN'));
 assert(seek.includes('rotationBlocked744()'));
 assert(seek.includes('rotationTarget744=null;rotationEvidence744=null'));
 const nav=s.slice(s.indexOf('fun rotationBlocked744()'),s.indexOf('fun leavePair744('));
-for(const x of ['state==TradePositionGate.State.OPEN','state==TradePositionGate.State.SUBMITTING','demoRecoveryLedger.verifiedOpenPositionId429()!=null','(readDemoBadgeForEffect512() ?: 0)>0','wallAge<minAge','tradeBadgeMissingReads516<2','attemptExpiry703(prefs)+60_000L','if(!sameClock && elapsed<minAge)return true','proof.attempt==attemptWall'])assert(nav.includes(x),x);
+for(const x of ['state==TradePositionGate.State.OPEN','state==TradePositionGate.State.SUBMITTING','demoRecoveryLedger.verifiedOpenPositionId429()!=null','(readDemoBadgeForEffect512() ?: 0)>0','wallAge<minAge','attemptExpiry703(prefs)+60_000L','if(!sameClock && elapsed<minAge)return true','proof.attempt==attemptWall'])assert(nav.includes(x),x);
 for(const x of ['putBoolean("attempted",false)','releaseChartResultDemo742','brokerVerifiedEmptyDemoReview','pressVerified'])assert(!nav.includes(x),x);
 assert(order.includes('if(prefs.getBoolean("attempted",false))'));
 assert(order.includes('tradePositionGate.state()!=TradePositionGate.State.READY'));
@@ -60,3 +60,16 @@ assert(stop.includes('!TouchTestService.demoFxAccountInForeground()'));
 assert(stop.includes('CONT NECONFIRMAT • FĂRĂ ACȚIUNI'));
 assert(s.includes('retryDemoRotationAfterLiveRestart = null'));
 console.log('PASS SA748: strict Demo account check, unique exact semantic selector, manual fallback, immediate Real stop, no auto-resume');
+
+// SA757: small stable panel, automatic rotation retries, and conservative timed DEMO recovery.
+assert(!nav.includes('tradeBadgeMissingReads516<2'));
+assert(seek.includes('selectorRetryAt750'));
+assert(s.includes('dockFooter553.visibility=View.GONE'));
+assert(s.includes('Gravity.BOTTOM or (if(pressureVirtual722) Gravity.RIGHT'));
+assert(!s.includes('if(pressureVirtual722 && chartCache463 && demoChart463)revealChartFooter753('));
+assert(s.includes('startDiagnosticRec566(TREND_EXPIRY_MS_703, null)'));
+const rearm=s.slice(s.indexOf('private fun recoverSimpleExpiredDemo757('),s.indexOf('private fun maybeRearmExpiredDemoPilot464('));
+for (const x of ['expectedExpiryMs703','age<190_000L','elapsed>=190_000L','realAccountSafetyStop517','TouchTestService.realFxAccountVisible()','!TouchTestService.demoFxAccountInForeground()','tradePositionGate.state()!=TradePositionGate.State.UNKNOWN','verifiedOpenPositionId429()!=null','requireClearFooter757=true','tick-simpleClearTick757<2000L','releaseUnknownGestureForExpiredDemoPilot464(true,true,true)'])assert(rearm.includes(x),x);
+assert(!rearm.includes('pressVerifiedDemoStakeOnce429')&&!rearm.includes('playResult'));
+assert(rotation.includes('label.parent')&&rotation.includes('bounds.contains(r)')&&rotation.includes('candidates757(fresh.third,freshAccounts).singleOrNull()'));
+console.log('PASS SA757: compact right dock, bounded automatic selector retry, no read-only rotation dependency on absent badge, expiry plus two verified clear footer reads before timed demo-only UNKNOWN release');
