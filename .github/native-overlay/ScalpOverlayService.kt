@@ -173,7 +173,7 @@ class ScalpOverlayService : Service() {
     if (shuttingDown || mediaProjection == null ||
         side !in listOf("BUY","SELL")) return
     val label = (if(diagnostic740) "TEST_" else "AUTO_") + pair.replace(Regex("[^A-Za-z0-9_-]"), "_").take(40) + "_" + side
-    val duration = TREND_EXPIRY_MS_703 + SETTLE_MARGIN_MS_703 // full 180 s trade + observation
+    val duration = TREND_EXPIRY_MS_703 // SA756: exactly three minutes of recording
     val current = diagnosticRec566
     if (current == null) {
       startDiagnosticRec566(duration, label)
@@ -728,7 +728,7 @@ class ScalpOverlayService : Service() {
     ALINA("Voce Alina", "🔔"),
     CLAUDIA("Voce Claudia", "🔔")
   }
-  @Volatile private var audioMode710 = AudioMode710.ALINA
+  @Volatile private var audioMode710 = AudioMode710.BIP
   private val bellEnabled: Boolean get() = audioMode710 != AudioMode710.SILENT
   private val bellPrefsName = "scalp_atlas_327"
   private val bellPrefsKey = "bell_enabled"
@@ -866,12 +866,9 @@ class ScalpOverlayService : Service() {
     liveTest = LiveTestMonitor(this)
     val soundPrefs710 = getSharedPreferences(bellPrefsName, Context.MODE_PRIVATE)
     val savedAudio710 = soundPrefs710.getString(audioModeKey710, null)
-    // An explicitly muted old installation stays muted after the update.
-    // Previously enabled/new installations start in the requested Alina mode.
-    audioMode710 = AudioMode710.values().firstOrNull { it.name == savedAudio710 }
-      ?: if (soundPrefs710.getBoolean(bellPrefsKey, true)) AudioMode710.ALINA else AudioMode710.SILENT
-    // SA741: respect the saved selection; default remains Alina.
-    if(audioMode710==AudioMode710.CLAUDIA&&!claudiaReady729())audioMode710=AudioMode710.ALINA
+    // SA756: simple BIP only; retain explicitly muted night mode.
+    audioMode710 = if(savedAudio710=="SILENT" || !soundPrefs710.getBoolean(bellPrefsKey,true))
+      AudioMode710.SILENT else AudioMode710.BIP
     createNotificationChannel()
     createOverlay()
     createAnalyzer()
@@ -1548,7 +1545,7 @@ class ScalpOverlayService : Service() {
     val children=(0 until view.childCount).map { view.getChildAt(it) }
     reviewChildren735=children
     val indicator=TextView(this).apply {
-      text="SA755 • DEMO\nVERIFIC GRAFIC"
+      text="SA756 • DEMO\nVERIFIC GRAFIC"
       textSize=11f
       setTextColor(Color.rgb(48,57,79))
       gravity=Gravity.CENTER
@@ -1888,7 +1885,7 @@ class ScalpOverlayService : Service() {
     chartFooterOldFlags753=params.flags
     reviewChildren735=(0 until view.childCount).map { view.getChildAt(it) }
     val message=TextView(this).apply {
-      text="SA755 • DEMO\nCITESC POZIȚII"
+      text="SA756 • DEMO\nCITESC POZIȚII"
       textSize=11f;gravity=Gravity.CENTER
       setTextColor(Color.rgb(48,57,79))
       importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -4945,7 +4942,7 @@ class ScalpOverlayService : Service() {
       }
     }
     audioOptions710 = audioMenu710
-    AudioMode710.values().filter { it!=AudioMode710.CLAUDIA||claudiaReady729() }.forEach { mode ->
+    listOf(AudioMode710.BIP,AudioMode710.SILENT).forEach { mode ->
       val choice = TextView(this).apply {
         textSize = 13f
         setTextColor(Color.rgb(27, 55, 75))
@@ -5516,7 +5513,7 @@ class ScalpOverlayService : Service() {
         if(state==TradePositionGate.State.OPEN || state==TradePositionGate.State.SUBMITTING ||
             demoRecoveryLedger.verifiedOpenPositionId429()!=null ||
             getSharedPreferences(sell404TestPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false) ||
-            readDemoBadgeForEffect512()!=0 || reviewUntil734>0L || reviewChildren735!=null ||
+            (readDemoBadgeForEffect512() ?: 0)>0 || reviewUntil734>0L || reviewChildren735!=null ||
             diagnosticArm732!=null || closedHistoryInspectionInProgress)return true
         val prefs=getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
         if(!prefs.getBoolean("attempted",false))
@@ -5782,14 +5779,7 @@ class ScalpOverlayService : Service() {
               else "$pair • AȘTEPT FINALIZAREA ORDINULUI"
             after(1000L){seekChart()};return
           }
-          if (payout738!=null && payout738 !in 92..100) {
-            if (lowPayoutPair738!=pair) { lowPayoutPair738=pair;lowPayoutReads738=0 }
-            lowPayoutReads738++
-            if(lowPayoutReads738<2) { after(1000L){seekChart()};return }
-            leavePair744(pair,"LIVE_ROTATE_PAYOUT_BELOW_92_"+payout738,true)
-            lowPayoutPair738=null;lowPayoutReads738=0
-            return
-          }
+          // Payout is a strict execution gate; rotation is one minute per verified pair.
           lowPayoutPair738=null;lowPayoutReads738=0
           if(manualSelectorWait754!=null && manualSelectorWait754!=pair)manualSelectorWait754=null
           if(manualSelectorWait754==pair) {
@@ -5818,41 +5808,14 @@ class ScalpOverlayService : Service() {
             scanGeneration744=chartIdentityGeneration560;scanEpoch744=marketEpoch
             rotationTarget744=null;rotationEvidence744=null
           }
-          if(holdUntil744>tick && (payout738!=null && payout738 in 92..100)) {
-            fxButton.text="$pair • ${kotlin.math.abs(holdRun744)} LUMÂNĂRI • ${(holdUntil744-tick+999L)/1000L} S"
-            after(1000L){seekChart()};return
-          }
-          if(holdUntil744>0L && tick>=holdUntil744) {
-            leavePair744(pair,"LIVE_ROTATE_WATCH_EXPIRED",false);return
-          }
-          if(holdUntil744>tick && payout738==null) {
-            fxButton.text="$pair • PAYOUT NECITIT • VERIFIC"
-            after(1000L){seekChart()};return
-          }
-          val target=RotationTarget744(pair,scanGeneration744,scanEpoch744,scanStarted744)
-          rotationTarget744=target
-          val evidence=rotationEvidence744
-          val run=if(evidence!=null && evidence.target==target && evidence.reads>=2 &&
-              tick-evidence.tick in 0L..2500L) evidence.run else Int.MIN_VALUE
-          if((payout738!=null && payout738 in 92..100) && run!=Int.MIN_VALUE && kotlin.math.abs(run)>=2) {
-            holdRun744=run
-            holdUntil744=tick+CandleForceCore.rotationWatchMs744(run)
-            rotationTarget744=null
-            cfDiagnostic717(pair,System.currentTimeMillis(),tick,"LIVE_ROTATE_WATCH_${run}_${(holdUntil744-tick)/1000L}S")
-            fxButton.text="$pair • ${kotlin.math.abs(run)} LUMÂNĂRI • URMĂRESC"
-            after(1000L){seekChart()};return
-          }
+          rotationTarget744=null;rotationEvidence744=null
           val age=tick-scanStarted744
-          // Five seconds maximum to nominate a relevant pair; unreadable
-          // evidence may rotate only, never authorize an order.
-          if(age>=5000L && run==0 && (payout738!=null && payout738 in 92..100)) {
-            leavePair744(pair,"LIVE_ROTATE_NO_SAME_COLOR_RUN",false);return
+          if(age>=60_000L) {
+            leavePair744(pair,"LIVE_ROTATE_60S756",payout738!=null && payout738<92);return
           }
-          if(age>=5000L) {
-            leavePair744(pair,"LIVE_ROTATE_SCAN_UNREADABLE",false);return
-          }
-          fxButton.text="$pair • SCANEZ ${(age/1000L).coerceAtLeast(0L)} S"
-          after(500L){seekChart()}
+          val payoutText756=if(payout738==null) "?" else payout738.toString()+"%"
+          fxButton.text="$pair • $payoutText756 • ${((60_000L-age+999L)/1000L).coerceAtLeast(0L)} S"
+          after(1000L){seekChart()}
           return
         }
         lastChartPair = pair ?: latestMarket.takeUnless { it == "NEIDENTIFICAT" }
@@ -8779,7 +8742,9 @@ class ScalpOverlayService : Service() {
   @Volatile private var liveDemoEnabled724=false
   @Volatile private var liveDemoAutoPending726=false
   @Volatile private var liveDemoStatus724="AUTO OFF • QT DEMO"
-  private val cfCore713 = CandleForceCore(pressureVirtual722, true, true)
+  private val cfCore713 = CandleForceCore(pressureVirtual722, true, true).apply { observeOnly756() }
+  private val wickTracker756=CandleForceCore.WickTracker756()
+  @Volatile private var lastWickRead756=0L
 
   private data class DiagnosticArm732(val side:String,val pair:String,val epoch:Long,val generation:Long,val tick:Long)
   private var diagnosticArm732:DiagnosticArm732?=null
@@ -9095,6 +9060,50 @@ class ScalpOverlayService : Service() {
     val reads=if(prior!=null && prior.target==target && prior.run==run &&
       tick-prior.tick in 300L..2500L) (prior.reads+1).coerceAtMost(2) else 1
     rotationEvidence744=RotationEvidence744(target,run,tick,reads)
+  }
+
+  // SA756: fresh optical candle, independent of price OCR, timer countdown and CSV.
+  // Keep the existing identity gate and route through the same verified Demo executor.
+  private fun observeWick756(frame:Bitmap,wall:Long) {
+    val tick=android.os.SystemClock.elapsedRealtime()
+    if(tick-lastWickRead756<500L)return
+    lastWickRead756=tick
+    val pair=currentPair(wall)
+    val epoch=marketEpoch;val generation=chartIdentityGeneration560
+    if(!pressureVirtual722 || cfIdentityReason725(wall,pair)!=null ||
+        realAccountSafetyStop517 || accountRecheckPending || fxRotationTradePaused516 ||
+        chartFooterProbe753 || reviewUntil734>0L || reviewChildren735!=null) {
+      wickTracker756.reset();return
+    }
+    val badge=try{cfPriceBadge713(frame)}catch(_:Throwable){null}
+    if(badge==null){wickTracker756.observe(pair,epoch,generation,tick,null);return}
+    val body=try{
+      val w=frame.width;val h=frame.height
+      val top=(h*.17f).toInt();val bottom=(h*.62f).toInt()
+      val pixels=IntArray(w*(bottom-top))
+      frame.getPixels(pixels,0,w,0,top,w,bottom-top)
+      CandleForceCore.findLiveBody(pixels,w,bottom-top,badge.centerY()-top,
+        (badge.right-w*.06f).toInt(),true,true)
+    }catch(_:Throwable){null}
+    val entry=wickTracker756.observe(pair,epoch,generation,tick,body)
+    if(entry==null && !liveDemoAutoPending726)return
+    mainHandler.post{
+      if(shuttingDown || epoch!=marketEpoch || generation!=chartIdentityGeneration560 ||
+        android.os.SystemClock.elapsedRealtime()-tick !in 0L..1200L ||
+        !cfIdentity713(System.currentTimeMillis(),pair) || realAccountSafetyStop517 ||
+        accountRecheckPending || fxRotationTradePaused516)return@post
+      val payout=TouchTestService.readFxChartPayout(pair,false)?:-1
+      if(liveDemoAutoPending726 && payout in 92..100 && body!=null){
+        liveDemoAutoPending726=false
+        liveDemoEnabled724=true
+        liveDemoStatus724="AUTO ON • QT DEMO • 3 MIN"
+        cfDiagnostic717(pair,System.currentTimeMillis(),tick,"LIVE_AUTO_ARM_DEMO_WICK756")
+      }
+      if(entry!=null && liveDemoEnabled724 && payout in 92..100){
+        cfDiagnostic717(pair,System.currentTimeMillis(),tick,"WICK756_"+entry.side)
+        sendLiveDemo724(entry,generation)
+      }
+    }
   }
 
   private fun cfFrame713(frame: Bitmap, wall: Long) {
@@ -9476,7 +9485,8 @@ class ScalpOverlayService : Service() {
         resultAge745 in (TREND_EXPIRY_MS_703-25_000L)..(TREND_EXPIRY_MS_703+25_000L) &&
         confirmedAudioAttemptWall711==resultPrefs745.getLong("attemptedWallAt454",-1L) &&
         !winBadgeOcrBusy553 && android.os.SystemClock.elapsedRealtime()-winBadgeLastScan553>=500L
-      val cfDue720 = resultDue745 || reviewDue734 || (rotationTarget744!=null &&
+      val wickDue756=pressureVirtual722 && reviewUntil734==0L && android.os.SystemClock.elapsedRealtime()-lastWickRead756>=500L
+      val cfDue720 = wickDue756 || resultDue745 || reviewDue734 || (rotationTarget744!=null &&
         android.os.SystemClock.elapsedRealtime()-lastRotationRead744>=600L) || (cfCollect720 && !cfBusy713 && !cfCore713.full() &&
         android.os.SystemClock.elapsedRealtime()-cfLastAttempt713 >= CandleForceCore.LIVE_SAMPLE_MS)
       val recDue740=diagnosticRec566?.sampleDue740()==true
@@ -9518,6 +9528,7 @@ class ScalpOverlayService : Service() {
         if(reviewUntil734>0L || !identityFresh719 || now-lastOcrAttemptAt>=5000L) {
           scheduleTimeframeOcr(fullFrame,now)
         }
+        if(wickDue756)try{observeWick756(fullFrame,now)}catch(_:Throwable){}
         if(reviewUntil734==0L)try{observeRotation744(fullFrame)}catch(_:Throwable){}
         if(reviewUntil734==0L)try{cfFrame713(fullFrame,now)}catch(_:Throwable){cfStatus713="CF • CADRU NECITIBIL"}
       }
@@ -10634,7 +10645,7 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        compactStatusText?.text=if(pressureVirtual722) "SA755 • RETRAGERE RAPIDĂ" else "CF 180 • OBSERVARE 719"
+        compactStatusText?.text=if(pressureVirtual722) "SA756 • FITIL LUNG" else "CF 180 • OBSERVARE 719"
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         diagnosticButtons738.forEach { (side,button) ->

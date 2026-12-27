@@ -21,6 +21,8 @@ public final class CandleForceCore {
     private final boolean pressureMode;
     private final boolean dynamicMode;
     private final boolean rapidMode;
+    private boolean opticalOnly756=false;
+    public synchronized void observeOnly756(){opticalOnly756=true;freshEntry=null;resetLive();}
     private int opticalSide=0;
     private long opticalAt=-1;
     private boolean pressureIssued=false;
@@ -96,9 +98,12 @@ public final class CandleForceCore {
      * The filled close must line up with the live price badge, never fall back
      * to an earlier viable candle. No previous candle values are read. */
     public static LiveBody findLiveBody(int[] px,int w,int h,int badgeY,int rightLimit) {
-        return findLiveBody(px,w,h,badgeY,rightLimit,false);
+        return findLiveBody(px,w,h,badgeY,rightLimit,false,false);
     }
     public static LiveBody findLiveBody(int[] px,int w,int h,int badgeY,int rightLimit,boolean rapid) {
+        return findLiveBody(px,w,h,badgeY,rightLimit,rapid,false);
+    }
+    public static LiveBody findLiveBody(int[] px,int w,int h,int badgeY,int rightLimit,boolean rapid,boolean wick756) {
         if(px==null||w<240||h<100||px.length!=w*h)return null;
         int left=(int)(w*.40), right=Math.min((int)(w*.91),rightLimit);
         if(right<=left)return null;
@@ -128,13 +133,13 @@ public final class CandleForceCore {
                 if(run>best){best=run;bestTop=first;bestBottom=last;}
             }else run=0;
         }
-        if(best<4||best>h*.35||bestTop<=0||bestBottom>=h-1)return null;
+        if(best<(wick756?2:4)||best>h*.35||bestTop<=0||bestBottom>=h-1)return null;
         int close=lastSide>0?bestTop:bestBottom, open=lastSide>0?bestBottom:bestTop;
         if(Math.abs(close-badgeY)>Math.max(5,h*.025))return null;
         int x=(lastStart+lastEnd)/2;
         ArrayList<Bar> bars=readClosedBars744(px,w,h,lastStart,lastEnd);
         Bar live=readBar(px,w,h,lastStart,lastEnd,lastSide);
-        DynamicLevel level=live==null?null:rapid?rapidPullback(bars,live,open,close,h):localReversal(bars,live,open,close,h);
+        DynamicLevel level=live==null?null:wick756?wickContinuation756(bars,live,open,close,h):rapid?rapidPullback(bars,live,open,close,h):localReversal(bars,live,open,close,h);
         return new LiveBody(lastSide,x,width,open,close,h,level,rotationRun744(bars,live));
     }
 
@@ -149,9 +154,11 @@ public final class CandleForceCore {
         }
     }
     static final class Bar {
-        final int x,top,bottom,side;
+        final int x,top,bottom,side,bodyTop,bodyBottom;
         Bar(int x,int top,int bottom){this(x,top,bottom,0);}
-        Bar(int x,int top,int bottom,int side){this.x=x;this.top=top;this.bottom=bottom;this.side=side;}
+        Bar(int x,int top,int bottom,int side){this(x,top,bottom,side,top,bottom);}
+        Bar(int x,int top,int bottom,int side,int bodyTop,int bodyBottom){this.x=x;this.top=top;this.bottom=bottom;this.side=side;this.bodyTop=bodyTop;this.bodyBottom=bodyBottom;}
+        double bodyCenter(){return (bodyTop+bodyBottom)/2d;}
     }
     static DynamicLevel localReversal(java.util.List<Bar> bars,Bar live,int open,int close,int h) {
         if(bars.size()<4||h<=0||live==null||live.bottom<=live.top||
@@ -315,17 +322,63 @@ public final class CandleForceCore {
         liveNote="RAPID_TREND="+side+";DEPTH="+fmt(b.dynamic.distance)+";SAMPLES="+live.size();
         return accepted;
     }
+    // SA756: the latest three closed bodies establish direction; only the
+    // live candle with a long wick in the direction of that trend is a signal.
+    static DynamicLevel wickContinuation756(java.util.List<Bar> bars,Bar live,int open,int close,int h) {
+        if(bars.size()<3||live==null||h<=0||live.side==0||live.top<0||live.bottom>=h)return null;
+        int n=bars.size();
+        Bar a=bars.get(n-3),b=bars.get(n-2),c=bars.get(n-1);
+        int d1=b.x-a.x,d2=c.x-b.x,d3=live.x-c.x;
+        int min=Math.min(d1,Math.min(d2,d3)),max=Math.max(d1,Math.max(d2,d3));
+        if(min<3||max>1.8*min)return null;
+        int side=live.side;
+        if(side>0 && !(a.bodyCenter()>b.bodyCenter()&&b.bodyCenter()>c.bodyCenter()))return null;
+        if(side<0 && !(a.bodyCenter()<b.bodyCenter()&&b.bodyCenter()<c.bodyCenter()))return null;
+        if(side>0&&close>=open||side<0&&close<=open)return null;
+        int body=Math.abs(open-close)+1;
+        int upper=Math.min(open,close)-live.top,lower=live.bottom-Math.max(open,close);
+        if(body<2||upper<0||lower<0)return null;
+        int wick=side>0?upper:lower,opposite=side>0?lower:upper;
+        if(wick<2*body||opposite>body)return null;
+        return new DynamicLevel(side,side>0?live.top:live.bottom,body,wick,true);
+    }
+    // One fresh optical signal; no numeric price OCR and no timer countdown
+    // dependence. The separate executor still verifies M5, 180s, Demo, payout
+    // and position state immediately before the single gesture.
+    public static final class WickTracker756 {
+        private String pair="";
+        private long epoch=-1,generation=-1,previousAt=-1,issuedAt=-1;
+        private int x=-10000,open=-10000,side=0,count=0,issuedX=-10000,issuedOpen=-10000;
+        private void clearSample(){previousAt=-1;count=0;side=0;}
+        public synchronized void reset(){clearSample();pair="";epoch=-1;generation=-1;issuedAt=-1;issuedX=-10000;issuedOpen=-10000;}
+        public synchronized LiveEntry observe(String instrument,long e,long g,long tick,LiveBody b) {
+            if(instrument==null||instrument.isEmpty()){reset();return null;}
+            if(!instrument.equals(pair)||epoch!=e||generation!=g){reset();pair=instrument;epoch=e;generation=g;}
+            if(b==null||b.dynamic==null||!b.dynamic.rejected||b.side!=b.dynamic.side){clearSample();return null;}
+            if(issuedAt>=0&&tick-issuedAt<300000&&Math.abs(issuedX-b.x)<=3&&Math.abs(issuedOpen-b.open)<=3)return null;
+            boolean same=previousAt>=0&&tick-previousAt>=250&&tick-previousAt<=2000&&
+                side==b.side&&Math.abs(x-b.x)<=3&&Math.abs(open-b.open)<=3;
+            if(previousAt>=0&&tick-previousAt<250)return null;
+            count=same?count+1:1;
+            x=b.x;open=b.open;side=b.side;previousAt=tick;
+            if(count<2)return null;
+            issuedX=x;issuedOpen=open;issuedAt=tick;
+            clearSample();
+            return new LiveEntry(instrument,b.side>0?"BUY":"SELL",e,tick);
+        }
+    }
+
     private static Bar readBar(int[] px,int w,int h,int start,int end,int side) {
-        int top=h,bottom=-1,filled=0;
+        int top=h,bottom=-1,filled=0,run=0,best=0,bt=-1,bb=-1;
         int width=end-start+1;
         for(int y=0;y<h;y++){
             int n=0;
             for(int x=start;x<=end;x++)if(candleColor(px[y*w+x])==side)n++;
             if(n>0){top=Math.min(top,y);bottom=y;}
-            if(n>=Math.ceil(width*.75))filled++;
+            if(n>=Math.ceil(width*.75)){filled++;run++;if(run>best){best=run;bb=y;bt=y-run+1;}}else run=0;
         }
         if(top<=0||bottom>=h-1||bottom-top<3||bottom-top>h*.55||filled<3)return null;
-        return new Bar((start+end)/2,top,bottom,side);
+        return new Bar((start+end)/2,top,bottom,side,bt,bb);
     }
 
     private static final class LiveSample {
@@ -797,7 +850,7 @@ public final class CandleForceCore {
                  lastTimer-(tick-lastTimerTick)/1000d<=2);
             boolean earlyConfirmed=timerConfirmed&&lastTimerTick>=0&&tick-lastTimerTick<=MAX_TIMER_RECOVERY_MS&&
                 lastTimer-(tick-lastTimerTick)/1000d>=240;
-            boolean trigger=liveSignal(q,bodyNow,boundaryUnsafe,earlyConfirmed)&&!pressureIssued;
+            boolean trigger=!opticalOnly756&&liveSignal(q,bodyNow,boundaryUnsafe,earlyConfirmed)&&!pressureIssued;
             if(countdown<0)liveNote+=";M5_TIMER_OPTIONAL";
             String why=trigger?"VIRTUAL_LIVE_SIGNAL":pressureIssued?"VIRTUAL_LIVE_MONITOR":"WAIT_LIVE_PRESSURE";
             int color=bodyNow==null?0:bodyNow.side;
