@@ -70,7 +70,7 @@ assert(s.includes('tradePositionGate.beginAttempt()) tradePositionGate.uncertain
 assert(s.includes('LIVE_ROTATE_SELECTOR_NO_CHANGE750'));
 assert(s.includes('LIVE_ROTATE_SELECTOR_RETRY750'));
 assert(s.includes('LIVE_ROTATE_LIST_VISIBLE750'));
-assert(touch.includes('fxSelectorReason633 = "DESCHIDE MANUAL VALUTE"'));
+assert(touch.includes('reason:String="DESCHIDE MANUAL VALUTE"'));
 console.log('PASS SA750: restore persisted attempt as UNKNOWN, retry unchanged selector, explicit no-open footer labels, real guard preserved');
 
 const title751=touch.match(/val openTitle751="([^"]+)"/)[1];
@@ -121,3 +121,12 @@ assert(s.includes('if(!priceOnly719 || tick-cfLastTimerAttempt727<2500L) cfPrice
 const execute767=section('private fun sendLiveDemo724(', '@Volatile private var cfM5At713');
 for(const x of ['!cfIdentity713(System.currentTimeMillis(),pair)', 'realAccountSafetyStop517', 'order.second !in 92..100', 'confirmedThreeMinuteDemoExpiry651()', 'tradePositionGate.beginAttempt()', 'prefs.getBoolean("attempted",false)']) assert(execute767.includes(x),x);
 console.log('PASS SA767: verified chart recovery, bounded selector retry, conflicting M5 blocks, price OCR retains strict parsing and existing Demo executor guards');
+
+
+assert(touch.includes('val combinedCounts768=(positives+namedCounts768).distinct()'));
+assert(touch.includes('combinedCounts768.size>1'));
+assert(touch.includes('!requireExplicitZero746 && !requireClearFooter757 && namedCounts768.size==1'));
+assert(s.includes('val cropScreen768=Rect(left*nativeW768/frame.width'));
+assert(s.includes('tfLines768.flatMap { line -> line.elements.map'));
+assert(s.includes('Rect.intersects(currentOverlayBounds488(),footerBounds768)'));
+console.log('PASS SA768: named positive footer count, exact TF token OCR, correct crop coordinates and bounded footer visibility.');
