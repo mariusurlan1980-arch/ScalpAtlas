@@ -95,7 +95,7 @@ assert(chip.indexOf('realOption748(root)!=false')<chip.indexOf('svc.dispatchGest
 assert(s.includes('verifiedLabelTap635=true'));
 assert(seek.includes('recordVisiblePair(pair,System.currentTimeMillis())'));
 assert(seek.includes('age>=60_000L && !retryCooling759'));
-assert(s.includes('SA763 • DEMO') && !s.includes('SA757 • DEMO'));
+assert(s.includes('SA764 • DEMO') && !s.includes('SA757 • DEMO'));
 console.log('PASS SA759: exact fresh currency chip only, unchanged Real veto, separate 60s chart scan cooldown, no change to BUY/SELL.');
 
 // SA760: list acknowledgement is not pair confirmation; bounded safe back,
@@ -129,3 +129,14 @@ assert(chip.includes('labelMatches757(first.first,bounds,fresh.third,freshAccoun
 assert(s.includes('selectorRetryAt750=android.os.SystemClock.elapsedRealtime()+10_000L'));
 assert(s.includes('LIVE_ROTATE_SELECTOR_REJECTED763_'));
 console.log('PASS SA763: suffix proof on isolated fresh chip only; 10s retry after a failed 60s rotation; no change to Demo veto');
+
+// SA764: independent optical chart-chip recovery can navigate only.
+const visualTap764=t.slice(t.indexOf('fun openVisualFxList764('),t.indexOf('fun searchVisibleFxPair506('));
+for(const x of ['lastTick-firstTick !in 500L..6500L','tick-lastTick !in 0L..2200L','frameW!=dm.widthPixels || frameH!=dm.heightPixels','demoRotationNodes629()','realLatch754','realFxAccountVisible()','!demoFxAccountInForeground()','realOption748(root)!=false','svc.rootInActiveWindow!=root','!Rect.intersects(bounds,overlayBounds)','accounts.all','actual!=null && actual!=pair','moveTo(bounds.exactCenterX(),bounds.exactCenterY())'])assert(visualTap764.includes(x),x);
+assert.equal((visualTap764.match(/svc\.dispatchGesture\(/g)||[]).length,1);
+assert(!visualTap764.includes('pressVerifiedDemo'));
+for(const x of ['freshVisualFx764()','tick-visualScanStarted764>=60_000L','pauseForTrade516()','!rotationBlocked744()','TouchTestService.openVisualFxList764','awaitVisualList764(proof.pair,7)'])assert(seek.includes(x),x);
+const visualProof764=s.slice(s.indexOf('private fun rememberVisualFx764('),s.indexOf('private fun schedulePairHeaderOcr('));
+for(const x of ['actual!=null&&actual!=pair','captureTick<=previous.lastTick','captureTick-previous.lastTick in 500L..6500L','it.reads==2','it.generation==chartIdentityGeneration560','it.lastTick in 0L..2200L'])assert(visualProof764.includes(x),x);
+assert(order.includes('!cfIdentity713(System.currentTimeMillis(),pair)'));
+console.log('PASS SA764: two fresh isolated visual chip proofs, one-minute scan-only recovery, strict independent order/Real gates');

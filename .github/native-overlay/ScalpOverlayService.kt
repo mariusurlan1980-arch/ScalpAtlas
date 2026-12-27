@@ -4831,7 +4831,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA763 • SCAN"
+      text = "SA764 • SCAN"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -5549,6 +5549,9 @@ class ScalpOverlayService : Service() {
       var selectorRetryAt750 = 0L
       var selectorAlternate752=false
       var manualSelectorWait754:String?=null
+      var visualScanPair764:String?=null
+      var visualScanStarted764=0L
+      var visualRetryAt764=0L
       fun resetScan744() {
         scanPair744=null;scanGeneration744=-1L;scanEpoch744=-1L
         scanStarted744=0L;holdUntil744=0L;holdRun744=0
@@ -5793,14 +5796,36 @@ class ScalpOverlayService : Service() {
         val pair = TouchTestService.readVisibleFxPair(false)
         val listOpen = TouchTestService.fxListVisible(false)
         if (pair == null && !listOpen) {
-          // An unrecognized instrument might be a stock or an unreadable FX label.
-          // Do not guess its identity or click a header near the account selector.
-          fxButton.text = if (TouchTestService.demoFxAccountInForeground() &&
-              !TouchTestService.realFxAccountVisible())
-            "ALEGE MANUAL O VALUTĂ 92%" else "ROTAȚIE • AȘTEPT GRAFICUL QT DEMO"
-          after(3_000L) { seekChart() }
-          return
+          // SA764: recover scan-only when the real broker chart shows a
+          // uniquely verified currency chip but Accessibility lacks its label.
+          // No visual proof is ever accepted by the order gate.
+          if(pauseForTrade516())return
+          val proof=freshVisualFx764()
+          val tick=android.os.SystemClock.elapsedRealtime()
+          if(proof!=null && !rotationBlocked744() &&
+              TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible()){
+            if(visualScanPair764!=proof.pair){
+              visualScanPair764=proof.pair;visualScanStarted764=tick;visualRetryAt764=0L
+            }
+            if(tick-visualScanStarted764>=60_000L && tick>=visualRetryAt764){
+              if(TouchTestService.openVisualFxList764(proof.pair,proof.bounds,proof.width,proof.height,
+                  proof.firstTick,proof.lastTick,overlayBounds())){
+                lastChartPair=proof.pair;visited.add(proof.pair);resetScan744()
+                beginNavigation();visualFxProof764=null
+                cfDiagnostic717(proof.pair,System.currentTimeMillis(),tick,"LIVE_ROTATE_VISUAL_CHIP764")
+                after(500L){awaitVisualList764(proof.pair,7)};return
+              }
+              visualRetryAt764=tick+10_000L
+              cfDiagnostic717(proof.pair,System.currentTimeMillis(),tick,"LIVE_ROTATE_VISUAL_CHIP_REJECTED764")
+            }
+            fxButton.text="SCAN • "+((60_000L-(tick-visualScanStarted764)+999L)/1000L).coerceAtLeast(0L)+" s"
+          }else{
+            fxButton.text=if(TouchTestService.demoFxAccountInForeground())
+              "SCAN • VERIFIC VALUTA" else "ROTAȚIE • AȘTEPT GRAFICUL QT DEMO"
+          }
+          after(1000L){seekChart()};return
         }
+        if(pair!=null){visualScanPair764=null;visualScanStarted764=0L;visualRetryAt764=0L}
         // 514: scanning a different verified QT Demo chart is NOT a trade.
         // Pending/UNKNOWN orders block BUY/SELL through the independent
         // order gate, but must not freeze the 30-second pair rotation.
@@ -5968,7 +5993,7 @@ class ScalpOverlayService : Service() {
         observedShockPercent = 0
         observedShockAt = 0L
         qualityText?.text = "—%"
-        compactStatusText?.text = "SA763 • ROTAȚIE"
+        compactStatusText?.text = "SA764 • ROTAȚIE"
         // 513: suspend ONLY the per-pair execution permit. The persistent
         // robotArmedContinuously513 LIVE arm remains true while navigating.
         autoDemoArmed = false
@@ -6463,6 +6488,21 @@ class ScalpOverlayService : Service() {
         fxRotationNavigating=false
         rotationPermitPair744=null
         restoreOverlay()
+        fxButton.text="SELECTOR • REÎNCERC"
+        after(1000L){seekChart()}
+      }
+
+      fun awaitVisualList764(pair:String,checks:Int){
+        if(stopOnReal517()||pauseForTrade516())return
+        if(TouchTestService.fxListVisible(false)){
+          if(rotationBlocked744()){fxRotationNavigating=false;after(1000L){seekChart()};return}
+          visualScanPair764=null;visualScanStarted764=0L;visualRetryAt764=0L
+          cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_ROTATE_VISUAL_LIST764")
+          select(pair);return
+        }
+        if(checks>0){after(500L){awaitVisualList764(pair,checks-1)};return}
+        fxRotationNavigating=false;rotationPermitPair744=null;restoreOverlay()
+        visualRetryAt764=android.os.SystemClock.elapsedRealtime()+10_000L
         fxButton.text="SELECTOR • REÎNCERC"
         after(1000L){seekChart()}
       }
@@ -7835,7 +7875,59 @@ class ScalpOverlayService : Service() {
    * It cannot click or arm anything by itself: recordVisiblePair still
    * requires two consistent independent screenshot observations.
    */
-  private fun schedulePairHeaderOcr(frame: Bitmap, now: Long) {
+  // Optical header evidence is NAVIGATION ONLY. Orders still require the
+  // separately verified accessibility pair in cfIdentityReason725/sendLiveDemo724.
+  private data class VisualFxProof764(val pair:String,val bounds:Rect,val width:Int,val height:Int,
+      val generation:Long,val firstTick:Long,val lastTick:Long,val reads:Int)
+  @Volatile private var visualFxProof764:VisualFxProof764?=null
+  private fun rememberVisualFx764(lines:List<Pair<String,Rect>>,w:Int,h:Int,generation:Long,captureTick:Long) {
+    val tick=android.os.SystemClock.elapsedRealtime()
+    if(!pressureVirtual722 || historyPageVisible433 || fxRotationNavigating ||
+        generation!=chartIdentityGeneration560 || tick-captureTick !in 0L..2200L ||
+        !TouchTestService.demoFxAccountInForeground() || TouchTestService.realFxAccountVisible() ||
+        TouchTestService.fxListVisible(false))return
+    val pairPattern=Regex("""(?i)^\s*([A-Z]{3})\s*/\s*([A-Z]{3})\s*(?:\(?\s*(O\s*T\s*C)\s*\)?)?\s*[⌄▾▼]?\s*$""")
+    val otcPattern=Regex("""(?i)^\s*\(?\s*O\s*T\s*C\s*\)?\s*[⌄▾▼]?\s*$""")
+    fun chip(r:Rect)=r.left>=w*.03f && r.right<=w*.48f &&
+      r.top>=h*.105f && r.bottom<=h*.23f && r.height()<=h*.075f &&
+      !Rect.intersects(r,currentOverlayBounds488())
+    val row=lines.filter { (_,r) -> chip(r) }
+    val matches=row.mapNotNull { (label,r) ->
+      val m=pairPattern.matchEntire(label)?:return@mapNotNull null
+      val nearby=row.filter { (t,z) -> otcPattern.matches(t) &&
+        kotlin.math.abs(z.centerY()-r.centerY())<=maxOf(r.height(),z.height(),(h*.015f).toInt()) &&
+        z.left>=r.right-w*.015f && z.left<=r.right+w*.075f }
+      val suffix=m.groupValues[3].isNotEmpty() || nearby.size==1
+      val pair=m.groupValues[1].uppercase(java.util.Locale.ROOT)+"/"+
+        m.groupValues[2].uppercase(java.util.Locale.ROOT)+(if(suffix)" OTC" else "")
+      if(!TouchTestService.isPreferredFxPair517(pair))return@mapNotNull null
+      val box=Rect(r);if(m.groupValues[3].isEmpty()&&nearby.size==1)box.union(nearby.single().second)
+      if(!chip(box)||box.width()<w*.05f||box.centerX() !in (w*.10f).toInt()..(w*.39f).toInt() ||
+          box.centerY() !in (h*.12f).toInt()..(h*.20f).toInt())return@mapNotNull null
+      pair to box
+    }.distinct()
+    if(matches.size>1){visualFxProof764=null;return}
+    val (pair,box)=matches.singleOrNull()?:return
+    val actual=TouchTestService.readVisibleDemoPair()
+    if(actual!=null&&actual!=pair){visualFxProof764=null;return}
+    val previous=visualFxProof764
+    if(previous!=null&&captureTick<=previous.lastTick)return // one read per captured frame
+    val same=previous!=null&&previous.pair==pair&&previous.generation==generation&&
+      previous.width==w&&previous.height==h&&captureTick-previous.lastTick in 500L..6500L&&
+      kotlin.math.abs(previous.bounds.centerX()-box.centerX())<=w*.012f&&
+      kotlin.math.abs(previous.bounds.centerY()-box.centerY())<=h*.012f
+    visualFxProof764=VisualFxProof764(pair,box,w,h,generation,
+      if(same)previous!!.lastTick else captureTick,captureTick,if(same)2 else 1)
+  }
+
+  private fun freshVisualFx764():VisualFxProof764? {
+    val proof=visualFxProof764?:return null
+    return proof.takeIf { it.reads==2 && it.generation==chartIdentityGeneration560 &&
+      android.os.SystemClock.elapsedRealtime()-it.lastTick in 0L..2200L }
+  }
+
+  private fun schedulePairHeaderOcr(frame: Bitmap, now: Long, nativeW764:Int=frame.width,
+      nativeH764:Int=frame.height,captureTick764:Long=android.os.SystemClock.elapsedRealtime()) {
     if (pairCropBusy || now - lastPairCropAttemptAt < OCR_INTERVAL_MS) return
     if (frame.width < 240 || frame.height < 450) return
     lastPairCropAttemptAt = now
@@ -7858,6 +7950,12 @@ class ScalpOverlayService : Service() {
       .addOnSuccessListener { textResult ->
         if (historyPageVisible433 || fxRotationNavigating ||
             identityGeneration560 != chartIdentityGeneration560) return@addOnSuccessListener
+        val nativeBounds764=textResult.textBlocks.flatMap { it.lines }.mapNotNull { line ->
+          val r=line.boundingBox?:return@mapNotNull null
+          line.text to Rect((left+r.left/3)*nativeW764/frame.width,(top+r.top/3)*nativeH764/frame.height,
+            (left+r.right/3)*nativeW764/frame.width,(top+r.bottom/3)*nativeH764/frame.height)
+        }
+        rememberVisualFx764(nativeBounds764,nativeW764,nativeH764,identityGeneration560,captureTick764)
         val labels = textResult.textBlocks.flatMap { it.lines }
           .sortedWith(compareBy({ it.boundingBox?.centerY() ?: 0 },
                               { it.boundingBox?.left ?: 0 }))
@@ -8509,6 +8607,7 @@ class ScalpOverlayService : Service() {
       return
     }
     val frameWidth758=frame.width;val frameHeight758=frame.height
+    val captureTick764=android.os.SystemClock.elapsedRealtime()
     ocrRecognizer.process(InputImage.fromBitmap(copy, 0))
       .addOnSuccessListener { result ->
         // Read the broker label from the upper chart or the right-hand chart
@@ -8577,6 +8676,14 @@ class ScalpOverlayService : Service() {
         // A second read-only sensor can see the header via Accessibility
         // when the floating panel has masked it in MediaProjection.
         val accessibilityPair = TouchTestService.readVisibleDemoPair()
+        val visualLabels764=result.textBlocks.flatMap { it.lines }.mapNotNull { line ->
+          val r=line.boundingBox?:return@mapNotNull null
+          line.text to Rect(r.left*frameWidth758/copy.width,r.top*frameHeight758/copy.height,
+            r.right*frameWidth758/copy.width,r.bottom*frameHeight758/copy.height)
+        }
+        rememberVisualFx764(visualLabels764,frameWidth758,frameHeight758,identityGeneration560,captureTick764)
+        if(accessibilityPair==null && visualFxProof764?.lastTick!=captureTick764)
+          schedulePairHeaderOcr(copy,observedAt,frameWidth758,frameHeight758,captureTick764)
         val visiblePairs = when {
           // 548: Full-frame OCR may miss the tiny "OTC" suffix while the
           // independently verified QT Demo accessibility selector explicitly
@@ -8607,7 +8714,7 @@ class ScalpOverlayService : Service() {
           if ((pairs.isEmpty() && accessibilityPair == null) ||
               (pairs.size == 1 && accessibilityPair != null &&
                 pairs[0] != accessibilityPair))
-            schedulePairHeaderOcr(copy, observedAt)
+            schedulePairHeaderOcr(copy, observedAt,frameWidth758,frameHeight758,captureTick764)
           if (marketVerified && observedAt - latestMarketAt > MARKET_STALE_MS) {
             marketVerified = false
             marketLabelAmbiguous = false
@@ -8871,9 +8978,11 @@ class ScalpOverlayService : Service() {
   @Volatile private var liveDemoEnabled724=false
   @Volatile private var liveDemoAutoPending726=false
   @Volatile private var liveDemoStatus724="AUTO OFF • QT DEMO"
-  // SA763: retain the single guarded CF execution route; reject a still-rising
-  // SELL pullback / still-falling BUY pullback until a fresh wick rejects it.
-  private val cfCore713 = CandleForceCore(pressureVirtual722, true, true, true)
+  // SA764: exact SA757 simulation. CF collects diagnostics only; the ONE
+  // active live strategy is the tested upper green/lower red >=2x wick motor.
+  private val cfCore713 = CandleForceCore(pressureVirtual722, true, true).apply { observeOnly756() }
+  private val wickTracker764=CandleForceCore.WickTracker756()
+  @Volatile private var lastWickRead764=0L
 
   private data class DiagnosticArm732(val side:String,val pair:String,val epoch:Long,val generation:Long,val tick:Long)
   private var diagnosticArm732:DiagnosticArm732?=null
@@ -9192,6 +9301,55 @@ class ScalpOverlayService : Service() {
     rotationEvidence744=RotationEvidence744(target,run,tick,reads)
   }
 
+  // SA764: exact SA757 simulation; fresh optical candle, independent of price OCR, timer countdown and CSV.
+  // Keep the existing identity gate and route through the same verified Demo executor.
+  private fun observeWick764(frame:Bitmap,wall:Long) {
+    val tick=android.os.SystemClock.elapsedRealtime()
+    if(tick-lastWickRead764<500L)return
+    lastWickRead764=tick
+    val pair=currentPair(wall)
+    val epoch=marketEpoch;val generation=chartIdentityGeneration560
+    if(!pressureVirtual722 || cfIdentityReason725(wall,pair)!=null ||
+        realAccountSafetyStop517 || accountRecheckPending || fxRotationTradePaused516 ||
+        chartFooterProbe753 || reviewUntil734>0L || reviewChildren735!=null ||
+        autoDemoSessionConsumed || tradePositionGate.state()!=TradePositionGate.State.READY ||
+        getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false)) {
+      wickTracker764.reset();return
+    }
+    val badge=try{cfPriceBadge713(frame)}catch(_:Throwable){null}
+    if(badge==null){wickTracker764.observe(pair,epoch,generation,tick,null);return}
+    val body=try{
+      val w=frame.width;val h=frame.height
+      val top=(h*.17f).toInt();val bottom=(h*.62f).toInt()
+      val pixels=IntArray(w*(bottom-top))
+      frame.getPixels(pixels,0,w,0,top,w,bottom-top)
+      CandleForceCore.findLiveBody(pixels,w,bottom-top,badge.centerY()-top,
+        (badge.right-w*.06f).toInt(),true,true)
+    }catch(_:Throwable){null}
+    // Discard a nonqualifying payout BEFORE feeding confirmation/deduplication.
+    // The payout and Demo identity are checked again by the main-thread executor.
+    val snapshotPayout=TouchTestService.readFxChartPayout(pair,false)?:-1
+    val entry=wickTracker764.observe(pair,epoch,generation,tick,if(snapshotPayout in 92..100)body else null)
+    if(entry==null && !liveDemoAutoPending726)return
+    mainHandler.post{
+      if(shuttingDown || epoch!=marketEpoch || generation!=chartIdentityGeneration560 ||
+        android.os.SystemClock.elapsedRealtime()-tick !in 0L..1200L ||
+        !cfIdentity713(System.currentTimeMillis(),pair) || realAccountSafetyStop517 ||
+        accountRecheckPending || fxRotationTradePaused516)return@post
+      val payout=TouchTestService.readFxChartPayout(pair,false)?:-1
+      if(liveDemoAutoPending726 && payout in 92..100 && body!=null){
+        liveDemoAutoPending726=false
+        liveDemoEnabled724=true
+        liveDemoStatus724="AUTO ON • QT DEMO • 3 MIN"
+        cfDiagnostic717(pair,System.currentTimeMillis(),tick,"LIVE_AUTO_ARM_DEMO_WICK764")
+      }
+      if(entry!=null && liveDemoEnabled724 && payout in 92..100){
+        cfDiagnostic717(pair,System.currentTimeMillis(),tick,"WICK764_"+entry.side)
+        sendLiveDemo724(entry,generation)
+      }
+    }
+  }
+
   private fun cfFrame713(frame: Bitmap, wall: Long) {
     if(!cfCollect720 || cfCore713.full())return
     val attemptTick=android.os.SystemClock.elapsedRealtime()
@@ -9229,7 +9387,7 @@ class ScalpOverlayService : Service() {
       val pixels=IntArray(w*(bottom-top))
       frame.getPixels(pixels,0,w,0,top,w,bottom-top)
       CandleForceCore.findLiveBody(pixels,w,bottom-top,badge.centerY()-top,
-        (badge.right-w*.06f).toInt(), true, false, true)
+        (badge.right-w*.06f).toInt(), true)
     }catch(_:Throwable){null} else null
     // On a rejected composite OCR, retry on the NEXT fresh frame using a
     // price-only bitmap. Alternate with full timer reads; never replay a quote.
@@ -9571,7 +9729,8 @@ class ScalpOverlayService : Service() {
         resultAge745 in (TREND_EXPIRY_MS_703-25_000L)..(TREND_EXPIRY_MS_703+25_000L) &&
         confirmedAudioAttemptWall711==resultPrefs745.getLong("attemptedWallAt454",-1L) &&
         !winBadgeOcrBusy553 && android.os.SystemClock.elapsedRealtime()-winBadgeLastScan553>=500L
-      val cfDue720 = resultDue745 || reviewDue734 || (rotationTarget744!=null &&
+      val wickDue764=pressureVirtual722 && reviewUntil734==0L && android.os.SystemClock.elapsedRealtime()-lastWickRead764>=500L
+      val cfDue720 = wickDue764 || resultDue745 || reviewDue734 || (rotationTarget744!=null &&
         android.os.SystemClock.elapsedRealtime()-lastRotationRead744>=600L) || (cfCollect720 && !cfBusy713 && !cfCore713.full() &&
         android.os.SystemClock.elapsedRealtime()-cfLastAttempt713 >= CandleForceCore.LIVE_SAMPLE_MS)
       val recDue740=diagnosticRec566?.sampleDue740()==true
@@ -9613,6 +9772,7 @@ class ScalpOverlayService : Service() {
         if(reviewUntil734>0L || !identityFresh719 || now-lastOcrAttemptAt>=5000L) {
           scheduleTimeframeOcr(fullFrame,now)
         }
+        if(wickDue764)try{observeWick764(fullFrame,now)}catch(_:Throwable){}
         if(reviewUntil734==0L)try{observeRotation744(fullFrame)}catch(_:Throwable){}
         if(reviewUntil734==0L)try{cfFrame713(fullFrame,now)}catch(_:Throwable){cfStatus713="CF • CADRU NECITIBIL"}
       }
@@ -10730,13 +10890,13 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        // SA763 • RETRAGERE RAPIDĂ: fresh rejecting wick, single live-entry engine.
+        // SA764 • FITIL LUNG / 2X, exact SA757 simulation.
         compactStatusText?.text=if(!pressureVirtual722) "CF OBS" else when {
-          realAccountSafetyStop517 -> "SA763 • STOP"
-          autoDemoSessionConsumed -> "SA763 • PAUZĂ"
-          liveDemoEnabled724 -> "SA763 • DEMO"
-          liveDemoAutoPending726 -> "SA763 • SCAN"
-          else -> "SA763 • OFF"
+          realAccountSafetyStop517 -> "SA764 • STOP"
+          autoDemoSessionConsumed -> "SA764 • PAUZĂ"
+          liveDemoEnabled724 -> "SA764 • DEMO"
+          liveDemoAutoPending726 -> "SA764 • SCAN"
+          else -> "SA764 • OFF"
         }
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"

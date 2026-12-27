@@ -309,6 +309,55 @@ open class TouchTestService : AccessibilityService() {
       // "EUR/RUB" and "EUR/RUB OTC". Honor an explicitly visible OTC
       // suffix only when EVERY other label shares exactly that base pair.
       // No pair, mismatching pairs, or absent QT Demo proof still block orders.
+      // SA764: Android can expose multiple stale chart labels outside the
+      // exact upper-left currency chip, or split AUD / NZD / OTC into nodes.
+      // Prefer only unambiguous exact labels from the actual chip row.
+      val narrow764=labels.filter { (value,r) ->
+        value.length<=46 && r.left>=metrics.widthPixels*.025f &&
+          r.right<=metrics.widthPixels*.53f && r.top>=metrics.heightPixels*.105f &&
+          r.bottom<=metrics.heightPixels*.23f && r.height()<=metrics.heightPixels*.075f
+      }
+      fun normalize764(value:String):String? {
+        val cleaned=value.trim().trimEnd('⌄','▾','▼').trim()
+        val m=pattern.matchEntire(cleaned)?:return null
+        val candidate=m.groupValues[1].uppercase(java.util.Locale.ROOT)+"/"+
+          m.groupValues[2].uppercase(java.util.Locale.ROOT)+
+          if(m.groupValues[3].isNotEmpty()) " OTC" else ""
+        return candidate.takeIf { isPreferredFxPair517(it) }
+      }
+      val exact764=narrow764.mapNotNull { (value,r) ->
+        val base=normalize764(value)?:return@mapNotNull null
+        val token=narrow764.any { (value2,r2) ->
+          otcOnly548.matches(value2) &&
+            kotlin.math.abs(r2.centerY()-r.centerY())<=maxOf(r.height(),r2.height(),(metrics.heightPixels*.024f).toInt()) &&
+            r2.left>=r.left-(metrics.widthPixels*.015f).toInt() &&
+            r2.left<=r.right+(metrics.widthPixels*.075f).toInt()
+        }
+        if(token&&!base.endsWith(" OTC")) "$base OTC" else base
+      }.distinct()
+      if(exact764.isNotEmpty()){
+        val otc=exact764.filter { it.endsWith(" OTC") }.singleOrNull()
+        return when {
+          exact764.size==1 -> exact764.single()
+          otc!=null && exact764.all { it==otc || it==otc.removeSuffix(" OTC") } -> otc
+          else -> null // conflicting exact chips are never overridden
+        }
+      }
+      // Only a geometrically contiguous row of explicit currency tokens can
+      // reconstruct a split header, never letters from a price or account tile.
+      val pieces764=narrow764.filter { (t,_) ->
+        Regex("""(?i)^\s*(?:[A-Z]{3}\s*/?|/\s*[A-Z]{3}|/|\(?OTC\)?)\s*$""").matches(t)
+      }.distinctBy { it.first.trim() to it.second }
+      val joined764=pieces764.mapNotNull { (_,anchor) ->
+        val row=pieces764.filter { (_,r) ->
+          kotlin.math.abs(r.centerY()-anchor.centerY())<=maxOf(r.height(),anchor.height(),(metrics.heightPixels*.012f).toInt())
+        }.sortedBy { it.second.left }
+        if(row.size !in 2..5 || row.zipWithNext().any { (a,b) ->
+            b.second.left<a.second.right-metrics.widthPixels*.01f ||
+              b.second.left>a.second.right+metrics.widthPixels*.05f })return@mapNotNull null
+        normalize764(row.joinToString(" ") { it.first.trim() })
+      }.distinct()
+      if(joined764.isNotEmpty())return joined764.singleOrNull()
       val soleOtc551 = instruments.filter { it.endsWith(" OTC") }.singleOrNull()
       return when {
         instruments.size == 1 -> instruments.single()
@@ -801,6 +850,45 @@ open class TouchTestService : AccessibilityService() {
       if (!node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return reject()
       fxSelectorReason633="SELECTOR VALUTE • AȘTEPT CONFIRMARE"
       return true
+    }
+
+    // SA764: a pair missing from Accessibility must not freeze rotation.
+    // Two fresh optical observations can authorize ONLY the isolated currency
+    // chip, not an instrument identity for orders. Never target the account tile.
+    fun openVisualFxList764(pair:String, bounds:Rect, frameW:Int, frameH:Int,
+        firstTick:Long, lastTick:Long, overlayBounds:Rect):Boolean {
+      val tick=android.os.SystemClock.elapsedRealtime()
+      if(!isPreferredFxPair517(pair)||lastTick-firstTick !in 500L..6500L||
+          tick-lastTick !in 0L..2200L||realLatch754||realFxAccountVisible()||fxListVisible(false))return false
+      val (svc,root,labels)=demoRotationNodes629()?:return false
+      val dm=android.util.DisplayMetrics()
+      val wm=svc.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
+      @Suppress("DEPRECATION")
+      wm.defaultDisplay.getRealMetrics(dm)
+      if(frameW!=dm.widthPixels || frameH!=dm.heightPixels)return false
+      val w=frameW;val h=frameH
+      fun safe764(nodes:List<Pair<AccessibilityNodeInfo,Rect>>):Boolean {
+        val accounts=nodes.filter { (n,_) -> listOfNotNull(n.text,n.contentDescription).any {
+          Regex("""(?i)\bQT\s*Demo\b""").containsMatchIn(it) } }.map { it.second }
+        return accounts.isNotEmpty() && bounds.left>=w*.03f && bounds.right<=w*.48f &&
+          bounds.top>=h*.105f && bounds.bottom<=h*.23f && bounds.height() in (h*.008f).toInt()..(h*.075f).toInt() &&
+          bounds.width()>=w*.05f && bounds.centerX() in (w*.10f).toInt()..(w*.39f).toInt() &&
+          bounds.centerY() in (h*.12f).toInt()..(h*.20f).toInt() &&
+          !Rect.intersects(bounds,overlayBounds) &&
+          accounts.all { ar -> bounds.right+w*.035f<=ar.left && bounds.top>=ar.bottom+h*.008f }
+      }
+      if(!safe764(labels))return false
+      val actual=readVisibleDemoPair()
+      if(actual!=null && actual!=pair)return false
+      val fresh=demoRotationNodes629()?:return false
+      if(fresh.first!==svc||fresh.second!=root||!safe764(fresh.third)||
+          realLatch754||realFxAccountVisible()||!demoFxAccountInForeground()||
+          realOption748(root)!=false||svc.rootInActiveWindow!=root||fxListVisible(false)||
+          android.os.SystemClock.elapsedRealtime()-lastTick !in 0L..2200L)return false
+      val path=Path().apply { moveTo(bounds.exactCenterX(),bounds.exactCenterY()) }
+      val gesture=GestureDescription.Builder()
+        .addStroke(GestureDescription.StrokeDescription(path,0L,65L)).build()
+      return svc.dispatchGesture(gesture,object:GestureResultCallback(){},Handler(Looper.getMainLooper()))
     }
 
     /**
