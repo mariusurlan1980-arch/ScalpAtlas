@@ -1885,7 +1885,7 @@ class ScalpOverlayService : Service() {
     chartFooterOldFlags753=params.flags
     reviewChildren735=(0 until view.childCount).map { view.getChildAt(it) }
     val message=TextView(this).apply {
-      text="SA756 • DEMO\nCITESC POZIȚII"
+      text="SA768 • DEMO\nCITESC POZIȚII"
       textSize=11f;gravity=Gravity.CENTER
       setTextColor(Color.rgb(48,57,79))
       importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -2309,7 +2309,13 @@ class ScalpOverlayService : Service() {
           }
           // SA753: uncover the actual broker footer during pending Demo orders,
           // without opening history, mutating the account or clearing a lock.
-          // SA757: chart footer permanently uncovered by the small right-aligned panel; no reveal cycle.
+          // SA768: reveal only if our panel actually obscures the broker footer.
+          val footerScreen768=resources.displayMetrics
+          val footerBounds768=Rect(0,(footerScreen768.heightPixels*.83f).toInt(),
+            (footerScreen768.widthPixels*.36f).toInt(),footerScreen768.heightPixels)
+          if(pressureVirtual722 && chartCache463 && demoChart463 && autoDemoSessionConsumed &&
+              Rect.intersects(currentOverlayBounds488(),footerBounds768))
+            revealChartFooter753(proofNow463,proofPackage463)
           if(chartFooterProbe753 && (!demoChart463 || TouchTestService.realFxAccountVisible() ||
               realAccountSafetyStop517 || accountRecheckPending))restoreChartFooter753(chartFooterProbeToken753)
           // SA742: never navigate to history automatically. Read the current chart.
@@ -4231,6 +4237,7 @@ class ScalpOverlayService : Service() {
     chartSingleOpenAttempt742=attempt
     confirmedAudioAttemptWall711=attempt
     cfDiagnostic717(pair,System.currentTimeMillis(),tick,"LIVE_DEMO_LATE_BROKER_OPEN_2_OF_2_745")
+    liveDemoStatus724="INDICATOR DEMO CONFIRMAT 2/2 • ID OPEN ÎNCĂ NECITIT"
     playConfirmedEntry741(prefs.getString("expectedSide437",null),attempt)
   }
   private var chartClearAttempt742=-1L
@@ -4416,7 +4423,7 @@ class ScalpOverlayService : Service() {
   // comparing a possible new counter after a fresh Android gesture.
   private fun readDemoBadgeForEffect512(): Int? {
     val read = TouchTestService.inspectVisibleDemoOpenBadgeReadOnly()
-    val found = Regex("""^QT DEMO • INDICATOR ([1-9]) LÂNGĂ TRANZACȚII""").find(read)
+    val found = Regex("""^QT DEMO • INDICATOR ([1-9][0-9]*) LÂNGĂ TRANZACȚII""").find(read)
     if (found != null) return found.groupValues[1].toIntOrNull()
     return if (read == "QT DEMO • NR. TRANZACȚII NEVERIFICAT • NU DUBLEZ") 0 else null
   }
@@ -4831,7 +4838,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA766 • SCAN"
+      text = "SA768 • SCAN"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -5605,7 +5612,8 @@ class ScalpOverlayService : Service() {
         lastChartPair=pair
         visited.add(pair)
         if(low)rejectedPairs.add(pair)
-        beginNavigation()
+        // SA768: attempt the verified selector synchronously BEFORE retiring
+        // chart identity. A rejected request leaves the current chart intact.
         openList(pair,false)
       }
       // One explicitly bounded CF sample per five minutes; normal scans stay 10 s.
@@ -6013,7 +6021,7 @@ class ScalpOverlayService : Service() {
         observedShockPercent = 0
         observedShockAt = 0L
         qualityText?.text = "—%"
-        compactStatusText?.text = "SA766 • ROTAȚIE"
+        compactStatusText?.text = "SA768 • ROTAȚIE"
         // 513: suspend ONLY the per-pair execution permit. The persistent
         // robotArmedContinuously513 LIVE arm remains true while navigating.
         autoDemoArmed = false
@@ -6484,6 +6492,7 @@ class ScalpOverlayService : Service() {
           return
         }
         if (TouchTestService.fxListVisible(realAccount)) {
+          if(!fxRotationNavigating)beginNavigation()
           select(pair)
           return
         }
@@ -6511,6 +6520,7 @@ class ScalpOverlayService : Service() {
         val accepted759=physical759 || TouchTestService.reopenFxList(pair,overlayBounds(),physicalOnly,realAccount,
           alternateClickable519=selectorAlternate752)
         if(accepted759) {
+          if(!fxRotationNavigating)beginNavigation()
           cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),
             if(physical759) "LIVE_ROTATE_EXACT_LABEL_TAP759" else "LIVE_ROTATE_SELECTOR_ACCEPTED755")
           after(500L){awaitList(pair,7,physicalOnly)}
@@ -7814,7 +7824,8 @@ class ScalpOverlayService : Service() {
    * right edge of the broker chart. Only called when full-frame OCR missed TF.
    * No screenshot is stored, and a single read cannot enable a signal.
    */
-  private fun scheduleRightAxisTfOcr(frame: Bitmap, now: Long) {
+  private fun scheduleRightAxisTfOcr(frame: Bitmap, now: Long,
+      nativeW768:Int=frame.width,nativeH768:Int=frame.height) {
     if (tfCropBusy || now - lastTfCropAttemptAt < 2_700L) return
     val cropPair758=if(pressureVirtual722) TouchTestService.readVisibleDemoPair() else null
     if(pressureVirtual722 && (cropPair758==null || !TouchTestService.demoFxAccountInForeground() ||
@@ -7827,10 +7838,13 @@ class ScalpOverlayService : Service() {
     val top = (frame.height * 0.23f).toInt()
     val bottom = (frame.height * 0.69f).toInt()
     if (right <= left + 20 || bottom <= top + 30) return
-    if(pressureVirtual722 && Rect.intersects(Rect(left,top,right,bottom),currentOverlayBounds488()))return
+    val cropScreen768=Rect(left*nativeW768/frame.width,top*nativeH768/frame.height,
+      right*nativeW768/frame.width,bottom*nativeH768/frame.height)
+    if(pressureVirtual722 && Rect.intersects(cropScreen768,currentOverlayBounds488()))return
     val enlarged = try {
       val area = Bitmap.createBitmap(frame, left, top, right - left, bottom - top)
-      val copy = Bitmap.createScaledBitmap(area, area.width * 2, area.height * 2, true)
+      val scale768=if(pressureVirtual722)3 else 2
+      val copy = Bitmap.createScaledBitmap(area, area.width * scale768, area.height * scale768, true)
       if (copy !== area) area.recycle()
       copy
     } catch (_: Throwable) {
@@ -7848,8 +7862,11 @@ class ScalpOverlayService : Service() {
         // The crop excludes the expiry controls, app header, and broker orders.
         // Require a line beginning with the exact broker TF caption.
         val pattern = Regex("""(?i)^\s*M\s*(5|10|15)(?:\s+\d{1,2}:\d{2})?\s*$""")
-        val observations = result.textBlocks.flatMap { it.lines }.mapNotNull { line ->
-          pattern.matchEntire(line.text.trim())?.groupValues?.getOrNull(1)?.let { "M" + it }
+        val lines768=result.textBlocks.flatMap { it.lines }
+        val tokens768=lines768.map { it.text } +
+          (if(pressureVirtual722)lines768.flatMap { line -> line.elements.map { it.text } } else emptyList())
+        val observations = tokens768.mapNotNull { token ->
+          pattern.matchEntire(token.trim())?.groupValues?.getOrNull(1)?.let { "M" + it }
         }.distinct()
         if(pressureVirtual722 && cropPair758!=null) {
           val semantic=TouchTestService.readVisibleDemoTimeframe752(cropPair758)
@@ -8722,8 +8739,12 @@ class ScalpOverlayService : Service() {
         val pattern = Regex("""(?i)(?<![A-Z0-9])(?:M\s*(5|10|15)|(5|10|15)\s*M)(?![A-Z0-9])""")
         val overlay758=currentOverlayBounds488()
         val axisTf758=Regex("""(?i)^\s*(?:M\s*(5|10|15)|(5|10|15)\s*M)(?:\s+\d{1,2}:\d{2})?\s*$""")
-        val values = result.textBlocks.flatMap { it.lines }.mapNotNull { line ->
-          val bounds = line.boundingBox ?: return@mapNotNull null
+        val tfLines768=result.textBlocks.flatMap { it.lines }
+        val tfTokens768=tfLines768.map { it.text to it.boundingBox } +
+          (if(pressureVirtual722)tfLines768.flatMap { line -> line.elements.map { it.text to it.boundingBox } }
+            else emptyList())
+        val values = tfTokens768.mapNotNull { (token, box) ->
+          val bounds = box ?: return@mapNotNull null
           val centerX = bounds.centerX().toFloat() / copy.width
           val centerY = bounds.centerY().toFloat() / copy.height
           val screenBounds758=Rect(bounds.left*frameWidth758/copy.width,bounds.top*frameHeight758/copy.height,
@@ -8731,7 +8752,7 @@ class ScalpOverlayService : Service() {
           if (pressureVirtual722 && (centerX<0.55f || centerY !in 0.17f..0.72f ||
               Rect.intersects(screenBounds758,overlay758))) return@mapNotNull null
           if (centerY > 0.73f || (centerY > 0.25f && centerX < 0.55f)) return@mapNotNull null
-          val match = (if(pressureVirtual722) axisTf758.matchEntire(line.text.trim()) else pattern.find(line.text))
+          val match = (if(pressureVirtual722) axisTf758.matchEntire(token.trim()) else pattern.find(token))
             ?: return@mapNotNull null
           val minutes = match.groupValues[1].ifEmpty { match.groupValues[2] }
           "M" + minutes
@@ -8847,7 +8868,7 @@ class ScalpOverlayService : Service() {
           } else if(evidence.size==1) {
             recordVisibleTimeframe(evidence[0],now,if(semanticNow!=null)"BROKER" else "ECRAN")
           } else {
-            scheduleRightAxisTfOcr(copy,now)
+            scheduleRightAxisTfOcr(copy,now,frameWidth758,frameHeight758)
           }
         } else if (values.size == 1) {
           recordVisibleTimeframe(values[0], now, "ECRAN")
@@ -9266,7 +9287,7 @@ class ScalpOverlayService : Service() {
              if(feedback=="ANDROID_COMPLETED") {
                // Sound is independent of broker confirmation, and never authorizes a tap.
                try { playLiveGestureAudio741(entry.side,attemptedWall) } catch(_:Throwable) {}
-               verifyNewVisualDemoBadge512(pair,attemptedWall,0)
+               verifyNewVisualDemoBadge512(pair,attemptedWall,badge728)
              }
            }
          })
@@ -11013,11 +11034,11 @@ class ScalpOverlayService : Service() {
       if(cfResearch713 || pressureVirtual722){
         // SA764 • FITIL LUNG / 2X, exact SA757 simulation.
         compactStatusText?.text=if(!pressureVirtual722) "CF OBS" else when {
-          realAccountSafetyStop517 -> "SA766 • STOP"
-          autoDemoSessionConsumed -> "SA766 • PAUZĂ"
-          liveDemoEnabled724 -> "SA766 • DEMO"
-          liveDemoAutoPending726 -> "SA766 • SCAN"
-          else -> "SA766 • OFF"
+          realAccountSafetyStop517 -> "SA768 • STOP"
+          autoDemoSessionConsumed -> "SA768 • PAUZĂ"
+          liveDemoEnabled724 -> "SA768 • DEMO"
+          liveDemoAutoPending726 -> "SA768 • SCAN"
+          else -> "SA768 • OFF"
         }
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
