@@ -721,7 +721,7 @@ open class TouchTestService : AccessibilityService() {
 
     fun reopenFxList(pair: String, overlayBounds: Rect, physicalOnly: Boolean, realAccount: Boolean,
       alternateClickable519: Boolean = false, verifiedLabelTap635: Boolean = false): Boolean {
-      fun reject(): Boolean { fxSelectorReason633 = "DESCHIDE MANUAL VALUTE"; return false }
+      fun reject(reason:String="DESCHIDE MANUAL VALUTE"): Boolean { fxSelectorReason633 = reason; return false }
       if (realAccount || physicalOnly ||
           realFxAccountVisible() || readVisibleDemoPair()!=pair || fxListVisible(false)) return reject()
       val (svc,root,labels)=demoRotationNodes629() ?: return reject()
@@ -807,7 +807,7 @@ open class TouchTestService : AccessibilityService() {
             if(narrow!=null && hits.all { (_,r) -> r.contains(narrow.second) })
               listOf(narrow) else emptyList()
           }
-        val first=exactLabels759(labels,accounts).singleOrNull() ?: return reject()
+        val first=exactLabels759(labels,accounts).singleOrNull() ?: return reject("CHIP EXACT LIPSĂ / AMBIGUU")
         val fresh=demoRotationNodes629() ?: return reject()
         if(fresh.first!==svc || fresh.second!=root || readVisibleDemoPair()!=pair ||
             fxListVisible(false) || !first.first.refresh()) return reject()
@@ -835,7 +835,7 @@ open class TouchTestService : AccessibilityService() {
         fxSelectorReason633="GEST VALUTĂ TRIMIS • AȘTEPT LISTA"
         return true
       }
-      val match=candidates757(labels,accounts).singleOrNull() ?: return reject()
+      val match=candidates757(labels,accounts).singleOrNull() ?: return reject("CONTROL VALUTĂ LIPSĂ / AMBIGUU")
       val (node,bounds)=match
       val fresh=demoRotationNodes629() ?: return reject()
       if (fresh.first!==svc || fresh.second!=root || readVisibleDemoPair()!=pair || fxListVisible(false) ||
@@ -2155,6 +2155,22 @@ open class TouchTestService : AccessibilityService() {
           }
       }.mapNotNull { it.value.toIntOrNull() }.distinct()
       val namedPositive752=Regex("""(?i)^(?:[1-9][0-9]*\s+(?:open|active)\s+(?:trades|positions)|(?:open|active)\s+(?:trades|positions)\s*[:=]?\s*\(?\s*[1-9][0-9]*\s*\)?|(?:tranzacții|tranzactii|poziții|pozitii)\s+deschise\s*[:=]?\s*\(?\s*[1-9][0-9]*\s*\)?)$""")
+      // SA768: a broker's named open-position count on the footer is
+      // positive evidence even when its small numeric badge is not exposed.
+      val namedCounts768=labels.filter { item ->
+        item.rect.centerY()>h*.80f && item.rect.centerY()<h*.99f &&
+          item.rect.centerX()<w*.55f &&
+          namedPositive752.matches(item.value.replace(Regex("""\s+""")," ").trim().trimEnd('.'))
+      }.mapNotNull { item -> Regex("""[1-9][0-9]*""").find(item.value)?.value?.toIntOrNull() }.distinct()
+      val combinedCounts768=(positives+namedCounts768).distinct()
+      if(!requireExplicitZero746 && !requireClearFooter757 && combinedCounts768.size>1)
+        return "QT DEMO • INDICATOR AMBIGUU • ÎNCHIDERE NEVERIFICATĂ"
+      if(!requireExplicitZero746 && !requireClearFooter757 && namedCounts768.isNotEmpty() &&
+          (truncated749 || queue.isNotEmpty() || realFxAccountVisible() ||
+           !demoFxAccountInForeground() || fxListVisible(false) || readVisibleDemoPair()==null))
+        return "QT DEMO • INDICATOR AMBIGUU • ÎNCHIDERE NEVERIFICATĂ"
+      if(!requireExplicitZero746 && !requireClearFooter757 && namedCounts768.size==1)
+        return "QT DEMO • INDICATOR " + namedCounts768.single() + " LÂNGĂ TRANZACȚII • ÎNCHIDERE NEVERIFICATĂ"
       if(!requireExplicitZero746 && positives.isEmpty() && labels.any { namedPositive752.matches(it.value.replace(Regex("""\s+""")," ").trim().trimEnd('.')) })
         return "QT DEMO • INDICATOR AMBIGUU • ÎNCHIDERE NEVERIFICATĂ"
       // SA757: verified, completely traversed demo chart with visible footer and
@@ -3441,6 +3457,18 @@ open class TouchTestService : AccessibilityService() {
         return if(panel737!=null && Rect.intersects(panel737,currentRect737))
           "PRECHECK_NO_GESTURE: OVERLAY PESTE "+side+" • MUTĂ PANOU DIN ANTET"
         else "PRECHECK_NO_GESTURE: ȚINTĂ / CONT / SEMNAL SCHIMBAT"
+      }
+      val freshRect768=Rect()
+      if(liveDemo724 && (currentTarget737==null || !currentTarget737.node.refresh() ||
+          !currentTarget737.node.isEnabled || !currentTarget737.node.isVisibleToUser ||
+          !currentTarget737.node.isClickable ||
+          run { currentTarget737.node.getBoundsInScreen(freshRect768); freshRect768!=rect } ||
+          !demoFxAccountInForeground() || realFxAccountVisible() ||
+          readVisibleDemoPair()!=expectedPair || !confirmedThreeMinuteDemoExpiry651() ||
+          android.os.SystemClock.elapsedRealtime()-signalTick724 !in 0L..1500L)) {
+        store.edit().putLong("lastAcceptedAt",previousAt728)
+          .putLong("lastAcceptedWindow703",previousWindow728).commit()
+        return "PRECHECK_NO_GESTURE: BUTON DEMO SCHIMBAT 768"
       }
       val path = Path().apply { moveTo(x, y) }
       val gesture = GestureDescription.Builder()
