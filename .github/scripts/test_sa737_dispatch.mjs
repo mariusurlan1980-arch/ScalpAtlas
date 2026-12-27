@@ -132,7 +132,7 @@ console.log('PASS SA763: suffix proof on isolated fresh chip only; 10s retry aft
 
 // SA764: independent optical chart-chip recovery can navigate only.
 const visualTap764=t.slice(t.indexOf('fun openVisualFxList764('),t.indexOf('fun searchVisibleFxPair506('));
-for(const x of ['lastTick-firstTick !in 500L..6500L','tick-lastTick !in 0L..2200L','frameW!=dm.widthPixels || frameH!=dm.heightPixels','demoRotationNodes629()','realLatch754','realFxAccountVisible()','!demoFxAccountInForeground()','realOption748(root)!=false','svc.rootInActiveWindow!=root','!Rect.intersects(bounds,overlayBounds)','accounts.all','actual!=null && actual!=pair','moveTo(bounds.exactCenterX(),bounds.exactCenterY())'])assert(visualTap764.includes(x),x);
+for(const x of ['lastTick-firstTick !in 500L..6500L','tick-lastTick !in 0L..2200L','scale764=minOf(frameW.toFloat()/w,frameH.toFloat()/h)','padX764>frameW*.09f||padY764>frameH*.09f','bounds.left<padX764','demoRotationNodes629()','realLatch754','realFxAccountVisible()','!demoFxAccountInForeground()','realOption748(root)!=false','svc.rootInActiveWindow!=root','!Rect.intersects(mapped764,overlayBounds)','accounts.all','actual!=null && actual!=pair','moveTo(mapped764.exactCenterX(),mapped764.exactCenterY())'])assert(visualTap764.includes(x),x);
 assert.equal((visualTap764.match(/svc\.dispatchGesture\(/g)||[]).length,1);
 assert(!visualTap764.includes('pressVerifiedDemo'));
 for(const x of ['freshVisualFx764()','tick-visualScanStarted764>=60_000L','pauseForTrade516()','!rotationBlocked744()','TouchTestService.openVisualFxList764','awaitVisualList764(proof.pair,7)'])assert(seek.includes(x),x);

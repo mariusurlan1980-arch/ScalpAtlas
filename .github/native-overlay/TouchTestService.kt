@@ -868,17 +868,30 @@ open class TouchTestService : AccessibilityService() {
       val wm=svc.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
       @Suppress("DEPRECATION")
       wm.defaultDisplay.getRealMetrics(dm)
-      if(frameW!=dm.widthPixels || frameH!=dm.heightPixels)return false
-      val w=frameW;val h=frameH
+      val w=dm.widthPixels;val h=dm.heightPixels
+      if(frameW<300||frameH<600||w<300||h<600)return false
+      // The G24 recording has narrow black side bars: MediaProjection is
+      // fitted into the capture surface, not necessarily real display size.
+      // Reverse only a bounded, centered uniform fit; reject larger crops.
+      val scale764=minOf(frameW.toFloat()/w,frameH.toFloat()/h)
+      if(!scale764.isFinite()||scale764<=0f)return false
+      val padX764=(frameW-w*scale764)/2f;val padY764=(frameH-h*scale764)/2f
+      if(padX764>frameW*.09f||padY764>frameH*.09f)return false
+      if(bounds.left<padX764||bounds.top<padY764||
+          bounds.right>frameW-padX764||bounds.bottom>frameH-padY764)return false
+      val mapped764=Rect(((bounds.left-padX764)/scale764).toInt(),
+        ((bounds.top-padY764)/scale764).toInt(),
+        ((bounds.right-padX764)/scale764).toInt(),
+        ((bounds.bottom-padY764)/scale764).toInt())
       fun safe764(nodes:List<Pair<AccessibilityNodeInfo,Rect>>):Boolean {
         val accounts=nodes.filter { (n,_) -> listOfNotNull(n.text,n.contentDescription).any {
           Regex("""(?i)\bQT\s*Demo\b""").containsMatchIn(it) } }.map { it.second }
-        return accounts.isNotEmpty() && bounds.left>=w*.03f && bounds.right<=w*.48f &&
-          bounds.top>=h*.105f && bounds.bottom<=h*.23f && bounds.height() in (h*.008f).toInt()..(h*.075f).toInt() &&
-          bounds.width()>=w*.05f && bounds.centerX() in (w*.10f).toInt()..(w*.39f).toInt() &&
-          bounds.centerY() in (h*.12f).toInt()..(h*.20f).toInt() &&
-          !Rect.intersects(bounds,overlayBounds) &&
-          accounts.all { ar -> bounds.right+w*.035f<=ar.left && bounds.top>=ar.bottom+h*.008f }
+        return accounts.isNotEmpty() && mapped764.left>=w*.03f && mapped764.right<=w*.48f &&
+          mapped764.top>=h*.105f && mapped764.bottom<=h*.23f && mapped764.height() in (h*.008f).toInt()..(h*.075f).toInt() &&
+          mapped764.width()>=w*.05f && mapped764.centerX() in (w*.10f).toInt()..(w*.39f).toInt() &&
+          mapped764.centerY() in (h*.12f).toInt()..(h*.20f).toInt() &&
+          !Rect.intersects(mapped764,overlayBounds) &&
+          accounts.all { ar -> mapped764.right+w*.035f<=ar.left && mapped764.top>=ar.bottom+h*.008f }
       }
       if(!safe764(labels))return false
       val actual=readVisibleDemoPair()
@@ -888,7 +901,7 @@ open class TouchTestService : AccessibilityService() {
           realLatch754||realFxAccountVisible()||!demoFxAccountInForeground()||
           realOption748(root)!=false||svc.rootInActiveWindow!=root||fxListVisible(false)||
           android.os.SystemClock.elapsedRealtime()-lastTick !in 0L..2200L)return false
-      val path=Path().apply { moveTo(bounds.exactCenterX(),bounds.exactCenterY()) }
+      val path=Path().apply { moveTo(mapped764.exactCenterX(),mapped764.exactCenterY()) }
       val gesture=GestureDescription.Builder()
         .addStroke(GestureDescription.StrokeDescription(path,0L,65L)).build()
       return svc.dispatchGesture(gesture,object:GestureResultCallback(){},Handler(Looper.getMainLooper()))
