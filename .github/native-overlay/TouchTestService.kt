@@ -252,7 +252,7 @@ open class TouchTestService : AccessibilityService() {
       val queue = ArrayDeque<AccessibilityNodeInfo>()
       queue.add(root)
       var visited = 0
-      while (queue.isNotEmpty() && visited++ < 300) {
+      while (queue.isNotEmpty() && visited++ < 2000) {
         val node = queue.removeFirst()
         if (node.packageName?.toString() == pkg && node.isVisibleToUser) {
           val bounds = Rect()
@@ -267,9 +267,12 @@ open class TouchTestService : AccessibilityService() {
               labels.add(desc.take(90) to Rect(bounds))
           }
         }
-        for (i in 0 until node.childCount.coerceAtMost(35))
-          node.getChild(i)?.let { queue.addLast(it) }
+        for (i in 0 until node.childCount) {
+          val child=node.getChild(i) ?: return null
+          queue.addLast(child)
+        }
       }
+      if (queue.isNotEmpty()) return null
       val all = labels.map { it.first }
       val demo = all.any { Regex("""(?i)\bQT\s*Demo\b""").containsMatchIn(it) }
       val real = all.any { Regex("""(?i)\bQT\s*Real\b""").containsMatchIn(it) }
@@ -390,7 +393,7 @@ open class TouchTestService : AccessibilityService() {
       var checked = 0
       var seenDemo = false
       var seenReal = false
-      while (queue.isNotEmpty() && checked++ < 350) {
+      while (queue.isNotEmpty() && checked++ < (if (foregroundOnly) 2000 else 350)) {
         val node = queue.removeFirst()
         if (node.packageName?.toString() == pkg && node.isVisibleToUser) {
           val rect = Rect()
@@ -398,9 +401,9 @@ open class TouchTestService : AccessibilityService() {
           if (!rect.isEmpty && rect.left >= 0 && rect.top >= 0 &&
               rect.right <= display.widthPixels && rect.bottom <= display.heightPixels) {
             val texts = listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
-            val inAccountTile = rect.centerX() >= display.widthPixels * .42f &&
-              rect.centerX() <= display.widthPixels * .90f &&
-              rect.centerY() < display.heightPixels * .19f &&
+            val inAccountTile = rect.centerX() >= display.widthPixels * .36f &&
+              rect.centerX() <= display.widthPixels * .94f &&
+              rect.centerY() < display.heightPixels * .22f &&
               rect.width() <= display.widthPixels * .62f &&
               rect.height() <= display.heightPixels * .15f
             val accountHeader = if (foregroundOnly) inAccountTile
@@ -414,9 +417,13 @@ open class TouchTestService : AccessibilityService() {
             if (texts.isNotEmpty()) result.add(node to Rect(rect))
           }
         }
-        for (i in 0 until node.childCount.coerceAtMost(35))
-          node.getChild(i)?.let(queue::addLast)
+        for (i in 0 until (if (foregroundOnly) node.childCount else node.childCount.coerceAtMost(35))) {
+          val child=node.getChild(i)
+          if (child==null && foregroundOnly) return null
+          child?.let(queue::addLast)
+        }
       }
+      if (foregroundOnly && queue.isNotEmpty()) return null
       if (realAccount) {
         if (!seenReal || seenDemo) return null
       } else if (seenReal || (!seenDemo && !cachedDemoVerifiedOnChart)) return null
@@ -478,10 +485,27 @@ open class TouchTestService : AccessibilityService() {
     fun realFxAccountInForeground(): Boolean =
       realLatch754 || realOption748(connected?.rootInActiveWindow) == true
 
+    fun demoIdentityDiagnostic755(): String {
+      if (realLatch754) return "REAL_LATCH"
+      val svc=connected ?: return "ACCESSIBILITY_OFF"
+      val root=svc.rootInActiveWindow ?: return "FOREGROUND_MISSING"
+      if (!BrokerAdapterRegistry.hasDemoExecutor(root.packageName?.toString().orEmpty()))
+        return "FOREGROUND_NOT_BROKER"
+      when (realOption748(root)) {
+        true -> return "REAL_VISIBLE"
+        null -> return "TREE_INCOMPLETE"
+        false -> Unit
+      }
+      val state=activeDemoHistoryNodes(false, foregroundOnly=true) ?: return "HEADER_UNREADABLE"
+      if (state.first.rootInActiveWindow!=state.second || root!=state.second ||
+          realOption748(state.second)!=false || realLatch754)
+        return "WINDOW_CHANGED"
+      return "DEMO"
+    }
+
     fun demoFxAccountInForeground(): Boolean {
       if (realLatch754) return false
-      val state = activeDemoHistoryNodes(false, foregroundOnly = true) ?: return false
-      return realOption748(state.second) == false && !realLatch754 && state.first.rootInActiveWindow == state.second
+      return demoIdentityDiagnostic755()=="DEMO"
     }
 
     // Explicit user restart only; never clear a Real latch on a timer.
@@ -642,10 +666,47 @@ open class TouchTestService : AccessibilityService() {
 
     fun reopenFxList(pair: String, overlayBounds: Rect, physicalOnly: Boolean, realAccount: Boolean,
       alternateClickable519: Boolean = false, verifiedLabelTap635: Boolean = false): Boolean {
-      // SA754: no broker-header action, even when Android reports a clickable
-      // currency label. Account switching is never an acceptable fallback.
-      fxSelectorReason633 = "DESCHIDE MANUAL VALUTE"
-      return false
+      fun reject(): Boolean { fxSelectorReason633 = "DESCHIDE MANUAL VALUTE"; return false }
+      if (realAccount || physicalOnly || alternateClickable519 || verifiedLabelTap635 ||
+          realFxAccountVisible() || readVisibleDemoPair()!=pair || fxListVisible(false)) return reject()
+      val (svc,root,labels)=demoRotationNodes629() ?: return reject()
+      val dm=android.util.DisplayMetrics()
+      val wm=svc.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
+      @Suppress("DEPRECATION")
+      wm.defaultDisplay.getRealMetrics(dm)
+      val w=dm.widthPixels; val h=dm.heightPixels
+      val account=Regex("""(?i)\bQT\s*(?:Demo|Real)\b""")
+      val pairText=Regex("""(?i)^\s*"""+Regex.escape(pair)+"""\s*[⌄▾▼]?\s*$""")
+      val accounts=labels.filter { (node,_) ->
+        listOfNotNull(node.text,node.contentDescription).any { account.containsMatchIn(it) }
+      }.map { it.second }
+      fun isolated(r:Rect, accountBounds:List<Rect> = accounts):Boolean = accountBounds.isNotEmpty() &&
+        r.left>=w*.03f && r.right<=w*.48f && r.top>=h*.105f &&
+        r.bottom<=h*.23f && r.height()<=h*.075f && !Rect.intersects(r,overlayBounds) &&
+        accountBounds.all { ar -> r.right+w*.035f<=ar.left && r.top>=ar.bottom+h*.008f }
+      fun exact(node:AccessibilityNodeInfo):Boolean =
+        listOfNotNull(node.text,node.contentDescription).any { pairText.matches(it) } &&
+        node.isVisibleToUser && node.isEnabled && node.isClickable &&
+        node.actionList.any { it.id==AccessibilityNodeInfo.ACTION_CLICK } &&
+        accountFreeTarget629(node)
+      val match=labels.filter { (node,r) -> isolated(r) && exact(node) }.distinctBy { it.first }.singleOrNull()
+        ?: return reject()
+      val (node,bounds)=match
+      val fresh=demoRotationNodes629() ?: return reject()
+      if (fresh.first!==svc || fresh.second!=root || readVisibleDemoPair()!=pair || fxListVisible(false) ||
+          fresh.third.none { (n,r) -> n==node && r==bounds && exact(n) } ||
+          !node.refresh() || !exact(node)) return reject()
+      val freshAccounts=fresh.third.filter { (n,_) ->
+        listOfNotNull(n.text,n.contentDescription).any { account.containsMatchIn(it) }
+      }.map { it.second }
+      val after=Rect();node.getBoundsInScreen(after)
+      if (after!=bounds || !isolated(after,freshAccounts) || svc.rootInActiveWindow!=root ||
+          realOption748(root)!=false || realLatch754) return reject()
+      // Direct accessibility action on the unique exact instrument control.
+      // No header coordinates, parent traversal, alternate target or fallback.
+      if (!node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return reject()
+      fxSelectorReason633="SELECTOR VALUTE • AȘTEPT CONFIRMARE"
+      return true
     }
 
     /**
