@@ -36,6 +36,12 @@ public final class WickContinuation756Test {
         check(d!=null&&d.dynamic!=null&&d.dynamic.side==-1,"pixel chart SELL");
         check(CandleForceCore.wickContinuation756(series(false),new CandleForceCore.Bar(265,45,64,1,58,62),62,58,220)==null,"green against downtrend rejected");
         check(CandleForceCore.wickContinuation756(series(true),new CandleForceCore.Bar(265,85,105,-1,87,91),87,91,220)==null,"red against uptrend rejected");
+        int[] thin=new int[400*220];
+        for(CandleForceCore.Bar b:series(true))paint(thin,400,b.x,b.top,b.bottom,b.bodyTop,b.bodyBottom,0xff14d56a);
+        paint(thin,400,265,50,62,60,61,0xff14d56a);
+        CandleForceCore.LiveBody thinBody=CandleForceCore.findLiveBody(thin,400,220,60,350,true,true);
+        check(thinBody!=null&&thinBody.width==7&&thinBody.dynamic!=null,"two-pixel live body with long wick remains readable");
+        check(CandleForceCore.findLiveBody(thin,400,220,100,350,true,true)==null,"badge mismatch still rejects");
         CandleForceCore.WickTracker756 t=new CandleForceCore.WickTracker756();
         check(t.observe("EUR/USD",1,1,1000,u)==null,"first frame only");
         CandleForceCore.LiveEntry e=t.observe("EUR/USD",1,1,1500,u);

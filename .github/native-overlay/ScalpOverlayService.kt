@@ -1885,7 +1885,7 @@ class ScalpOverlayService : Service() {
     chartFooterOldFlags753=params.flags
     reviewChildren735=(0 until view.childCount).map { view.getChildAt(it) }
     val message=TextView(this).apply {
-      text="SA768 • DEMO\nCITESC POZIȚII"
+      text="SA769 • DEMO\nCITESC POZIȚII"
       textSize=11f;gravity=Gravity.CENTER
       setTextColor(Color.rgb(48,57,79))
       importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -4838,7 +4838,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA768 • SCAN"
+      text = "SA769 • SCAN"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -5805,6 +5805,17 @@ class ScalpOverlayService : Service() {
         val pair = TouchTestService.readVisibleFxPair(false)
         val listOpen = TouchTestService.fxListVisible(false)
         if (pair == null && !listOpen) {
+          // SA769: release only the navigation marker after a bounded wait.
+          // No pair, timeframe or order proof is created by this recovery.
+          if(pressureVirtual722 && fxRotationNavigating && selectorStarted707>0L &&
+              android.os.SystemClock.elapsedRealtime()-selectorStarted707>=20_000L) {
+            fxRotationNavigating=false
+            selectorStarted707=0L
+            rotationPermitPair744=null
+            restoreOverlay()
+            cfDiagnostic717("NEIDENTIFICAT",System.currentTimeMillis(),
+              android.os.SystemClock.elapsedRealtime(),"LIVE_ROTATE_WAIT_PAIR769")
+          }
           // SA764: recover scan-only when the real broker chart shows a
           // uniquely verified currency chip but Accessibility lacks its label.
           // No visual proof is ever accepted by the order gate.
@@ -6021,7 +6032,7 @@ class ScalpOverlayService : Service() {
         observedShockPercent = 0
         observedShockAt = 0L
         qualityText?.text = "—%"
-        compactStatusText?.text = "SA768 • ROTAȚIE"
+        compactStatusText?.text = "SA769 • ROTAȚIE"
         // 513: suspend ONLY the per-pair execution permit. The persistent
         // robotArmedContinuously513 LIVE arm remains true while navigating.
         autoDemoArmed = false
@@ -6635,6 +6646,11 @@ class ScalpOverlayService : Service() {
             after(500L){seekChart()}
           } else after(1000L){seekChart()}
           return
+        }
+        // A row gesture ACK is not a chart switch; honor the list deadline.
+        if(selectorStarted707>0L &&
+            android.os.SystemClock.elapsedRealtime()-selectorStarted707>=20_000L) {
+          select(previous);return
         }
         val retry = if (retryTap) TouchTestService.navigateOpenFxList(
           emptySet(), false, forward, overlayBounds(), pair, realAccount = realAccount,
@@ -7765,7 +7781,13 @@ class ScalpOverlayService : Service() {
     // 433: No timeframe is identifiable on a broker history screen.
     if (historyPageVisible433) return
     if (found != "M5" && found != "M10" && found != "M15") return
-    if(cfCollect720) cfTimeframe713(found,at)
+    if(cfCollect720) {
+      cfTimeframe713(found,at)
+      // Conflicting sensors latch the gate. Only two new separated M5
+      // readings on the current identity can release that latch.
+      if(pressureVirtual722 && found=="M5" && cfM5At713>0L)
+        manualTfConflict=false
+    }
     lastTfOcrSource = source + " " + found
     if (!tfAutomatic) {
       if (found == selectedTimeframe) {
@@ -7785,6 +7807,7 @@ class ScalpOverlayService : Service() {
       }
       return
     }
+    if(pressureVirtual722 && pendingTf==found && at-pendingTfAt<400L)return
     if (pendingTf != found || at - pendingTfAt > 9000L) {
       pendingTf = found
       pendingTfCount = 1
@@ -7873,6 +7896,7 @@ class ScalpOverlayService : Service() {
           val evidence=(observations+listOfNotNull(semantic)).distinct()
           if(evidence.size>1){
             cfM5At713=0L;cfM5First713=0L;manualTfConflict=true
+            pendingTf=null;pendingTfCount=0;pendingTfAt=0L
             cfDiagnostic717(cropPair758,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"M5_SENSOR_CONFLICT752")
           } else if(evidence.size==1)recordVisibleTimeframe(evidence[0],now,"AXĂ")
         } else if (observations.size == 1) {
@@ -8864,6 +8888,7 @@ class ScalpOverlayService : Service() {
           if(evidence.size>1) {
             cfM5At713=0L;cfM5First713=0L
             manualTfConflict=true
+            pendingTf=null;pendingTfCount=0;pendingTfAt=0L
             cfDiagnostic717(tfPair752,observedAt,android.os.SystemClock.elapsedRealtime(),"M5_SENSOR_CONFLICT752")
           } else if(evidence.size==1) {
             recordVisibleTimeframe(evidence[0],now,if(semanticNow!=null)"BROKER" else "ECRAN")
@@ -9468,6 +9493,13 @@ class ScalpOverlayService : Service() {
     // Discard a nonqualifying payout BEFORE feeding confirmation/deduplication.
     // The payout and Demo identity are checked again by the main-thread executor.
     val snapshotPayout=TouchTestService.readFxChartPayout(pair,false)?:-1
+    // Record actual wick motor status, not the disabled legacy pressure signal.
+    cfDiagnostic717(pair,wall,tick,when {
+      body==null -> "WICK769_BODY_UNREADABLE"
+      body.dynamic==null -> "WICK769_BODY_OK_NO_SETUP"
+      snapshotPayout !in 92..100 || visualPayoutVeto766(pair) -> "WICK769_PAYOUT_BLOCKED"
+      else -> "WICK769_SETUP_OBSERVED"
+    })
     val entry=wickTracker764.observe(pair,epoch,generation,tick,if(snapshotPayout in 92..100 && !visualPayoutVeto766(pair))body else null)
     if(entry==null && !liveDemoAutoPending726)return
     mainHandler.post{
@@ -9526,7 +9558,7 @@ class ScalpOverlayService : Service() {
       val pixels=IntArray(w*(bottom-top))
       frame.getPixels(pixels,0,w,0,top,w,bottom-top)
       CandleForceCore.findLiveBody(pixels,w,bottom-top,badge.centerY()-top,
-        (badge.right-w*.06f).toInt(), true)
+        (badge.right-w*.06f).toInt(), true,true)
     }catch(_:Throwable){null} else null
     // On a rejected composite OCR, retry on the NEXT fresh frame using a
     // price-only bitmap. Alternate with full timer reads; never replay a quote.
@@ -11034,11 +11066,11 @@ class ScalpOverlayService : Service() {
       if(cfResearch713 || pressureVirtual722){
         // SA764 • FITIL LUNG / 2X, exact SA757 simulation.
         compactStatusText?.text=if(!pressureVirtual722) "CF OBS" else when {
-          realAccountSafetyStop517 -> "SA768 • STOP"
-          autoDemoSessionConsumed -> "SA768 • PAUZĂ"
-          liveDemoEnabled724 -> "SA768 • DEMO"
-          liveDemoAutoPending726 -> "SA768 • SCAN"
-          else -> "SA768 • OFF"
+          realAccountSafetyStop517 -> "SA769 • STOP"
+          autoDemoSessionConsumed -> "SA769 • PAUZĂ"
+          liveDemoEnabled724 -> "SA769 • DEMO"
+          liveDemoAutoPending726 -> "SA769 • SCAN"
+          else -> "SA769 • OFF"
         }
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"

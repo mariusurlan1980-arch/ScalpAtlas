@@ -120,7 +120,8 @@ public final class CandleForceCore {
             if(x<right)for(int y=0;y<h;y++){
                 int c=candleColor(px[y*w+x]);if(c>0)green++;else if(c<0)red++;
             }
-            int dir=green>=3&&green>2*red?1:red>=3&&red>2*green?-1:0;
+            int minPixels=(wick756||rapidWick763)?2:3;
+            int dir=green>=minPixels&&green>2*red?1:red>=minPixels&&red>2*green?-1:0;
             if(dir==0||dir!=side){
                 if(start>=0){lastStart=start;lastEnd=end;lastSide=side;start=-1;}
             }
@@ -145,7 +146,7 @@ public final class CandleForceCore {
         if(Math.abs(close-badgeY)>Math.max(5,h*.025))return null;
         int x=(lastStart+lastEnd)/2;
         ArrayList<Bar> bars=readClosedBars744(px,w,h,lastStart,lastEnd);
-        Bar live=readBar(px,w,h,lastStart,lastEnd,lastSide);
+        Bar live=readBar(px,w,h,lastStart,lastEnd,lastSide,(wick756||rapidWick763)?2:3);
         DynamicLevel level=live==null?null:rapidWick763?rapidWick763(bars,live,open,close,h):wick756?wickContinuation756(bars,live,open,close,h):rapid?rapidPullback(bars,live,open,close,h):localReversal(bars,live,open,close,h);
         return new LiveBody(lastSide,x,width,open,close,h,level,rotationRun744(bars,live));
     }
@@ -416,6 +417,9 @@ public final class CandleForceCore {
     }
 
     private static Bar readBar(int[] px,int w,int h,int start,int end,int side) {
+        return readBar(px,w,h,start,end,side,3);
+    }
+    private static Bar readBar(int[] px,int w,int h,int start,int end,int side,int minFilled) {
         int top=h,bottom=-1,filled=0,run=0,best=0,bt=-1,bb=-1;
         int width=end-start+1;
         for(int y=0;y<h;y++){
@@ -424,7 +428,7 @@ public final class CandleForceCore {
             if(n>0){top=Math.min(top,y);bottom=y;}
             if(n>=Math.ceil(width*.75)){filled++;run++;if(run>best){best=run;bb=y;bt=y-run+1;}}else run=0;
         }
-        if(top<=0||bottom>=h-1||bottom-top<3||bottom-top>h*.55||filled<3)return null;
+        if(top<=0||bottom>=h-1||bottom-top<3||bottom-top>h*.55||filled<minFilled)return null;
         return new Bar((start+end)/2,top,bottom,side,bt,bb);
     }
 

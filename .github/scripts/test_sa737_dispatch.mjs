@@ -95,7 +95,7 @@ assert(chip.indexOf('realOption748(root)!=false')<chip.indexOf('svc.dispatchGest
 assert(s.includes('verifiedLabelTap635=true'));
 assert(seek.includes('recordVisiblePair(pair,System.currentTimeMillis())'));
 assert(seek.includes('age>=60_000L && !retryCooling759'));
-assert(s.includes('SA768 • DEMO') && !s.includes('SA757 • DEMO'));
+assert(s.includes('SA769 • DEMO') && !s.includes('SA757 • DEMO'));
 console.log('PASS SA759: exact fresh currency chip only, unchanged Real veto, separate 60s chart scan cooldown, no change to BUY/SELL.');
 
 // SA760: list acknowledgement is not pair confirmation; bounded safe back,
@@ -163,3 +163,12 @@ assert(dispatch.includes('freshRect768!=rect'));
 assert(dispatch.indexOf('!currentTarget737.node.refresh()')<dispatch.indexOf('svc.dispatchGesture('));
 assert(order.includes('verifyNewVisualDemoBadge512(pair,attemptedWall,badge728)'));
 console.log('PASS SA768: rejected selector preserves identity; refreshed exact Demo order target and actual baseline.');
+
+// SA769: bounded unknown-pair recovery, fresh M5 proof, actual wick diagnostics.
+assert(seek.includes('LIVE_ROTATE_WAIT_PAIR769'));
+assert(seek.includes('android.os.SystemClock.elapsedRealtime()-selectorStarted707>=20_000L'));
+assert(confirm.includes('android.os.SystemClock.elapsedRealtime()-selectorStarted707>=20_000L'));
+assert(s.includes('found=="M5" && cfM5At713>0L'));
+assert(s.includes('pendingTf=null;pendingTfCount=0;pendingTfAt=0L'));
+for(const marker of ['WICK769_BODY_UNREADABLE','WICK769_BODY_OK_NO_SETUP','WICK769_PAYOUT_BLOCKED','WICK769_SETUP_OBSERVED'])assert(s.includes(marker));
+console.log('PASS SA769: bounded selector recovery and explicit M5 conflict recovery; wick diagnostics separate from quote OCR.');
