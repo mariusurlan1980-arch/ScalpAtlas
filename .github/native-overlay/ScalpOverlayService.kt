@@ -5830,8 +5830,9 @@ class ScalpOverlayService : Service() {
             after(1000L){seekChart()};return
           }
           // Payout is a strict execution gate; rotation is one minute per verified pair.
-          lowPayoutPair738=null;lowPayoutReads738=0
-          if(manualSelectorWait754!=null && manualSelectorWait754!=pair)manualSelectorWait754=null
+          if(manualSelectorWait754!=null && manualSelectorWait754!=pair) {
+            manualSelectorWait754=null;selectorAlternate752=false
+          }
           if(manualSelectorWait754==pair && android.os.SystemClock.elapsedRealtime()<selectorRetryAt750) {
             fxButton.text="SELECTOR • REÎNCERC"
             after(1000L){seekChart()};return
@@ -5856,6 +5857,7 @@ class ScalpOverlayService : Service() {
           if(scanPair744!=pair) {
             resetScan744()
             scanPair744=pair;scanStarted744=tick
+            lowPayoutPair738=null;lowPayoutReads738=0
           }
           // Identity fluctuations invalidate frames, not the elapsed watch/scan deadline.
           if(scanGeneration744!=chartIdentityGeneration560 || scanEpoch744!=marketEpoch) {
@@ -5864,6 +5866,15 @@ class ScalpOverlayService : Service() {
           }
           rotationTarget744=null;rotationEvidence744=null
           val age=tick-scanStarted744
+          // SA758: leave an ineligible chart after two consistent low-payout
+          // reads rather than spending the full eligible-pair minute on it.
+          if(payout738!=null && payout738<92) {
+            lowPayoutReads738=if(lowPayoutPair738==pair) lowPayoutReads738+1 else 1
+            lowPayoutPair738=pair
+            if(lowPayoutReads738>=2 && age>=3000L) {
+              leavePair744(pair,"LIVE_ROTATE_LOW_PAYOUT758",true);return
+            }
+          } else { lowPayoutPair738=null;lowPayoutReads738=0 }
           if(age>=60_000L) {
             leavePair744(pair,"LIVE_ROTATE_60S756",payout738!=null && payout738<92);return
           }
@@ -5874,7 +5885,10 @@ class ScalpOverlayService : Service() {
         }
         lastChartPair = pair ?: latestMarket.takeUnless { it == "NEIDENTIFICAT" }
         if (listOpen) {
-          if(pressureVirtual722 && !fxRotationNavigating && manualSelectorWait754==null) { after(1000L){seekChart()};return }
+          // A manually opened, verified Demo currency list can be scanned
+          // as well; no action is allowed without the same strict Real veto.
+          if(pressureVirtual722 && (!TouchTestService.demoFxAccountInForeground() ||
+              TouchTestService.realFxAccountVisible())) { after(1000L){seekChart()};return }
           if(pressureVirtual722 && rotationBlocked744()) { after(1000L){seekChart()};return }
           manualSelectorWait754=null
           beginNavigation()
@@ -5888,7 +5902,7 @@ class ScalpOverlayService : Service() {
       }
 
       fun start() {
-        resetScan744();rotationPermitPair744=null;manualSelectorWait754=null
+        resetScan744();rotationPermitPair744=null;manualSelectorWait754=null;selectorAlternate752=false
         if (manualPairRapid731) { fxButton.text="PERECHE MANUALĂ • FĂRĂ ROTAȚIE"; return }
         cfSampleUntil721=0L
         if (cfResearch713) { stop("CF OBS • ALEGE PERECHE MANUAL"); return }
@@ -6423,11 +6437,13 @@ class ScalpOverlayService : Service() {
         }
         // A unique direct accessibility control is the only allowed automatic
         // selector action. If unavailable, keep scanning safely and ask the user.
-        if(TouchTestService.reopenFxList(pair,overlayBounds(),physicalOnly,realAccount)) {
+        if(TouchTestService.reopenFxList(pair,overlayBounds(),physicalOnly,realAccount,
+          alternateClickable519=selectorAlternate752)) {
           cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_ROTATE_SELECTOR_ACCEPTED755")
-          after(500L){awaitList(pair,3,physicalOnly)}
+          after(500L){awaitList(pair,7,physicalOnly)}
           return
         }
+        selectorAlternate752=!selectorAlternate752
         manualSelectorWait754=pair
         selectorRetryAt750=android.os.SystemClock.elapsedRealtime()+5_000L
         fxRotationNavigating=false
@@ -7678,6 +7694,9 @@ class ScalpOverlayService : Service() {
    */
   private fun scheduleRightAxisTfOcr(frame: Bitmap, now: Long) {
     if (tfCropBusy || now - lastTfCropAttemptAt < 2_700L) return
+    val cropPair758=if(pressureVirtual722) TouchTestService.readVisibleDemoPair() else null
+    if(pressureVirtual722 && (cropPair758==null || !TouchTestService.demoFxAccountInForeground() ||
+        TouchTestService.realFxAccountVisible() || TouchTestService.fxListVisible(false)))return
     if (frame.width < 240 || frame.height < 450) return
     lastTfCropAttemptAt = now
     val identityGeneration612 = chartIdentityGeneration560
@@ -7686,6 +7705,7 @@ class ScalpOverlayService : Service() {
     val top = (frame.height * 0.23f).toInt()
     val bottom = (frame.height * 0.69f).toInt()
     if (right <= left + 20 || bottom <= top + 30) return
+    if(pressureVirtual722 && Rect.intersects(Rect(left,top,right,bottom),currentOverlayBounds488()))return
     val enlarged = try {
       val area = Bitmap.createBitmap(frame, left, top, right - left, bottom - top)
       val copy = Bitmap.createScaledBitmap(area, area.width * 2, area.height * 2, true)
@@ -7699,7 +7719,10 @@ class ScalpOverlayService : Service() {
       .addOnSuccessListener { result ->
         if (historyPageVisible433 || fxRotationNavigating ||
             identityGeneration612 != chartIdentityGeneration560 ||
-            System.currentTimeMillis() - now !in 0L..6000L) return@addOnSuccessListener
+            System.currentTimeMillis() - now !in 0L..6000L ||
+            (pressureVirtual722 && (!TouchTestService.demoFxAccountInForeground() ||
+              TouchTestService.realFxAccountVisible() || TouchTestService.fxListVisible(false) ||
+              TouchTestService.readVisibleDemoPair()!=cropPair758))) return@addOnSuccessListener
         // The crop excludes the expiry controls, app header, and broker orders.
         // Require a line beginning with the exact broker TF caption.
         val pattern = Regex("""(?i)^\s*M\s*(5|10|15)(?:\s+\d{1,2}:\d{2})?\s*$""")
@@ -8435,7 +8458,8 @@ class ScalpOverlayService : Service() {
     if(semanticTf752!=null && identityGeneration560==chartIdentityGeneration560)
       recordVisibleTimeframe(semanticTf752,now,"BROKER")
     if(pressureVirtual722 && tfPair752!=null && semanticTf752==null &&
-        !fxRotationNavigating && !historyPageVisible433)scheduleRightAxisTfOcr(frame,now)
+        !fxRotationNavigating && !historyPageVisible433 &&
+        TouchTestService.demoFxAccountInForeground())scheduleRightAxisTfOcr(frame,now)
 
     val targetWidth = minOf(840, frame.width)
     val targetHeight = max(1, (frame.height * targetWidth.toFloat() / frame.width).roundToInt())
@@ -8446,6 +8470,7 @@ class ScalpOverlayService : Service() {
       ocrBusy = false
       return
     }
+    val frameWidth758=frame.width;val frameHeight758=frame.height
     ocrRecognizer.process(InputImage.fromBitmap(copy, 0))
       .addOnSuccessListener { result ->
         // Read the broker label from the upper chart or the right-hand chart
@@ -8453,12 +8478,19 @@ class ScalpOverlayService : Service() {
         // Exclude the bottom trading controls and our floating overlay so an
         // expiry duration or "TF AUTO M10" cannot confirm a timeframe.
         val pattern = Regex("""(?i)(?<![A-Z0-9])(?:M\s*(5|10|15)|(5|10|15)\s*M)(?![A-Z0-9])""")
+        val overlay758=currentOverlayBounds488()
+        val axisTf758=Regex("""(?i)^\s*(?:M\s*(5|10|15)|(5|10|15)\s*M)(?:\s+\d{1,2}:\d{2})?\s*$""")
         val values = result.textBlocks.flatMap { it.lines }.mapNotNull { line ->
           val bounds = line.boundingBox ?: return@mapNotNull null
           val centerX = bounds.centerX().toFloat() / copy.width
           val centerY = bounds.centerY().toFloat() / copy.height
+          val screenBounds758=Rect(bounds.left*frameWidth758/copy.width,bounds.top*frameHeight758/copy.height,
+            bounds.right*frameWidth758/copy.width,bounds.bottom*frameHeight758/copy.height)
+          if (pressureVirtual722 && (centerX<0.55f || centerY !in 0.17f..0.72f ||
+              Rect.intersects(screenBounds758,overlay758))) return@mapNotNull null
           if (centerY > 0.73f || (centerY > 0.25f && centerX < 0.55f)) return@mapNotNull null
-          val match = pattern.find(line.text) ?: return@mapNotNull null
+          val match = (if(pressureVirtual722) axisTf758.matchEntire(line.text.trim()) else pattern.find(line.text))
+            ?: return@mapNotNull null
           val minutes = match.groupValues[1].ifEmpty { match.groupValues[2] }
           "M" + minutes
         }.distinct()
@@ -8476,7 +8508,9 @@ class ScalpOverlayService : Service() {
         // Continue the independent OPEN/CLOSED evidence checker above,
         // but NEVER parse past trade rows as live chart identity.
         if (historyPageVisible433 || fxRotationNavigating ||
-            identityGeneration560 != chartIdentityGeneration560 || observedAt-now !in 0L..6000L) return@addOnSuccessListener
+            identityGeneration560 != chartIdentityGeneration560 || observedAt-now !in 0L..6000L ||
+            (pressureVirtual722 && (!TouchTestService.demoFxAccountInForeground() ||
+              TouchTestService.realFxAccountVisible() || TouchTestService.fxListVisible(false)))) return@addOnSuccessListener
          // Read an explicit FX pair only when visible on the captured broker screen.
         // If OCR cannot find one, never guess which asset was selected.
         // OTC and ordinary charts using the same currency symbols must NOT
