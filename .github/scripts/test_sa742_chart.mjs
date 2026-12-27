@@ -78,7 +78,7 @@ assert(s.includes('LIVE_DEMO_RECOVERY_'));
 assert(s.includes('elapsedAge<0L || elapsedAge>=minAge'));
 assert(s.includes('directZeroAttempt746==attemptWall && elapsed-directZeroReadAt746 in 0L..8000L'));
 assert(s.includes('if(scanPair744!=pair)'));
-assert(s.includes('if(age>=5000L) {\n            leavePair744(pair,"LIVE_ROTATE_SCAN_UNREADABLE"'));
+assert(s.includes('if(age>=60_000L) {\n            leavePair744(pair,"LIVE_ROTATE_60S756"'));
 assert(s.includes('selectorRetryAt750=android.os.SystemClock.elapsedRealtime()+3_000L'));
 console.log('PASS SA751 explicit direct-chart zero/positive conflict, restored clock window, bounded navigation, Demo safety');
 
