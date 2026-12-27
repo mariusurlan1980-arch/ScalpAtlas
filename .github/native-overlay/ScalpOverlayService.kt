@@ -5092,7 +5092,8 @@ class ScalpOverlayService : Service() {
               accountRecheckPending=false
               cfM5At713=0L;cfM5First713=0L
               cfCore713.invalidate("DEMO REVERIFICAT • CADRE NOI")
-              if(!fxRotation.running)fxRotation.start()
+              // Local rotation controller is declared later; invoke its existing UI restart handler.
+              fxRotationStatusButton513?.performClick()
             }
             if(!realAccountSafetyStop517 && !accountRecheckPending &&
                 TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible()) {
