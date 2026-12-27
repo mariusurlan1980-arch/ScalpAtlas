@@ -85,7 +85,9 @@ assert(s.includes('elapsedAge<0L || elapsedAge>=minAge'));
 assert(s.includes('directZeroAttempt746==attemptWall && elapsed-directZeroReadAt746 in 0L..8000L'));
 assert(s.includes('if(scanPair744!=pair)'));
 assert(s.includes('if(age>=60_000L && !retryCooling759) {\n            leavePair744(pair,"LIVE_ROTATE_60S756"'));
-assert(s.includes('selectorRetryAt750=android.os.SystemClock.elapsedRealtime()+3_000L'));
+const retry766=s.slice(s.indexOf('fun awaitList('),s.indexOf('fun dockForSelector()'));
+assert(retry766.includes('selectorRetryAt750=android.os.SystemClock.elapsedRealtime()+10_000L'));
+assert(!retry766.includes('selectorRetryAt750+=if'));
 console.log('PASS SA751 explicit direct-chart zero/positive conflict, restored clock window, bounded navigation, Demo safety');
 
 assert(touch.includes('readVisibleDemoTimeframe752'));
