@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const t=fs.readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
+const s=fs.readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
+const b=t.slice(t.indexOf('fun pressVerifiedDemoStakeOnce429('),t.indexOf('fun previewOneDollarDemoOrder('));
+for (const x of ['&& !manualTest778 &&','label788!=target.labelBounds788','Rect.intersects(rect,opposite788)','freshRect768.contains(label788.centerX(),label788.centerY())','Rect.intersects(panel737,label788)','manualGuard778?.invoke()!=true','realFxAccountVisible()','confirmedThreeMinuteDemoExpiry651()','moveTo(tapX788, tapY788)','XY788=']) assert(b.includes(x),x);
+assert.equal((b.match(/svc\.dispatchGesture\(/g)||[]).length,1);
+assert.equal((b.match(/\.performAction\(/g)||[]).length,1);
+assert(s.includes('recordManualTf787(cropPair758,identityGeneration612,now,'));
+assert(s.includes('chartFooterOcrAttempt787==attempt && capturedAt-chartFooterOcrAt787 in 0L..999L'));
+assert(s.includes('counts.any{it>1}'));
+assert(s.includes('currentBadge==1 && chartMultipleAttempt745!=attemptedWall'));
+assert(s.includes('if (orderMayBeActive && (insideBound || visuallyActive || verifiedOpen))'));
+assert(s.includes('if(manualOnly784 && !diagnostic732)return'));
+console.log('PASS SA788 static regression: one label-anchored TEST gesture, strict Demo guard, direct chart proof, M5 crop and active-order pause');
