@@ -2263,7 +2263,7 @@ open class TouchTestService : AccessibilityService() {
               item.rect.centerY() <= tab.rect.centerY() + h * 0.015f
           }
       }.mapNotNull { it.value.toIntOrNull() }.distinct()
-      val namedPositive752=Regex("""(?i)^(?:[1-9][0-9]*\s+(?:open|active)\s+(?:trades|positions)|(?:open|active)\s+(?:trades|positions)\s*[:=]?\s*\(?\s*[1-9][0-9]*\s*\)?|(?:tranzacții|tranzactii|poziții|pozitii)\s+deschise\s*[:=]?\s*\(?\s*[1-9][0-9]*\s*\)?)$""")
+      val namedPositive752=Regex("""(?i)^(?:[1-9][0-9]*\s+(?:open|active)\s+(?:trades?|positions?)|(?:open|active)\s+(?:trades?|positions?)\s*[:=]?\s*\(?\s*[1-9][0-9]*\s*\)?|(?:tranzacții|tranzactii|poziții|pozitii)\s+deschise\s*[:=]?\s*\(?\s*[1-9][0-9]*\s*\)?)$""")
       // SA768: a broker's named open-position count on the footer is
       // positive evidence even when its small numeric badge is not exposed.
       val namedCounts768=labels.filter { item ->
@@ -2279,7 +2279,7 @@ open class TouchTestService : AccessibilityService() {
       val combinedCounts768=(positives+namedCounts768+tabCounts770).distinct()
       if(combinedCounts768.isNotEmpty() && (truncated749 || queue.isNotEmpty() ||
           realFxAccountVisible() || !demoFxAccountInForeground() ||
-          svc.rootInActiveWindow!=root || fxListVisible(false) || readVisibleDemoPair()==null))
+          svc.rootInActiveWindow?.let { it.windowId!=root.windowId || it.packageName?.toString()!=pkg }!=false || fxListVisible(false) || readVisibleDemoPair()==null))
         return "QT DEMO • INDICATOR AMBIGUU • ÎNCHIDERE NEVERIFICATĂ"
       if(tabCounts770.isNotEmpty()) {
         if(requireExplicitZero746 || requireClearFooter757 || combinedCounts768.size!=1)

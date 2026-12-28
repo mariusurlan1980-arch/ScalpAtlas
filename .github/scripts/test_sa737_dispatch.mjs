@@ -95,7 +95,7 @@ assert(chip.indexOf('realOption748(root)!=false')<chip.indexOf('svc.dispatchGest
 assert(s.includes('verifiedLabelTap635=true'));
 assert(seek.includes('recordVisiblePair(pair,System.currentTimeMillis())'));
 assert(seek.includes('age>=60_000L && !retryCooling759'));
-assert(s.includes('SA783 • DEMO') && !s.includes('SA757 • DEMO'));
+assert(s.includes('SA784 • DEMO') && !s.includes('SA757 • DEMO'));
 console.log('PASS SA759: exact fresh currency chip only, unchanged Real veto, separate 60s chart scan cooldown, no change to BUY/SELL.');
 
 // SA760: list acknowledgement is not pair confirmation; bounded safe back,
@@ -183,3 +183,4 @@ assert(s.includes('masked770.intersect(currentOverlayBounds488())'));
 assert(s.includes('DEMO REVERIFICAT • CADRE NOI'));
 assert(t.includes('tabCounts770') && t.includes('svc.rootInActiveWindow!=root'));
 console.log('PASS SA770: one-shot semantic or physical transport, no automatic retry, footer count and masked timeframe crop, explicit Demo restart');
+

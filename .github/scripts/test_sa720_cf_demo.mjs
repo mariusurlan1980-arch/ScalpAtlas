@@ -97,7 +97,7 @@ assert(s.includes('reject("AUTO_OFF")'));
 assert(s.includes('recordVisibleTimeframe(values[0], now, "ECRAN")'));
 console.log('PASS SA725: 10s scan starts after confirmed M5 and fresh quote; explicit off and identity diagnostics.');
 
-assert(s.includes('liveDemoAutoPending726 = pressureVirtual722'));
+assert(s.includes('liveDemoAutoPending726 = (!manualOnly784 && pressureVirtual722)'));
 assert(cf.includes('if(liveDemoAutoPending726 && pressureVirtual722 && !realAccountSafetyStop517'));
 assert(cf.includes('cfCore713.sampleReady(pair,epoch,android.os.SystemClock.elapsedRealtime())'));
 assert(cf.includes('cfDiagnostic717(pair,now,tick,"LIVE_AUTO_ARM_DEMO")'));
@@ -148,3 +148,4 @@ assert(frame.includes('TouchTestService.demoFxAccountInForeground() && !TouchTes
 assert(s.includes('Environment.DIRECTORY_MOVIES+"/ScalpAtlas"'));
 assert(s.includes('Deschide ultima filmare Demo'));
 console.log('PASS SA740 automatic recording and independent frame sampling');
+
