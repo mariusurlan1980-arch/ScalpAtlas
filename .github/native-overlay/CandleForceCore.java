@@ -116,7 +116,13 @@ public final class CandleForceCore {
     public static LiveBody findDynamicWickBody780(int[] px,int w,int h,int badgeY,int rightLimit) {
         return findLiveBody(px,w,h,badgeY,rightLimit,true,true,false,true);
     }
+    public static LiveBody findStairWickBody790(int[] px,int w,int h,int badgeY,int rightLimit) {
+        return findLiveBody(px,w,h,badgeY,rightLimit,false,true,false,false,true);
+    }
     private static LiveBody findLiveBody(int[] px,int w,int h,int badgeY,int rightLimit,boolean rapid,boolean wick756,boolean rapidWick763,boolean dynamicWick780) {
+        return findLiveBody(px,w,h,badgeY,rightLimit,rapid,wick756,rapidWick763,dynamicWick780,false);
+    }
+    private static LiveBody findLiveBody(int[] px,int w,int h,int badgeY,int rightLimit,boolean rapid,boolean wick756,boolean rapidWick763,boolean dynamicWick780,boolean stairWick790) {
         if(px==null||w<240||h<100||px.length!=w*h)return null;
         int left=(int)(w*.40), right=Math.min((int)(w*.91),rightLimit);
         if(right<=left)return null;
@@ -153,7 +159,7 @@ public final class CandleForceCore {
         int x=(lastStart+lastEnd)/2;
         ArrayList<Bar> bars=readClosedBars744(px,w,h,lastStart,lastEnd);
         Bar live=readBar(px,w,h,lastStart,lastEnd,lastSide,(wick756||rapidWick763)?2:3);
-        DynamicLevel level=live==null?null:dynamicWick780?dynamicWick780(bars,live,open,close,h):rapidWick763?rapidWick763(bars,live,open,close,h):wick756?wickContinuation756(bars,live,open,close,h):rapid?rapidPullback(bars,live,open,close,h):localReversal(bars,live,open,close,h);
+        DynamicLevel level=live==null?null:stairWick790?stairWick790(bars,live,open,close,h):dynamicWick780?dynamicWick780(bars,live,open,close,h):rapidWick763?rapidWick763(bars,live,open,close,h):wick756?wickContinuation756(bars,live,open,close,h):rapid?rapidPullback(bars,live,open,close,h):localReversal(bars,live,open,close,h);
         return new LiveBody(lastSide,x,width,open,close,h,level,rotationRun744(bars,live));
     }
 
@@ -420,6 +426,30 @@ public final class CandleForceCore {
             clearSample();
             return new LiveEntry(instrument,b.side>0?"BUY":"SELL",e,tick);
         }
+    }
+
+    // SA790: paper sketch, candle 1 is the reference only. Candles 2–5
+    // must continue the same-color staircase; BUY upper wick / SELL lower.
+    // No linear regression, channel bounds, pullback depth or price OCR.
+    static DynamicLevel stairWick790(java.util.List<Bar> bars,Bar live,int open,int close,int h) {
+        if(bars.isEmpty()||live==null||h<=0||live.side==0||live.top<0||live.bottom>=h||
+            live.top>Math.min(open,close)||live.bottom<Math.max(open,close)||live.side*(open-close)<=0)return null;
+        int side=live.side,n=bars.size();
+        Bar last=bars.get(n-1);
+        int gap=live.x-last.x;
+        if(gap<3||last.side!=side||side*(last.bodyCenter()-live.bodyCenter())<1)return null;
+        int closed=1;
+        for(int i=n-2;i>=0;i--){
+            Bar a=bars.get(i),b=bars.get(i+1);
+            int dx=b.x-a.x;
+            if(dx<.65*gap||dx>1.5*gap)break;
+            if(a.side!=side||side*(a.bodyCenter()-b.bodyCenter())<1)break;
+            if(++closed>=5)return null; // candle 6+ is not in the approved sketch
+        }
+        double typical=Math.max(2,last.bodyBottom-last.bodyTop+1);
+        int extreme=side>0?live.top:live.bottom;
+        int wick=side*(close-extreme);
+        return new DynamicLevel(side,extreme,typical,wick,wick>=Math.max(3,typical*.15));
     }
 
     // SA780: direction and channel are estimated only from already closed
