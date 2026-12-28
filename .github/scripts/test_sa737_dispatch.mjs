@@ -43,7 +43,7 @@ for(const unsafe of ['performGlobalAction(', 'generateSequence('])assert(!rotati
 assert(rotation.includes('DESCHIDE MANUAL VALUTE'));
 assert(rotation.includes('return false'));
 assert.equal((rotation.match(/node\.performAction\(/g)||[]).length,1);
-for(const x of ['pairText.matches(it)','accountFreeTarget629(node)','singleOrNull()','!node.refresh()','realOption748(root)!=false','realLatch754','accountBounds.all','!Rect.intersects(r,overlayBounds)'])assert(rotation.includes(x),x);
+for(const x of ['pairText.matches(it)','accountFreeTarget629(node)','singleOrNull()','!node.refresh()','realOption748(active790)!=false','realLatch754','accountBounds.all','!Rect.intersects(r,overlayBounds)'])assert(rotation.includes(x),x);
 const start=s.slice(s.indexOf('fun start() {',s.indexOf('fun seekChart()')),s.indexOf('fun beginNavigation()'));
 assert(start.includes('running = true') && start.includes('seekChart()') && !start.includes('stopOnReal517()'));
 assert(t.includes('demoIdentityDiagnostic755') && s.includes('DEMO_UNCONFIRMED_'));
@@ -89,9 +89,9 @@ assert(dispatch.includes('!confirmedThreeMinuteDemoExpiry651()'));
 console.log('PASS SA758: guarded semantic selector retry, low payout skip, strict foreground and M5 OCR isolation; BUY/SELL unchanged.');
 
 const chip=rotation.slice(rotation.indexOf('if(verifiedLabelTap635)'),rotation.indexOf('val match=candidates757'));
-for(const x of ['exactLabels759(labels,accounts).singleOrNull()','exactLabels759(fresh.third,freshAccounts).singleOrNull()','accountFreeTarget629(first.first)','isolated(bounds,freshAccounts)','svc.rootInActiveWindow!=root','!demoFxAccountInForeground()','realFxAccountVisible()','realOption748(root)!=false','realLatch754','moveTo(bounds.exactCenterX(),bounds.exactCenterY())'])assert(chip.includes(x),x);
+for(const x of ['exactLabels759(labels,accounts).singleOrNull()','exactLabels759(fresh.third,freshAccounts).singleOrNull()','accountFreeTarget629(second.first)','isolated(bounds,freshAccounts)','active790!=fresh.second','!demoFxAccountInForeground()','realFxAccountVisible()','realOption748(active790)!=false','realLatch754','moveTo(bounds.exactCenterX(),bounds.exactCenterY())'])assert(chip.includes(x),x);
 assert.equal((chip.match(/svc\.dispatchGesture\(/g)||[]).length,1);
-assert(chip.indexOf('realOption748(root)!=false')<chip.indexOf('svc.dispatchGesture('));
+assert(chip.indexOf('realOption748(active790)!=false')<chip.indexOf('svc.dispatchGesture('));
 assert(s.includes('verifiedLabelTap635=true'));
 assert(seek.includes('recordVisiblePair(pair,System.currentTimeMillis())'));
 assert(seek.includes('age>=60_000L && !retryCooling759'));
@@ -125,7 +125,7 @@ console.log('PASS SA761: one freshly verified isolated Demo currency label tap, 
 // SA763: recognize the same exact pair when OTC is a separate on-chip token.
 const match763=rotation.slice(rotation.indexOf('fun labelMatches757'),rotation.indexOf('fun clickable757'));
 for(const x of ['pairText.matches(it)','baseText763.matches(it)','otcText763.matches(it)','isolated(tr,accountRects)','token.packageName==root.packageName','accountFreeTarget629(token)','tr.left<=r.right+(w*.075f).toInt()'])assert(match763.includes(x),x);
-assert(chip.includes('labelMatches757(first.first,bounds,fresh.third,freshAccounts)'));
+assert(chip.includes('labelMatches757(second.first,bounds,fresh.third,freshAccounts)'));
 assert(s.includes('selectorRetryAt750=android.os.SystemClock.elapsedRealtime()+10_000L'));
 assert(s.includes('LIVE_ROTATE_SELECTOR_REJECTED763_'));
 console.log('PASS SA763: suffix proof on isolated fresh chip only; 10s retry after a failed 60s rotation; no change to Demo veto');
@@ -174,7 +174,7 @@ for(const marker of ['WICK769_BODY_UNREADABLE','WICK769_BODY_OK_NO_SETUP','WICK7
 console.log('PASS SA769: bounded selector recovery and explicit M5 conflict recovery; wick diagnostics separate from quote OCR.');
 
 // SA770: unique semantic CLICK OR original physical dispatch; no fallback after false/exception.
-const semantic770=dispatch.slice(dispatch.indexOf('if(liveDemo724 && currentTarget737!=null'),dispatch.indexOf('val path = Path()',dispatch.indexOf('if(liveDemo724 && currentTarget737!=null')));
+const semantic770=dispatch.slice(dispatch.indexOf('if(liveDemo724 && !manualTest778 && currentTarget737!=null'),dispatch.indexOf('val path = Path()',dispatch.indexOf('if(liveDemo724 && !manualTest778 && currentTarget737!=null')));
 assert.equal((semantic770.match(/\.performAction\(/g)||[]).length,1);
 assert(semantic770.includes('AccessibilityNodeInfo.ACTION_CLICK') && semantic770.includes('ACCESSIBILITY_CLICK_ACCEPTED'));
 assert(semantic770.includes('FĂRĂ REPETARE') && !semantic770.includes('dispatchGesture('));

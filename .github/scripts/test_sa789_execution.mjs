@@ -4,7 +4,7 @@ const t=fs.readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
 const s=fs.readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
 const selector=t.slice(t.indexOf('fun reopenFxList('),t.indexOf('// SA764: a pair missing'));
 assert(selector.includes('r.right+w*.035f<=ar.left && !Rect.intersects(r,ar)'));
-for(const marker of ['realFxAccountVisible()', 'realOption748(root)!=false', 'realLatch754','readVisibleDemoPair()!=pair','accountFreeTarget629','CHIP / CONT SCHIMBAT 789']) assert(selector.includes(marker),marker);
+for(const marker of ['realFxAccountVisible()', 'realOption748(active790)!=false', 'realLatch754','readVisibleDemoPair()!=pair','accountFreeTarget629','CHIP / CONT SCHIMBAT 789']) assert(selector.includes(marker),marker);
 const tap=t.slice(t.indexOf('fun pressVerifiedDemoStakeOnce429('),t.indexOf('fun previewOneDollarDemoOrder('));
 assert(tap.indexOf('!Rect.intersects(label788,target.labelBounds788)')<tap.indexOf('currentTarget737.node.performAction'));
 assert.equal((tap.match(/svc\.dispatchGesture\(/g)||[]).length,1);

@@ -1883,7 +1883,7 @@ class ScalpOverlayService : Service() {
   private var chartFooterOldFlags753=0
   private var chartFooterOldAlpha783=1f
   private fun revealChartFooter753(now:Long,pkg:String?) {
-    if(manualOnly784 || !pressureVirtual722 || chartFooterProbe753 || now<chartFooterProbeNext753 ||
+    if(directChartProof790 || !pressureVirtual722 || chartFooterProbe753 || now<chartFooterProbeNext753 ||
         shuttingDown || mediaProjection==null || fxRotationNavigating || historyPageVisible433 ||
         realAccountSafetyStop517 || accountRecheckPending || reviewChildren735!=null ||
         pkg==null || !TouchTestService.demoFxAccountInForeground() ||
@@ -2372,7 +2372,7 @@ class ScalpOverlayService : Service() {
           val footerScreen768=resources.displayMetrics
           val footerBounds768=Rect(0,(footerScreen768.heightPixels*.83f).toInt(),
             (footerScreen768.widthPixels*.36f).toInt(),footerScreen768.heightPixels)
-          if(!manualOnly784 && pressureVirtual722 && chartCache463 && demoChart463 && autoDemoSessionConsumed &&
+          if(!directChartProof790 && pressureVirtual722 && chartCache463 && demoChart463 && autoDemoSessionConsumed &&
               Rect.intersects(currentOverlayBounds488(),footerBounds768))
             revealChartFooter753(proofNow463,proofPackage463)
           if(chartFooterProbe753 && (!demoChart463 || TouchTestService.realFxAccountVisible() ||
@@ -2402,7 +2402,7 @@ class ScalpOverlayService : Service() {
             lastAutoDemoHistoryNavStatusAt = proofNow463
           }
           if (autoDemoSessionConsumed) {
-            if(pressureVirtual722 && (!manualOnly784 || chartSingleOpenAttempt742!=getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getLong("attemptedWallAt454",-1L)))liveDemoStatus724=demoOrderVerificationStatus()
+            if(pressureVirtual722 && (!directChartProof790 || chartSingleOpenAttempt742!=getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getLong("attemptedWallAt454",-1L)))liveDemoStatus724=demoOrderVerificationStatus()
             touchProbeStatus?.text = demoOrderVerificationStatus()
           } else if (pilotStatus464 != null) {
             touchProbeStatus?.text = "ARMAT"
@@ -4294,7 +4294,7 @@ class ScalpOverlayService : Service() {
       chartMultipleAttempt745=attempt;chartSingleOpenAttempt742=-1L;chartResultProof743=null
     }
     if(chartMultipleAttempt745==attempt || chartSingleOpenAttempt742==attempt ||
-      (manualOnly784 && androidAcceptedAttempt787!=attempt))return
+      (directChartProof790 && androidAcceptedAttempt787!=attempt))return
     if(System.currentTimeMillis()-attempt !in 0L..(TREND_EXPIRY_MS_703-15000L) || count!=1) {
       chartOpenReadAttempt745=-1L;return
     }
@@ -4312,7 +4312,7 @@ class ScalpOverlayService : Service() {
   private var chartFooterOcrAttempt787=-1L
   private var chartFooterOcrAt787=0L
   private fun observeChartFooter787(labels:List<Pair<String,Rect>>,w:Int,h:Int,capturedAt:Long,generation:Long) {
-    if(!manualOnly784 || shuttingDown || mediaProjection==null || historyPageVisible433 ||
+    if(!directChartProof790 || shuttingDown || mediaProjection==null || historyPageVisible433 ||
         fxRotationNavigating || rotationConfirmPending774 || accountRecheckPending ||
         realAccountSafetyStop517 || TouchTestService.realFxAccountVisible() ||
         !TouchTestService.demoFxAccountInForeground() || TouchTestService.fxListVisible(false) ||
@@ -4556,7 +4556,7 @@ class ScalpOverlayService : Service() {
     val found = Regex("""^QT DEMO • INDICATOR ([1-9][0-9]*) LÂNGĂ TRANZACȚII""").find(read)
     if (found != null) return found.groupValues[1].toIntOrNull()
     return if (read == "QT DEMO • NR. TRANZACȚII NEVERIFICAT • NU DUBLEZ" &&
-      (!manualOnly784 || TouchTestService.inspectVisibleDemoOpenBadgeReadOnly(requireClearFooter757=true)=="QT DEMO • FOOTER LIBER 757" ||
+      (!directChartProof790 || TouchTestService.inspectVisibleDemoOpenBadgeReadOnly(requireClearFooter757=true)=="QT DEMO • FOOTER LIBER 757" ||
         TouchTestService.inspectVisibleDemoOpenBadgeReadOnly(requireExplicitZero746=true)=="QT DEMO • ZERO POZIȚII EXPLICIT PE GRAFIC")) 0 else null
   }
 
@@ -4572,8 +4572,8 @@ class ScalpOverlayService : Service() {
       var singleConsecutive742 = 0
       var lastObserved784: String? = null
       override fun run() {
-        if(manualOnly784 && chartSingleOpenAttempt742==attemptedWall)return
-        if (checks >= 30 && (!manualOnly784 || checks >= 180)) {
+        if(directChartProof790 && chartSingleOpenAttempt742==attemptedWall)return
+        if (checks >= 30 && (!directChartProof790 || checks >= 180)) {
           if(!shuttingDown && prefs.getBoolean("attempted",false) && prefs.getLong("attemptedWallAt454",-1L)==attemptedWall && prefs.getBoolean("liveDemo724",false)) {
             cfDiagnostic717(expectedPair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_DEMO_BROKER_BADGE_TIMEOUT_NO_OPEN_ID")
             liveDemoStatus724="GEST FINALIZAT • FĂRĂ CONFIRMARE BROKER PE GRAFIC"
@@ -4600,21 +4600,21 @@ class ScalpOverlayService : Service() {
         }
         val newPair = TouchTestService.readVisibleDemoPair()
         val rawBadge784=TouchTestService.inspectVisibleDemoOpenBadgeReadOnly()
-        if(manualOnly784 && rawBadge784!=lastObserved784) {
+        if(directChartProof790 && rawBadge784!=lastObserved784) {
           lastObserved784=rawBadge784
           cfDiagnostic717(expectedPair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"TEST784_BROKER_READ_"+rawBadge784)
         }
-        val currentBadge = if(manualOnly784) Regex("""^QT DEMO • INDICATOR ([1-9][0-9]*) LÂNGĂ TRANZACȚII""")
+        val currentBadge = if(directChartProof790) Regex("""^QT DEMO • INDICATOR ([1-9][0-9]*) LÂNGĂ TRANZACȚII""")
           .find(rawBadge784)?.groupValues?.getOrNull(1)?.toIntOrNull() else readDemoBadgeForEffect512()
         consecutive = if (newPair == expectedPair &&
             currentBadge != null && currentBadge > beforeCount &&
-            (!manualOnly784 || (androidAcceptedAttempt787==attemptedWall &&
+            (!directChartProof790 || (androidAcceptedAttempt787==attemptedWall &&
               currentBadge==1 && chartMultipleAttempt745!=attemptedWall)))
           consecutive + 1 else 0
         singleConsecutive742=if(newPair==expectedPair && currentBadge==1 && beforeCount==0) singleConsecutive742+1 else 0
         if(currentBadge!=null && currentBadge>1 && chartEntryWall742==attemptedWall)chartMultipleAttempt745=attemptedWall
         if (consecutive >= 2) {
-          if(manualOnly784 && chartSingleOpenAttempt742==attemptedWall)return
+          if(directChartProof790 && chartSingleOpenAttempt742==attemptedWall)return
           if(singleConsecutive742>=2 && chartEntryWall742==attemptedWall && chartEntryEpoch742==marketEpoch && chartMultipleAttempt745!=attemptedWall)
             chartSingleOpenAttempt742=attemptedWall
           // An observed increase in open orders confirms submission, NOT P/L.
@@ -8366,7 +8366,7 @@ class ScalpOverlayService : Service() {
           val semantic=TouchTestService.readVisibleDemoTimeframe752(cropPair758)
           val evidence=(observations+listOfNotNull(semantic)).distinct()
           // SA788: feed the independent enlarged-axis OCR to the manual M5 proof too.
-          if(manualOnly784 && !accountRecheckPending && !rotationConfirmPending774 &&
+          if(directChartProof790 && !accountRecheckPending && !rotationConfirmPending774 &&
              System.currentTimeMillis()-now in 0L..3000L)
             recordManualTf787(cropPair758,identityGeneration612,now,
               if(evidence.size>1) "CONFLICT" else evidence.singleOrNull())
@@ -9362,7 +9362,7 @@ class ScalpOverlayService : Service() {
               identityGeneration560!=chartIdentityGeneration560)return@addOnSuccessListener
           val semanticNow=TouchTestService.readVisibleDemoTimeframe752(tfPair752)
           val evidence=(values+listOfNotNull(semanticTf752,semanticNow)).distinct()
-          if(manualOnly784 && !accountRecheckPending && !rotationConfirmPending774 &&
+          if(directChartProof790 && !accountRecheckPending && !rotationConfirmPending774 &&
               observedAt-now in 0L..3000L)
             recordManualTf787(tfPair752,identityGeneration560,now,
               if(evidence.size>1) "CONFLICT" else evidence.singleOrNull())
@@ -9612,7 +9612,8 @@ class ScalpOverlayService : Service() {
 
   // SA720: the validated DEMO-only trend executor and pair scanner run normally.
   // CF remains an independent read-only measurement/export, not an order trigger.
-  private val manualOnly784 = true // TEST TRADE only; no strategy dispatch or candle analysis.
+  private val manualOnly784 = false // SA790: restore the existing approved Demo strategy.
+  private val directChartProof790 = true // strict chart confirmation and stable dock in both modes.
   private val cfResearch713 = false
   private val cfCollect720 = true
   private val pressureVirtual722 = true
@@ -9661,8 +9662,8 @@ class ScalpOverlayService : Service() {
     if(historyPageVisible433 || fxRotationNavigating || rotationConfirmPending774 || TouchTestService.fxListVisible(false))return "GRAFIC ÎN ROTAȚIE"
     if(!TouchTestService.isPreferredFxPair517(pair) || TouchTestService.readVisibleDemoPair()!=pair)return "PERECHE NECONFIRMATĂ"
     val tf=TouchTestService.readVisibleDemoTimeframe752(pair)
-    if(tf!=null && tf!="M5"){if(manualOnly784)recordManualTf787(pair,chartIdentityGeneration560,now,tf);return "M5 NECONFIRMAT: "+tf}
-    if(manualOnly784) {
+    if(tf!=null && tf!="M5"){if(directChartProof790)recordManualTf787(pair,chartIdentityGeneration560,now,tf);return "M5 NECONFIRMAT: "+tf}
+    if(directChartProof790) {
       if(tf=="M5")recordManualTf787(pair,chartIdentityGeneration560,now,tf)
       // A transient missing Accessibility label is not an explicit conflict.
       // Require two recent independent reads on this exact chart, even when
@@ -9684,9 +9685,7 @@ class ScalpOverlayService : Service() {
       Toast.makeText(this,"TEST BLOCAT • SPAȚIU SUB BUY/SELL NECONFIRMAT",Toast.LENGTH_SHORT).show()
       return
     }
-    // Deliberate user selection pauses the strategy, not just its display.
-    liveDemoEnabled724=false
-    liveDemoAutoPending726=false
+    // Check eligibility before pausing automatic execution for a deliberate TEST.
     val now=System.currentTimeMillis()
     val tick=android.os.SystemClock.elapsedRealtime()
     val pair=TouchTestService.readVisibleDemoPair() ?: "NEIDENTIFICAT"
@@ -9708,7 +9707,7 @@ class ScalpOverlayService : Service() {
     }
     // Use direct broker chart reconciliation only. A single tap cannot bypass
     // the two-read expiry/position checks or the persisted one-order lock.
-    if(manualOnly784 && autoDemoSessionConsumed) {
+    if(directChartProof790 && autoDemoSessionConsumed) {
       val pkg=TouchTestService.activeDemoExecutorPackageForReview()
       recoverExplicitChartZero746(tick,pkg) ?: recoverSimpleExpiredDemo757(tick,pkg)
     }
@@ -9724,6 +9723,8 @@ class ScalpOverlayService : Service() {
     // No second direction press and no retry on ambiguity.
     cfDiagnostic717(pair,now,tick,"LIVE_DEMO_TEST_SINGLE_TAP779_"+side)
     // Never queue a strategy signal: the test runs once after the menu closes.
+    liveDemoEnabled724=false
+    liveDemoAutoPending726=false
     diagnosticDispatch775=true
     diagnosticPanel775?.visibility=View.GONE
     status("TEST $side • VERIFIC QT DEMO")
@@ -9750,7 +9751,8 @@ class ScalpOverlayService : Service() {
     val pair=entry.instrument
     fun entryIdentity776():Boolean = if(diagnostic732)
       diagnosticIdentity776(System.currentTimeMillis(),pair)==null
-      else cfIdentity713(System.currentTimeMillis(),pair)
+      else cfIdentity713(System.currentTimeMillis(),pair) &&
+        diagnosticIdentity776(System.currentTimeMillis(),pair)==null
     // Only the confirmed manual test may use a longer fixed authorization
     // window. No stale strategy signal, retry, or refreshed timestamp.
     fun freshEntry778():Boolean = android.os.SystemClock.elapsedRealtime()-entry.tick in
@@ -9767,7 +9769,7 @@ class ScalpOverlayService : Service() {
         reject("TEST / AUTO");return
       }
     } else {
-      if(!liveDemoEnabled724){reject("AUTO_OFF");return}
+      if(!liveDemoEnabled724 || diagnosticDispatch775){reject("AUTO_OFF / TEST");return}
     }
     if(!simpleDockFits783){reject("PANOU SUB BUY/SELL NECONFIRMAT");return}
     if(chartFooterProbe753){reject("VERIFICARE POZIȚII");return}
@@ -9848,7 +9850,7 @@ class ScalpOverlayService : Service() {
                // Sound is independent of broker confirmation, and never authorizes a tap.
                // Manual TEST sound only after broker-visible confirmation.
                if(!diagnostic732)try { playLiveGestureAudio741(entry.side,attemptedWall) } catch(_:Throwable) {}
-               if(!manualOnly784)verifyNewVisualDemoBadge512(pair,attemptedWall,badge728)
+               if(!directChartProof790)verifyNewVisualDemoBadge512(pair,attemptedWall,badge728)
              }
            }
          })
@@ -9862,7 +9864,7 @@ class ScalpOverlayService : Service() {
       else tradePositionGate.uncertainResult()
     }else{
       tradePositionGate.uncertainResult()
-      if(manualOnly784)verifyNewVisualDemoBadge512(pair,attemptedWall,badge728)
+      if(directChartProof790)verifyNewVisualDemoBadge512(pair,attemptedWall,badge728)
       if(result.contains("TRANSMIS • AȘTEPT ID OPEN")){
         // SA740: observe the submitted gesture; recording is not order proof.
         try { startTradeDiagnosticRec618(pair,entry.side,diagnostic732) }
@@ -10089,10 +10091,11 @@ class ScalpOverlayService : Service() {
   }
 
   // Only broker identity and payout telemetry, no price/body motor.
+  private var directTelemetryAt790=0L
   private fun observeManual784(wall:Long) {
     val tick=android.os.SystemClock.elapsedRealtime()
-    if(tick-cfLastAttempt713<2500L)return
-    cfLastAttempt713=tick
+    if(tick-directTelemetryAt790<2500L)return
+    directTelemetryAt790=tick
     val pair=TouchTestService.readVisibleDemoPair() ?: "NEIDENTIFICAT"
     val valid=!realAccountSafetyStop517 && !accountRecheckPending && !fxRotationNavigating &&
         !historyPageVisible433 && !rotationConfirmPending774 && TouchTestService.demoFxAccountInForeground() &&
@@ -10538,8 +10541,8 @@ class ScalpOverlayService : Service() {
         }
         if(wickDue764)try{observeWick764(fullFrame,now)}catch(_:Throwable){}
         if(!manualOnly784 && reviewUntil734==0L)try{observeRotation744(fullFrame)}catch(_:Throwable){}
-        if(manualOnly784)observeManual784(now)
-        else if(reviewUntil734==0L)try{cfFrame713(fullFrame,now)}catch(_:Throwable){cfStatus713="CF • CADRU NECITIBIL"}
+        if(directChartProof790)observeManual784(now)
+        if(!manualOnly784 && reviewUntil734==0L)try{cfFrame713(fullFrame,now)}catch(_:Throwable){cfStatus713="CF • CADRU NECITIBIL"}
       }
       if(!trendDue720){
         if(pressureVirtual722 && reviewUntil734==0L && getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
@@ -11704,7 +11707,7 @@ class ScalpOverlayService : Service() {
     // 577: ignore historic drag/corner preferences; Android's available
     // window defines the bottom, not raw display height or saved Y.
     val gravity577 = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-    if(manualOnly784 && simplePanel783!=null && dockAnchored785) {
+    if(directChartProof790 && simplePanel783!=null && dockAnchored785) {
       refreshSimpleDock783()
       return false
     }

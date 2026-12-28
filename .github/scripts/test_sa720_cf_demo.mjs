@@ -72,7 +72,7 @@ console.log('PASS SA723 adaptive 10s/60s watch wiring, one bounded extension');
 // The old virtual-only strategy/executor guards still remain in place.
 const live=part('private fun sendLiveDemo724(', '@Volatile private var cfM5At713');
 const gesture=touch.slice(touch.indexOf('fun pressVerifiedDemoStakeOnce429('),touch.indexOf('fun previewOneDollarDemoOrder('));
-assert(live.includes('if(!liveDemoEnabled724){reject("AUTO_OFF");return}'));
+assert(live.includes('if(!liveDemoEnabled724 || diagnosticDispatch775){reject("AUTO_OFF / TEST");return}'));
 assert(live.includes('cfIdentity713(System.currentTimeMillis(),pair)'));
 assert(live.includes('order.second !in 92..100'));
 assert(live.includes('tradePositionGate.beginAttempt()'));
@@ -93,7 +93,7 @@ assert(s.includes('cfCore713.sampleReady(pair,marketEpoch,elapsed)'));
 assert(s.includes('if(pressureVirtual722)15_000L else 9_000L'));
 assert(s.includes('"LIVE_SCAN_10S"'));
 assert(s.includes('"IDENTITY_"+identityReason725'));
-assert(s.includes('reject("AUTO_OFF")'));
+assert(s.includes('reject("AUTO_OFF / TEST")'));
 assert(s.includes('recordVisibleTimeframe(values[0], now, "ECRAN")'));
 console.log('PASS SA725: 10s scan starts after confirmed M5 and fresh quote; explicit off and identity diagnostics.');
 

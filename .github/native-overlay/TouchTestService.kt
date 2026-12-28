@@ -21,7 +21,12 @@ open class TouchTestService : AccessibilityService() {
   companion object {
     private val virtualOnly723 = true
     @Volatile private var connected: TouchTestService? = null
-    fun ready(): Boolean = connected != null
+    fun ready(): Boolean {
+      val svc=connected ?: return false
+      val capabilities=svc.serviceInfo?.capabilities ?: return false
+      return capabilities and AccessibilityServiceInfo.CAPABILITY_CAN_PERFORM_GESTURES != 0 &&
+        capabilities and AccessibilityServiceInfo.CAPABILITY_CAN_RETRIEVE_WINDOW_CONTENT != 0
+    }
     @Volatile private var demoEmptyReviewStatus = "DESCHIDE TRANZACȚII > DESCHIS"
     fun demoEmptyReviewDiagnostic(): String = demoEmptyReviewStatus
 
@@ -831,7 +836,7 @@ open class TouchTestService : AccessibilityService() {
     fun reopenFxList(pair: String, overlayBounds: Rect, physicalOnly: Boolean, realAccount: Boolean,
       alternateClickable519: Boolean = false, verifiedLabelTap635: Boolean = false): Boolean {
       fun reject(reason:String="DESCHIDE MANUAL VALUTE"): Boolean { fxSelectorReason633 = reason; return false }
-      if (realAccount || physicalOnly || realFxAccountVisible()) return reject("CONT / MOD BLOCAT 789")
+      if (!ready() || realAccount || physicalOnly || realFxAccountVisible()) return reject("ACCES / CONT / MOD BLOCAT 790")
       if(readVisibleDemoPair()!=pair || fxListVisible(false))return reject("PERECHE / LISTĂ SCHIMBATĂ 789")
       val (svc,root,labels)=demoRotationNodes629() ?: return reject("FEREASTRĂ DEMO NECONFIRMATĂ 789")
       val dm=android.util.DisplayMetrics()
@@ -920,18 +925,26 @@ open class TouchTestService : AccessibilityService() {
           }
         val first=exactLabels759(labels,accounts).singleOrNull() ?: return reject("CHIP EXACT LIPSĂ / AMBIGUU")
         val fresh=demoRotationNodes629() ?: return reject("FEREASTRĂ DEMO NECONFIRMATĂ 789")
-        if(fresh.first!==svc || fresh.second!=root || readVisibleDemoPair()!=pair ||
-            fxListVisible(false) || !first.first.refresh()) return reject()
+        if(fresh.first!==svc || fresh.second.windowId!=root.windowId ||
+            fresh.second.packageName!=root.packageName || readVisibleDemoPair()!=pair ||
+            fxListVisible(false)) return reject("FEREASTRĂ / PERECHE SCHIMBATĂ 790")
         val freshAccounts=fresh.third.filter { (n,_) ->
           listOfNotNull(n.text,n.contentDescription).any { account.containsMatchIn(it) }
         }.map { it.second }
-        val second=exactLabels759(fresh.third,freshAccounts).singleOrNull() ?: return reject()
-        val bounds=Rect();first.first.getBoundsInScreen(bounds)
-        if(second.first!=first.first || second.second!=first.second || bounds!=first.second ||
-            !labelMatches757(first.first,bounds,fresh.third,freshAccounts) || !accountFreeTarget629(first.first) ||
-            !isolated(bounds,freshAccounts) || svc.rootInActiveWindow!=root ||
-            !demoFxAccountInForeground() || realFxAccountVisible() ||
-            realOption748(root)!=false || realLatch754) return reject("CHIP / CONT SCHIMBAT 789")
+        val second=exactLabels759(fresh.third,freshAccounts).singleOrNull() ?: return reject("CHIP RECITIT AMBIGUU 790")
+        // A WebView can replace the accessibility node without moving the chip.
+        // Compare independent semantic/geometry proofs, then use ONLY the fresh node.
+        if(second.second!=first.second || !second.first.refresh())
+          return reject("CHIP GEOMETRIE SCHIMBATĂ 790")
+        val bounds=Rect();second.first.getBoundsInScreen(bounds)
+        if(bounds!=second.second || !labelMatches757(second.first,bounds,fresh.third,freshAccounts) ||
+            !accountFreeTarget629(second.first) || !isolated(bounds,freshAccounts))
+          return reject("CHIP NECONFIRMAT 790")
+        val active790=svc.rootInActiveWindow
+        if(active790==null || active790!=fresh.second || !demoFxAccountInForeground() ||
+            realFxAccountVisible() || realOption748(active790)!=false || realLatch754 ||
+            !ready() || readVisibleDemoPair()!=pair || fxListVisible(false))
+          return reject("CHIP / CONT SCHIMBAT 789")
         val path=Path().apply { moveTo(bounds.exactCenterX(),bounds.exactCenterY()) }
         val gesture=GestureDescription.Builder()
           .addStroke(GestureDescription.StrokeDescription(path,0L,65L)).build()
@@ -947,21 +960,26 @@ open class TouchTestService : AccessibilityService() {
         return true
       }
       val match=candidates757(labels,accounts).singleOrNull() ?: return reject("CONTROL VALUTĂ LIPSĂ / AMBIGUU")
-      val (node,bounds)=match
+      val bounds=match.second
       val fresh=demoRotationNodes629() ?: return reject("FEREASTRĂ DEMO NECONFIRMATĂ 789")
-      if (fresh.first!==svc || fresh.second!=root || readVisibleDemoPair()!=pair || fxListVisible(false) ||
-          !node.refresh() || !clickable757(node)) return reject()
+      if(fresh.first!==svc || fresh.second.windowId!=root.windowId ||
+          fresh.second.packageName!=root.packageName || readVisibleDemoPair()!=pair || fxListVisible(false))
+        return reject("FEREASTRĂ / PERECHE SCHIMBATĂ 790")
       val freshAccounts=fresh.third.filter { (n,_) ->
         listOfNotNull(n.text,n.contentDescription).any { account.containsMatchIn(it) }
       }.map { it.second }
-      val freshMatch=candidates757(fresh.third,freshAccounts).singleOrNull() ?: return reject()
-      if(freshMatch.first!=node || freshMatch.second!=bounds)return reject()
+      val freshMatch=candidates757(fresh.third,freshAccounts).singleOrNull() ?: return reject("CONTROL RECITIT AMBIGUU 790")
+      val node=freshMatch.first
+      if(freshMatch.second!=bounds || !node.refresh() || !clickable757(node))
+        return reject("CONTROL GEOMETRIE SCHIMBATĂ 790")
       val after=Rect();node.getBoundsInScreen(after)
-      if (after!=bounds || !isolated(after,freshAccounts) || svc.rootInActiveWindow!=root ||
-          realOption748(root)!=false || realLatch754) return reject("CHIP / CONT SCHIMBAT 789")
-      // Direct accessibility action on the unique exact instrument control.
-      // No physical header coordinates, alternate account target or blind fallback.
-      if (!node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return reject("ANDROID CLICK REFUZAT 789")
+      val active790=svc.rootInActiveWindow
+      if(after!=bounds || !isolated(after,freshAccounts) || active790==null ||
+          active790!=fresh.second || !demoFxAccountInForeground() || realFxAccountVisible() ||
+          realOption748(active790)!=false || realLatch754 || !ready() ||
+          readVisibleDemoPair()!=pair || fxListVisible(false))
+        return reject("CHIP / CONT SCHIMBAT 789")
+      if(!node.performAction(AccessibilityNodeInfo.ACTION_CLICK))return reject("ANDROID CLICK REFUZAT 789")
       fxSelectorReason633="SELECTOR VALUTE • AȘTEPT CONFIRMARE"
       return true
     }
@@ -3534,6 +3552,7 @@ open class TouchTestService : AccessibilityService() {
       if (!preflight.startsWith("PREGĂTIT AUTO DEMO"))
         return "PRECHECK_NO_GESTURE: " + preflight
       val svc = connected ?: return "PRECHECK_NO_GESTURE: ACCESIBILITATE"
+      if(!ready())return "PRECHECK_NO_GESTURE: CAPABILITĂȚI ACCESIBILITATE"
       val check = checkOneDollarDemoTarget(side, true, stakeCents.takeIf { brokerPayout == null })
       val target = check.target
         ?: return "PRECHECK_NO_GESTURE: " + check.reason
@@ -3663,7 +3682,7 @@ open class TouchTestService : AccessibilityService() {
           .putLong("lastAcceptedWindow703",previousWindow728).commit()
         return "PRECHECK_NO_GESTURE: ETICHETĂ BUTON SCHIMBATĂ 788"
       }
-      if(liveDemo724 && currentTarget737!=null &&
+      if(liveDemo724 && !manualTest778 && currentTarget737!=null &&
           currentTarget737.node.actionList.any { it.id==AccessibilityNodeInfo.ACTION_CLICK }) {
         return try {
           val accepted770=currentTarget737.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
@@ -3902,7 +3921,7 @@ open class TouchTestService : AccessibilityService() {
     if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
       realOption748(rootInActiveWindow)
   }
-  override fun onInterrupt() {}
+  override fun onInterrupt() { android.util.Log.w("ScalpAtlasAccess","Android accessibility interrupted; next action requires fresh preflight") }
   override fun onServiceConnected() {
     super.onServiceConnected()
     connected = this
