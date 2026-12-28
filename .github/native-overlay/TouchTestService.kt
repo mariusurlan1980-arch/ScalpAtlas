@@ -3615,9 +3615,17 @@ open class TouchTestService : AccessibilityService() {
       // its actual button. Prefer the verified node's advertised CLICK action.
       // Select exactly one transport before submitting; never retry a dubious
       // semantic action with a physical tap (it could already have opened).
-      // SA779: explicit manual TEST selects the verified physical button
-      // before dispatch, never as a retry after an accessibility CLICK.
-      if(liveDemo724 && !manualTest778 && currentTarget737!=null &&
+      // SA782: the manual physical gesture completed without broker evidence.
+      // Choose the verified semantic click for TEST too, if advertised.
+      // The physical path remains only for a node without ACTION_CLICK.
+      if(manualTest778 && (manualGuard778?.invoke()!=true || !freshSignal778() ||
+          !demoFxAccountInForeground() || realFxAccountVisible() ||
+          readVisibleDemoPair()!=expectedPair || !confirmedThreeMinuteDemoExpiry651())) {
+        store.edit().putLong("lastAcceptedAt",previousAt728)
+          .putLong("lastAcceptedWindow703",previousWindow728).commit()
+        return "PRECHECK_NO_GESTURE: TEST EXPIRAT / IDENTITATE SCHIMBATĂ"
+      }
+      if(liveDemo724 && currentTarget737!=null &&
           currentTarget737.node.actionList.any { it.id==AccessibilityNodeInfo.ACTION_CLICK }) {
         return try {
           val accepted770=currentTarget737.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
