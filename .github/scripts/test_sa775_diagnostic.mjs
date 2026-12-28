@@ -5,7 +5,7 @@ const req=s.slice(s.indexOf('private fun requestDemoDiagnostic732('),s.indexOf('
 const order=s.slice(s.indexOf('private fun sendLiveDemo724('),s.indexOf('@Volatile private var cfM5At713'));
 assert(!req.includes('cfCore713.sampleReady'));
 assert(req.includes('diagnosticDispatch775=true')&&req.includes('diagnosticDispatch775=false'));
-assert(req.includes('tick-arm.tick !in 0L..15000L')&&req.includes('!cfIdentity713'));
+assert(req.includes('tick-arm.tick !in 0L..15000L')&&req.includes('diagnosticIdentity776'));
 for(const x of ['!diagnosticDispatch775','order.second !in 92..100','confirmedThreeMinuteDemoExpiry651','tradePositionGate.beginAttempt','prefs.getBoolean("attempted",false)','pressVerifiedDemoStakeOnce429'])assert(order.includes(x),x);
 assert(s.includes('diagnosticPanel775=dockFooter553')&&s.includes('text="TEST"')&&s.includes('Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL'));
 assert(s.includes('(diagnosticArm732!=null || diagnosticDispatch775)'));
