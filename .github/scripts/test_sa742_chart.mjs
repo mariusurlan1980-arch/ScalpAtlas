@@ -45,13 +45,13 @@ assert(s.includes('val cfDue720 = (manualOnly784 && android.os.SystemClock.elaps
 assert(s.includes('if(resultDue745)try{observeChartWinVisual553(fullFrame,now)}'));
 assert(obs.includes('chartMultipleAttempt745!=attempt'));
 assert(!obs.includes('lastResultAudioWall711'));
-assert(s.includes('SA780 • FITIL DINAMIC ÎN CANAL'));
+assert(s.includes('SA791 • STRATEGIA 2–5'));
 const entrySource764=section('private fun observeWick764(', 'private fun cfFrame713(');
 assert(s.includes('private val cfCore713 = CandleForceCore(pressureVirtual722, true, true).apply { observeOnly756() }'));
-assert(s.includes('private val wickTracker764=CandleForceCore.WickTracker780()'));
+assert(s.includes('private val wickTracker764=CandleForceCore.SequenceTracker791()'));
 for(const disabled of ['observeWick756(', 'wickDue756', 'CandleForceCore(pressureVirtual722, true, true, true)'])assert(!s.includes(disabled),disabled);
 for(const x of ['cfIdentityReason725(wall,pair)', 'wickTracker764.observe(pair,epoch,generation,tick,', '(badge.right-w*.06f).toInt())', 'snapshotPayout in 92..100', 'sendLiveDemo724(entry,generation)', 'tradePositionGate.state()!=TradePositionGate.State.READY'])assert(entrySource764.includes(x),x);
-console.log('PASS SA764: SA780 dynamic wick, optical two-read confirmation, only one active live-entry engine');
+console.log('PASS SA764: SA791 sequence 2–5, directional wick 1:1, only one active live-entry engine');
 const touch=readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
 assert(touch.includes('explicitZeroPattern.matches(item.value.replace'));
 assert(touch.includes('positives.isEmpty() && oneZero752'));

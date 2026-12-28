@@ -95,7 +95,7 @@ assert(chip.indexOf('realOption748(active790)!=false')<chip.indexOf('svc.dispatc
 assert(s.includes('verifiedLabelTap635=true'));
 assert(seek.includes('recordVisiblePair(pair,System.currentTimeMillis())'));
 assert(seek.includes('age>=60_000L && !retryCooling759'));
-assert(s.includes('SA787 • DEMO') && !s.includes('SA757 • DEMO'));
+assert(s.includes('SA791 • DEMO') && !s.includes('SA757 • DEMO'));
 console.log('PASS SA759: exact fresh currency chip only, unchanged Real veto, separate 60s chart scan cooldown, no change to BUY/SELL.');
 
 // SA760: list acknowledgement is not pair confirmation; bounded safe back,
@@ -146,7 +146,7 @@ for(const x of ['freshVisualFx764()','proof766.pair==pair','!rotationBlocked744(
 assert(retry766.indexOf('TouchTestService.openVisualFxList764')<retry766.indexOf('beginNavigation()'));
 assert(s.includes('LIVE_ROTATE_VISUAL_NO_LIST766'));
 assert(s.includes('rotationPayout766(pair,TouchTestService.readFxChartPayout(pair,false))'));
-assert(s.includes('if(snapshotPayout in 92..100 && !visualPayoutVeto766(pair))body else null'));
+assert(s.includes('if(liveDemoEnabled724 && snapshotPayout in 92..100 && !visualPayoutVeto766(pair))body else null'));
 assert(order.includes('if(visualPayoutVeto766(pair))'));
 assert(s.includes('if(a==null || a!=b)'));
 assert(s.includes('it.reads>=2'));

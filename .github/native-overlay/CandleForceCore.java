@@ -116,7 +116,13 @@ public final class CandleForceCore {
     public static LiveBody findDynamicWickBody780(int[] px,int w,int h,int badgeY,int rightLimit) {
         return findLiveBody(px,w,h,badgeY,rightLimit,true,true,false,true);
     }
+    public static LiveBody findSequenceWick791(int[] px,int w,int h,int badgeY,int rightLimit) {
+        return findLiveBody(px,w,h,badgeY,rightLimit,true,true,false,false,true);
+    }
     private static LiveBody findLiveBody(int[] px,int w,int h,int badgeY,int rightLimit,boolean rapid,boolean wick756,boolean rapidWick763,boolean dynamicWick780) {
+        return findLiveBody(px,w,h,badgeY,rightLimit,rapid,wick756,rapidWick763,dynamicWick780,false);
+    }
+    private static LiveBody findLiveBody(int[] px,int w,int h,int badgeY,int rightLimit,boolean rapid,boolean wick756,boolean rapidWick763,boolean dynamicWick780,boolean sequence791) {
         if(px==null||w<240||h<100||px.length!=w*h)return null;
         int left=(int)(w*.40), right=Math.min((int)(w*.91),rightLimit);
         if(right<=left)return null;
@@ -153,7 +159,7 @@ public final class CandleForceCore {
         int x=(lastStart+lastEnd)/2;
         ArrayList<Bar> bars=readClosedBars744(px,w,h,lastStart,lastEnd);
         Bar live=readBar(px,w,h,lastStart,lastEnd,lastSide,(wick756||rapidWick763)?2:3);
-        DynamicLevel level=live==null?null:dynamicWick780?dynamicWick780(bars,live,open,close,h):rapidWick763?rapidWick763(bars,live,open,close,h):wick756?wickContinuation756(bars,live,open,close,h):rapid?rapidPullback(bars,live,open,close,h):localReversal(bars,live,open,close,h);
+        DynamicLevel level=live==null?null:sequence791?sequenceWick791(bars,live,open,close,h):dynamicWick780?dynamicWick780(bars,live,open,close,h):rapidWick763?rapidWick763(bars,live,open,close,h):wick756?wickContinuation756(bars,live,open,close,h):rapid?rapidPullback(bars,live,open,close,h):localReversal(bars,live,open,close,h);
         return new LiveBody(lastSide,x,width,open,close,h,level,rotationRun744(bars,live));
     }
 
@@ -163,8 +169,12 @@ public final class CandleForceCore {
         public final int side;
         public final double level, tolerance, distance;
         public final boolean rejected;
+        public final int sequence791;
         DynamicLevel(int side,double level,double tolerance,double distance,boolean rejected){
-            this.side=side;this.level=level;this.tolerance=tolerance;this.distance=distance;this.rejected=rejected;
+            this(side,level,tolerance,distance,rejected,0);
+        }
+        DynamicLevel(int side,double level,double tolerance,double distance,boolean rejected,int sequence791){
+            this.side=side;this.level=level;this.tolerance=tolerance;this.distance=distance;this.rejected=rejected;this.sequence791=sequence791;
         }
     }
     static final class Bar {
@@ -491,6 +501,56 @@ public final class CandleForceCore {
             if(!b.dynamic.rejected||b.side*(b.close-p.close)<delta||
                b.dynamic.distance-p.dynamic.distance<delta)return null;
             issuedX=b.x;issuedOpen=b.open;issuedAt=tick;clearSample();
+            return new LiveEntry(instrument,b.side>0?"BUY":"SELL",e,tick);
+        }
+    }
+
+    // SA791: first directional candle is a reference. Only live #2–5,
+    // with an upper BUY / lower SELL wick at least as long as its filled body.
+    // No channel, rebound, close-of-candle or numeric quote requirement.
+    static DynamicLevel sequenceWick791(java.util.List<Bar> bars,Bar live,int open,int close,int h) {
+        if(live==null||h<=0||live.side==0||live.top<=0||live.bottom>=h-1||
+           live.top>Math.min(open,close)||live.bottom<Math.max(open,close)||
+           live.side*(open-close)<=0||bars.isEmpty())return null;
+        int side=live.side,n=bars.size(),count=1;
+        Bar newer=live;
+        int spacing=live.x-bars.get(n-1).x;
+        if(spacing<3||spacing>h*.25)return null;
+        for(int i=n-1;i>=0;i--){
+            Bar older=bars.get(i);
+            int dx=newer.x-older.x;
+            if(dx<.65*spacing||dx>1.5*spacing)return null; // unreadable gap, not a new reference
+            if(older.side!=side||side*(older.bodyCenter()-newer.bodyCenter())<=0)break;
+            count++;
+            if(count>5)return null;
+            newer=older;
+        }
+        if(count<2)return null;
+        int body=Math.abs(open-close)+1;
+        int wick=side>0?Math.min(open,close)-live.top:live.bottom-Math.max(open,close);
+        if(body<2||wick<0)return null;
+        return new DynamicLevel(side,side>0?live.top:live.bottom,body,wick,wick>=body,count);
+    }
+    // A qualified live optical frame can signal immediately. Keep per-pair
+    // deduplication through chart rotation, invalid frames and position pause.
+    public static final class SequenceTracker791 {
+        private static final class Seen791 {
+            final long tick; final int x,open,side,index;
+            Seen791(long t,LiveBody b){tick=t;x=b.x;open=b.open;side=b.side;index=b.dynamic.sequence791;}
+        }
+        private final java.util.Map<String,java.util.List<Seen791>> sent=new java.util.HashMap<>();
+        public synchronized void reset(){ /* intentionally retain recent signals */ }
+        public synchronized LiveEntry observe(String instrument,long e,long g,long tick,LiveBody b) {
+            if(instrument==null||instrument.isEmpty()||tick<0||b==null||b.dynamic==null||
+               b.side!=b.dynamic.side||!b.dynamic.rejected||
+               b.dynamic.sequence791<2||b.dynamic.sequence791>5)return null;
+            java.util.List<Seen791> recent=sent.computeIfAbsent(instrument,k->new java.util.ArrayList<>());
+            recent.removeIf(x->tick-x.tick>=300000L);
+            for(Seen791 a:recent){
+                if(a.side==b.side&&a.index==b.dynamic.sequence791)return null;
+                if(Math.abs(a.x-b.x)<=3&&Math.abs(a.open-b.open)<=3)return null;
+            }
+            recent.add(new Seen791(tick,b));
             return new LiveEntry(instrument,b.side>0?"BUY":"SELL",e,tick);
         }
     }

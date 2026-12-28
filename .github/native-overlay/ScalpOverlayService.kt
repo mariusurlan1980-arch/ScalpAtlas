@@ -1913,7 +1913,7 @@ class ScalpOverlayService : Service() {
       return
     }
     val message=TextView(this).apply {
-      text="SA787 • DEMO\nCITESC POZIȚII"
+      text="SA791 • DEMO\nCITESC POZIȚII"
       textSize=11f;gravity=Gravity.CENTER
       setTextColor(Color.rgb(48,57,79))
       importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -4989,7 +4989,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA787 • SCAN"
+      text = "SA791 • SCAN"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -6320,7 +6320,7 @@ class ScalpOverlayService : Service() {
         observedShockPercent = 0
         observedShockAt = 0L
         qualityText?.text = "—%"
-        compactStatusText?.text = "SA787 • ROTAȚIE"
+        compactStatusText?.text = "SA791 • ROTAȚIE"
         // 513: suspend ONLY the per-pair execution permit. The persistent
         // robotArmedContinuously513 LIVE arm remains true while navigating.
         autoDemoArmed = false
@@ -9622,10 +9622,10 @@ class ScalpOverlayService : Service() {
   @Volatile private var liveDemoEnabled724=false
   @Volatile private var liveDemoAutoPending726=false
   @Volatile private var liveDemoStatus724="AUTO OFF • QT DEMO"
-  // SA764: exact SA757 simulation. CF collects diagnostics only; the ONE
-  // active live strategy is the tested upper green/lower red >=2x wick motor.
+  // SA791: CF collects diagnostics only; the ONE active strategy is
+  // sequence 2–5, directional wick >= filled body.
   private val cfCore713 = CandleForceCore(pressureVirtual722, true, true).apply { observeOnly756() }
-  private val wickTracker764=CandleForceCore.WickTracker780()
+  private val wickTracker764=CandleForceCore.SequenceTracker791()
   @Volatile private var lastWickRead764=0L
 
   private data class DiagnosticArm732(val side:String,val pair:String,val epoch:Long,val generation:Long,val tick:Long)
@@ -10013,7 +10013,7 @@ class ScalpOverlayService : Service() {
     rotationEvidence744=RotationEvidence744(target,run,tick,reads)
   }
 
-  // SA780: fresh in-channel dynamic wick; independent of price OCR and CSV.
+  // SA791: live directional sequence 2–5; independent of price OCR and CSV.
   // Keep the existing identity gate and route through the same verified Demo executor.
   private fun observeWick764(frame:Bitmap,wall:Long) {
     val tick=android.os.SystemClock.elapsedRealtime()
@@ -10035,7 +10035,7 @@ class ScalpOverlayService : Service() {
       val top=(h*.17f).toInt();val bottom=(h*.62f).toInt()
       val pixels=IntArray(w*(bottom-top))
       frame.getPixels(pixels,0,w,0,top,w,bottom-top)
-      CandleForceCore.findDynamicWickBody780(pixels,w,bottom-top,badge.centerY()-top,
+      CandleForceCore.findSequenceWick791(pixels,w,bottom-top,badge.centerY()-top,
         (badge.right-w*.06f).toInt())
     }catch(_:Throwable){null}
     // Discard a nonqualifying payout BEFORE feeding confirmation/deduplication.
@@ -10046,10 +10046,10 @@ class ScalpOverlayService : Service() {
       body==null -> "WICK769_BODY_UNREADABLE"
       body.dynamic==null -> "WICK769_BODY_OK_NO_SETUP"
       snapshotPayout !in 92..100 || visualPayoutVeto766(pair) -> "WICK769_PAYOUT_BLOCKED"
-      !body.dynamic.rejected -> "WICK780_WAIT_FRESH_RETREAT"
-      else -> "WICK769_SETUP_OBSERVED"
+      !body.dynamic.rejected -> "SEQ791_WAIT_WICK_1_TO_1_"+body.dynamic.sequence791
+      else -> "WICK769_SETUP_OBSERVED_"+body.dynamic.sequence791
     })
-    val entry=wickTracker764.observe(pair,epoch,generation,tick,if(snapshotPayout in 92..100 && !visualPayoutVeto766(pair))body else null)
+    val entry=wickTracker764.observe(pair,epoch,generation,tick,if(liveDemoEnabled724 && snapshotPayout in 92..100 && !visualPayoutVeto766(pair))body else null)
     if(entry==null && !liveDemoAutoPending726)return
     mainHandler.post{
       if(shuttingDown || epoch!=marketEpoch || generation!=chartIdentityGeneration560 ||
@@ -10066,7 +10066,7 @@ class ScalpOverlayService : Service() {
       if(entry!=null && !liveDemoEnabled724)
         cfDiagnostic717(pair,System.currentTimeMillis(),tick,"WICK782_ENTRY_BLOCKED_AUTO_OFF_"+entry.side)
       if(entry!=null && liveDemoEnabled724 && payout in 92..100 && !visualPayoutVeto766(pair)){
-        cfDiagnostic717(pair,System.currentTimeMillis(),tick,"WICK780_"+entry.side)
+        cfDiagnostic717(pair,System.currentTimeMillis(),tick,"SEQ791_"+entry.side)
         sendLiveDemo724(entry,generation)
       }
     }
@@ -11744,14 +11744,14 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        // SA780 • FITIL DINAMIC ÎN CANAL.
+        // SA791 • STRATEGIA 2–5.
         compactStatusText?.text=if(!pressureVirtual722) "CF OBS" else when {
-          realAccountSafetyStop517 -> "SA787 • STOP"
+          realAccountSafetyStop517 -> "SA791 • STOP"
           diagnosticStatus733!=null && android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733 -> diagnosticStatus733.orEmpty()
-          autoDemoSessionConsumed -> "SA787 • PAUZĂ"
-          liveDemoEnabled724 -> "SA787 • DEMO"
-          liveDemoAutoPending726 -> "SA787 • SCAN"
-          else -> "SA787 • OFF"
+          autoDemoSessionConsumed -> "SA791 • PAUZĂ"
+          liveDemoEnabled724 -> "SA791 • DEMO"
+          liveDemoAutoPending726 -> "SA791 • SCAN"
+          else -> "SA791 • OFF"
         }
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
