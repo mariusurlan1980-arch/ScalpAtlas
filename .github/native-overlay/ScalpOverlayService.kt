@@ -1899,7 +1899,7 @@ class ScalpOverlayService : Service() {
     chartFooterOldFlags753=params.flags
     reviewChildren735=(0 until view.childCount).map { view.getChildAt(it) }
     val message=TextView(this).apply {
-      text="SA777 • DEMO\nCITESC POZIȚII"
+      text="SA778 • DEMO\nCITESC POZIȚII"
       textSize=11f;gravity=Gravity.CENTER
       setTextColor(Color.rgb(48,57,79))
       importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -4871,7 +4871,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA777 • SCAN"
+      text = "SA778 • SCAN"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -6191,7 +6191,7 @@ class ScalpOverlayService : Service() {
         observedShockPercent = 0
         observedShockAt = 0L
         qualityText?.text = "—%"
-        compactStatusText?.text = "SA777 • ROTAȚIE"
+        compactStatusText?.text = "SA778 • ROTAȚIE"
         // 513: suspend ONLY the per-pair execution permit. The persistent
         // robotArmedContinuously513 LIVE arm remains true while navigating.
         autoDemoArmed = false
@@ -9469,13 +9469,13 @@ class ScalpOverlayService : Service() {
     mainHandler.postDelayed({
       val freshTick=android.os.SystemClock.elapsedRealtime()
       if(liveDemoEnabled724 || liveDemoAutoPending726 || arm.epoch!=marketEpoch ||
-          arm.generation!=chartIdentityGeneration560 || freshTick-tick !in 0L..1500L ||
+          arm.generation!=chartIdentityGeneration560 || freshTick-tick !in 0L..10_000L ||
           diagnosticIdentity776(System.currentTimeMillis(),pair)!=null) {
         status("TEST BLOCAT • DATE / CONT SCHIMBATE")
         cfDiagnostic717(pair,System.currentTimeMillis(),freshTick,"LIVE_DEMO_TEST_REJECT_STALE_OR_IDENTITY")
       } else {
         cfDiagnostic717(pair,System.currentTimeMillis(),freshTick,"LIVE_DEMO_TEST_REQUEST_"+side)
-        sendLiveDemo724(CandleForceCore.LiveEntry(pair,side,arm.epoch,freshTick),arm.generation,true)
+        sendLiveDemo724(CandleForceCore.LiveEntry(pair,side,arm.epoch,tick),arm.generation,true)
         status(liveDemoStatus724)
       }
       Toast.makeText(this@ScalpOverlayService,liveDemoStatus724,Toast.LENGTH_LONG).show()
@@ -9489,6 +9489,10 @@ class ScalpOverlayService : Service() {
     fun entryIdentity776():Boolean = if(diagnostic732)
       diagnosticIdentity776(System.currentTimeMillis(),pair)==null
       else cfIdentity713(System.currentTimeMillis(),pair)
+    // Only the confirmed manual test may use a longer fixed authorization
+    // window. No stale strategy signal, retry, or refreshed timestamp.
+    fun freshEntry778():Boolean = android.os.SystemClock.elapsedRealtime()-entry.tick in
+      0L..(if(diagnostic732)10_000L else 1200L)
     val prefs=getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
     fun reject(reason:String){
       if(!diagnostic732)cfCore713.rejectLiveEntry(entry)
@@ -9507,7 +9511,7 @@ class ScalpOverlayService : Service() {
     if(audioOptions710?.visibility==View.VISIBLE){reject("MENIU DESCHIS");return}
     if(reviewUntil734>0L || reviewChildren735!=null){reject("VERIFICARE ISTORIC");return}
     if(entry.epoch!=marketEpoch || generation!=chartIdentityGeneration560 ||
-        android.os.SystemClock.elapsedRealtime()-entry.tick !in 0L..1200L ||
+        !freshEntry778() ||
         !entryIdentity776() || realAccountSafetyStop517 ||
         accountRecheckPending || fxRotationTradePaused516 || closedHistoryInspectionInProgress ||
         !TouchTestService.isPreferredFxPair517(pair)) {
@@ -9535,11 +9539,15 @@ class ScalpOverlayService : Service() {
         !TouchTestService.confirmedThreeMinuteDemoExpiry651()) {
       reject(preflight.take(100));return
     }
-    if((if(diagnostic732) (liveDemoEnabled724 || liveDemoAutoPending726) else !liveDemoEnabled724) || android.os.SystemClock.elapsedRealtime()-entry.tick !in 0L..1200L ||
-        !entryIdentity776() || generation!=chartIdentityGeneration560 ||
-        !tradePositionGate.beginAttempt()) {
-      reject("SEMNAL EXPIRAT / GARDĂ");return
+    if(if(diagnostic732) (liveDemoEnabled724 || liveDemoAutoPending726 || !diagnosticDispatch775) else !liveDemoEnabled724) {
+      reject("MOD SCHIMBAT");return
     }
+    if(!freshEntry778()){reject(if(diagnostic732)"TEST EXPIRAT" else "SEMNAL EXPIRAT");return}
+    if(!entryIdentity776() || generation!=chartIdentityGeneration560 || entry.epoch!=marketEpoch) {
+      reject("IDENTITATE SCHIMBATĂ");return
+    }
+    if(!freshEntry778()){reject(if(diagnostic732)"TEST EXPIRAT" else "SEMNAL EXPIRAT");return}
+    if(!tradePositionGate.beginAttempt()){reject("GARDĂ "+tradePositionGate.state());return}
     val attemptedWall=System.currentTimeMillis()
     if(!prefs.edit().putBoolean("attempted",true).putBoolean("liveDemo724",true)
         .putString("expectedPair429",pair).putString("expectedPackage429",pkg)
@@ -9560,6 +9568,10 @@ class ScalpOverlayService : Service() {
         "PRECHECK_NO_GESTURE: IDENTITATE SCHIMBATĂ"
       else TouchTestService.pressVerifiedDemoStakeOnce429(entry.side,pair,order.first,order.second,
         requireExpiry649=true,liveDemo724=true,signalTick724=entry.tick,
+         manualTest778=diagnostic732,
+         manualGuard778=if(diagnostic732) ({ diagnosticDispatch775 && !liveDemoEnabled724 &&
+           !liveDemoAutoPending726 && generation==chartIdentityGeneration560 &&
+           entry.epoch==marketEpoch && freshEntry778() && entryIdentity776() }) else null,
          overlayBounds737={ overlayView?.takeIf { it.isAttachedToWindow && it.visibility==View.VISIBLE }?.let { currentOverlayBounds488() }?.takeUnless { it.isEmpty } },
          gestureFeedback737={ feedback ->
            callbackSeen737=true
@@ -11337,12 +11349,12 @@ class ScalpOverlayService : Service() {
       if(cfResearch713 || pressureVirtual722){
         // SA764 • FITIL LUNG / 2X, exact SA757 simulation.
         compactStatusText?.text=if(!pressureVirtual722) "CF OBS" else when {
-          realAccountSafetyStop517 -> "SA777 • STOP"
+          realAccountSafetyStop517 -> "SA778 • STOP"
           diagnosticStatus733!=null && android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733 -> diagnosticStatus733.orEmpty()
-          autoDemoSessionConsumed -> "SA777 • PAUZĂ"
-          liveDemoEnabled724 -> "SA777 • DEMO"
-          liveDemoAutoPending726 -> "SA777 • SCAN"
-          else -> "SA777 • OFF"
+          autoDemoSessionConsumed -> "SA778 • PAUZĂ"
+          liveDemoEnabled724 -> "SA778 • DEMO"
+          liveDemoAutoPending726 -> "SA778 • SCAN"
+          else -> "SA778 • OFF"
         }
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
