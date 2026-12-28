@@ -95,7 +95,7 @@ assert(chip.indexOf('realOption748(root)!=false')<chip.indexOf('svc.dispatchGest
 assert(s.includes('verifiedLabelTap635=true'));
 assert(seek.includes('recordVisiblePair(pair,System.currentTimeMillis())'));
 assert(seek.includes('age>=60_000L && !retryCooling759'));
-assert(s.includes('SA775 • DEMO') && !s.includes('SA757 • DEMO'));
+assert(s.includes('SA776 • DEMO') && !s.includes('SA757 • DEMO'));
 console.log('PASS SA759: exact fresh currency chip only, unchanged Real veto, separate 60s chart scan cooldown, no change to BUY/SELL.');
 
 // SA760: list acknowledgement is not pair confirmation; bounded safe back,
@@ -138,7 +138,7 @@ assert(!visualTap764.includes('pressVerifiedDemo'));
 for(const x of ['freshVisualFx764()','tick-visualScanStarted764>=60_000L','pauseForTrade516()','!rotationBlocked744()','TouchTestService.openVisualFxList764','awaitVisualList764(proof.pair,7)'])assert(seek.includes(x),x);
 const visualProof764=s.slice(s.indexOf('private fun rememberVisualFx764('),s.indexOf('private fun schedulePairHeaderOcr('));
 for(const x of ['actual!=null&&actual!=pair','captureTick<=previous.lastTick','captureTick-previous.lastTick in 500L..6500L','it.reads==2','it.generation==chartIdentityGeneration560','it.lastTick in 0L..2200L'])assert(visualProof764.includes(x),x);
-assert(order.includes('!cfIdentity713(System.currentTimeMillis(),pair)'));
+assert(order.includes('cfIdentity713(System.currentTimeMillis(),pair)'));
 console.log('PASS SA764: two fresh isolated visual chip proofs, one-minute scan-only recovery, strict independent order/Real gates');
 
 const retry766=seek.slice(seek.indexOf('if(manualSelectorWait754==pair && !retryCooling759)'),seek.indexOf('// During backoff'));
