@@ -5843,10 +5843,11 @@ class ScalpOverlayService : Service() {
         val pair = TouchTestService.readVisibleFxPair(false)
         val listOpen = TouchTestService.fxListVisible(false)
         if (pair == null && !listOpen) {
-          // SA769: release only the navigation marker after a bounded wait.
+          // SA773: a closed selector needs only a short read-only observation window.
+          // Release only the navigation marker; keep the order/Real gates untouched.
           // No pair, timeframe or order proof is created by this recovery.
           if(pressureVirtual722 && fxRotationNavigating && selectorStarted707>0L &&
-              android.os.SystemClock.elapsedRealtime()-selectorStarted707>=20_000L) {
+              android.os.SystemClock.elapsedRealtime()-selectorStarted707>=3_000L) {
             fxRotationNavigating=false
             selectorStarted707=0L
             rotationPermitPair744=null
@@ -5863,7 +5864,7 @@ class ScalpOverlayService : Service() {
           if(proof!=null && !rotationBlocked744() &&
               TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible()){
             if(scanPair744!=proof.pair){
-              resetScan744();scanPair744=proof.pair;scanStarted744=tick
+              resetScan744();scanPair744=proof.pair;scanStarted744=proof.firstTick
             }
             if(visualScanPair764!=proof.pair){
               visualScanPair764=proof.pair;visualRetryAt764=0L
