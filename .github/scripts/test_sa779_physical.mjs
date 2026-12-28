@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const s=fs.readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
+const t=fs.readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
+const r=s.slice(s.indexOf('private fun requestDemoDiagnostic732('),s.indexOf('private fun sendLiveDemo724('));
+const o=s.slice(s.indexOf('private fun sendLiveDemo724('),s.indexOf('@Volatile private var cfM5At713'));
+const g=t.slice(t.indexOf('fun pressVerifiedDemoStakeOnce429('),t.indexOf('fun previewOneDollarDemoOrder('));
+for(const x of ['diagnosticPanel775?.visibility!=View.VISIBLE','val arm=DiagnosticArm732(side,pair,marketEpoch,chartIdentityGeneration560,tick)','LIVE_DEMO_TEST_SINGLE_TAP779_','diagnosticIdentity776(now,pair)','tradePositionGate.state()!=TradePositionGate.State.READY','diagnosticDispatch775=true','sendLiveDemo724(CandleForceCore.LiveEntry'])assert(r.includes(x),x);
+assert(!r.includes('CONFIRMĂ: APASĂ DIN NOU'));
+assert(r.indexOf('diagnosticDispatch775=true')<r.indexOf('diagnosticPanel775?.visibility=View.GONE'));
+assert(g.includes('if(liveDemo724 && !manualTest778 && currentTarget737!=null'));
+assert.equal((g.match(/svc\.dispatchGesture\(/g)||[]).length,1);
+for(const x of ['currentRect737 != rect','Rect.intersects(panel737, currentRect737)','!demoFxAccountInForeground() || realFxAccountVisible()','!confirmedThreeMinuteDemoExpiry651()','!freshSignal778()','manualGuard778?.invoke()!=true'])assert(g.includes(x),x);
+assert(o.includes('if(!diagnostic732)try { playLiveGestureAudio741(entry.side,attemptedWall) }'));
+assert(o.includes('verifyNewVisualDemoBadge512(pair,attemptedWall,badge728)'));
+assert(s.includes('LIVE_DEMO_BROKER_BADGE_2_OF_2_NOT_OPEN_ID'));
+console.log('PASS SA779: one explicit manual direction, exactly one verified physical Demo gesture, manual beep only on broker-visible confirmation.');
