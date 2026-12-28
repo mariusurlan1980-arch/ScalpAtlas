@@ -1887,7 +1887,7 @@ class ScalpOverlayService : Service() {
     chartFooterOldFlags753=params.flags
     reviewChildren735=(0 until view.childCount).map { view.getChildAt(it) }
     val message=TextView(this).apply {
-      text="SA772 • DEMO\nCITESC POZIȚII"
+      text="SA773 • DEMO\nCITESC POZIȚII"
       textSize=11f;gravity=Gravity.CENTER
       setTextColor(Color.rgb(48,57,79))
       importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -4859,7 +4859,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA772 • SCAN"
+      text = "SA773 • SCAN"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -5643,7 +5643,8 @@ class ScalpOverlayService : Service() {
           after(1000L){seekChart()};return
         }
         cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),reason)
-        resetScan744()
+        // SA773: a failed selector does not reset the minute for the same chart.
+        rotationTarget744=null;rotationEvidence744=null
         rotationPermitPair744=pair
         lastChartPair=pair
         visited.add(pair)
@@ -5861,13 +5862,17 @@ class ScalpOverlayService : Service() {
           val tick=android.os.SystemClock.elapsedRealtime()
           if(proof!=null && !rotationBlocked744() &&
               TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible()){
-            if(visualScanPair764!=proof.pair){
-              visualScanPair764=proof.pair;visualScanStarted764=tick;visualRetryAt764=0L
+            if(scanPair744!=proof.pair){
+              resetScan744();scanPair744=proof.pair;scanStarted744=tick
             }
+            if(visualScanPair764!=proof.pair){
+              visualScanPair764=proof.pair;visualRetryAt764=0L
+            }
+            visualScanStarted764=scanStarted744
             if(tick-visualScanStarted764>=60_000L && tick>=visualRetryAt764){
               if(TouchTestService.openVisualFxList764(proof.pair,proof.bounds,proof.width,proof.height,
                   proof.firstTick,proof.lastTick,overlayBounds())){
-                lastChartPair=proof.pair;visited.add(proof.pair);resetScan744()
+                lastChartPair=proof.pair;visited.add(proof.pair)
                 beginNavigation();visualFxProof764=null
                 cfDiagnostic717(proof.pair,System.currentTimeMillis(),tick,"LIVE_ROTATE_VISUAL_CHIP764")
                 after(500L){awaitVisualList764(proof.pair,7)};return
@@ -5935,7 +5940,7 @@ class ScalpOverlayService : Service() {
               lastVisualRetryPair766=pair
               lastChartPair=pair;visited.add(pair)
               if(payout738!=null && payout738<92)rejectedPairs.add(pair)
-              resetScan744();beginNavigation();visualFxProof764=null
+              beginNavigation();visualFxProof764=null
               cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_ROTATE_SELECTOR_VISUAL_RETRY766")
               after(500L){awaitVisualList764(pair,7)};return
             }
@@ -5979,6 +5984,19 @@ class ScalpOverlayService : Service() {
             }
           } else { lowPayoutPair738=null;lowPayoutReads738=0 }
           if(age>=60_000L && !retryCooling759) {
+            val proof773=freshVisualFx764()
+            if(proof773!=null && proof773.pair==pair && !rotationBlocked744() &&
+                TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible() &&
+                TouchTestService.readVisibleDemoPair()==pair &&
+                TouchTestService.openVisualFxList764(pair,proof773.bounds,proof773.width,proof773.height,
+                  proof773.firstTick,proof773.lastTick,overlayBounds())){
+              lastVisualRetryPair766=pair
+              lastChartPair=pair;visited.add(pair)
+              if(payout738!=null && payout738<92)rejectedPairs.add(pair)
+              beginNavigation();visualFxProof764=null
+              cfDiagnostic717(pair,System.currentTimeMillis(),tick,"LIVE_ROTATE_60S_VISUAL773")
+              after(500L){awaitVisualList764(pair,7)};return
+            }
             leavePair744(pair,"LIVE_ROTATE_60S756",payout738!=null && payout738<92);return
           }
           val payoutText756=if(payout738==null) "?" else payout738.toString()+"%"
@@ -6069,7 +6087,7 @@ class ScalpOverlayService : Service() {
         observedShockPercent = 0
         observedShockAt = 0L
         qualityText?.text = "—%"
-        compactStatusText?.text = "SA772 • ROTAȚIE"
+        compactStatusText?.text = "SA773 • ROTAȚIE"
         // 513: suspend ONLY the per-pair execution permit. The persistent
         // robotArmedContinuously513 LIVE arm remains true while navigating.
         autoDemoArmed = false
@@ -6563,7 +6581,7 @@ class ScalpOverlayService : Service() {
         // screen coordinate. Only if the verified touch is rejected, try its
         // exact semantic control. Never retry a successfully sent gesture
         // until the list has been checked and the cooldown has elapsed.
-        val physical759=!physicalOnly && TouchTestService.reopenFxList(pair,overlayBounds(),false,realAccount,
+        val physical759=!physicalOnly && !selectorAlternate752 && TouchTestService.reopenFxList(pair,overlayBounds(),false,realAccount,
           verifiedLabelTap635=true)
         val accepted759=physical759 || TouchTestService.reopenFxList(pair,overlayBounds(),physicalOnly,realAccount,
           alternateClickable519=selectorAlternate752)
@@ -8911,7 +8929,7 @@ class ScalpOverlayService : Service() {
         }
         rememberVisualFx764(visualLabels764,frameWidth758,frameHeight758,identityGeneration560,captureTick764)
         rememberVisualPayout766(visualLabels764,frameWidth758,frameHeight758,identityGeneration560,captureTick764,accessibilityPair)
-        if(accessibilityPair==null && visualFxProof764?.lastTick!=captureTick764)
+        if(visualFxProof764?.lastTick!=captureTick764)
           schedulePairHeaderOcr(copy,observedAt,frameWidth758,frameHeight758,captureTick764)
         val visiblePairs = when {
           // 548: Full-frame OCR may miss the tiny "OTC" suffix while the
@@ -11150,11 +11168,11 @@ class ScalpOverlayService : Service() {
       if(cfResearch713 || pressureVirtual722){
         // SA764 • FITIL LUNG / 2X, exact SA757 simulation.
         compactStatusText?.text=if(!pressureVirtual722) "CF OBS" else when {
-          realAccountSafetyStop517 -> "SA772 • STOP"
-          autoDemoSessionConsumed -> "SA772 • PAUZĂ"
-          liveDemoEnabled724 -> "SA772 • DEMO"
-          liveDemoAutoPending726 -> "SA772 • SCAN"
-          else -> "SA772 • OFF"
+          realAccountSafetyStop517 -> "SA773 • STOP"
+          autoDemoSessionConsumed -> "SA773 • PAUZĂ"
+          liveDemoEnabled724 -> "SA773 • DEMO"
+          liveDemoAutoPending726 -> "SA773 • SCAN"
+          else -> "SA773 • OFF"
         }
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
