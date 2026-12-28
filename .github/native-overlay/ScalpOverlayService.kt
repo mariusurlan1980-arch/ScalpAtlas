@@ -268,6 +268,7 @@ class ScalpOverlayService : Service() {
   // The session stays user-approved; QT Real and duplicate orders stay blocked.
   private var fxRotationStatusButton513: TextView? = null
   private var retryDemoRotationAfterLiveRestart: (() -> Unit)? = null
+  private var resumeVerifiedRotation772: (() -> Unit)? = null
   private var fxRotationNavigating = false
   // 516: LIVE scanning may be armed while FX rotation pauses for an active
   // QT DEMO order. Never confuse a rotation pause with order settlement.
@@ -1886,7 +1887,7 @@ class ScalpOverlayService : Service() {
     chartFooterOldFlags753=params.flags
     reviewChildren735=(0 until view.childCount).map { view.getChildAt(it) }
     val message=TextView(this).apply {
-      text="SA771 • DEMO\nCITESC POZIȚII"
+      text="SA772 • DEMO\nCITESC POZIȚII"
       textSize=11f;gravity=Gravity.CENTER
       setTextColor(Color.rgb(48,57,79))
       importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -2238,15 +2239,21 @@ class ScalpOverlayService : Service() {
         if (realAccountSafetyStop517 && TouchTestService.recoverDemoAfterChooser771()) {
           realAccountSafetyStop517 = false
           accountRecheckPending = false
-          cfM5At713=0L;cfM5First713=0L
+          chartIdentityGeneration560 += 1L
+          cfM5At713=0L;cfM5First713=0L;tfVerified=false;confirmedTfAt=0L
           cfCore713.invalidate("DEMO REVERIFICAT • CADRE NOI")
           liveDemoEnabled724=false
           liveDemoAutoPending726=resumeAfterChooser771
           resumeAfterChooser771=false
           liveDemoStatus724="QT DEMO REVERIFICAT • AȘTEPT M5"
-          fxRotationStatusButton513?.performClick()
+          resumeVerifiedRotation772?.invoke()
         }
         if (TouchTestService.realFxAccountVisible()) {
+          if (!realAccountSafetyStop517) {
+            chartIdentityGeneration560 += 1L
+            cfM5At713=0L;cfM5First713=0L;tfVerified=false;confirmedTfAt=0L
+            cfCore713.invalidate("CONT NECONFIRMAT • CADRE NOI")
+          }
           resumeAfterChooser771 = resumeAfterChooser771 || liveDemoEnabled724 || liveDemoAutoPending726
           realAccountSafetyStop517 = true
           accountRecheckPending = false
@@ -4852,7 +4859,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA771 • SCAN"
+      text = "SA772 • SCAN"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -6062,7 +6069,7 @@ class ScalpOverlayService : Service() {
         observedShockPercent = 0
         observedShockAt = 0L
         qualityText?.text = "—%"
-        compactStatusText?.text = "SA771 • ROTAȚIE"
+        compactStatusText?.text = "SA772 • ROTAȚIE"
         // 513: suspend ONLY the per-pair execution permit. The persistent
         // robotArmedContinuously513 LIVE arm remains true while navigating.
         autoDemoArmed = false
@@ -7552,6 +7559,14 @@ class ScalpOverlayService : Service() {
     // SA748: the account safety latch is cleared only by a deliberate user
     // action on a freshly verified Demo chart (or a new LIVE session).
     retryDemoRotationAfterLiveRestart = null
+    // Automatic recovery cannot call the manual restart handler or clear hard Real.
+    resumeVerifiedRotation772 = {
+      if (!fxRotation.running && !realAccountSafetyStop517 &&
+          TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible()) {
+        try { fxRotation.start() }
+        catch (_: Exception) { fxRotation.stop("ROTAȚIE • VERIFICĂ ACCESIBILITATE") }
+      }
+    }
     // 495: The user already authorized LIVE screen capture and requested
     // continuous 30-second QT Demo pair rotation, without a second ON press.
     // Defer until the overlay is attached; seekChart retries transient focus
@@ -7812,6 +7827,25 @@ class ScalpOverlayService : Service() {
   private fun recordVisibleTimeframe(found: String, at: Long, source: String) {
     // 433: No timeframe is identifiable on a broker history screen.
     if (historyPageVisible433) return
+    if (pressureVirtual722 && cfCollect720) {
+      // Fixed M5 strategy: a genuine other TF immediately invalidates M5.
+      // Do not feed the legacy AUTO TF changer, which cleared fresh CF proof.
+      if(at<=tfConflictAt772) return
+      if(found!="M5") {
+        rejectM5Evidence772(at)
+        return
+      }
+      cfTimeframe713(found,at)
+      if(cfM5At713>0L) {
+        selectedTimeframe="M5"
+        tfVerified=true
+        confirmedTfAt=cfM5At713
+        manualTfConflict=false
+        lastTfOcrSource=source+" M5"
+        tfControl?.text="TF AUTO M5 ▸"
+      }
+      return
+    }
     if (found != "M5" && found != "M10" && found != "M15") return
     if(cfCollect720) {
       cfTimeframe713(found,at)
@@ -7927,7 +7961,7 @@ class ScalpOverlayService : Service() {
               TouchTestService.readVisibleDemoPair()!=cropPair758))) return@addOnSuccessListener
         // The crop excludes the expiry controls, app header, and broker orders.
         // Require a line beginning with the exact broker TF caption.
-        val pattern = Regex("""(?i)^\s*(?:M\s*(5|10|15)|(5|10|15)\s*M)(?:\s+\d{1,2}:\d{2})?\s*$""")
+        val pattern = Regex("""(?i)^\s*(?:M\s*(1|2|3|4|5|10|15|30|60)|(5|10|15)\s*M)(?:\s+\d{1,2}:\d{2})?\s*$""")
         val lines768=result.textBlocks.flatMap { it.lines }
         val tokens768=lines768.map { it.text } +
           (if(pressureVirtual722)lines768.flatMap { line -> line.elements.map { it.text } } else emptyList())
@@ -7938,8 +7972,7 @@ class ScalpOverlayService : Service() {
           val semantic=TouchTestService.readVisibleDemoTimeframe752(cropPair758)
           val evidence=(observations+listOfNotNull(semantic)).distinct()
           if(evidence.size>1){
-            cfM5At713=0L;cfM5First713=0L;manualTfConflict=true
-            pendingTf=null;pendingTfCount=0;pendingTfAt=0L
+            rejectM5Evidence772(now)
             cfDiagnostic717(cropPair758,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"M5_SENSOR_CONFLICT752")
           } else if(evidence.size==1)recordVisibleTimeframe(evidence[0],now,"AXĂ")
         } else if (observations.size == 1) {
@@ -8805,7 +8838,7 @@ class ScalpOverlayService : Service() {
         // expiry duration or "TF AUTO M10" cannot confirm a timeframe.
         val pattern = Regex("""(?i)(?<![A-Z0-9])(?:M\s*(5|10|15)|(5|10|15)\s*M)(?![A-Z0-9])""")
         val overlay758=currentOverlayBounds488()
-        val axisTf758=Regex("""(?i)^\s*(?:M\s*(5|10|15)|(5|10|15)\s*M)(?:\s+\d{1,2}:\d{2})?\s*$""")
+        val axisTf758=Regex("""(?i)^\s*(?:M\s*(1|2|3|4|5|10|15|30|60)|(5|10|15)\s*M)(?:\s+\d{1,2}:\d{2})?\s*$""")
         val tfLines768=result.textBlocks.flatMap { it.lines }
         val tfTokens768=tfLines768.map { it.text to it.boundingBox } +
           (if(pressureVirtual722)tfLines768.flatMap { line -> line.elements.map { it.text to it.boundingBox } }
@@ -8929,9 +8962,7 @@ class ScalpOverlayService : Service() {
           val semanticNow=TouchTestService.readVisibleDemoTimeframe752(tfPair752)
           val evidence=(values+listOfNotNull(semanticTf752,semanticNow)).distinct()
           if(evidence.size>1) {
-            cfM5At713=0L;cfM5First713=0L
-            manualTfConflict=true
-            pendingTf=null;pendingTfCount=0;pendingTfAt=0L
+            rejectM5Evidence772(now)
             cfDiagnostic717(tfPair752,observedAt,android.os.SystemClock.elapsedRealtime(),"M5_SENSOR_CONFLICT752")
           } else if(evidence.size==1) {
             recordVisibleTimeframe(evidence[0],now,if(semanticNow!=null)"BROKER" else "ECRAN")
@@ -9410,6 +9441,14 @@ class ScalpOverlayService : Service() {
     }else{cfSentBuy713=-1;cfSentAt713=0L}
   }
   @Volatile private var cfM5First713 = 0L
+  @Volatile private var tfConflictAt772 = 0L
+  private fun rejectM5Evidence772(at:Long) {
+    tfConflictAt772=maxOf(tfConflictAt772,at)
+    cfM5At713=0L;cfM5First713=0L;tfVerified=false;confirmedTfAt=0L
+    manualTfConflict=true
+    pendingTf=null;pendingTfCount=0;pendingTfAt=0L
+    cfCore713.invalidate("M5 CONFLICT • CADRE NOI")
+  }
   private fun cfTimeframe713(found: String, at: Long) {
     if(at<cfM5First713 || at<cfM5At713)return
     if(found!="M5"){cfM5At713=0L;cfM5First713=0L;return}
@@ -9431,8 +9470,8 @@ class ScalpOverlayService : Service() {
     historyPageVisible433 -> "HISTORY"
     fxRotationNavigating || TouchTestService.fxListVisible(false) -> "ROTATING"
     TouchTestService.realFxAccountVisible() || !TouchTestService.demoFxAccountInForeground() -> "DEMO_UNCONFIRMED_"+TouchTestService.demoIdentityDiagnostic755()
-    manualTfConflict || selectedTimeframe != "M5" -> "M5_CONFLICT"
-    cfM5At713<=0L || now-cfM5At713 !in 0L..TF_STALE_MS -> "M5_UNCONFIRMED"
+    manualTfConflict -> "M5_CONFLICT"
+    cfM5At713<=0L || now-cfM5At713 !in 0L..TF_STALE_MS || selectedTimeframe != "M5" -> "M5_UNCONFIRMED"
     pair == "NEIDENTIFICAT" || !pairReady(now) || currentPair(now)!=pair -> "PAIR_STABILIZING"
     TouchTestService.readVisibleDemoPair()!=pair -> "PAIR_UNCONFIRMED"
     else -> null
@@ -11111,11 +11150,11 @@ class ScalpOverlayService : Service() {
       if(cfResearch713 || pressureVirtual722){
         // SA764 • FITIL LUNG / 2X, exact SA757 simulation.
         compactStatusText?.text=if(!pressureVirtual722) "CF OBS" else when {
-          realAccountSafetyStop517 -> "SA771 • STOP"
-          autoDemoSessionConsumed -> "SA771 • PAUZĂ"
-          liveDemoEnabled724 -> "SA771 • DEMO"
-          liveDemoAutoPending726 -> "SA771 • SCAN"
-          else -> "SA771 • OFF"
+          realAccountSafetyStop517 -> "SA772 • STOP"
+          autoDemoSessionConsumed -> "SA772 • PAUZĂ"
+          liveDemoEnabled724 -> "SA772 • DEMO"
+          liveDemoAutoPending726 -> "SA772 • SCAN"
+          else -> "SA772 • OFF"
         }
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
@@ -12179,6 +12218,7 @@ class ScalpOverlayService : Service() {
       analyzerWebView = null
       try { overlayView?.let { windowManager.removeView(it) } } catch (_: Throwable) {}
       retryDemoRotationAfterLiveRestart = null
+      resumeVerifiedRotation772 = null
       overlayView = null
     }
 
