@@ -6,9 +6,9 @@ const selector=t.slice(t.indexOf('fun reopenFxList('),t.indexOf('// SA764: a pai
 assert(selector.includes('r.right+w*.035f<=ar.left && !Rect.intersects(r,ar)'));
 for(const marker of ['realFxAccountVisible()', 'realOption748(root)!=false', 'realLatch754','readVisibleDemoPair()!=pair','accountFreeTarget629','CHIP / CONT SCHIMBAT 789']) assert(selector.includes(marker),marker);
 const tap=t.slice(t.indexOf('fun pressVerifiedDemoStakeOnce429('),t.indexOf('fun previewOneDollarDemoOrder('));
-assert(tap.indexOf('!Rect.intersects(label788,target.labelBounds788)')<tap.indexOf('currentTarget737.node.performAction'));
+assert(tap.indexOf('!Rect.intersects(label788,target.labelBounds788)')<tap.indexOf('svc.dispatchGesture(gesture'));
 assert.equal((tap.match(/svc\.dispatchGesture\(/g)||[]).length,1);
-assert.equal((tap.match(/\.performAction\(/g)||[]).length,1);
+assert.equal((tap.match(/\.performAction\(/g)||[]).length,0);
 assert(tap.includes('Rect.intersects(rect,opposite788)') && tap.includes('manualGuard778?.invoke()!=true'));
 assert(s.includes('if(tf=="M5")recordManualTf787(pair,chartIdentityGeneration560,now,tf)'));
 assert(s.includes('proof.reads<2') && s.includes('if(tf!="M5"){manualTfProof786=null;rejectM5Evidence772(wall);return}'));

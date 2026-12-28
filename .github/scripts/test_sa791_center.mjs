@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const t=fs.readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
+const s=fs.readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
+const o=t.slice(t.indexOf('fun pressVerifiedDemoStakeOnce429('),t.indexOf('fun previewOneDollarDemoOrder('));
+assert.equal((o.match(/svc\.dispatchGesture\(/g)||[]).length,1);
+assert.equal((o.match(/\.performAction\(/g)||[]).length,0);
+for(const x of ['val tapX791=rect.exactCenterX()','val tapY791=rect.exactCenterY()','moveTo(tapX791, tapY791)','oppositeNode791?.refresh()==true','!Rect.intersects(label788,target.labelBounds788)','panel737.contains(rect.centerX(),rect.centerY())','Rect.intersects(rect,opposite788)','confirmedThreeMinuteDemoExpiry651()','!demoFxAccountInForeground() || realFxAccountVisible()','manualGuard778?.invoke()!=true','brokerPayout !in 92..100','priorDemoGestureCooldownComplete()','XY791=','FĂRĂ REPETARE'])assert(o.includes(x),x);
+assert(o.indexOf('CENTRU BUTON NECONFIRMAT 791')<o.indexOf('svc.dispatchGesture('));
+assert(s.includes('GEST ÎN VERIFICARE • ROTAȚIE PAUZĂ'));
+assert(!s.includes('TRADE DEMO ÎN CURS • ROTAȚIE PAUZĂ'));
+assert(s.includes('sendLiveDemo724(entry,generation,stairSignal790=true)'));
+assert(s.includes('age>=60_000L'));
+console.log('PASS SA791: physical center of verified control, exact one dispatch, no semantic click or blind fallback, no false ACTIVE UI and unchanged staircase and Demo locks');

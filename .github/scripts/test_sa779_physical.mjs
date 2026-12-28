@@ -8,7 +8,7 @@ const g=t.slice(t.indexOf('fun pressVerifiedDemoStakeOnce429('),t.indexOf('fun p
 for(const x of ['diagnosticPanel775?.visibility!=View.VISIBLE','val arm=DiagnosticArm732(side,pair,marketEpoch,chartIdentityGeneration560,tick)','LIVE_DEMO_TEST_SINGLE_TAP779_','diagnosticIdentity776(now,pair)','tradePositionGate.state()!=TradePositionGate.State.READY','diagnosticDispatch775=true','sendLiveDemo724(CandleForceCore.LiveEntry'])assert(r.includes(x),x);
 assert(!r.includes('CONFIRMĂ: APASĂ DIN NOU'));
 assert(r.indexOf('diagnosticDispatch775=true')<r.indexOf('diagnosticPanel775?.visibility=View.GONE'));
-assert(g.includes('if(liveDemo724 && currentTarget737!=null'));
+assert(g.includes('val tapX791=rect.exactCenterX()'));
 assert.equal((g.match(/svc\.dispatchGesture\(/g)||[]).length,1);
 for(const x of ['currentRect737 != rect','Rect.intersects(panel737, currentRect737)','!demoFxAccountInForeground() || realFxAccountVisible()','!confirmedThreeMinuteDemoExpiry651()','!freshSignal778()','manualGuard778?.invoke()!=true'])assert(g.includes(x),x);
 assert(o.includes('if(!diagnostic732 && !manualOnly784)try { playLiveGestureAudio741(entry.side,attemptedWall) }'));

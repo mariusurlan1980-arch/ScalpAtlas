@@ -5905,7 +5905,9 @@ class ScalpOverlayService : Service() {
             System.currentTimeMillis(),elapsed,"LIVE_ROTATION_PAUSED_ORDER787")
           fxRotationTradePaused516 = true
           fxRotationNavigating = false
-          fxButton.text = "🤖 ARMAT • TRADE DEMO ÎN CURS • ROTAȚIE PAUZĂ"
+          fxButton.text = if(verifiedOpen || tradeBadgePositiveReads516>=2 ||
+            chartSingleOpenAttempt742==getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getLong("attemptedWallAt454",-2L))
+            "ORDIN DEMO VIZIBIL • ROTAȚIE PAUZĂ" else "GEST ÎN VERIFICARE • ROTAȚIE PAUZĂ"
           after(1_000L) { seekChart() }
           return true
         }
@@ -12496,7 +12498,8 @@ class ScalpOverlayService : Service() {
         else "ACTIVEAZĂ SCALP ATLAS 622 ÎN ACCESIBILITATE"
         !demoAccountIdentified -> "🤖 CONT NECONFIRMAT • ORDINE ÎN PAUZĂ"
         fxRotationTradePaused516 ->
-          "ARMAT · TRADE ACTIV"
+          if(tradePositionGate.state()==TradePositionGate.State.OPEN || chartSingleOpenAttempt742==getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getLong("attemptedWallAt454",-2L))
+            "ORDIN DEMO VIZIBIL" else "GEST ÎN VERIFICARE"
         tradePositionGate.state() != TradePositionGate.State.READY ||
           autoDemoSessionConsumed -> demoOrderVerificationStatus()
         fxRotationNavigating ->

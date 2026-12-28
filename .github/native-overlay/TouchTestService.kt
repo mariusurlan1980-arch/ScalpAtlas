@@ -3633,13 +3633,10 @@ open class TouchTestService : AccessibilityService() {
           .putLong("lastAcceptedWindow703",previousWindow728).commit()
         return "PRECHECK_NO_GESTURE: BUTON DEMO SCHIMBAT 768"
       }
-      // SA770: WebView may acknowledge a physical gesture without activating
-      // its actual button. Prefer the verified node's advertised CLICK action.
-      // Select exactly one transport before submitting; never retry a dubious
-      // semantic action with a physical tap (it could already have opened).
-      // SA782: the manual physical gesture completed without broker evidence.
-      // Choose the verified semantic click for TEST too, if advertised.
-      // The physical path remains only for a node without ACTION_CLICK.
+      // SA791: the field log confirms ACCESSIBILITY_CLICK_ACCEPTED without
+      // a broker order. Restore the earlier verified physical button CENTER
+      // transport (not a label-only tap), exactly once, with all current gates.
+      // Do not retry an uncertain gesture or bypass overlay/Android protection.
       if(manualTest778 && (manualGuard778?.invoke()!=true || !freshSignal778() ||
           !demoFxAccountInForeground() || realFxAccountVisible() ||
           readVisibleDemoPair()!=expectedPair || !confirmedThreeMinuteDemoExpiry651())) {
@@ -3647,38 +3644,26 @@ open class TouchTestService : AccessibilityService() {
           .putLong("lastAcceptedWindow703",previousWindow728).commit()
         return "PRECHECK_NO_GESTURE: TEST EXPIRAT / IDENTITATE SCHIMBATĂ"
       }
-      // SA789: validate both directional controls before choosing the transport.
-      // Prefer one verified semantic CLICK; only if not advertised may the
-      // physical label tap be used. Never send both for the same order.
       val label788=currentTarget737?.labelBounds788
       val opposite788=Rect()
-      other.target?.node?.getBoundsInScreen(opposite788)
-      if(manualTest778 && (opposite788.isEmpty || Rect.intersects(rect,opposite788) || label788==null || !Rect.intersects(label788,target.labelBounds788) ||
+      val oppositeNode791=other.target?.node
+      val oppositeFresh791=oppositeNode791?.refresh()==true
+      oppositeNode791?.getBoundsInScreen(opposite788)
+      if(liveDemo724 && (!oppositeFresh791 || opposite788.isEmpty || Rect.intersects(rect,opposite788) || label788==null || !Rect.intersects(label788,target.labelBounds788) ||
           !freshRect768.contains(label788.centerX(),label788.centerY()) ||
           panel737==null || Rect.intersects(panel737,label788) ||
-          manualGuard778?.invoke()!=true || !demoFxAccountInForeground() ||
+          !freshRect768.contains(rect.centerX(),rect.centerY()) || opposite788.contains(rect.centerX(),rect.centerY()) ||
+          panel737.contains(rect.centerX(),rect.centerY()) ||
+          (manualTest778 && manualGuard778?.invoke()!=true) || !demoFxAccountInForeground() ||
           realFxAccountVisible() || readVisibleDemoPair()!=expectedPair ||
           !confirmedThreeMinuteDemoExpiry651() || !freshSignal778())) {
         store.edit().putLong("lastAcceptedAt",previousAt728)
           .putLong("lastAcceptedWindow703",previousWindow728).commit()
-        return "PRECHECK_NO_GESTURE: ETICHETĂ BUTON SCHIMBATĂ 788"
+        return "PRECHECK_NO_GESTURE: CENTRU BUTON NECONFIRMAT 791"
       }
-      if(liveDemo724 && currentTarget737!=null &&
-          currentTarget737.node.actionList.any { it.id==AccessibilityNodeInfo.ACTION_CLICK }) {
-        return try {
-          val accepted770=currentTarget737.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-          if(accepted770) {
-            Handler(Looper.getMainLooper()).post { gestureFeedback737?.invoke("ACCESSIBILITY_CLICK_ACCEPTED") }
-            "GEST QT DEMO " + side + " TRANSMIS • AȘTEPT ID OPEN"
-          } else {
-            // A false accessibility response is not proof the broker did nothing.
-            "GEST ANDROID NECONFIRMAT • FĂRĂ REPETARE"
-          }
-        } catch (_:Throwable) { "GEST ANDROID NECONFIRMAT • FĂRĂ REPETARE" }
-      }
-      val tapX788=if(manualTest778 && label788!=null)label788.exactCenterX() else x
-      val tapY788=if(manualTest778 && label788!=null)label788.exactCenterY() else y
-      val path = Path().apply { moveTo(tapX788, tapY788) }
+      val tapX791=rect.exactCenterX()
+      val tapY791=rect.exactCenterY()
+      val path = Path().apply { moveTo(tapX791, tapY791) }
       val gesture = GestureDescription.Builder()
         .addStroke(GestureDescription.StrokeDescription(path, 0L, 85L)).build()
       return try {
@@ -3691,7 +3676,7 @@ open class TouchTestService : AccessibilityService() {
           }
         }, Handler(Looper.getMainLooper()))
         if (submitted) "GEST QT DEMO " + side + " TRANSMIS • AȘTEPT ID OPEN" +
-          (if(manualTest778) " • XY788=${tapX788.toInt()},${tapY788.toInt()}" else "")
+          (if(liveDemo724) " • XY791=${tapX791.toInt()},${tapY791.toInt()}" else "")
         else {
           // Synchronous false means Android did not schedule the gesture.
           store.edit().putLong("lastAcceptedAt",previousAt728)
