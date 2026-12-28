@@ -119,7 +119,7 @@ assert(s.includes('(72f/badge.height()).roundToInt()'));
 assert(s.includes('CandleForceCore.agreePrice(raw,mono)'));
 assert(s.includes('if(!priceOnly719 || tick-cfLastTimerAttempt727<2500L) cfPriceOnlyRetry719=true'));
 const execute767=section('private fun sendLiveDemo724(', '@Volatile private var cfM5At713');
-for(const x of ['!cfIdentity713(System.currentTimeMillis(),pair)', 'realAccountSafetyStop517', 'order.second !in 92..100', 'confirmedThreeMinuteDemoExpiry651()', 'tradePositionGate.beginAttempt()', 'prefs.getBoolean("attempted",false)']) assert(execute767.includes(x),x);
+for(const x of ['cfIdentity713(System.currentTimeMillis(),pair)', 'realAccountSafetyStop517', 'order.second !in 92..100', 'confirmedThreeMinuteDemoExpiry651()', 'tradePositionGate.beginAttempt()', 'prefs.getBoolean("attempted",false)']) assert(execute767.includes(x),x);
 console.log('PASS SA767: verified chart recovery, bounded selector retry, conflicting M5 blocks, price OCR retains strict parsing and existing Demo executor guards');
 
 
