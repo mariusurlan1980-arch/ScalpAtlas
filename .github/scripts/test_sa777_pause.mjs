@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const s=fs.readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
+const range=(a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)));
+const sem=range('fun semanticChart777(', 'fun resetScan744()');
+for(const x of ['tick-since<3000L','semanticReads777>=3','tick-semanticFirst777>=1500L','readFxChartPayout(actual,false)==null','readVisibleDemoPair()!=actual','rawOptical.pair!=actual','realFxAccountVisible()','!TouchTestService.demoFxAccountInForeground()','fxListVisible(false)'])assert(sem.includes(x),x);
+assert(!sem.includes('marketVerified')&&!sem.includes('recordVisiblePair')&&!sem.includes('pressVerifiedDemo'));
+const pause=range('fun manualPause777()', 'fun semanticChart777(');
+for(const x of ['diagnosticPanel775?.visibility==View.VISIBLE','diagnosticArm732!=null','diagnosticDispatch775'])assert(pause.includes(x),x);
+assert(s.includes('if(manualPause777()) seekChart() else work()'));
+const seek=range('fun seekChart()', 'fun start() {');
+assert(seek.indexOf('if(manualPause777())')<seek.indexOf('if(rotationConfirmPending774 && pendingPair774!=null)'));
+assert(seek.includes('TEST • ÎNCHIDE SELECTORUL')&&seek.includes('TEST • ROTAȚIE PAUZĂ'));
+const c=range('fun confirmSelection(', 'fun closeSelector759()');
+assert(c.includes('opticalReady777 || semanticFallback777')&&c.includes('semanticReady777 && actual!=null')&&c.includes('actual==pair || tick-since>=15_000L'));
+assert(c.includes('if(manualPause777()){after(1000L){seekChart()};return}'));
+assert(s.includes('FĂRĂ GEST • "+result.removePrefix("PRECHECK_NO_GESTURE:")'));
+console.log('PASS SA777: guarded semantic navigation recovery, TEST cancels selector callbacks, preserves live trade preflight.');
