@@ -3342,6 +3342,22 @@ open class TouchTestService : AccessibilityService() {
       return (stake to payout) to "PREGĂTIT AUTO DEMO"
     }
 
+    // SA783: layout-only bounds; no cooldown, no order, no accessibility action.
+    // Use the same verified button nodes as the existing order preflight.
+    fun readVerifiedDemoButtonBounds783(): Rect? {
+      if(!demoFxAccountInForeground() || realFxAccountVisible() || fxListVisible(false))return null
+      val pair=readVisibleDemoPair() ?: return null
+      val buy=checkOneDollarDemoTarget("BUY",false,null).target ?:return null
+      val sell=checkOneDollarDemoTarget("SELL",false,null).target ?:return null
+      if(buy.activePackage!=sell.activePackage || !demoFxAccountInForeground() ||
+          realFxAccountVisible() || readVisibleDemoPair()!=pair)return null
+      val a=Rect();val b=Rect()
+      buy.node.getBoundsInScreen(a);sell.node.getBoundsInScreen(b)
+      if(a.isEmpty || b.isEmpty || Rect.intersects(a,b))return null
+      a.union(b)
+      return a
+    }
+
     fun readBrokerDemoOrder476(expectedPair: String): Pair<Long, Int>? =
       readBrokerDemoOrder488(expectedPair, null).first
 

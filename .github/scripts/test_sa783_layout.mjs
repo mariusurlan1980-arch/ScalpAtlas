@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const s=fs.readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
+const t=fs.readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
+const layout=s.slice(s.indexOf('// SA783: replace the old visible dock'),s.indexOf('val params = WindowManager.LayoutParams(',s.indexOf('// SA783: replace the old visible dock')));
+for(const x of ['Color.rgb(32,44,60)','Color.rgb(64,86,111)','Color.rgb(96,165,250)','Color.rgb(163,213,255)','Color.rgb(53,70,92)','Color.rgb(239,68,68)','SCALP ATLAS','TEST TRADE','M5 · 92%','requestDemoDiagnostic732("BUY",singleTap783=true)','root.getChildAt(i).visibility=View.GONE'])assert(layout.includes(x),x);
+assert.equal((layout.match(/requestDemoDiagnostic732\(/g)||[]).length,1);
+const geom=s.slice(s.indexOf('private fun refreshSimpleDock783()'),s.indexOf('private fun uncoverDemoHeader496()'));
+for(const x of ['readVerifiedDemoButtonBounds783','area.top>=bounds.bottom','!Rect.intersects(area,bounds)','WindowManager.LayoutParams.MATCH_PARENT','Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL','Color.rgb(25,135,74)','Color.rgb(188,52,62)'])assert(geom.includes(x),x);
+assert(s.includes('if(!simpleDockFits783){reject("PANOU SUB BUY/SELL NECONFIRMAT");return}'));
+assert(s.includes('params.alpha=0f')&&s.includes('params.alpha=chartFooterOldAlpha783'));
+const proof=t.slice(t.indexOf('fun readVerifiedDemoButtonBounds783()'),t.indexOf('fun readBrokerDemoOrder476('));
+assert(proof.includes('!demoFxAccountInForeground()')&&proof.includes('realFxAccountVisible()')&&proof.includes('readVisibleDemoPair()!=pair'));
+assert(!/dispatchGesture|performAction/.test(proof));
+console.log('PASS SA783: approved palette, fixed full-width safe dock, one Demo TEST BUY, read-only geometry, overlap veto and in-place footer reveal.');
