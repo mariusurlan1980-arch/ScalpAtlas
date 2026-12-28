@@ -3598,7 +3598,9 @@ open class TouchTestService : AccessibilityService() {
       // its actual button. Prefer the verified node's advertised CLICK action.
       // Select exactly one transport before submitting; never retry a dubious
       // semantic action with a physical tap (it could already have opened).
-      if(liveDemo724 && currentTarget737!=null &&
+      // SA779: explicit manual TEST selects the verified physical button
+      // before dispatch, never as a retry after an accessibility CLICK.
+      if(liveDemo724 && !manualTest778 && currentTarget737!=null &&
           currentTarget737.node.actionList.any { it.id==AccessibilityNodeInfo.ACTION_CLICK }) {
         return try {
           val accepted770=currentTarget737.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
