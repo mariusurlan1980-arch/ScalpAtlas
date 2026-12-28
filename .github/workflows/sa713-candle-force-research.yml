@@ -1,8 +1,8 @@
-name: SA779 TEST MANUAL GEST FIZIC QT DEMO
+name: SA780 FITIL DINAMIC QT DEMO
 
 on:
   push:
-    branches: [research/demo-test779]
+    branches: [research/demo-wick780]
     paths:
       - '.github/workflows/sa713-candle-force-research.yml'
       - '.github/native-overlay/ScalpOverlayService.kt'
@@ -29,6 +29,7 @@ on:
       - '.github/scripts/DynamicReversalTest.java'
       - '.github/scripts/RapidPullbackTest.java'
       - '.github/scripts/WickContinuation756Test.java'
+      - '.github/scripts/DynamicWick780Test.java'
       - '.github/scripts/test_sa732_diagnostic.mjs'
       - '.github/scripts/test_sa733_diagnostic.mjs'
       - '.github/scripts/test_sa734_diagnostic.mjs'
@@ -37,7 +38,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa779-test-demo
+  group: sa780-wick-demo
   cancel-in-progress: true
 
 permissions:
@@ -93,10 +94,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.113'
+          expo['version']='3.3.114'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=779
+          expo['android']['versionCode']=780
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -146,11 +147,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/cf-test"
-          javac -encoding UTF-8 -d "$RUNNER_TEMP/cf-test" .github/native-overlay/CandleForceCore.java .github/scripts/CandleForceCoreTest.java .github/scripts/DynamicReversalTest.java .github/scripts/RapidPullbackTest.java .github/scripts/WickContinuation756Test.java
+          javac -encoding UTF-8 -d "$RUNNER_TEMP/cf-test" .github/native-overlay/CandleForceCore.java .github/scripts/CandleForceCoreTest.java .github/scripts/DynamicReversalTest.java .github/scripts/RapidPullbackTest.java .github/scripts/WickContinuation756Test.java .github/scripts/DynamicWick780Test.java
           java -cp "$RUNNER_TEMP/cf-test" com.scalpatlas.app.CandleForceCoreTest
           java -cp "$RUNNER_TEMP/cf-test" com.scalpatlas.app.DynamicReversalTest
           java -cp "$RUNNER_TEMP/cf-test" com.scalpatlas.app.RapidPullbackTest
           java -cp "$RUNNER_TEMP/cf-test" com.scalpatlas.app.WickContinuation756Test
+          java -cp "$RUNNER_TEMP/cf-test" com.scalpatlas.app.DynamicWick780Test
           grep -Fq 'age>=60_000L' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'observeOnly756()' .github/native-overlay/ScalpOverlayService.kt
           grep -Fq 'observeWick764(' .github/native-overlay/ScalpOverlayService.kt
@@ -542,7 +544,7 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='779'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='780'"
           unzip -p "$APK" 'classes*.dex' > /tmp/sa720-dex.bin
           grep -aFq 'Lcom/scalpatlas/livealerts/CandleForceCore;' /tmp/sa720-dex.bin
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
@@ -569,14 +571,14 @@ jobs:
                   assert len(matches)==1, f'{clip.name}: exact audio missing or duplicated: {matches}'
                   print(f'PASS APK audio {clip.name} -> {matches[0]} {expected}')
           PY710
-          cp "$APK" ScalpAtlas-779-TEST-APASARE-G24-DEMO.apk
-          sha256sum ScalpAtlas-779-TEST-APASARE-G24-DEMO.apk > ScalpAtlas-779-SHA256.txt
+          cp "$APK" ScalpAtlas-780-FITIL-DINAMIC-DEMO.apk
+          sha256sum ScalpAtlas-780-FITIL-DINAMIC-DEMO.apk > ScalpAtlas-780-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-779-TEST-APASARE-G24-DEMO
+          name: ScalpAtlas-780-FITIL-DINAMIC-DEMO
           path: |
-            ScalpAtlas-779-TEST-APASARE-G24-DEMO.apk
-            ScalpAtlas-779-SHA256.txt
+            ScalpAtlas-780-FITIL-DINAMIC-DEMO.apk
+            ScalpAtlas-780-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
