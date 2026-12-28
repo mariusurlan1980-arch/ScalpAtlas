@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const s=fs.readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
+const t=fs.readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
+const r=s.slice(s.indexOf('private fun requestDemoDiagnostic732('),s.indexOf('private fun sendLiveDemo724('));
+const o=s.slice(s.indexOf('private fun sendLiveDemo724('),s.indexOf('@Volatile private var cfM5At713'));
+const g=t.slice(t.indexOf('fun pressVerifiedDemoStakeOnce429('),t.indexOf('fun previewOneDollarDemoOrder('));
+assert(r.includes('freshTick-tick !in 0L..10_000L'));
+assert(r.includes('CandleForceCore.LiveEntry(pair,side,arm.epoch,tick)'));
+for(const x of ['if(diagnostic732)10_000L else 1200L','manualTest778=diagnostic732','manualGuard778=if(diagnostic732)','diagnosticDispatch775 && !liveDemoEnabled724','!liveDemoAutoPending726 && generation==chartIdentityGeneration560','entry.epoch==marketEpoch && freshEntry778() && entryIdentity776()','reject("GARDĂ "+tradePositionGate.state())'])assert(o.includes(x),x);
+for(const x of ['manualTest778:Boolean=false','liveDemo724 && manualGuard778!=null && age in 0L..10_000L','else age in 0L..1500L','manualGuard778?.invoke()!=true','!demoFxAccountInForeground() || realFxAccountVisible()','readVisibleDemoPair()!=expectedPair','!confirmedThreeMinuteDemoExpiry651()'])assert(g.includes(x),x);
+assert(g.indexOf('manualGuard778?.invoke()!=true')<g.indexOf('node.performAction(AccessibilityNodeInfo.ACTION_CLICK)'));
+assert(g.indexOf('manualGuard778?.invoke()!=true')<g.indexOf('svc.dispatchGesture('));
+console.log('PASS SA778: bounded confirmed manual authorization, unchanged auto expiry, final independent Demo/M5 and no retry.');
