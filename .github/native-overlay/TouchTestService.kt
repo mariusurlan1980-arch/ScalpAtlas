@@ -3462,16 +3462,26 @@ open class TouchTestService : AccessibilityService() {
       liveDemo724: Boolean = false,
       signalTick724: Long = -1L,
       overlayBounds737: (() -> Rect?)? = null,
-      gestureFeedback737: ((String) -> Unit)? = null
+      gestureFeedback737: ((String) -> Unit)? = null,
+      manualTest778:Boolean=false,
+      manualGuard778:(() -> Boolean)?=null
     ): String {
       // Only the dedicated live-candle caller may use this narrow DEMO path.
       // All older callers, including manual tests, remain blocked.
+      fun freshSignal778():Boolean {
+        val age=android.os.SystemClock.elapsedRealtime()-signalTick724
+        return signalTick724>=0L && if(manualTest778)
+          liveDemo724 && manualGuard778!=null && age in 0L..10_000L
+        else age in 0L..1500L
+      }
+      if(manualTest778 && (!liveDemo724 || manualGuard778==null))
+        return "PRECHECK_NO_GESTURE: TEST NECONFIRMAT"
       if (virtualOnly723 && !liveDemo724)
         return "PRECHECK_NO_GESTURE: CALE VECHE BLOCATĂ"
       if (liveDemo724 && ((brokerPayout==null || brokerPayout !in 92..100) || !requireExpiry649 ||
           !demoFxAccountInForeground() || realFxAccountVisible() ||
           !isPreferredFxPair517(expectedPair) || signalTick724<0L ||
-          android.os.SystemClock.elapsedRealtime()-signalTick724 !in 0L..1500L))
+          !freshSignal778()))
         return "PRECHECK_NO_GESTURE: QT DEMO / SEMNAL / 180 S NECONFIRMATE"
       if (side != "BUY" && side != "SELL")
         return "PRECHECK_NO_GESTURE: DIRECȚIE INVALIDĂ"
@@ -3521,7 +3531,7 @@ open class TouchTestService : AccessibilityService() {
         return "PRECHECK_NO_GESTURE: EXPIRARE 180 S SCHIMBATĂ"
       if(liveDemo724 && (!demoFxAccountInForeground() || realFxAccountVisible() ||
           readVisibleDemoPair()!=expectedPair || !confirmedThreeMinuteDemoExpiry651() ||
-          android.os.SystemClock.elapsedRealtime()-signalTick724 !in 0L..1500L ||
+          !freshSignal778() ||
           inspectVisibleDemoOpenBadgeReadOnly()!="QT DEMO • NR. TRANZACȚII NEVERIFICAT • NU DUBLEZ"))
         return "PRECHECK_NO_GESTURE: CONT / SEMNAL / POZIȚIE SCHIMBATĂ"
       val store = svc.getSharedPreferences("scalp_demo_order_safety", Context.MODE_PRIVATE)
@@ -3539,11 +3549,19 @@ open class TouchTestService : AccessibilityService() {
       if (svc.rootInActiveWindow?.packageName?.toString() != target.activePackage ||
           (liveDemo724 && (!demoFxAccountInForeground() || realFxAccountVisible() ||
             readVisibleDemoPair()!=expectedPair || !confirmedThreeMinuteDemoExpiry651() ||
-            android.os.SystemClock.elapsedRealtime()-signalTick724 !in 0L..1500L ||
+            !freshSignal778() ||
             inspectVisibleDemoOpenBadgeReadOnly()!="QT DEMO • NR. TRANZACȚII NEVERIFICAT • NU DUBLEZ"))) {
         store.edit().putLong("lastAcceptedAt",previousAt728)
           .putLong("lastAcceptedWindow703",previousWindow728).commit()
         return "PRECHECK_NO_GESTURE: CONT / SEMNAL / POZIȚIE SCHIMBATĂ"
+      }
+      if(manualTest778 && (manualGuard778?.invoke()!=true || !freshSignal778() ||
+          !demoFxAccountInForeground() || realFxAccountVisible() ||
+          readVisibleDemoPair()!=expectedPair || !confirmedThreeMinuteDemoExpiry651() ||
+          !freshSignal778())) {
+        store.edit().putLong("lastAcceptedAt",previousAt728)
+          .putLong("lastAcceptedWindow703",previousWindow728).commit()
+        return "PRECHECK_NO_GESTURE: TEST EXPIRAT / IDENTITATE SCHIMBATĂ"
       }
       // Re-read the actual target and overlay immediately before the single gesture.
       // Do not disable/hide Android overlays or bypass obscured-touch protection.
@@ -3557,7 +3575,7 @@ open class TouchTestService : AccessibilityService() {
           finalCheck737.stakeCents != stakeCents || finalCheck737.payoutPercent != brokerPayout ||
           Rect.intersects(panel737, currentRect737) || !demoFxAccountInForeground() || realFxAccountVisible() ||
           readVisibleDemoPair()!=expectedPair || !confirmedThreeMinuteDemoExpiry651() ||
-          android.os.SystemClock.elapsedRealtime()-signalTick724 !in 0L..1500L)) {
+          !freshSignal778())) {
         store.edit().putLong("lastAcceptedAt",previousAt728)
           .putLong("lastAcceptedWindow703",previousWindow728).commit()
         return if(panel737!=null && Rect.intersects(panel737,currentRect737))
@@ -3571,7 +3589,7 @@ open class TouchTestService : AccessibilityService() {
           run { currentTarget737.node.getBoundsInScreen(freshRect768); freshRect768!=rect } ||
           !demoFxAccountInForeground() || realFxAccountVisible() ||
           readVisibleDemoPair()!=expectedPair || !confirmedThreeMinuteDemoExpiry651() ||
-          android.os.SystemClock.elapsedRealtime()-signalTick724 !in 0L..1500L)) {
+          !freshSignal778())) {
         store.edit().putLong("lastAcceptedAt",previousAt728)
           .putLong("lastAcceptedWindow703",previousWindow728).commit()
         return "PRECHECK_NO_GESTURE: BUTON DEMO SCHIMBAT 768"
