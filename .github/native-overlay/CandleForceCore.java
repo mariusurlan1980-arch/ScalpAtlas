@@ -111,6 +111,12 @@ public final class CandleForceCore {
         return findLiveBody(px,w,h,badgeY,rightLimit,rapid,wick756,false);
     }
     public static LiveBody findLiveBody(int[] px,int w,int h,int badgeY,int rightLimit,boolean rapid,boolean wick756,boolean rapidWick763) {
+        return findLiveBody(px,w,h,badgeY,rightLimit,rapid,wick756,rapidWick763,false);
+    }
+    public static LiveBody findDynamicWickBody780(int[] px,int w,int h,int badgeY,int rightLimit) {
+        return findLiveBody(px,w,h,badgeY,rightLimit,true,true,false,true);
+    }
+    private static LiveBody findLiveBody(int[] px,int w,int h,int badgeY,int rightLimit,boolean rapid,boolean wick756,boolean rapidWick763,boolean dynamicWick780) {
         if(px==null||w<240||h<100||px.length!=w*h)return null;
         int left=(int)(w*.40), right=Math.min((int)(w*.91),rightLimit);
         if(right<=left)return null;
@@ -147,7 +153,7 @@ public final class CandleForceCore {
         int x=(lastStart+lastEnd)/2;
         ArrayList<Bar> bars=readClosedBars744(px,w,h,lastStart,lastEnd);
         Bar live=readBar(px,w,h,lastStart,lastEnd,lastSide,(wick756||rapidWick763)?2:3);
-        DynamicLevel level=live==null?null:rapidWick763?rapidWick763(bars,live,open,close,h):wick756?wickContinuation756(bars,live,open,close,h):rapid?rapidPullback(bars,live,open,close,h):localReversal(bars,live,open,close,h);
+        DynamicLevel level=live==null?null:dynamicWick780?dynamicWick780(bars,live,open,close,h):rapidWick763?rapidWick763(bars,live,open,close,h):wick756?wickContinuation756(bars,live,open,close,h):rapid?rapidPullback(bars,live,open,close,h):localReversal(bars,live,open,close,h);
         return new LiveBody(lastSide,x,width,open,close,h,level,rotationRun744(bars,live));
     }
 
@@ -412,6 +418,79 @@ public final class CandleForceCore {
             if(count<2)return null;
             issuedX=x;issuedOpen=open;issuedAt=tick;
             clearSample();
+            return new LiveEntry(instrument,b.side>0?"BUY":"SELL",e,tick);
+        }
+    }
+
+    // SA780: direction and channel are estimated only from already closed
+    // candles. No fixed seven-candle sequence, edge contact or long-wick ratio.
+    // A geometrically valid body without a wick is still a valid baseline.
+    static DynamicLevel dynamicWick780(java.util.List<Bar> bars,Bar live,int open,int close,int h) {
+        if(bars.size()<2||live==null||h<=0||live.side==0||live.top<0||live.bottom>=h||
+           live.top>Math.min(open,close)||live.bottom<Math.max(open,close)||
+           live.side*(open-close)<=0)return null;
+        int n=bars.size(),side=live.side,start=n-2;
+        Bar last=bars.get(n-1),prev=bars.get(n-2);
+        int spacing=last.x-prev.x,gap=live.x-last.x;
+        if(spacing<3||gap<.65*spacing||gap>1.5*spacing||last.side!=side||prev.side!=side||
+           side*(prev.bodyCenter()-last.bodyCenter())<1)return null;
+        while(start>Math.max(0,n-6)){
+            Bar a=bars.get(start-1),b=bars.get(start);
+            int dx=b.x-a.x;
+            if(a.side!=side||dx<.65*spacing||dx>1.5*spacing||
+                side*(a.bodyCenter()-b.bodyCenter())<1)break;
+            start--;
+        }
+        ArrayList<Integer> sizes=new ArrayList<>();
+        double sx=0,sy=0,sxx=0,sxy=0;int count=n-start;
+        for(int i=start;i<n;i++){
+            Bar b=bars.get(i);if(b.bodyBottom<b.bodyTop||b.top>b.bodyTop||b.bottom<b.bodyBottom)return null;
+            sizes.add(b.bodyBottom-b.bodyTop+1);
+            double x=b.x-last.x,y=b.bodyCenter();
+            sx+=x;sy+=y;sxx+=x*x;sxy+=x*y;
+        }
+        java.util.Collections.sort(sizes);
+        double typical=sizes.get(sizes.size()/2),den=count*sxx-sx*sx;
+        if(typical<3||den<=0)return null;
+        double slope=(count*sxy-sx*sy)/den,intercept=(sy-slope*sx)/count;
+        if(-side*slope*spacing<Math.max(1.0,typical*.10))return null;
+        double upper=Double.POSITIVE_INFINITY,lower=Double.NEGATIVE_INFINITY;
+        for(int i=start;i<n;i++){
+            Bar b=bars.get(i);double center=intercept+slope*(b.x-last.x);
+            upper=Math.min(upper,b.top-center);lower=Math.max(lower,b.bottom-center);
+        }
+        // Small symmetric optical tolerance, not an edge-entry requirement.
+        double center=intercept+slope*gap,margin=Math.max(2,typical*.25);
+        if(live.top<center+upper-margin||live.bottom>center+lower+margin)return null;
+        int extremum=side>0?live.top:live.bottom;
+        int wick=side*(close-extremum);
+        if(wick<0)return null;
+        return new DynamicLevel(side,extremum,typical,wick,wick>=Math.max(3,typical*.15));
+    }
+    // A fresh retreat must be measured on the same live candle, not inferred
+    // from an already existing wick. One observation pair, no rebound delay.
+    public static final class WickTracker780 {
+        private String pair="";
+        private long epoch=-1,generation=-1,previousAt=-1,issuedAt=-1;
+        private int issuedX=-10000,issuedOpen=-10000;
+        private LiveBody previous=null;
+        private void clearSample(){previous=null;previousAt=-1;}
+        public synchronized void reset(){clearSample();pair="";epoch=-1;generation=-1;issuedAt=-1;issuedX=-10000;issuedOpen=-10000;}
+        public synchronized LiveEntry observe(String instrument,long e,long g,long tick,LiveBody b) {
+            if(instrument==null||instrument.isEmpty()){reset();return null;}
+            if(!instrument.equals(pair)||epoch!=e||generation!=g){reset();pair=instrument;epoch=e;generation=g;}
+            if(b==null||b.dynamic==null||b.side!=b.dynamic.side){clearSample();return null;}
+            if(issuedAt>=0&&tick-issuedAt<300000&&Math.abs(issuedX-b.x)<=3&&Math.abs(issuedOpen-b.open)<=3)return null;
+            if(previousAt>=0&&tick-previousAt<250){if(tick<previousAt)clearSample();return null;}
+            LiveBody p=previous;long elapsed=tick-previousAt;
+            previous=b;previousAt=tick;
+            if(p==null||elapsed>2000||p.side!=b.side||p.chartHeight!=b.chartHeight||
+               Math.abs(p.x-b.x)>2||Math.abs(p.width-b.width)>2||Math.abs(p.open-b.open)>2||
+               Math.abs(p.dynamic.level-b.dynamic.level)>Math.max(2,b.dynamic.tolerance*.12))return null;
+            double delta=Math.max(2,b.dynamic.tolerance*.12);
+            if(!b.dynamic.rejected||b.side*(b.close-p.close)<delta||
+               b.dynamic.distance-p.dynamic.distance<delta)return null;
+            issuedX=b.x;issuedOpen=b.open;issuedAt=tick;clearSample();
             return new LiveEntry(instrument,b.side>0?"BUY":"SELL",e,tick);
         }
     }
