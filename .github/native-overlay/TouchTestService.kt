@@ -361,6 +361,10 @@ open class TouchTestService : AccessibilityService() {
         normalize764(row.joinToString(" ") { it.first.trim() })
       }.distinct()
       if(joined764.isNotEmpty())return joined764.singleOrNull()
+      // SA774: a broad WebView label can survive after the currency row was
+      // selected. It is not the visible chip and cannot confirm the new chart.
+      // Demo fails closed here; optical navigation has its own isolated proof.
+      if (!realAccount) return null
       val soleOtc551 = instruments.filter { it.endsWith(" OTC") }.singleOrNull()
       return when {
         instruments.size == 1 -> instruments.single()
