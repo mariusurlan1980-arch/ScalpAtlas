@@ -138,7 +138,7 @@ assert(!visualTap764.includes('pressVerifiedDemo'));
 for(const x of ['freshVisualFx764()','tick-visualScanStarted764>=60_000L','pauseForTrade516()','!rotationBlocked744()','TouchTestService.openVisualFxList764','awaitVisualList764(proof.pair,7)'])assert(seek.includes(x),x);
 const visualProof764=s.slice(s.indexOf('private fun rememberVisualFx764('),s.indexOf('private fun schedulePairHeaderOcr('));
 for(const x of ['actual!=null&&actual!=pair','captureTick<=previous.lastTick','captureTick-previous.lastTick in 500L..6500L','it.reads==2','it.generation==chartIdentityGeneration560','it.lastTick in 0L..2200L'])assert(visualProof764.includes(x),x);
-assert(order.includes('cfIdentity713(System.currentTimeMillis(),pair)'));
+assert(order.includes('diagnosticIdentity776(System.currentTimeMillis(),pair)==null'));
 console.log('PASS SA764: two fresh isolated visual chip proofs, one-minute scan-only recovery, strict independent order/Real gates');
 
 const retry766=seek.slice(seek.indexOf('if(manualSelectorWait754==pair && !retryCooling759)'),seek.indexOf('// During backoff'));
@@ -170,7 +170,7 @@ assert(seek.includes('android.os.SystemClock.elapsedRealtime()-selectorStarted70
 assert(confirm.includes('android.os.SystemClock.elapsedRealtime()-selectorStarted707>=20_000L'));
 assert(s.includes('found=="M5" && cfM5At713>0L'));
 assert(s.includes('pendingTf=null;pendingTfCount=0;pendingTfAt=0L'));
-for(const marker of ['WICK769_BODY_UNREADABLE','WICK769_BODY_OK_NO_SETUP','WICK769_PAYOUT_BLOCKED','WICK769_SETUP_OBSERVED'])assert(s.includes(marker));
+for(const marker of ['WICK769_BODY_UNREADABLE','WICK769_BODY_OK_NO_SETUP','WICK769_PAYOUT_BLOCKED','STAIR790_SETUP_OBSERVED'])assert(s.includes(marker));
 console.log('PASS SA769: bounded selector recovery and explicit M5 conflict recovery; wick diagnostics separate from quote OCR.');
 
 // SA770: unique semantic CLICK OR original physical dispatch; no fallback after false/exception.

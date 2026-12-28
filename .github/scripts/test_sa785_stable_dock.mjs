@@ -14,6 +14,6 @@ const req=part('private fun requestDemoDiagnostic732','private fun sendLiveDemo7
 assert(req.includes('recoverExplicitChartZero746(tick,pkg) ?: recoverSimpleExpiredDemo757(tick,pkg)'));
 assert(req.includes('tradePositionGate.state()!=TradePositionGate.State.READY'));
 assert(t.includes('tradeLabels.isEmpty() || combinedCounts768.isNotEmpty()'));
-assert(s.includes('if(manualOnly784 && !diagnostic732)return'));
+assert(s.includes('if(!diagnostic732 && (!stairAuto790 || !stairSignal790 || diagnosticDispatch775 || diagnosticArm732!=null))return'));
 assert(s.includes('order.second !in 92..100'));
 console.log('PASS SA785 source regression: no manual dock transparency probe, anchors to verified controls, refuses overlap and unreadable position baseline, preserves Demo-only one-order guard.');

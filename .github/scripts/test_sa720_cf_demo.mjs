@@ -73,7 +73,7 @@ console.log('PASS SA723 adaptive 10s/60s watch wiring, one bounded extension');
 const live=part('private fun sendLiveDemo724(', '@Volatile private var cfM5At713');
 const gesture=touch.slice(touch.indexOf('fun pressVerifiedDemoStakeOnce429('),touch.indexOf('fun previewOneDollarDemoOrder('));
 assert(live.includes('if(!liveDemoEnabled724){reject("AUTO_OFF");return}'));
-assert(live.includes('cfIdentity713(System.currentTimeMillis(),pair)'));
+assert(live.includes('diagnosticIdentity776(System.currentTimeMillis(),pair)==null'));
 assert(live.includes('order.second !in 92..100'));
 assert(live.includes('tradePositionGate.beginAttempt()'));
 assert(live.indexOf('.putBoolean("attempted",true)')<live.indexOf('TouchTestService.pressVerifiedDemoStakeOnce429'));
@@ -97,7 +97,7 @@ assert(s.includes('reject("AUTO_OFF")'));
 assert(s.includes('recordVisibleTimeframe(values[0], now, "ECRAN")'));
 console.log('PASS SA725: 10s scan starts after confirmed M5 and fresh quote; explicit off and identity diagnostics.');
 
-assert(s.includes('liveDemoAutoPending726 = (!manualOnly784 && pressureVirtual722)'));
+assert(s.includes('liveDemoAutoPending726 = (stairAuto790 && pressureVirtual722)'));
 assert(cf.includes('if(liveDemoAutoPending726 && pressureVirtual722 && !realAccountSafetyStop517'));
 assert(cf.includes('cfCore713.sampleReady(pair,epoch,android.os.SystemClock.elapsedRealtime())'));
 assert(cf.includes('cfDiagnostic717(pair,now,tick,"LIVE_AUTO_ARM_DEMO")'));

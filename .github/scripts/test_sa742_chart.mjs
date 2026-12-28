@@ -50,8 +50,8 @@ const entrySource764=section('private fun observeWick764(', 'private fun cfFrame
 assert(s.includes('private val cfCore713 = CandleForceCore(pressureVirtual722, true, true).apply { observeOnly756() }'));
 assert(s.includes('private val wickTracker764=CandleForceCore.WickTracker780()'));
 for(const disabled of ['observeWick756(', 'wickDue756', 'CandleForceCore(pressureVirtual722, true, true, true)'])assert(!s.includes(disabled),disabled);
-for(const x of ['cfIdentityReason725(wall,pair)', 'wickTracker764.observe(pair,epoch,generation,tick,', '(badge.right-w*.06f).toInt())', 'snapshotPayout in 92..100', 'sendLiveDemo724(entry,generation)', 'tradePositionGate.state()!=TradePositionGate.State.READY'])assert(entrySource764.includes(x),x);
-console.log('PASS SA764: SA780 dynamic wick, optical two-read confirmation, only one active live-entry engine');
+for(const x of ['diagnosticIdentity776(wall,pair)', 'wickTracker764.observe(pair,epoch,generation,tick,', '(badge.right-w*.06f).toInt())', 'snapshotPayout in 92..100', 'sendLiveDemo724(entry,generation,stairSignal790=true)', 'tradePositionGate.state()!=TradePositionGate.State.READY'])assert(entrySource764.includes(x),x);
+console.log('PASS SA764: SA790 staircase wick, optical two-read confirmation, only one active live-entry engine');
 const touch=readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
 assert(touch.includes('explicitZeroPattern.matches(item.value.replace'));
 assert(touch.includes('positives.isEmpty() && oneZero752'));
@@ -119,7 +119,7 @@ assert(s.includes('(72f/badge.height()).roundToInt()'));
 assert(s.includes('CandleForceCore.agreePrice(raw,mono)'));
 assert(s.includes('if(!priceOnly719 || tick-cfLastTimerAttempt727<2500L) cfPriceOnlyRetry719=true'));
 const execute767=section('private fun sendLiveDemo724(', '@Volatile private var cfM5At713');
-for(const x of ['cfIdentity713(System.currentTimeMillis(),pair)', 'realAccountSafetyStop517', 'order.second !in 92..100', 'confirmedThreeMinuteDemoExpiry651()', 'tradePositionGate.beginAttempt()', 'prefs.getBoolean("attempted",false)']) assert(execute767.includes(x),x);
+for(const x of ['diagnosticIdentity776(System.currentTimeMillis(),pair)==null', 'realAccountSafetyStop517', 'order.second !in 92..100', 'confirmedThreeMinuteDemoExpiry651()', 'tradePositionGate.beginAttempt()', 'prefs.getBoolean("attempted",false)']) assert(execute767.includes(x),x);
 console.log('PASS SA767: verified chart recovery, bounded selector retry, conflicting M5 blocks, price OCR retains strict parsing and existing Demo executor guards');
 
 

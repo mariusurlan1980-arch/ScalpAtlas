@@ -14,6 +14,6 @@ for(const x of ['!realLatch754 || hardRealLatch771','proof == null || hardRealLa
 assert(!recovery.includes('hardRealLatch771 = false'));
 assert(!/dispatchGesture|performAction|clear\(|remove\(/.test(recovery+proof));
 const monitor=s.slice(s.indexOf('if (TouchTestService.recoverDemoAfterChooser771())'),s.indexOf('if (diagnostic != lastBrokerAccountStatus)'));
-for(const x of ['liveDemoEnabled724=false','liveDemoAutoPending726=(!manualOnly784 && resumeAuto781)','cfM5At713=0L;cfM5First713=0L','cfCore713.invalidate','resumeVerifiedRotation772?.invoke()','if (TouchTestService.realFxAccountVisible())','realAccountSafetyStop517 = true']) assert(monitor.includes(x),x);
+for(const x of ['liveDemoEnabled724=false','liveDemoAutoPending726=(stairAuto790 && resumeAuto781)','cfM5At713=0L;cfM5First713=0L','cfCore713.invalidate','resumeVerifiedRotation772?.invoke()','if (TouchTestService.realFxAccountVisible())','realAccountSafetyStop517 = true']) assert(monitor.includes(x),x);
 assert(!/tradePositionGate\.(reset|clear)|demoRecoveryLedger\.(reset|clear)|dispatchGesture/.test(monitor));
 console.log('PASS SA771 source guards: complete foreground Demo, transient chooser recovery, hard Real manual-only, no order lock clearing or gesture.');

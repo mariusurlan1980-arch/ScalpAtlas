@@ -9,6 +9,6 @@ assert(s.includes('LIVE_ROTATION_60S_START786') && s.includes('age>=60_000L && !
 assert(t.includes('item.rect.centerY()>h*.16f && item.rect.centerY()<h*.99f'));
 assert(t.includes('namedPositive752.matches') && t.includes('combinedCounts768.size>1'));
 assert(s.includes('ORDIN DEMO VIZIBIL 2/2 • ID NECITIT'));
-assert(s.includes('if(manualOnly784 && !diagnostic732)return'));
+assert(s.includes('if(!diagnostic732 && (!stairAuto790 || !stairSignal790 || diagnosticDispatch775 || diagnosticArm732!=null))return'));
 assert(s.includes('order.second !in 92..100'));
 console.log('PASS SA786: two fresh same-pair M5 reads, bounded rotation, named broker count, no strategy dispatch.');

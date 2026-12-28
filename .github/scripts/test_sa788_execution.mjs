@@ -11,5 +11,5 @@ assert(s.includes('chartFooterOcrAttempt787==attempt && capturedAt-chartFooterOc
 assert(s.includes('counts.any{it>1}'));
 assert(s.includes('currentBadge==1 && chartMultipleAttempt745!=attemptedWall'));
 assert(s.includes('if (orderMayBeActive && (insideBound || visuallyActive || verifiedOpen))'));
-assert(s.includes('if(manualOnly784 && !diagnostic732)return'));
+assert(s.includes('if(!diagnostic732 && (!stairAuto790 || !stairSignal790 || diagnosticDispatch775 || diagnosticArm732!=null))return'));
 console.log('PASS SA788 static regression: one verified TEST transport, strict Demo guard, direct chart proof, M5 crop and active-order pause');

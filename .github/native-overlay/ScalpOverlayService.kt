@@ -973,7 +973,7 @@ class ScalpOverlayService : Service() {
           manualDemoTapStatus552 = null
           manualDemoDiagnosticActive552 = false
           liveDemoEnabled724 = false // arm only after LIVE and verified QT Demo
-          liveDemoAutoPending726 = (!manualOnly784 && pressureVirtual722)
+          liveDemoAutoPending726 = (stairAuto790 && pressureVirtual722)
           liveDemoStatus724="PORNIRE AUTOMATĂ • AȘTEPT QT DEMO"
           robotArmedContinuously513 = !cfResearch713 && !pressureVirtual722
           autoDemoSessionRequested = !pressureVirtual722 && !cfResearch713 && !priorAutoShockAttempt && !priorSell404Attempt
@@ -1613,7 +1613,7 @@ class ScalpOverlayService : Service() {
         try {windowManager.updateViewLayout(view,params)}catch(_:Throwable){}
       }
       if(verified && restore && !shuttingDown && !realAccountSafetyStop517 &&
-         !accountRecheckPending && reviewUntil734==0L)liveDemoAutoPending726=(!manualOnly784 && true)
+         !accountRecheckPending && reviewUntil734==0L)liveDemoAutoPending726=stairAuto790
       updateOverlay("AȘTEAPTĂ",cfStatus713,liveDemoStatus724)
     },500L)
   }
@@ -2280,7 +2280,7 @@ class ScalpOverlayService : Service() {
           cfCore713.invalidate("DEMO REVERIFICAT • CADRE NOI")
           val resumeAuto781=resumeAfterChooser771 || liveDemoEnabled724 || liveDemoAutoPending726
           liveDemoEnabled724=false
-          liveDemoAutoPending726=(!manualOnly784 && resumeAuto781)
+          liveDemoAutoPending726=(stairAuto790 && resumeAuto781)
           resumeAfterChooser771=false
           liveDemoStatus724="QT DEMO REVERIFICAT • AȘTEPT M5"
           resumeVerifiedRotation772?.invoke()
@@ -5286,7 +5286,7 @@ class ScalpOverlayService : Service() {
             }
             if(!realAccountSafetyStop517 && !accountRecheckPending &&
                 TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible()) {
-              liveDemoAutoPending726=(!manualOnly784 && true)
+              liveDemoAutoPending726=stairAuto790
               resumeVerifiedRotation772?.invoke()
               liveDemoStatus724="AUTO • AȘTEPT DATE QT DEMO / M5"
             } else liveDemoStatus724="BLOCAT: "+TouchTestService.demoIdentityDiagnostic755()
@@ -7228,7 +7228,7 @@ class ScalpOverlayService : Service() {
             TouchTestService.restartVerifiedDemo754()) {
           realAccountSafetyStop517 = false
           resumeAfterChooser771=false
-          liveDemoAutoPending726 = (!manualOnly784 && true)
+          liveDemoAutoPending726 = stairAuto790
         }
         try { fxRotation.start() }
         catch (_: Exception) {
@@ -7586,7 +7586,7 @@ class ScalpOverlayService : Service() {
           } else if(mediaProjection!=null && !shuttingDown &&
             TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible()) {
             liveDemoAutoPending726=false
-            liveDemoEnabled724=!manualOnly784
+            liveDemoEnabled724=stairAuto790
             liveDemoStatus724="AUTO ON • AȘTEPT SEMNAL NOU • QT DEMO"
           } else liveDemoStatus724="BLOCAT: DESCHIDE QT DEMO ȘI LIVE"
           updateOverlay("AȘTEAPTĂ",cfStatus713,liveDemoStatus724)
@@ -9612,7 +9612,8 @@ class ScalpOverlayService : Service() {
 
   // SA720: the validated DEMO-only trend executor and pair scanner run normally.
   // CF remains an independent read-only measurement/export, not an order trigger.
-  private val manualOnly784 = true // TEST TRADE only; no strategy dispatch or candle analysis.
+  private val manualOnly784 = true // Retain compact TEST UI, chart-only proof and strict recovery.
+  private val stairAuto790 = true // Only the approved 2–5 detector can request an automatic QT Demo order.
   private val cfResearch713 = false
   private val cfCollect720 = true
   private val pressureVirtual722 = true
@@ -9744,13 +9745,11 @@ class ScalpOverlayService : Service() {
     },350L)
   }
 
-  private fun sendLiveDemo724(entry:CandleForceCore.LiveEntry, generation:Long, diagnostic732:Boolean=false) {
+  private fun sendLiveDemo724(entry:CandleForceCore.LiveEntry, generation:Long, diagnostic732:Boolean=false, stairSignal790:Boolean=false) {
     // All ML Kit callbacks run on main. No retry, queued signal, or fallback tap.
-    if(manualOnly784 && !diagnostic732)return // fail closed: only explicit TEST can place a Demo order
+    if(!diagnostic732 && (!stairAuto790 || !stairSignal790 || diagnosticDispatch775 || diagnosticArm732!=null))return // fail closed: no legacy or concurrent TEST automatic dispatch
     val pair=entry.instrument
-    fun entryIdentity776():Boolean = if(diagnostic732)
-      diagnosticIdentity776(System.currentTimeMillis(),pair)==null
-      else cfIdentity713(System.currentTimeMillis(),pair)
+    fun entryIdentity776():Boolean = diagnosticIdentity776(System.currentTimeMillis(),pair)==null
     // Only the confirmed manual test may use a longer fixed authorization
     // window. No stale strategy signal, retry, or refreshed timestamp.
     fun freshEntry778():Boolean = android.os.SystemClock.elapsedRealtime()-entry.tick in
@@ -9847,7 +9846,7 @@ class ScalpOverlayService : Service() {
                androidAcceptedAttempt787=attemptedWall
                // Sound is independent of broker confirmation, and never authorizes a tap.
                // Manual TEST sound only after broker-visible confirmation.
-               if(!diagnostic732)try { playLiveGestureAudio741(entry.side,attemptedWall) } catch(_:Throwable) {}
+               if(!diagnostic732 && !manualOnly784)try { playLiveGestureAudio741(entry.side,attemptedWall) } catch(_:Throwable) {}
                if(!manualOnly784)verifyNewVisualDemoBadge512(pair,attemptedWall,badge728)
              }
            }
@@ -10011,15 +10010,16 @@ class ScalpOverlayService : Service() {
     rotationEvidence744=RotationEvidence744(target,run,tick,reads)
   }
 
-  // SA780: fresh in-channel dynamic wick; independent of price OCR and CSV.
+  // SA790: fresh staircase wick, candles 2–5; independent of price OCR and CSV.
   // Keep the existing identity gate and route through the same verified Demo executor.
   private fun observeWick764(frame:Bitmap,wall:Long) {
     val tick=android.os.SystemClock.elapsedRealtime()
     if(tick-lastWickRead764<500L)return
     lastWickRead764=tick
-    val pair=currentPair(wall)
+    val pair=TouchTestService.readVisibleDemoPair() ?: "NEIDENTIFICAT"
     val epoch=marketEpoch;val generation=chartIdentityGeneration560
-    if(!pressureVirtual722 || cfIdentityReason725(wall,pair)!=null ||
+    if(!stairAuto790 || !pressureVirtual722 || diagnosticDispatch775 || diagnosticArm732!=null ||
+        diagnosticIdentity776(wall,pair)!=null || !simpleDockFits783 ||
         realAccountSafetyStop517 || accountRecheckPending || fxRotationTradePaused516 ||
         chartFooterProbe753 || reviewUntil734>0L || reviewChildren735!=null ||
         autoDemoSessionConsumed || tradePositionGate.state()!=TradePositionGate.State.READY ||
@@ -10033,7 +10033,7 @@ class ScalpOverlayService : Service() {
       val top=(h*.17f).toInt();val bottom=(h*.62f).toInt()
       val pixels=IntArray(w*(bottom-top))
       frame.getPixels(pixels,0,w,0,top,w,bottom-top)
-      CandleForceCore.findDynamicWickBody780(pixels,w,bottom-top,badge.centerY()-top,
+      CandleForceCore.findStairWickBody790(pixels,w,bottom-top,badge.centerY()-top,
         (badge.right-w*.06f).toInt())
     }catch(_:Throwable){null}
     // Discard a nonqualifying payout BEFORE feeding confirmation/deduplication.
@@ -10044,28 +10044,28 @@ class ScalpOverlayService : Service() {
       body==null -> "WICK769_BODY_UNREADABLE"
       body.dynamic==null -> "WICK769_BODY_OK_NO_SETUP"
       snapshotPayout !in 92..100 || visualPayoutVeto766(pair) -> "WICK769_PAYOUT_BLOCKED"
-      !body.dynamic.rejected -> "WICK780_WAIT_FRESH_RETREAT"
-      else -> "WICK769_SETUP_OBSERVED"
+      !body.dynamic.rejected -> "STAIR790_WAIT_FRESH_WICK"
+      else -> "STAIR790_SETUP_OBSERVED"
     })
     val entry=wickTracker764.observe(pair,epoch,generation,tick,if(snapshotPayout in 92..100 && !visualPayoutVeto766(pair))body else null)
     if(entry==null && !liveDemoAutoPending726)return
     mainHandler.post{
       if(shuttingDown || epoch!=marketEpoch || generation!=chartIdentityGeneration560 ||
         android.os.SystemClock.elapsedRealtime()-tick !in 0L..1200L ||
-        !cfIdentity713(System.currentTimeMillis(),pair) || realAccountSafetyStop517 ||
+        diagnosticIdentity776(System.currentTimeMillis(),pair)!=null || realAccountSafetyStop517 ||
         accountRecheckPending || fxRotationTradePaused516)return@post
       val payout=TouchTestService.readFxChartPayout(pair,false)?:-1
       if(liveDemoAutoPending726 && payout in 92..100 && !visualPayoutVeto766(pair) && body!=null){
         liveDemoAutoPending726=false
-        liveDemoEnabled724=!manualOnly784
+        liveDemoEnabled724=stairAuto790
         liveDemoStatus724="AUTO ON • QT DEMO • 3 MIN"
         cfDiagnostic717(pair,System.currentTimeMillis(),tick,"LIVE_AUTO_ARM_DEMO_WICK764")
       }
       if(entry!=null && !liveDemoEnabled724)
         cfDiagnostic717(pair,System.currentTimeMillis(),tick,"WICK782_ENTRY_BLOCKED_AUTO_OFF_"+entry.side)
       if(entry!=null && liveDemoEnabled724 && payout in 92..100 && !visualPayoutVeto766(pair)){
-        cfDiagnostic717(pair,System.currentTimeMillis(),tick,"WICK780_"+entry.side)
-        sendLiveDemo724(entry,generation)
+        cfDiagnostic717(pair,System.currentTimeMillis(),tick,"STAIR790_"+entry.side)
+        sendLiveDemo724(entry,generation,stairSignal790=true)
       }
     }
   }
@@ -10491,7 +10491,7 @@ class ScalpOverlayService : Service() {
         resultAge745 in (TREND_EXPIRY_MS_703-25_000L)..(TREND_EXPIRY_MS_703+25_000L) &&
         confirmedAudioAttemptWall711==resultPrefs745.getLong("attemptedWallAt454",-1L) &&
         !winBadgeOcrBusy553 && android.os.SystemClock.elapsedRealtime()-winBadgeLastScan553>=500L
-      val wickDue764=!manualOnly784 && pressureVirtual722 && reviewUntil734==0L && android.os.SystemClock.elapsedRealtime()-lastWickRead764>=500L
+      val wickDue764=stairAuto790 && pressureVirtual722 && reviewUntil734==0L && android.os.SystemClock.elapsedRealtime()-lastWickRead764>=500L
       val cfDue720 = (manualOnly784 && android.os.SystemClock.elapsedRealtime()-cfLastAttempt713>=2500L) || wickDue764 || resultDue745 || reviewDue734 || (rotationTarget744!=null &&
         android.os.SystemClock.elapsedRealtime()-lastRotationRead744>=600L) || (cfCollect720 && !cfBusy713 && !cfCore713.full() &&
         android.os.SystemClock.elapsedRealtime()-cfLastAttempt713 >= CandleForceCore.LIVE_SAMPLE_MS)

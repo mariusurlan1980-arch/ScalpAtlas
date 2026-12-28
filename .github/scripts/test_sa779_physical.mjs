@@ -11,7 +11,7 @@ assert(r.indexOf('diagnosticDispatch775=true')<r.indexOf('diagnosticPanel775?.vi
 assert(g.includes('if(liveDemo724 && currentTarget737!=null'));
 assert.equal((g.match(/svc\.dispatchGesture\(/g)||[]).length,1);
 for(const x of ['currentRect737 != rect','Rect.intersects(panel737, currentRect737)','!demoFxAccountInForeground() || realFxAccountVisible()','!confirmedThreeMinuteDemoExpiry651()','!freshSignal778()','manualGuard778?.invoke()!=true'])assert(g.includes(x),x);
-assert(o.includes('if(!diagnostic732)try { playLiveGestureAudio741(entry.side,attemptedWall) }'));
+assert(o.includes('if(!diagnostic732 && !manualOnly784)try { playLiveGestureAudio741(entry.side,attemptedWall) }'));
 assert(o.includes('verifyNewVisualDemoBadge512(pair,attemptedWall,badge728)'));
 assert(s.includes('LIVE_DEMO_BROKER_BADGE_2_OF_2_NOT_OPEN_ID'));
 console.log('PASS SA779: one explicit manual direction, one selected verified Demo transport, manual beep only on broker-visible confirmation.');

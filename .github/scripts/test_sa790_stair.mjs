@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const s=fs.readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
+const t=fs.readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
+const part=(a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)));
+const o=part('private fun observeWick764','private data class ManualTfProof786');
+const send=part('private fun sendLiveDemo724','@Volatile private var cfM5At713');
+assert(s.includes('private val stairAuto790 = true'));
+assert(s.includes('private val manualOnly784 = true')); // preserve chart-only confirmation and compact test
+assert(o.includes('CandleForceCore.findStairWickBody790('));
+assert(!o.includes('findDynamicWickBody780('));
+for(const x of ['readVisibleDemoPair()', 'diagnosticIdentity776(wall,pair)!=null','diagnosticDispatch775','tradePositionGate.state()!=TradePositionGate.State.READY','snapshotPayout in 92..100','!visualPayoutVeto766(pair)','sendLiveDemo724(entry,generation,stairSignal790=true)'])assert(o.includes(x),x);
+assert.equal((s.match(/stairSignal790=true/g)||[]).length,1);
+for(const x of ['!stairSignal790','diagnosticIdentity776(System.currentTimeMillis(),pair)==null','realAccountSafetyStop517','tradePositionGate.beginAttempt()','confirmedThreeMinuteDemoExpiry651()','order.second !in 92..100','badge728>0','if(manualOnly784)verifyNewVisualDemoBadge512(pair,attemptedWall,badge728)'])assert(send.includes(x),x);
+assert(s.includes('val wickDue764=stairAuto790 && pressureVirtual722'));
+assert(s.includes('if(manualOnly784)observeManual784(now)'));
+assert(s.includes('age>=60_000L'));
+assert(s.includes('!TouchTestService.realFxAccountVisible()'));
+assert(t.includes('realLatch754'));
+console.log('PASS SA790: single approved optical 2–5 path, strict Demo and M5, 92%+, 180s expiry, preserved manual test, existing one-position gate and chart-only confirmation.');

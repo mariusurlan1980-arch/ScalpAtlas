@@ -15,5 +15,5 @@ const re= /^(?:Tranzacții|Tranzactii|Transactions|Trades)\s*[:·,]?\s*\(?([1-9]
 for(const t of ['Tranzacții 1','Trades: 1','Transactions (1)','Tranzactii,1']) assert.equal(re.exec(t)?.[1],'1');
 for(const t of ['92%','1','BUY 1','Trades','Trades 0','Trades 1%']) assert.equal(re.exec(t),null);
 assert(s.includes('LIVE_ROTATION_PAUSED_ORDER787') && s.includes('LIVE_ROTATION_RESUMING_AFTER_ORDER787'));
-assert(s.includes('if(manualOnly784 && !diagnostic732)return'));
+assert(s.includes('if(!diagnostic732 && (!stairAuto790 || !stairSignal790 || diagnosticDispatch775 || diagnosticArm732!=null))return'));
 console.log('PASS SA787: M5 freshness, isolated named footer OCR 2/2, existing Demo/Real checks, rotation telemetry.');
