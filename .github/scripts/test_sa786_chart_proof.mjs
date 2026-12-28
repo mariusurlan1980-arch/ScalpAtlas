@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const s=fs.readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
+const t=fs.readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
+const p=s.slice(s.indexOf('private fun diagnosticIdentity776'),s.indexOf('private fun requestDemoDiagnostic732'));
+assert(p.includes('proof.reads<2') && p.includes('proof.generation!=chartIdentityGeneration560') && p.includes('proof.wall<=tfConflictAt772'));
+assert(s.includes('wall-prior.wall in 1000L..6000L && prior.wall>tfConflictAt772'));
+assert(s.includes('LIVE_ROTATION_60S_START786') && s.includes('age>=60_000L && !retryCooling759'));
+assert(t.includes('item.rect.centerY()>h*.16f && item.rect.centerY()<h*.99f'));
+assert(t.includes('namedPositive752.matches') && t.includes('combinedCounts768.size>1'));
+assert(s.includes('ORDIN DEMO VIZIBIL 2/2 • ID NECITIT'));
+assert(s.includes('if(manualOnly784 && !diagnostic732)return'));
+assert(s.includes('order.second !in 92..100'));
+console.log('PASS SA786: two fresh same-pair M5 reads, bounded rotation, named broker count, no strategy dispatch.');

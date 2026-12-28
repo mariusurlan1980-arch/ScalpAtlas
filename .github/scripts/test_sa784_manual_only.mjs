@@ -11,7 +11,8 @@ assert(!/ingestLive|sendLiveDemo|observeWick/.test(block('private fun observeMan
 assert(s.includes('if(manualOnly784)verifyNewVisualDemoBadge512(pair,attemptedWall,badge728)'));
 assert(s.includes('TEST784_BROKER_READ_'));
 const poll=block('private fun verifyNewVisualDemoBadge512','private class ShockCandleView');
-assert(poll.includes('realAccountSafetyStop517 || accountRecheckPending'));
+assert(poll.includes('realAccountSafetyStop517 || TouchTestService.realFxAccountVisible()'));
+assert(poll.includes('if (accountRecheckPending || !TouchTestService.demoFxAccountInForeground()'));
 assert(poll.includes('consecutive >= 2'));
 assert(poll.includes('checks >= 30 && (!manualOnly784 || checks >= 180)'));
 assert(!/dispatchGesture|performAction|clearUnknown|releaseUnknown/.test(poll));

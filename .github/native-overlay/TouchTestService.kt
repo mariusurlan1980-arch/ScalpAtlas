@@ -688,7 +688,8 @@ open class TouchTestService : AccessibilityService() {
       val pattern=Regex("""(?i)^\s*(?:M\s*(1|2|3|4|5|10|15|30|60)|(5|10|15)\s*M)(?:\s+\d{1,2}:\d{2})?\s*$""")
       val values=labels.flatMap { (node,r) ->
         if(r.centerY() !in (dm.heightPixels*.17f).toInt()..(dm.heightPixels*.72f).toInt() ||
-            r.centerX()<dm.widthPixels*.55f || r.height()>dm.heightPixels*.08f) emptyList()
+            r.centerX()<dm.widthPixels*.65f || r.height()>dm.heightPixels*.08f ||
+            r.width()>dm.widthPixels*.30f) emptyList()
         else listOfNotNull(node.text,node.contentDescription).mapNotNull {
           pattern.matchEntire(it.toString())?.groupValues?.let { groups -> "M"+groups[1].ifEmpty { groups[2] } }
         }
@@ -2267,8 +2268,8 @@ open class TouchTestService : AccessibilityService() {
       // SA768: a broker's named open-position count on the footer is
       // positive evidence even when its small numeric badge is not exposed.
       val namedCounts768=labels.filter { item ->
-        item.rect.centerY()>h*.80f && item.rect.centerY()<h*.99f &&
-          item.rect.centerX()<w*.55f &&
+        item.rect.centerY()>h*.16f && item.rect.centerY()<h*.99f &&
+          item.rect.height()<h*.09f && item.rect.width()<w*.75f &&
           namedPositive752.matches(item.value.replace(Regex("""\s+""")," ").trim().trimEnd('.'))
       }.mapNotNull { item -> Regex("""[1-9][0-9]*""").find(item.value)?.value?.toIntOrNull() }.distinct()
       // Some WebViews expose the badge and footer caption in a single node.

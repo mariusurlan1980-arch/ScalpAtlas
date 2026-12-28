@@ -1913,7 +1913,7 @@ class ScalpOverlayService : Service() {
       return
     }
     val message=TextView(this).apply {
-      text="SA785 • DEMO\nCITESC POZIȚII"
+      text="SA786 • DEMO\nCITESC POZIȚII"
       textSize=11f;gravity=Gravity.CENTER
       setTextColor(Color.rgb(48,57,79))
       importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -4520,14 +4520,14 @@ class ScalpOverlayService : Service() {
         }
         checks++
         if (shuttingDown || mediaProjection == null ||
-            realAccountSafetyStop517 || accountRecheckPending || TouchTestService.realFxAccountVisible() ||
+            realAccountSafetyStop517 || TouchTestService.realFxAccountVisible() ||
             !prefs.getBoolean("attempted", false) ||
             prefs.getLong("attemptedWallAt454", -1L) != attemptedWall ||
             prefs.getString("expectedPair429", null) != expectedPair)
           return
         // SA782: an uncovered footer or a transient foreground gap can take
         // several frames. Retry only the READ, never the order or navigation.
-        if (!TouchTestService.demoFxAccountInForeground() ||
+        if (accountRecheckPending || !TouchTestService.demoFxAccountInForeground() ||
             TouchTestService.activeDemoExecutorPackageForReview() != expectedPackage ||
             TouchTestService.fxListVisible(false)) {
           consecutive=0;singleConsecutive742=0
@@ -4558,7 +4558,7 @@ class ScalpOverlayService : Service() {
           else playExecuted710(prefs.getString("expectedSide437", null))
           if(prefs.getBoolean("liveDemo724",false)) {
             cfDiagnostic717(expectedPair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_DEMO_BROKER_BADGE_2_OF_2_NOT_OPEN_ID")
-            liveDemoStatus724="INDICATOR DEMO CONFIRMAT 2/2 • ID OPEN ÎNCĂ NECITIT"
+            liveDemoStatus724="ORDIN DEMO VIZIBIL 2/2 • ID NECITIT"
             diagnosticStatus733=liveDemoStatus724
             diagnosticStatusUntil733=android.os.SystemClock.elapsedRealtime()+15000L
           }
@@ -4923,7 +4923,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA785 • SCAN"
+      text = "SA786 • SCAN"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -6122,6 +6122,7 @@ class ScalpOverlayService : Service() {
           if(scanPair744!=pair) {
             resetScan744()
             scanPair744=pair;scanStarted744=tick
+            cfDiagnostic717(pair,System.currentTimeMillis(),tick,"LIVE_ROTATION_60S_START786")
             lowPayoutPair738=null;lowPayoutReads738=0
           }
           // Identity fluctuations invalidate frames, not the elapsed watch/scan deadline.
@@ -6249,7 +6250,7 @@ class ScalpOverlayService : Service() {
         observedShockPercent = 0
         observedShockAt = 0L
         qualityText?.text = "—%"
-        compactStatusText?.text = "SA785 • ROTAȚIE"
+        compactStatusText?.text = "SA786 • ROTAȚIE"
         // 513: suspend ONLY the per-pair execution permit. The persistent
         // robotArmedContinuously513 LIVE arm remains true while navigating.
         autoDemoArmed = false
@@ -9579,9 +9580,18 @@ class ScalpOverlayService : Service() {
         !TouchTestService.demoFxAccountInForeground())return "QT DEMO NECONFIRMAT"
     if(historyPageVisible433 || fxRotationNavigating || rotationConfirmPending774 || TouchTestService.fxListVisible(false))return "GRAFIC ÎN ROTAȚIE"
     if(!TouchTestService.isPreferredFxPair517(pair) || TouchTestService.readVisibleDemoPair()!=pair)return "PERECHE NECONFIRMATĂ"
-    if(manualTfConflict)return "M5 CONFLICT"
     val tf=TouchTestService.readVisibleDemoTimeframe752(pair)
     if(tf!=null && tf!="M5")return "M5 NECONFIRMAT: "+tf
+    if(manualOnly784 && tf=="M5") {
+      // Direct M5 proof is collected periodically, not manufactured by repeated
+      // synchronous calls during a single order preflight.
+      val proof=manualTfProof786
+      if(proof==null || proof.pair!=pair || proof.generation!=chartIdentityGeneration560 ||
+          proof.reads<2 || now-proof.wall !in 0L..6000L)return "M5 NECITIT"
+      if(manualTfConflict && proof.wall<=tfConflictAt772)return "M5 CONFLICT"
+      return null
+    }
+    if(manualTfConflict)return "M5 CONFLICT"
     if(tf!="M5" && (currentPair(now)!=pair || cfM5At713<=0L || now-cfM5At713 !in 0L..TF_STALE_MS || selectedTimeframe!="M5"))return "M5 NECITIT"
     return null
   }
@@ -9977,12 +9987,23 @@ class ScalpOverlayService : Service() {
     }
   }
 
+  private data class ManualTfProof786(val pair:String,val generation:Long,val wall:Long,val reads:Int)
+  @Volatile private var manualTfProof786:ManualTfProof786?=null
   // Only broker identity and payout telemetry, no price/body motor.
   private fun observeManual784(wall:Long) {
     val tick=android.os.SystemClock.elapsedRealtime()
     if(tick-cfLastAttempt713<2500L)return
     cfLastAttempt713=tick
     val pair=TouchTestService.readVisibleDemoPair() ?: "NEIDENTIFICAT"
+    val semantic=if(!realAccountSafetyStop517 && !accountRecheckPending && !fxRotationNavigating &&
+        !historyPageVisible433 && !rotationConfirmPending774 && TouchTestService.demoFxAccountInForeground() &&
+        !TouchTestService.realFxAccountVisible() && TouchTestService.isPreferredFxPair517(pair))
+      TouchTestService.readVisibleDemoTimeframe752(pair) else null
+    val prior=manualTfProof786
+    manualTfProof786=if(semantic=="M5") ManualTfProof786(pair,chartIdentityGeneration560,wall,
+      if(prior!=null && prior.pair==pair && prior.generation==chartIdentityGeneration560 &&
+        wall-prior.wall in 1000L..6000L && prior.wall>tfConflictAt772) 2 else 1) else null
+    if(semantic!=null && semantic!="M5")rejectM5Evidence772(wall)
     val reason=diagnosticIdentity776(wall,pair)
     if(reason!=null){cfDiagnostic717(pair,wall,tick,"TEST784_BLOCK_"+reason);return}
     val payout=TouchTestService.readFxChartPayout(pair,false)
@@ -11523,7 +11544,10 @@ class ScalpOverlayService : Service() {
     }
     simpleRec783?.text=if(diagnosticRec566!=null)"REC" else ""
     val recent=diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733}
-    test.text=if(simpleDockMode783==2 && autoDemoSessionConsumed) (recent ?: liveDemoStatus724).take(48) else "TEST TRADE"
+    test.text=if(autoDemoSessionConsumed) {
+      if(simpleDockMode783==2) (recent ?: liveDemoStatus724).take(48)
+      else if(chartSingleOpenAttempt742==getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getLong("attemptedWallAt454",-2L)) "ORDIN 2/2" else "AȘTEPT"
+    } else "TEST TRADE"
     val bounds=if(demo)TouchTestService.readVerifiedDemoButtonBounds783() else null
     if(bounds==null || root.height<=0 || audioOptions710?.visibility==View.VISIBLE) {
       simpleDockFits783=false;test.isEnabled=false;return
@@ -11624,12 +11648,12 @@ class ScalpOverlayService : Service() {
       if(cfResearch713 || pressureVirtual722){
         // SA780 • FITIL DINAMIC ÎN CANAL.
         compactStatusText?.text=if(!pressureVirtual722) "CF OBS" else when {
-          realAccountSafetyStop517 -> "SA785 • STOP"
+          realAccountSafetyStop517 -> "SA786 • STOP"
           diagnosticStatus733!=null && android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733 -> diagnosticStatus733.orEmpty()
-          autoDemoSessionConsumed -> "SA785 • PAUZĂ"
-          liveDemoEnabled724 -> "SA785 • DEMO"
-          liveDemoAutoPending726 -> "SA785 • SCAN"
-          else -> "SA785 • OFF"
+          autoDemoSessionConsumed -> "SA786 • PAUZĂ"
+          liveDemoEnabled724 -> "SA786 • DEMO"
+          liveDemoAutoPending726 -> "SA786 • SCAN"
+          else -> "SA786 • OFF"
         }
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
