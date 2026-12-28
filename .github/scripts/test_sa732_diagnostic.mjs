@@ -5,7 +5,7 @@ const t=readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
 const req=s.slice(s.indexOf('private fun requestDemoDiagnostic732('),s.indexOf('private fun sendLiveDemo724('));
 const order=s.slice(s.indexOf('private fun sendLiveDemo724('),s.indexOf('@Volatile private var cfM5At713'));
 assert(s.includes('listOf("BUY","SELL")'));
-for(const x of ['liveDemoEnabled724=false','liveDemoAutoPending726=false','tick-arm.tick !in 0L..15000L','arm.epoch!=marketEpoch','arm.generation!=chartIdentityGeneration560','cfIdentity713','diagnosticDispatch775=true','LIVE_DEMO_TEST_REQUEST_','sendLiveDemo724(CandleForceCore.LiveEntry'])assert(req.includes(x),x);
+for(const x of ['liveDemoEnabled724=false','liveDemoAutoPending726=false','tick-arm.tick !in 0L..15000L','arm.epoch!=marketEpoch','arm.generation!=chartIdentityGeneration560','diagnosticIdentity776','diagnosticDispatch775=true','LIVE_DEMO_TEST_REQUEST_','sendLiveDemo724(CandleForceCore.LiveEntry'])assert(req.includes(x),x);
 assert(!req.includes('cfCore713.sampleReady'));
 assert(req.indexOf('diagnosticArm732=null')<req.indexOf('sendLiveDemo724'));
 assert(s.includes('cfCore713.takeLiveEntry(pair,epoch,tick)?.let{sendLiveDemo724(it,generation)}'));
