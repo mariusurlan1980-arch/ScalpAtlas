@@ -1899,7 +1899,7 @@ class ScalpOverlayService : Service() {
     chartFooterOldFlags753=params.flags
     reviewChildren735=(0 until view.childCount).map { view.getChildAt(it) }
     val message=TextView(this).apply {
-      text="SA780 • DEMO\nCITESC POZIȚII"
+      text="SA781 • DEMO\nCITESC POZIȚII"
       textSize=11f;gravity=Gravity.CENTER
       setTextColor(Color.rgb(48,57,79))
       importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -2248,14 +2248,17 @@ class ScalpOverlayService : Service() {
         // SA748: a Real option (even alongside Demo) latches OFF immediately.
         // SA771: only a transient chooser can recover automatically. Actual
         // Real remains latched until deliberate restart on verified Demo.
-        if (realAccountSafetyStop517 && TouchTestService.recoverDemoAfterChooser771()) {
+        // A service latch can arrive before the overlay has recorded its stop.
+        // Recover either way, but only through the two fresh Demo proofs.
+        if (TouchTestService.recoverDemoAfterChooser771()) {
           realAccountSafetyStop517 = false
           accountRecheckPending = false
           chartIdentityGeneration560 += 1L
           cfM5At713=0L;cfM5First713=0L;tfVerified=false;confirmedTfAt=0L
           cfCore713.invalidate("DEMO REVERIFICAT • CADRE NOI")
+          val resumeAuto781=resumeAfterChooser771 || liveDemoEnabled724 || liveDemoAutoPending726
           liveDemoEnabled724=false
-          liveDemoAutoPending726=resumeAfterChooser771
+          liveDemoAutoPending726=resumeAuto781
           resumeAfterChooser771=false
           liveDemoStatus724="QT DEMO REVERIFICAT • AȘTEPT M5"
           resumeVerifiedRotation772?.invoke()
@@ -4871,7 +4874,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA780 • SCAN"
+      text = "SA781 • SCAN"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -5162,13 +5165,13 @@ class ScalpOverlayService : Service() {
               cfM5At713=0L;cfM5First713=0L
               cfCore713.invalidate("DEMO REVERIFICAT • CADRE NOI")
               // Local rotation controller is declared later; invoke its existing UI restart handler.
-              fxRotationStatusButton513?.performClick()
+              resumeVerifiedRotation772?.invoke()
             }
             if(!realAccountSafetyStop517 && !accountRecheckPending &&
                 TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible()) {
               liveDemoAutoPending726=true
               liveDemoStatus724="AUTO • AȘTEPT DATE QT DEMO / M5"
-            } else liveDemoStatus724="BLOCAT: REVINO MANUAL LA QT DEMO"
+            } else liveDemoStatus724="BLOCAT: "+TouchTestService.demoIdentityDiagnostic755()
             updateOverlay("AȘTEAPTĂ",cfStatus713,liveDemoStatus724)
           },350L)
         }
@@ -6191,7 +6194,7 @@ class ScalpOverlayService : Service() {
         observedShockPercent = 0
         observedShockAt = 0L
         qualityText?.text = "—%"
-        compactStatusText?.text = "SA780 • ROTAȚIE"
+        compactStatusText?.text = "SA781 • ROTAȚIE"
         // 513: suspend ONLY the per-pair execution permit. The persistent
         // robotArmedContinuously513 LIVE arm remains true while navigating.
         autoDemoArmed = false
@@ -11346,12 +11349,12 @@ class ScalpOverlayService : Service() {
       if(cfResearch713 || pressureVirtual722){
         // SA780 • FITIL DINAMIC ÎN CANAL.
         compactStatusText?.text=if(!pressureVirtual722) "CF OBS" else when {
-          realAccountSafetyStop517 -> "SA780 • STOP"
+          realAccountSafetyStop517 -> "SA781 • STOP"
           diagnosticStatus733!=null && android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733 -> diagnosticStatus733.orEmpty()
-          autoDemoSessionConsumed -> "SA780 • PAUZĂ"
-          liveDemoEnabled724 -> "SA780 • DEMO"
-          liveDemoAutoPending726 -> "SA780 • SCAN"
-          else -> "SA780 • OFF"
+          autoDemoSessionConsumed -> "SA781 • PAUZĂ"
+          liveDemoEnabled724 -> "SA781 • DEMO"
+          liveDemoAutoPending726 -> "SA781 • SCAN"
+          else -> "SA781 • OFF"
         }
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
