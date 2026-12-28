@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const s=fs.readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
+const range=(a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)));
+const seek=range('fun seekChart()','fun start() {');
+const leave=range('fun leavePair744(','fun pauseForTrade516()');
+const due=seek.slice(seek.indexOf('if(age>=60_000L && !retryCooling759)'),seek.indexOf('val payoutText756='));
+assert(!leave.includes('resetScan744()'));
+assert(seek.includes('visualScanStarted764=scanStarted744'));
+assert(seek.includes('if(scanPair744!=proof.pair)'));
+assert(seek.includes('scanPair744=proof.pair;scanStarted744=tick'));
+for(const x of ['proof773.pair==pair','!rotationBlocked744()','demoFxAccountInForeground()','!TouchTestService.realFxAccountVisible()','readVisibleDemoPair()==pair','openVisualFxList764','awaitVisualList764','leavePair744'])assert(due.includes(x),x);
+assert(due.indexOf('openVisualFxList764')<due.indexOf('beginNavigation()'));
+assert(s.includes('val physical759=!physicalOnly && !selectorAlternate752'));
+assert(s.includes('if(visualFxProof764?.lastTick!=captureTick764)'));
+console.log('PASS SA773: minute shared across identity sensors, guarded optical-first rotation, failed selector retains deadline and alternates route.');
