@@ -68,14 +68,14 @@ console.log('PASS SA748: strict Demo account check, unique exact semantic select
 assert(!nav.includes('tradeBadgeMissingReads516<2'));
 assert(seek.includes('selectorRetryAt750'));
 assert(s.includes('dockFooter553.visibility=View.GONE'));
-assert(s.includes('Gravity.BOTTOM or (if(pressureVirtual722) Gravity.RIGHT'));
+assert(s.includes('Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL'));
 assert(!s.includes('if(pressureVirtual722 && chartCache463 && demoChart463)revealChartFooter753('));
 assert(s.includes('startDiagnosticRec566(TREND_EXPIRY_MS_703, null)'));
 const rearm=s.slice(s.indexOf('private fun recoverSimpleExpiredDemo757('),s.indexOf('private fun maybeRearmExpiredDemoPilot464('));
 for (const x of ['expectedExpiryMs703','age<190_000L','elapsed>=190_000L','realAccountSafetyStop517','TouchTestService.realFxAccountVisible()','!TouchTestService.demoFxAccountInForeground()','tradePositionGate.state()!=TradePositionGate.State.UNKNOWN','verifiedOpenPositionId429()!=null','requireClearFooter757=true','tick-simpleClearTick757<2000L','releaseUnknownGestureForExpiredDemoPilot464(true,true,true)'])assert(rearm.includes(x),x);
 assert(!rearm.includes('pressVerifiedDemoStakeOnce429')&&!rearm.includes('playResult'));
 assert(rotation.includes('label.parent')&&rotation.includes('bounds.contains(r)')&&rotation.includes('candidates757(fresh.third,freshAccounts).singleOrNull()'));
-console.log('PASS SA757: compact right dock, bounded automatic selector retry, no read-only rotation dependency on absent badge, expiry plus two verified clear footer reads before timed demo-only UNKNOWN release');
+console.log('PASS SA757: compact bottom dock, bounded automatic selector retry, no read-only rotation dependency on absent badge, expiry plus two verified clear footer reads before timed demo-only UNKNOWN release');
 
 assert(rotation.includes('if(alternateClickable519) containers.ifEmpty { direct }'));
 assert(s.includes('alternateClickable519=selectorAlternate752'));
@@ -95,7 +95,7 @@ assert(chip.indexOf('realOption748(root)!=false')<chip.indexOf('svc.dispatchGest
 assert(s.includes('verifiedLabelTap635=true'));
 assert(seek.includes('recordVisiblePair(pair,System.currentTimeMillis())'));
 assert(seek.includes('age>=60_000L && !retryCooling759'));
-assert(s.includes('SA774 • DEMO') && !s.includes('SA757 • DEMO'));
+assert(s.includes('SA775 • DEMO') && !s.includes('SA757 • DEMO'));
 console.log('PASS SA759: exact fresh currency chip only, unchanged Real veto, separate 60s chart scan cooldown, no change to BUY/SELL.');
 
 // SA760: list acknowledgement is not pair confirmation; bounded safe back,
