@@ -105,7 +105,7 @@ assert(s.includes('if(liveDemoEnabled724 || liveDemoAutoPending726 || resumeAfte
 assert(cf.includes('TouchTestService.realFxAccountVisible()'));
 console.log('PASS SA726 auto arm only after fresh verified QT Demo, pause and Real cancel pending arm');
 
-assert(cf.includes("tick-cfLastTimerAttempt727<2500L"));
+assert(cf.includes("tick-cfLastTimerAttempt727<1250L"));
 assert(cf.includes("LIVE_PRICE_BODY_FRAME"));
 assert(identity.includes('selectedTimeframe != "M5"'));
 console.log("PASS SA727 periodic timer, independent M5/Demo verification and live body collection");
