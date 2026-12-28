@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const s=fs.readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
+const t=fs.readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
+const block=s.slice(s.indexOf('fun confirmSelection('),s.indexOf('fun closeSelector759()'));
+for(const x of ['rotationConfirmPending774=true','visualFxProof764=null','optical.firstTick>=since','actual==optical.pair || actual==null','tick-since>=15_000L','resetScan744();scanPair744=observed;scanStarted744=tick','LIVE_ROTATE_CONFIRMED774','confirmSelection(pair,previous,false,since)'])assert(block.includes(x),x);
+assert(!block.includes('openList('));
+assert(s.includes('fxRotationNavigating || rotationConfirmPending774 || TouchTestService.fxListVisible(false) -> "ROTATING"'));
+assert(s.includes('if(rotationConfirmPending774)return@addOnSuccessListener'));
+assert(t.includes('if (!realAccount) return null\n      val soleOtc551'));
+console.log('PASS source checks SA774: await fresh two-frame chip, no immediate retry after row, Demo-only narrow header and blocked orders during transition.');
