@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const s=fs.readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
+const id=s.slice(s.indexOf('private fun diagnosticIdentity776('),s.indexOf('private fun requestDemoDiagnostic732('));
+for(const x of ['realAccountSafetyStop517','realFxAccountVisible()','!TouchTestService.demoFxAccountInForeground()','rotationConfirmPending774','readVisibleDemoPair()!=pair','manualTfConflict','readVisibleDemoTimeframe752(pair)','tf!="M5"'])assert(id.includes(x),x);
+assert(s.includes('diagnosticRecButton566?.visibility=View.VISIBLE')&&s.includes('diagnosticRecButton566?.let { bindDirectTouch733(it) }'));
+assert(s.includes('REC776_STARTED')&&s.includes('REC776_FINISH_')&&s.includes('REC776_REJECT_DEMO_OR_LIVE'));
+assert(s.includes('else cfIdentity713(System.currentTimeMillis(),pair)'));
+assert(s.includes('!entryIdentity776()'));
+console.log('PASS SA776: REC visible and reports status; manual test uses live broker pair and M5, automatic identity and Real protection retained.');
