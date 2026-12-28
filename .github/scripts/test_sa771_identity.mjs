@@ -4,7 +4,7 @@ const t=fs.readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
 const s=fs.readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
 const scan=t.slice(t.indexOf('private fun realOption748('),t.indexOf('fun realFxAccountVisible()'));
 assert(scan.includes('realLatch754 = true'));
-assert(scan.includes('if (seenReal && !seenDemo) hardRealLatch771 = true'));
+assert(scan.includes('if (seenReal && !seenDemo && verifiedForegroundRealChart781(root))'));
 assert(scan.includes('if (seenReal) { chooserProof771 = null; return true }'));
 assert(scan.includes('node.getChild(i) ?: return incomplete()'));
 const proof=t.slice(t.indexOf('private fun verifiedDemoChart771()'),t.indexOf('fun restartVerifiedDemo754()'));
@@ -13,7 +13,7 @@ const recovery=t.slice(t.indexOf('fun recoverDemoAfterChooser771()'),t.indexOf('
 for(const x of ['!realLatch754 || hardRealLatch771','proof == null || hardRealLatch771','first.pkg != proof.pkg','first.window != proof.window','first.pair != proof.pair','proof.tick-first.tick !in 0L..7000L','proof.tick-first.tick < 1000L','realOption748(connected?.rootInActiveWindow) != false','if (demoFxAccountInForeground()) return true']) assert(recovery.includes(x),x);
 assert(!recovery.includes('hardRealLatch771 = false'));
 assert(!/dispatchGesture|performAction|clear\(|remove\(/.test(recovery+proof));
-const monitor=s.slice(s.indexOf('if (realAccountSafetyStop517 && TouchTestService.recoverDemoAfterChooser771())'),s.indexOf('if (diagnostic != lastBrokerAccountStatus)'));
-for(const x of ['liveDemoEnabled724=false','liveDemoAutoPending726=resumeAfterChooser771','cfM5At713=0L;cfM5First713=0L','cfCore713.invalidate','resumeVerifiedRotation772?.invoke()','if (TouchTestService.realFxAccountVisible())','realAccountSafetyStop517 = true']) assert(monitor.includes(x),x);
+const monitor=s.slice(s.indexOf('if (TouchTestService.recoverDemoAfterChooser771())'),s.indexOf('if (diagnostic != lastBrokerAccountStatus)'));
+for(const x of ['liveDemoEnabled724=false','liveDemoAutoPending726=resumeAuto781','cfM5At713=0L;cfM5First713=0L','cfCore713.invalidate','resumeVerifiedRotation772?.invoke()','if (TouchTestService.realFxAccountVisible())','realAccountSafetyStop517 = true']) assert(monitor.includes(x),x);
 assert(!/tradePositionGate\.(reset|clear)|demoRecoveryLedger\.(reset|clear)|dispatchGesture/.test(monitor));
 console.log('PASS SA771 source guards: complete foreground Demo, transient chooser recovery, hard Real manual-only, no order lock clearing or gesture.');
