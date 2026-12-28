@@ -101,7 +101,7 @@ assert(s.includes('liveDemoAutoPending726 = pressureVirtual722'));
 assert(cf.includes('if(liveDemoAutoPending726 && pressureVirtual722 && !realAccountSafetyStop517'));
 assert(cf.includes('cfCore713.sampleReady(pair,epoch,android.os.SystemClock.elapsedRealtime())'));
 assert(cf.includes('cfDiagnostic717(pair,now,tick,"LIVE_AUTO_ARM_DEMO")'));
-assert(s.includes('if(liveDemoEnabled724 || liveDemoAutoPending726)'));
+assert(s.includes('if(liveDemoEnabled724 || liveDemoAutoPending726 || resumeAfterChooser771)'));
 assert(cf.includes('TouchTestService.realFxAccountVisible()'));
 console.log('PASS SA726 auto arm only after fresh verified QT Demo, pause and Real cancel pending arm');
 

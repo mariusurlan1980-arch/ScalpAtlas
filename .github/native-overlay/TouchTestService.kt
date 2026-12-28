@@ -506,6 +506,7 @@ open class TouchTestService : AccessibilityService() {
     // SA748: QT Real anywhere in the visible broker tree vetoes all Demo
     // actions, even when QT Demo is simultaneously present in a chooser.
     // A truncated/inaccessible tree cannot authorize a Demo action.
+    @Synchronized
     private fun realOption748(root: AccessibilityNodeInfo?): Boolean? {
       root ?: return null
       val pkg = root.packageName?.toString().orEmpty()
@@ -513,32 +514,61 @@ open class TouchTestService : AccessibilityService() {
       val queue = ArrayDeque<AccessibilityNodeInfo>()
       queue.add(root)
       var visited = 0
+      var seenReal = false
+      var seenDemo = false
       val real = Regex("""(?i)\bQT\s*Real\b""")
+      val demo = Regex("""(?i)\bQT\s*Demo\b""")
+      fun incomplete(): Boolean? {
+        if (seenReal) { hardRealLatch771 = true; return true }
+        return null
+      }
       while (queue.isNotEmpty()) {
-        if (++visited > 2000) return null
+        if (++visited > 2000) return incomplete()
         val node = queue.removeFirst()
-        if (node.packageName?.toString() == pkg && node.isVisibleToUser &&
-            listOfNotNull(node.text, node.contentDescription).any { real.containsMatchIn(it) }) {
-          realLatch754 = true
-          return true
+        if (node.packageName?.toString() == pkg && node.isVisibleToUser) {
+          val texts = listOfNotNull(node.text, node.contentDescription)
+          if (texts.any { real.containsMatchIn(it) }) {
+            realLatch754 = true
+            seenReal = true
+            chooserProof771 = null
+          }
+          if (texts.any { demo.containsMatchIn(it) }) seenDemo = true
         }
         for (i in 0 until node.childCount) {
-          queue.add(node.getChild(i) ?: return null)
+          queue.add(node.getChild(i) ?: return incomplete())
         }
       }
-      return false
+      // A complete tree containing both labels is an account chooser:
+      // veto every action while visible, but allow a verified Demo return.
+      // Real without Demo (or incomplete Real evidence) requires user restart.
+      if (seenReal && !seenDemo) hardRealLatch771 = true
+      return seenReal
     }
 
     @Volatile private var realLatch754 = false
+    @Volatile private var hardRealLatch771 = false
+    private data class ChooserProof771(val pkg:String,val window:Int,val pair:String,val tick:Long)
+    @Volatile private var chooserProof771:ChooserProof771? = null
 
-    fun realFxAccountVisible(): Boolean =
-      realLatch754 || connected?.let { realOption748(readOnlyBrokerRoot(it)) } == true
+    fun realFxAccountVisible(): Boolean {
+      // Inspect even while latched so visiting an actual Real-only account
+      // upgrades a transient chooser stop to the hard manual-restart latch.
+      val current = connected?.let { realOption748(readOnlyBrokerRoot(it)) }
+      return realLatch754 || current == true
+    }
+
+    @Synchronized
+    private fun observeRealEvent771(root: AccessibilityNodeInfo?) {
+      realLatch754 = true
+      chooserProof771 = null
+      if (realOption748(root) == null) hardRealLatch771 = true
+    }
 
     fun realFxAccountInForeground(): Boolean =
       realLatch754 || realOption748(connected?.rootInActiveWindow) == true
 
     fun demoIdentityDiagnostic755(): String {
-      if (realLatch754) return "REAL_LATCH"
+      if (realLatch754) return if (hardRealLatch771) "REAL_LATCH" else "CHOOSER_WAIT_DEMO"
       val svc=connected ?: return "ACCESSIBILITY_OFF"
       val root=svc.rootInActiveWindow ?: return "FOREGROUND_MISSING"
       if (!BrokerAdapterRegistry.hasDemoExecutor(root.packageName?.toString().orEmpty()))
@@ -560,14 +590,55 @@ open class TouchTestService : AccessibilityService() {
       return demoIdentityDiagnostic755()=="DEMO"
     }
 
-    // Explicit user restart only; never clear a Real latch on a timer.
-    fun restartVerifiedDemo754(): Boolean {
-      val state = activeDemoHistoryNodes(false, foregroundOnly = true) ?: return false
+    // Read-only, foreground-only proof. No Account button, gesture, stake,
+    // order lock or saved position is changed during recovery.
+    private fun verifiedDemoChart771(): ChooserProof771? {
+      val state = activeDemoHistoryNodes(false, foregroundOnly = true) ?: return null
       if (realOption748(state.second) != false || state.first.rootInActiveWindow != state.second ||
-          state.third.any { (node, _) -> hasFxCurrencyHeader(node) } ||
-          readVisibleDemoPair() == null) return false
-      if (realOption748(state.first.rootInActiveWindow) != false) return false
+          state.third.any { (node, _) -> hasFxCurrencyHeader(node) }) return null
+      val pair = readVisibleDemoPair() ?: return null
+      if (!isPreferredFxPair517(pair) || state.first.rootInActiveWindow != state.second ||
+          realOption748(state.first.rootInActiveWindow) != false) return null
+      return ChooserProof771(state.second.packageName.toString(),state.second.windowId,pair,
+        android.os.SystemClock.elapsedRealtime())
+    }
+
+    // Explicit restart is the only way to clear a confirmed Real-only latch.
+    @Synchronized
+    fun restartVerifiedDemo754(): Boolean {
+      if (verifiedDemoChart771() == null) return false
       realLatch754 = false
+      hardRealLatch771 = false
+      chooserProof771 = null
+      return demoFxAccountInForeground()
+    }
+
+    // Recover only from a transient account chooser/event, never a Real-only
+    // account. Two independent complete foreground Demo chart reads, same
+    // window and pair, are mandatory. Unknown or changing evidence resets.
+    @Synchronized
+    fun recoverDemoAfterChooser771(): Boolean {
+      if (!realLatch754 || hardRealLatch771) { chooserProof771 = null; return false }
+      if (realOption748(connected?.rootInActiveWindow) != false) {
+        chooserProof771 = null
+        return false
+      }
+      val proof = verifiedDemoChart771()
+      if (proof == null || hardRealLatch771) { chooserProof771 = null; return false }
+      val first = chooserProof771
+      if (first == null || first.pkg != proof.pkg || first.window != proof.window ||
+          first.pair != proof.pair || proof.tick-first.tick !in 0L..7000L) {
+        chooserProof771 = proof
+        return false
+      }
+      if (proof.tick-first.tick < 1000L) return false
+      // Re-read before clearing; final BUY/SELL still uses full fresh preflight.
+      if (hardRealLatch771 || realOption748(connected?.rootInActiveWindow) != false) {
+        chooserProof771 = null
+        return false
+      }
+      realLatch754 = false
+      chooserProof771 = null
       return demoFxAccountInForeground()
     }
 
@@ -3718,7 +3789,9 @@ open class TouchTestService : AccessibilityService() {
     if (!BrokerAdapterRegistry.hasDemoExecutor(event.packageName?.toString().orEmpty())) return
     val real = Regex("""(?i)\bQT\s*Real\b""")
     if ((event.text.toList() + listOfNotNull(event.contentDescription)).any { real.containsMatchIn(it) }) {
-      realLatch754 = true
+      // Block immediately on any Real event. A complete current tree
+      // determines whether this is a chooser or a confirmed Real-only view.
+      observeRealEvent771(rootInActiveWindow)
     }
     if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
       realOption748(rootInActiveWindow)

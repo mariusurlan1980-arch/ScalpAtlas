@@ -53,7 +53,7 @@ assert(s.includes('manualSelectorWait754=pair'));
 assert(t.includes('realOption748(state.second) != false'));
 assert(t.includes('if (realLatch754) return false'));
 assert(t.includes('realLatch754 || realOption748(connected?.rootInActiveWindow) == true'));
-assert.equal((t.match(/realLatch754 = false/g)||[]).length,2,'only initial state and explicit verified restart');
+assert.equal((t.match(/realLatch754 = false/g)||[]).length,3,'initial, explicit restart, verified transient chooser return');
 assert(s.includes('TouchTestService.restartVerifiedDemo754()'));
 assert(t.includes('if (realLatch754) return null'));
 const stop=s.slice(s.indexOf('fun stopOnReal517('),s.indexOf('fun restoreOverlay()'));
@@ -95,7 +95,7 @@ assert(chip.indexOf('realOption748(root)!=false')<chip.indexOf('svc.dispatchGest
 assert(s.includes('verifiedLabelTap635=true'));
 assert(seek.includes('recordVisiblePair(pair,System.currentTimeMillis())'));
 assert(seek.includes('age>=60_000L && !retryCooling759'));
-assert(s.includes('SA770 • DEMO') && !s.includes('SA757 • DEMO'));
+assert(s.includes('SA771 • DEMO') && !s.includes('SA757 • DEMO'));
 console.log('PASS SA759: exact fresh currency chip only, unchanged Real veto, separate 60s chart scan cooldown, no change to BUY/SELL.');
 
 // SA760: list acknowledgement is not pair confirmation; bounded safe back,
