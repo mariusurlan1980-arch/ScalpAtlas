@@ -518,8 +518,11 @@ open class TouchTestService : AccessibilityService() {
       var seenDemo = false
       val real = Regex("""(?i)\bQT\s*Real\b""")
       val demo = Regex("""(?i)\bQT\s*Demo\b""")
+      // SA772: an incomplete tree is never permission. However it cannot
+      // distinguish a Real-only account from a partially rendered chooser.
+      // Keep the immediate veto, and require two complete fresh Demo proofs.
       fun incomplete(): Boolean? {
-        if (seenReal) { hardRealLatch771 = true; return true }
+        if (seenReal) { chooserProof771 = null; return true }
         return null
       }
       while (queue.isNotEmpty()) {
@@ -540,7 +543,8 @@ open class TouchTestService : AccessibilityService() {
       }
       // A complete tree containing both labels is an account chooser:
       // veto every action while visible, but allow a verified Demo return.
-      // Real without Demo (or incomplete Real evidence) requires user restart.
+      // Complete Real without Demo requires deliberate user restart.
+      // Incomplete/ambiguous evidence remains blocked until proven Demo.
       if (seenReal && !seenDemo) hardRealLatch771 = true
       return seenReal
     }
@@ -561,7 +565,9 @@ open class TouchTestService : AccessibilityService() {
     private fun observeRealEvent771(root: AccessibilityNodeInfo?) {
       realLatch754 = true
       chooserProof771 = null
-      if (realOption748(root) == null) hardRealLatch771 = true
+      // An event alone cannot establish an active Real-only account.
+      // A complete broker tree can; every event still latches all actions OFF.
+      realOption748(root)
     }
 
     fun realFxAccountInForeground(): Boolean =
@@ -607,10 +613,16 @@ open class TouchTestService : AccessibilityService() {
     @Synchronized
     fun restartVerifiedDemo754(): Boolean {
       if (verifiedDemoChart771() == null) return false
+      val wasHard772=hardRealLatch771
       realLatch754 = false
       hardRealLatch771 = false
       chooserProof771 = null
-      return demoFxAccountInForeground()
+      if (demoFxAccountInForeground()) return true
+      // A window change during final validation must not strand the monitor
+      // with its safety stop still set but the service latch already cleared.
+      realLatch754 = true
+      hardRealLatch771 = hardRealLatch771 || wasHard772
+      return false
     }
 
     // Recover only from a transient account chooser/event, never a Real-only
@@ -639,7 +651,9 @@ open class TouchTestService : AccessibilityService() {
       }
       realLatch754 = false
       chooserProof771 = null
-      return demoFxAccountInForeground()
+      if (demoFxAccountInForeground()) return true
+      realLatch754 = true
+      return false
     }
 
     /** Independent broker-only chart timeframe, never the order expiration. */
@@ -650,7 +664,7 @@ open class TouchTestService : AccessibilityService() {
       val wm=svc.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
       @Suppress("DEPRECATION")
       wm.defaultDisplay.getRealMetrics(dm)
-      val pattern=Regex("""(?i)^\s*(?:M\s*(5|10|15)|(5|10|15)\s*M)(?:\s+\d{1,2}:\d{2})?\s*$""")
+      val pattern=Regex("""(?i)^\s*(?:M\s*(1|2|3|4|5|10|15|30|60)|(5|10|15)\s*M)(?:\s+\d{1,2}:\d{2})?\s*$""")
       val values=labels.flatMap { (node,r) ->
         if(r.centerY() !in (dm.heightPixels*.17f).toInt()..(dm.heightPixels*.72f).toInt() ||
             r.centerX()<dm.widthPixels*.55f || r.height()>dm.heightPixels*.08f) emptyList()
@@ -658,8 +672,10 @@ open class TouchTestService : AccessibilityService() {
           pattern.matchEntire(it.toString())?.groupValues?.let { groups -> "M"+groups[1].ifEmpty { groups[2] } }
         }
       }.distinct()
-      return values.singleOrNull()?.takeIf {
-        svc.rootInActiveWindow==root && realOption748(root)==false && readVisibleDemoPair()==pair && !fxListVisible(false)
+      val observed772=if(values.size>1) "CONFLICT" else values.singleOrNull()
+      return observed772?.takeIf {
+        svc.rootInActiveWindow==root && realOption748(root)==false && !realLatch754 &&
+          readVisibleDemoPair()==pair && !fxListVisible(false)
       }
     }
 
