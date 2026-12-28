@@ -1888,7 +1888,7 @@ class ScalpOverlayService : Service() {
     chartFooterOldFlags753=params.flags
     reviewChildren735=(0 until view.childCount).map { view.getChildAt(it) }
     val message=TextView(this).apply {
-      text="SA774 • DEMO\nCITESC POZIȚII"
+      text="SA775 • DEMO\nCITESC POZIȚII"
       textSize=11f;gravity=Gravity.CENTER
       setTextColor(Color.rgb(48,57,79))
       importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -4860,7 +4860,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA774 • SCAN"
+      text = "SA775 • SCAN"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -4996,6 +4996,30 @@ class ScalpOverlayService : Service() {
       setOnClickListener { toggleDiagnosticRec566() }
     }
     header.addView(diagnosticRecButton566, LinearLayout.LayoutParams(dp(30), dp(32)))
+    diagnosticRecButton566?.visibility=View.GONE
+    val testToggle775=TextView(this).apply {
+      text="TEST"
+      textSize=11f
+      setTypeface(typeface,android.graphics.Typeface.BOLD)
+      setTextColor(Color.rgb(54,92,121))
+      gravity=Gravity.CENTER
+      contentDescription="Arată testul manual BUY / SELL QT Demo"
+      setOnClickListener {
+        val panel=diagnosticPanel775 ?: return@setOnClickListener
+        if(diagnosticDispatch775)return@setOnClickListener
+        if(panel.visibility==View.VISIBLE){diagnosticArm732=null;panel.visibility=View.GONE}
+        else {
+          audioOptions710?.visibility=View.GONE
+          liveDemoEnabled724=false;liveDemoAutoPending726=false
+          panel.visibility=View.VISIBLE
+          diagnosticStatus733="ALEGE BUY SAU SELL • DEMO"
+          diagnosticStatusUntil733=android.os.SystemClock.elapsedRealtime()+15000L
+        }
+        updateOverlay("AȘTEAPTĂ",cfStatus713,liveDemoStatus724)
+      }
+    }
+    bindDirectTouch733(testToggle775)
+    header.addView(testToggle775,LinearLayout.LayoutParams(dp(43),dp(32)))
     header.addView(bellControl, LinearLayout.LayoutParams(dp(28), dp(32)))
     val minimizeToggle = TextView(this).apply {
       text = "+"
@@ -5076,6 +5100,13 @@ class ScalpOverlayService : Service() {
         }
       }
       audioMenu710.addView(lastRec740,LinearLayout.LayoutParams(-1,dp(37)))
+      val rec775=TextView(this).apply {
+        text="REC manual 3 minute"
+        textSize=13f; gravity=Gravity.CENTER_VERTICAL;setPadding(dp(12),0,dp(12),0)
+        setTextColor(Color.rgb(27,55,75))
+        setOnClickListener { audioMenu710.visibility=View.GONE;toggleDiagnosticRec566() }
+      }
+      audioMenu710.addView(rec775,LinearLayout.LayoutParams(-1,dp(37)))
       // SA732: deliberate two-step diagnostic, isolated from the strategy.
       for (side732 in listOf("BUY","SELL")) {
         val test732=TextView(this).apply {
@@ -5088,6 +5119,7 @@ class ScalpOverlayService : Service() {
           setOnClickListener {
             audioMenu710.visibility=View.GONE
             root.post { positionSavedCorner498() }
+            diagnosticPanel775?.visibility=View.VISIBLE
             requestDemoDiagnostic732(side732)
           }
         }
@@ -5101,6 +5133,7 @@ class ScalpOverlayService : Service() {
         setTextColor(Color.rgb(27,55,75))
         setOnClickListener {
           diagnosticArm732=null
+          diagnosticPanel775?.visibility=View.GONE
           diagnosticStatus733=null
           diagnosticStatusUntil733=0L
           audioMenu710.visibility=View.GONE
@@ -5616,7 +5649,7 @@ class ScalpOverlayService : Service() {
             demoRecoveryLedger.verifiedOpenPositionId429()!=null ||
             getSharedPreferences(sell404TestPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false) ||
             (readDemoBadgeForEffect512() ?: 0)>0 || reviewUntil734>0L || reviewChildren735!=null ||
-            diagnosticArm732!=null || closedHistoryInspectionInProgress)return true
+            (diagnosticArm732!=null || diagnosticDispatch775) || diagnosticPanel775?.visibility==View.VISIBLE || closedHistoryInspectionInProgress)return true
         val prefs=getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
         if(!prefs.getBoolean("attempted",false))
           return state!=TradePositionGate.State.READY && state!=TradePositionGate.State.UNKNOWN
@@ -5905,7 +5938,7 @@ class ScalpOverlayService : Service() {
           fxButton.text = "🤖 ARMAT • SCANEZ FĂRĂ ORDINE NOI"
         }
         if (pressureVirtual722 && (chartFooterProbe753 || reviewUntil734>0L || reviewChildren735!=null ||
-            closedHistoryInspectionInProgress || diagnosticArm732!=null)) {
+            closedHistoryInspectionInProgress || diagnosticPanel775?.visibility==View.VISIBLE || (diagnosticArm732!=null || diagnosticDispatch775))) {
           after(1000L) { seekChart() }
           return
         }
@@ -6098,7 +6131,7 @@ class ScalpOverlayService : Service() {
         observedShockPercent = 0
         observedShockAt = 0L
         qualityText?.text = "—%"
-        compactStatusText?.text = "SA774 • ROTAȚIE"
+        compactStatusText?.text = "SA775 • ROTAȚIE"
         // 513: suspend ONLY the per-pair execution permit. The persistent
         // robotArmedContinuously513 LIVE arm remains true while navigating.
         autoDemoArmed = false
@@ -7473,6 +7506,7 @@ class ScalpOverlayService : Service() {
     root.addView(dockFooter553, LinearLayout.LayoutParams(-1, dp(44)))
     // SA757: remove all permanent test buttons and diagnostics from the screen.
     dockFooter553.visibility=View.GONE
+    diagnosticPanel775=dockFooter553
     val minimized = true
     fun applyCompactMode() {
       body.visibility = if (minimized || probeModeActive) View.GONE else View.VISIBLE
@@ -7500,7 +7534,7 @@ class ScalpOverlayService : Service() {
       compactStatus.textSize = 10f
       // 552: one explicit, temporary diagnostic BUY control is visible.
       // Legacy SELL buttons remain hidden. It needs two deliberate taps.
-      tapTestRow552.visibility = View.GONE // SA757: diagnostic actions live only in menu.
+      tapTestRow552.visibility = View.GONE // CSV stays in menu; on-demand test panel contains BUY/SELL and status.
       touchProbeToggle.visibility = View.GONE
       testBipControl.visibility = View.GONE
       brokerAutoRow.visibility = View.GONE // Session auto-arms after Android LIVE consent.
@@ -7559,7 +7593,7 @@ class ScalpOverlayService : Service() {
       PixelFormat.TRANSLUCENT
     ).apply {
       // 577: bottom of the Android available window, above system navigation.
-      gravity = Gravity.BOTTOM or (if(pressureVirtual722) Gravity.RIGHT else Gravity.CENTER_HORIZONTAL)
+      gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
       x = 0
       y = dp(2)
     }
@@ -9278,6 +9312,8 @@ class ScalpOverlayService : Service() {
 
   private data class DiagnosticArm732(val side:String,val pair:String,val epoch:Long,val generation:Long,val tick:Long)
   private var diagnosticArm732:DiagnosticArm732?=null
+  private var diagnosticDispatch775=false
+  private var diagnosticPanel775:View?=null
   private val diagnosticButtons738=mutableMapOf<String,TextView>()
   @Volatile private var diagnosticStatus733:String?=null
   @Volatile private var diagnosticStatusUntil733=0L
@@ -9301,6 +9337,7 @@ class ScalpOverlayService : Service() {
   }
   private fun requestDemoDiagnostic732(side:String) {
     if(side!="BUY" && side!="SELL")return
+    if(diagnosticDispatch775)return
     // Deliberate user selection pauses the strategy, not just its display.
     liveDemoEnabled724=false
     liveDemoAutoPending726=false
@@ -9339,13 +9376,14 @@ class ScalpOverlayService : Service() {
       return
     }
     // Never queue a strategy signal: the test runs once after the menu closes.
+    diagnosticPanel775?.visibility=View.GONE
     status("TEST $side • VERIFIC QT DEMO")
+    diagnosticDispatch775=true
     mainHandler.postDelayed({
       val freshTick=android.os.SystemClock.elapsedRealtime()
       if(liveDemoEnabled724 || liveDemoAutoPending726 || arm.epoch!=marketEpoch ||
           arm.generation!=chartIdentityGeneration560 || freshTick-tick !in 0L..1500L ||
-          !cfIdentity713(System.currentTimeMillis(),pair) ||
-          !cfCore713.sampleReady(pair,marketEpoch,freshTick)) {
+          !cfIdentity713(System.currentTimeMillis(),pair)) {
         status("TEST BLOCAT • DATE / CONT SCHIMBATE")
         cfDiagnostic717(pair,System.currentTimeMillis(),freshTick,"LIVE_DEMO_TEST_REJECT_STALE_OR_IDENTITY")
       } else {
@@ -9353,6 +9391,8 @@ class ScalpOverlayService : Service() {
         sendLiveDemo724(CandleForceCore.LiveEntry(pair,side,arm.epoch,freshTick),arm.generation,true)
         status(liveDemoStatus724)
       }
+      Toast.makeText(this@ScalpOverlayService,liveDemoStatus724,Toast.LENGTH_LONG).show()
+      diagnosticDispatch775=false
     },350L)
   }
 
@@ -9367,9 +9407,8 @@ class ScalpOverlayService : Service() {
         (if(diagnostic732)"LIVE_DEMO_TEST_REJECT_" else "LIVE_DEMO_REJECT_")+reason)
     }
     if(diagnostic732) {
-      if(liveDemoEnabled724 || liveDemoAutoPending726 ||
-          !cfCore713.sampleReady(pair,marketEpoch,android.os.SystemClock.elapsedRealtime())) {
-        reject("TEST / AUTO / DATE");return
+      if(liveDemoEnabled724 || liveDemoAutoPending726 || !diagnosticDispatch775) {
+        reject("TEST / AUTO");return
       }
     } else {
       if(!liveDemoEnabled724){reject("AUTO_OFF");return}
@@ -11162,7 +11201,7 @@ class ScalpOverlayService : Service() {
    */
   private var dockInset738:Int?=null
   private fun horizontalOverlayWidth553(): Int =
-    if(pressureVirtual722) minOf(dp(272), (resources.displayMetrics.widthPixels-dp(82)).coerceAtLeast(dp(180)))
+    if(pressureVirtual722) minOf(dp(300),(resources.displayMetrics.widthPixels-dp(82)).coerceAtLeast(dp(180)))
     else WindowManager.LayoutParams.MATCH_PARENT
 
   private fun positionSavedCorner498(): Boolean {
@@ -11171,7 +11210,7 @@ class ScalpOverlayService : Service() {
     if (shuttingDown || reviewChildren735!=null) return false
     // 577: ignore historic drag/corner preferences; Android's available
     // window defines the bottom, not raw display height or saved Y.
-    val gravity577 = Gravity.BOTTOM or (if(pressureVirtual722) Gravity.RIGHT else Gravity.CENTER_HORIZONTAL)
+    val gravity577 = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
     val width577 = horizontalOverlayWidth553()
     val inset577 = if(pressureVirtual722) dp(2) else (dockInset738 ?: dp(2))
     if (params.gravity == gravity577 && params.width == width577 &&
@@ -11207,11 +11246,12 @@ class ScalpOverlayService : Service() {
       if(cfResearch713 || pressureVirtual722){
         // SA764 • FITIL LUNG / 2X, exact SA757 simulation.
         compactStatusText?.text=if(!pressureVirtual722) "CF OBS" else when {
-          realAccountSafetyStop517 -> "SA774 • STOP"
-          autoDemoSessionConsumed -> "SA774 • PAUZĂ"
-          liveDemoEnabled724 -> "SA774 • DEMO"
-          liveDemoAutoPending726 -> "SA774 • SCAN"
-          else -> "SA774 • OFF"
+          realAccountSafetyStop517 -> "SA775 • STOP"
+          diagnosticStatus733!=null && android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733 -> diagnosticStatus733.orEmpty()
+          autoDemoSessionConsumed -> "SA775 • PAUZĂ"
+          liveDemoEnabled724 -> "SA775 • DEMO"
+          liveDemoAutoPending726 -> "SA775 • SCAN"
+          else -> "SA775 • OFF"
         }
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
