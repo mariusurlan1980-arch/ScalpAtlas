@@ -1899,7 +1899,7 @@ class ScalpOverlayService : Service() {
     chartFooterOldFlags753=params.flags
     reviewChildren735=(0 until view.childCount).map { view.getChildAt(it) }
     val message=TextView(this).apply {
-      text="SA779 • DEMO\nCITESC POZIȚII"
+      text="SA780 • DEMO\nCITESC POZIȚII"
       textSize=11f;gravity=Gravity.CENTER
       setTextColor(Color.rgb(48,57,79))
       importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -4871,7 +4871,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA779 • SCAN"
+      text = "SA780 • SCAN"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -6191,7 +6191,7 @@ class ScalpOverlayService : Service() {
         observedShockPercent = 0
         observedShockAt = 0L
         qualityText?.text = "—%"
-        compactStatusText?.text = "SA779 • ROTAȚIE"
+        compactStatusText?.text = "SA780 • ROTAȚIE"
         // 513: suspend ONLY the per-pair execution permit. The persistent
         // robotArmedContinuously513 LIVE arm remains true while navigating.
         autoDemoArmed = false
@@ -9378,7 +9378,7 @@ class ScalpOverlayService : Service() {
   // SA764: exact SA757 simulation. CF collects diagnostics only; the ONE
   // active live strategy is the tested upper green/lower red >=2x wick motor.
   private val cfCore713 = CandleForceCore(pressureVirtual722, true, true).apply { observeOnly756() }
-  private val wickTracker764=CandleForceCore.WickTracker756()
+  private val wickTracker764=CandleForceCore.WickTracker780()
   @Volatile private var lastWickRead764=0L
 
   private data class DiagnosticArm732(val side:String,val pair:String,val epoch:Long,val generation:Long,val tick:Long)
@@ -9741,7 +9741,7 @@ class ScalpOverlayService : Service() {
     rotationEvidence744=RotationEvidence744(target,run,tick,reads)
   }
 
-  // SA764: exact SA757 simulation; fresh optical candle, independent of price OCR, timer countdown and CSV.
+  // SA780: fresh in-channel dynamic wick; independent of price OCR and CSV.
   // Keep the existing identity gate and route through the same verified Demo executor.
   private fun observeWick764(frame:Bitmap,wall:Long) {
     val tick=android.os.SystemClock.elapsedRealtime()
@@ -9763,8 +9763,8 @@ class ScalpOverlayService : Service() {
       val top=(h*.17f).toInt();val bottom=(h*.62f).toInt()
       val pixels=IntArray(w*(bottom-top))
       frame.getPixels(pixels,0,w,0,top,w,bottom-top)
-      CandleForceCore.findLiveBody(pixels,w,bottom-top,badge.centerY()-top,
-        (badge.right-w*.06f).toInt(),true,true)
+      CandleForceCore.findDynamicWickBody780(pixels,w,bottom-top,badge.centerY()-top,
+        (badge.right-w*.06f).toInt())
     }catch(_:Throwable){null}
     // Discard a nonqualifying payout BEFORE feeding confirmation/deduplication.
     // The payout and Demo identity are checked again by the main-thread executor.
@@ -9774,6 +9774,7 @@ class ScalpOverlayService : Service() {
       body==null -> "WICK769_BODY_UNREADABLE"
       body.dynamic==null -> "WICK769_BODY_OK_NO_SETUP"
       snapshotPayout !in 92..100 || visualPayoutVeto766(pair) -> "WICK769_PAYOUT_BLOCKED"
+      !body.dynamic.rejected -> "WICK780_WAIT_FRESH_RETREAT"
       else -> "WICK769_SETUP_OBSERVED"
     })
     val entry=wickTracker764.observe(pair,epoch,generation,tick,if(snapshotPayout in 92..100 && !visualPayoutVeto766(pair))body else null)
@@ -9791,7 +9792,7 @@ class ScalpOverlayService : Service() {
         cfDiagnostic717(pair,System.currentTimeMillis(),tick,"LIVE_AUTO_ARM_DEMO_WICK764")
       }
       if(entry!=null && liveDemoEnabled724 && payout in 92..100 && !visualPayoutVeto766(pair)){
-        cfDiagnostic717(pair,System.currentTimeMillis(),tick,"WICK764_"+entry.side)
+        cfDiagnostic717(pair,System.currentTimeMillis(),tick,"WICK780_"+entry.side)
         sendLiveDemo724(entry,generation)
       }
     }
@@ -11343,14 +11344,14 @@ class ScalpOverlayService : Service() {
       if (shuttingDown) return@Runnable
       val now = System.currentTimeMillis()
       if(cfResearch713 || pressureVirtual722){
-        // SA764 • FITIL LUNG / 2X, exact SA757 simulation.
+        // SA780 • FITIL DINAMIC ÎN CANAL.
         compactStatusText?.text=if(!pressureVirtual722) "CF OBS" else when {
-          realAccountSafetyStop517 -> "SA779 • STOP"
+          realAccountSafetyStop517 -> "SA780 • STOP"
           diagnosticStatus733!=null && android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733 -> diagnosticStatus733.orEmpty()
-          autoDemoSessionConsumed -> "SA779 • PAUZĂ"
-          liveDemoEnabled724 -> "SA779 • DEMO"
-          liveDemoAutoPending726 -> "SA779 • SCAN"
-          else -> "SA779 • OFF"
+          autoDemoSessionConsumed -> "SA780 • PAUZĂ"
+          liveDemoEnabled724 -> "SA780 • DEMO"
+          liveDemoAutoPending726 -> "SA780 • SCAN"
+          else -> "SA780 • OFF"
         }
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
