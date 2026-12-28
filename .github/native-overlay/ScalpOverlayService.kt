@@ -4330,8 +4330,17 @@ class ScalpOverlayService : Service() {
     val footer=labels.filter { (_,r)->r.centerX()<w*.36f && r.centerY()>h*.83f &&
       r.centerY()<h*.99f && r.height()<h*.085f && !Rect.intersects(r,overlay) }
     val combined=Regex("""(?i)^(?:Tranzacții|Tranzactii|Transactions|Trades)\s*[:·,]?\s*\(?([1-9][0-9]*)\)?$""")
-    val counts=footer.mapNotNull { (label,_)->combined.matchEntire(label.trim())
-      ?.groupValues?.getOrNull(1)?.toIntOrNull() }.distinct()
+    val named788=Regex("""(?i)^(?:Tranzacții|Tranzactii|Transactions|Trades)$""")
+    val tabs788=footer.filter{(label,_)->named788.matches(label.trim())}
+    val split788=footer.filter{(label,r)->label.trim().matches(Regex("""^[1-9]$""")) &&
+      r.width()<w*.08f && r.height()<h*.045f && tabs788.any{(_,tab)->
+        kotlin.math.abs(r.centerX()-tab.centerX())<w*.10f &&
+        r.centerY()>=tab.centerY()-h*.045f && r.centerY()<=tab.centerY()+h*.012f &&
+        !Rect.intersects(r,tab)}}
+      .mapNotNull{(label,_)->label.trim().toIntOrNull()}
+    val counts=(footer.mapNotNull { (label,_)->combined.matchEntire(label.trim())
+      ?.groupValues?.getOrNull(1)?.toIntOrNull() }+split788).distinct()
+    if(counts.any{it>1}){chartMultipleAttempt745=attempt;chartFooterOcrAttempt787=-1L;return}
     val count=counts.singleOrNull()
     // Never use arbitrary isolated numbers, payout, amount, or absence as proof.
     if(count!=1){chartFooterOcrAttempt787=-1L;return}
@@ -4341,6 +4350,7 @@ class ScalpOverlayService : Service() {
        !semantic.startsWith("QT DEMO • INDICATOR 1 ")) {
       chartFooterOcrAttempt787=-1L;return
     }
+    if(chartFooterOcrAttempt787==attempt && capturedAt-chartFooterOcrAt787 in 0L..999L)return
     if(chartFooterOcrAttempt787!=attempt || capturedAt-chartFooterOcrAt787 !in 1000L..9000L) {
       chartFooterOcrAttempt787=attempt;chartFooterOcrAt787=capturedAt
       return
@@ -4591,7 +4601,9 @@ class ScalpOverlayService : Service() {
         val currentBadge = if(manualOnly784) Regex("""^QT DEMO • INDICATOR ([1-9][0-9]*) LÂNGĂ TRANZACȚII""")
           .find(rawBadge784)?.groupValues?.getOrNull(1)?.toIntOrNull() else readDemoBadgeForEffect512()
         consecutive = if (newPair == expectedPair &&
-            currentBadge != null && currentBadge > beforeCount)
+            currentBadge != null && currentBadge > beforeCount &&
+            (!manualOnly784 || (androidAcceptedAttempt787==attemptedWall &&
+              currentBadge==1 && chartMultipleAttempt745!=attemptedWall)))
           consecutive + 1 else 0
         singleConsecutive742=if(newPair==expectedPair && currentBadge==1 && beforeCount==0) singleConsecutive742+1 else 0
         if(currentBadge!=null && currentBadge>1 && chartEntryWall742==attemptedWall)chartMultipleAttempt745=attemptedWall
@@ -5882,7 +5894,7 @@ class ScalpOverlayService : Service() {
           tradePauseStart516 = elapsed
         val insideBound = tradePauseStart516 > 0L &&
           elapsed - tradePauseStart516 in 0L..(expectedExpiry + 45_000L)
-        if (orderMayBeActive && insideBound) {
+        if (orderMayBeActive && (insideBound || visuallyActive || verifiedOpen)) {
           if(!fxRotationTradePaused516)cfDiagnostic717(TouchTestService.readVisibleDemoPair()?:"NEIDENTIFICAT",
             System.currentTimeMillis(),elapsed,"LIVE_ROTATION_PAUSED_ORDER787")
           fxRotationTradePaused516 = true
@@ -8347,6 +8359,11 @@ class ScalpOverlayService : Service() {
         if(pressureVirtual722 && cropPair758!=null) {
           val semantic=TouchTestService.readVisibleDemoTimeframe752(cropPair758)
           val evidence=(observations+listOfNotNull(semantic)).distinct()
+          // SA788: feed the independent enlarged-axis OCR to the manual M5 proof too.
+          if(manualOnly784 && !accountRecheckPending && !rotationConfirmPending774 &&
+             System.currentTimeMillis()-now in 0L..3000L)
+            recordManualTf787(cropPair758,identityGeneration612,now,
+              if(evidence.size>1) "CONFLICT" else evidence.singleOrNull())
           if(evidence.size>1){
             rejectM5Evidence772(now)
             cfDiagnostic717(cropPair758,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"M5_SENSOR_CONFLICT752")
