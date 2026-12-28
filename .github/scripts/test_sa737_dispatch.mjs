@@ -166,7 +166,7 @@ console.log('PASS SA768: rejected selector preserves identity; refreshed exact D
 
 // SA769: bounded unknown-pair recovery, fresh M5 proof, actual wick diagnostics.
 assert(seek.includes('LIVE_ROTATE_WAIT_PAIR769'));
-assert(seek.includes('android.os.SystemClock.elapsedRealtime()-selectorStarted707>=20_000L'));
+assert(seek.includes('android.os.SystemClock.elapsedRealtime()-selectorStarted707>=3_000L'));
 assert(confirm.includes('android.os.SystemClock.elapsedRealtime()-selectorStarted707>=20_000L'));
 assert(s.includes('found=="M5" && cfM5At713>0L'));
 assert(s.includes('pendingTf=null;pendingTfCount=0;pendingTfAt=0L'));
