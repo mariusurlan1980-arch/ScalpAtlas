@@ -35,7 +35,7 @@ assert(seek.includes('lowPayoutReads738>=2 && age>=3000L && !retryCooling759'));
 assert(seek.indexOf('if(rotationBlocked744())')<seek.indexOf('LIVE_ROTATE_LOW_PAYOUT758'));
 assert(t.includes('Rect.intersects(overlayBounds, bounds)'));
 assert(s.includes('dockInset738=(downInset738+'));
-assert(s.includes('LIVE_DEMO_TEST_ARMED_') && s.includes('LIVE_DEMO_TEST_ARM_EXPIRED_'));
+assert(s.includes('LIVE_DEMO_TEST_SINGLE_TAP779_') && s.includes('LIVE_DEMO_TEST_REJECT_STALE_OR_IDENTITY'));
 assert(order.includes('_ANDROID_SUBMITTED'));
 console.log('PASS SA756: fixed 60s scan, order locks preserved, no switch with active or newly expired position');
 const rotation=t.slice(t.indexOf('fun reopenFxList('),t.indexOf('fun searchVisibleFxPair506('));
@@ -95,7 +95,7 @@ assert(chip.indexOf('realOption748(root)!=false')<chip.indexOf('svc.dispatchGest
 assert(s.includes('verifiedLabelTap635=true'));
 assert(seek.includes('recordVisiblePair(pair,System.currentTimeMillis())'));
 assert(seek.includes('age>=60_000L && !retryCooling759'));
-assert(s.includes('SA778 • DEMO') && !s.includes('SA757 • DEMO'));
+assert(s.includes('SA779 • DEMO') && !s.includes('SA757 • DEMO'));
 console.log('PASS SA759: exact fresh currency chip only, unchanged Real veto, separate 60s chart scan cooldown, no change to BUY/SELL.');
 
 // SA760: list acknowledgement is not pair confirmation; bounded safe back,
@@ -174,7 +174,7 @@ for(const marker of ['WICK769_BODY_UNREADABLE','WICK769_BODY_OK_NO_SETUP','WICK7
 console.log('PASS SA769: bounded selector recovery and explicit M5 conflict recovery; wick diagnostics separate from quote OCR.');
 
 // SA770: unique semantic CLICK OR original physical dispatch; no fallback after false/exception.
-const semantic770=dispatch.slice(dispatch.indexOf('if(liveDemo724 && currentTarget737!=null'),dispatch.indexOf('val path = Path()',dispatch.indexOf('if(liveDemo724 && currentTarget737!=null')));
+const semantic770=dispatch.slice(dispatch.indexOf('if(liveDemo724 && !manualTest778 && currentTarget737!=null'),dispatch.indexOf('val path = Path()',dispatch.indexOf('if(liveDemo724 && !manualTest778 && currentTarget737!=null')));
 assert.equal((semantic770.match(/\.performAction\(/g)||[]).length,1);
 assert(semantic770.includes('AccessibilityNodeInfo.ACTION_CLICK') && semantic770.includes('ACCESSIBILITY_CLICK_ACCEPTED'));
 assert(semantic770.includes('FĂRĂ REPETARE') && !semantic770.includes('dispatchGesture('));
