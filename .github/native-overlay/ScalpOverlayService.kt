@@ -1899,7 +1899,7 @@ class ScalpOverlayService : Service() {
     chartFooterOldFlags753=params.flags
     reviewChildren735=(0 until view.childCount).map { view.getChildAt(it) }
     val message=TextView(this).apply {
-      text="SA778 • DEMO\nCITESC POZIȚII"
+      text="SA779 • DEMO\nCITESC POZIȚII"
       textSize=11f;gravity=Gravity.CENTER
       setTextColor(Color.rgb(48,57,79))
       importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -4871,7 +4871,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA778 • SCAN"
+      text = "SA779 • SCAN"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -5127,7 +5127,7 @@ class ScalpOverlayService : Service() {
           gravity=Gravity.CENTER_VERTICAL
           setPadding(dp(12),0,dp(12),0)
           setTextColor(Color.rgb(27,55,75))
-          contentDescription="Test diagnostic $side732 exclusiv QT Demo; cere două selectări și zero poziții deschise"
+          contentDescription="Test diagnostic $side732 exclusiv QT Demo; o singură apăsare și zero poziții deschise"
           setOnClickListener {
             audioMenu710.visibility=View.GONE
             root.post { positionSavedCorner498() }
@@ -6191,7 +6191,7 @@ class ScalpOverlayService : Service() {
         observedShockPercent = 0
         observedShockAt = 0L
         qualityText?.text = "—%"
-        compactStatusText?.text = "SA778 • ROTAȚIE"
+        compactStatusText?.text = "SA779 • ROTAȚIE"
         // 513: suspend ONLY the per-pair execution permit. The persistent
         // robotArmedContinuously513 LIVE arm remains true while navigating.
         autoDemoArmed = false
@@ -7562,7 +7562,7 @@ class ScalpOverlayService : Service() {
         val color733=if(side733=="BUY")Color.rgb(16,112,71) else Color.rgb(155,43,61)
         val button733=localButton("TEST $side733",color733).apply {
           textSize=9f
-          contentDescription="Test $side733 exclusiv QT Demo, două apăsări"
+          contentDescription="Test $side733 exclusiv QT Demo, o singură apăsare"
           setOnClickListener {
             audioMenu710.visibility=View.GONE
             requestDemoDiagnostic732(side733)
@@ -9422,14 +9422,14 @@ class ScalpOverlayService : Service() {
   }
   private fun requestDemoDiagnostic732(side:String) {
     if(side!="BUY" && side!="SELL")return
-    if(diagnosticDispatch775)return
+    if(diagnosticDispatch775 || diagnosticPanel775?.visibility!=View.VISIBLE)return
     // Deliberate user selection pauses the strategy, not just its display.
     liveDemoEnabled724=false
     liveDemoAutoPending726=false
     val now=System.currentTimeMillis()
     val tick=android.os.SystemClock.elapsedRealtime()
     val pair=TouchTestService.readVisibleDemoPair() ?: "NEIDENTIFICAT"
-    val arm=diagnosticArm732
+    val arm=DiagnosticArm732(side,pair,marketEpoch,chartIdentityGeneration560,tick)
     diagnosticArm732=null
     fun status(message:String) {
       liveDemoStatus724=message
@@ -9454,18 +9454,13 @@ class ScalpOverlayService : Service() {
       cfDiagnostic717(pair,now,tick,"LIVE_DEMO_TEST_REJECT_PREVIOUS_POSITION")
       return
     }
-    if(arm==null || arm.side!=side || arm.pair!=pair || arm.epoch!=marketEpoch ||
-       arm.generation!=chartIdentityGeneration560 || tick-arm.tick !in 0L..15000L) {
-      diagnosticArm732=DiagnosticArm732(side,pair,marketEpoch,chartIdentityGeneration560,tick)
-      cfDiagnostic717(pair,now,tick,"LIVE_DEMO_TEST_ARMED_"+side)
-      status("CONFIRMĂ: APASĂ DIN NOU $side • 15s")
-      mainHandler.postDelayed({ if(diagnosticArm732?.tick==tick){diagnosticArm732=null;status("TEST EXPIRAT • FĂRĂ ORDIN"); cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_DEMO_TEST_ARM_EXPIRED_"+side)} },15000L)
-      return
-    }
+    // Opening TEST and selecting one explicit direction is the authorization.
+    // No second direction press and no retry on ambiguity.
+    cfDiagnostic717(pair,now,tick,"LIVE_DEMO_TEST_SINGLE_TAP779_"+side)
     // Never queue a strategy signal: the test runs once after the menu closes.
+    diagnosticDispatch775=true
     diagnosticPanel775?.visibility=View.GONE
     status("TEST $side • VERIFIC QT DEMO")
-    diagnosticDispatch775=true
     mainHandler.postDelayed({
       val freshTick=android.os.SystemClock.elapsedRealtime()
       if(liveDemoEnabled724 || liveDemoAutoPending726 || arm.epoch!=marketEpoch ||
@@ -9582,7 +9577,8 @@ class ScalpOverlayService : Service() {
              if(diagnostic732){diagnosticStatus733=liveDemoStatus724;diagnosticStatusUntil733=android.os.SystemClock.elapsedRealtime()+15000L}
              if(delivered770) {
                // Sound is independent of broker confirmation, and never authorizes a tap.
-               try { playLiveGestureAudio741(entry.side,attemptedWall) } catch(_:Throwable) {}
+               // Manual TEST sound only after broker-visible confirmation.
+               if(!diagnostic732)try { playLiveGestureAudio741(entry.side,attemptedWall) } catch(_:Throwable) {}
                verifyNewVisualDemoBadge512(pair,attemptedWall,badge728)
              }
            }
@@ -11349,17 +11345,17 @@ class ScalpOverlayService : Service() {
       if(cfResearch713 || pressureVirtual722){
         // SA764 • FITIL LUNG / 2X, exact SA757 simulation.
         compactStatusText?.text=if(!pressureVirtual722) "CF OBS" else when {
-          realAccountSafetyStop517 -> "SA778 • STOP"
+          realAccountSafetyStop517 -> "SA779 • STOP"
           diagnosticStatus733!=null && android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733 -> diagnosticStatus733.orEmpty()
-          autoDemoSessionConsumed -> "SA778 • PAUZĂ"
-          liveDemoEnabled724 -> "SA778 • DEMO"
-          liveDemoAutoPending726 -> "SA778 • SCAN"
-          else -> "SA778 • OFF"
+          autoDemoSessionConsumed -> "SA779 • PAUZĂ"
+          liveDemoEnabled724 -> "SA779 • DEMO"
+          liveDemoAutoPending726 -> "SA779 • SCAN"
+          else -> "SA779 • OFF"
         }
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
         diagnosticButtons738.forEach { (side,button) ->
-          button.text=if(diagnosticArm732?.side==side && android.os.SystemClock.elapsedRealtime()-(diagnosticArm732?.tick ?: 0L) in 0L..15000L) "CONFIRMĂ "+side else "TEST "+side
+          button.text="TEST "+side
         }
         signalText?.text="OBS"
         captureStatusText?.text=if(mediaProjection!=null) "LIVE" else "PAUZĂ"
