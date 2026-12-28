@@ -81,7 +81,7 @@ assert(live.includes('requireExpiry649=true,liveDemo724=true,signalTick724=entry
 assert(live.includes('tradePositionGate.uncertainResult()'));
 assert(live.includes('result.startsWith("PRECHECK_NO_GESTURE:")'));
 assert(gesture.includes('if (virtualOnly723 && !liveDemo724)'));
-for(const condition of ['brokerPayout !in 92..100','!requireExpiry649','!demoFxAccountInForeground()','realFxAccountVisible()','!confirmedThreeMinuteDemoExpiry651()','signalTick724 !in 0L..1500L'])
+for(const condition of ['brokerPayout !in 92..100','!requireExpiry649','!demoFxAccountInForeground()','realFxAccountVisible()','!confirmedThreeMinuteDemoExpiry651()','else age in 0L..1500L'])
   assert(gesture.includes(condition),condition);
 assert(cf.includes('cfCore713.takeLiveEntry(pair,epoch,tick)?.let{sendLiveDemo724(it,generation)}'));
 assert(s.includes('liveDemoEnabled724 = false // arm only after LIVE and verified QT Demo'));
