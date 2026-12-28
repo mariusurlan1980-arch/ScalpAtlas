@@ -5,8 +5,8 @@ const req=s.slice(s.indexOf('private fun requestDemoDiagnostic732('),s.indexOf('
 const order=s.slice(s.indexOf('private fun sendLiveDemo724('),s.indexOf('@Volatile private var cfM5At713'));
 assert(!req.includes('cfCore713.sampleReady'));
 assert(req.includes('diagnosticDispatch775=true')&&req.includes('diagnosticDispatch775=false'));
-assert(req.includes('tick-arm.tick !in 0L..15000L')&&req.includes('diagnosticIdentity776'));
+assert(req.includes('LIVE_DEMO_TEST_SINGLE_TAP779_')&&req.includes('diagnosticIdentity776'));
 for(const x of ['!diagnosticDispatch775','order.second !in 92..100','confirmedThreeMinuteDemoExpiry651','tradePositionGate.beginAttempt','prefs.getBoolean("attempted",false)','pressVerifiedDemoStakeOnce429'])assert(order.includes(x),x);
 assert(s.includes('diagnosticPanel775=dockFooter553')&&s.includes('text="TEST"')&&s.includes('Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL'));
 assert(s.includes('(diagnosticArm732!=null || diagnosticDispatch775)'));
-console.log('PASS SA775 source checks: visible TEST access; explicit two-tap diagnostic independent of quote samples; strict Demo, payout, expiry and order gates preserved.');
+console.log('PASS SA775 source checks: visible TEST access; explicit direction diagnostic independent of quote samples; strict Demo, payout, expiry and order gates preserved.');
