@@ -2299,7 +2299,8 @@ open class TouchTestService : AccessibilityService() {
       // SA757: verified, completely traversed demo chart with visible footer and
       // no positive badge. This is only a navigation/timed demo hint.
       if(requireClearFooter757) {
-        if(truncated749 || queue.isNotEmpty() || tradeLabels.isEmpty() || positives.isNotEmpty() ||
+        if(truncated749 || queue.isNotEmpty() || tradeLabels.isEmpty() || combinedCounts768.isNotEmpty() ||
+            svc.rootInActiveWindow?.let { it.windowId!=root.windowId || it.packageName?.toString()!=pkg }!=false ||
             labels.any { namedPositive752.matches(it.value.replace(Regex("""\s+""")," ").trim().trimEnd('.')) } ||
             realFxAccountVisible() || !demoFxAccountInForeground() || fxListVisible(false) ||
             readVisibleDemoPair()==null)return "QT DEMO • FOOTER NECONFIRMAT"

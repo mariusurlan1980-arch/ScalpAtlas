@@ -1883,7 +1883,7 @@ class ScalpOverlayService : Service() {
   private var chartFooterOldFlags753=0
   private var chartFooterOldAlpha783=1f
   private fun revealChartFooter753(now:Long,pkg:String?) {
-    if(!pressureVirtual722 || chartFooterProbe753 || now<chartFooterProbeNext753 ||
+    if(manualOnly784 || !pressureVirtual722 || chartFooterProbe753 || now<chartFooterProbeNext753 ||
         shuttingDown || mediaProjection==null || fxRotationNavigating || historyPageVisible433 ||
         realAccountSafetyStop517 || accountRecheckPending || reviewChildren735!=null ||
         pkg==null || !TouchTestService.demoFxAccountInForeground() ||
@@ -1913,7 +1913,7 @@ class ScalpOverlayService : Service() {
       return
     }
     val message=TextView(this).apply {
-      text="SA784 • DEMO\nCITESC POZIȚII"
+      text="SA785 • DEMO\nCITESC POZIȚII"
       textSize=11f;gravity=Gravity.CENTER
       setTextColor(Color.rgb(48,57,79))
       importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -2063,7 +2063,7 @@ class ScalpOverlayService : Service() {
     autoDemoSessionConsumed=false;autoDemoSessionRequested=false;autoDemoArmed=false
     cfCore713.invalidate("LIVE_DEMO_TIMED_REARM757")
     cfDiagnostic717(pair,System.currentTimeMillis(),tick,"LIVE_DEMO_TIMED_REARM757_UNKNOWN_RESULT")
-    liveDemoStatus724="DEMO • PREGĂTIT"
+    liveDemoStatus724="DEMO • PREGĂTIT • REZULTAT ANTERIOR NECUNOSCUT"
     return liveDemoStatus724
   }
 
@@ -2372,7 +2372,7 @@ class ScalpOverlayService : Service() {
           val footerScreen768=resources.displayMetrics
           val footerBounds768=Rect(0,(footerScreen768.heightPixels*.83f).toInt(),
             (footerScreen768.widthPixels*.36f).toInt(),footerScreen768.heightPixels)
-          if(pressureVirtual722 && chartCache463 && demoChart463 && autoDemoSessionConsumed &&
+          if(!manualOnly784 && pressureVirtual722 && chartCache463 && demoChart463 && autoDemoSessionConsumed &&
               Rect.intersects(currentOverlayBounds488(),footerBounds768))
             revealChartFooter753(proofNow463,proofPackage463)
           if(chartFooterProbe753 && (!demoChart463 || TouchTestService.realFxAccountVisible() ||
@@ -4492,7 +4492,9 @@ class ScalpOverlayService : Service() {
     val read = TouchTestService.inspectVisibleDemoOpenBadgeReadOnly()
     val found = Regex("""^QT DEMO • INDICATOR ([1-9][0-9]*) LÂNGĂ TRANZACȚII""").find(read)
     if (found != null) return found.groupValues[1].toIntOrNull()
-    return if (read == "QT DEMO • NR. TRANZACȚII NEVERIFICAT • NU DUBLEZ") 0 else null
+    return if (read == "QT DEMO • NR. TRANZACȚII NEVERIFICAT • NU DUBLEZ" &&
+      (!manualOnly784 || TouchTestService.inspectVisibleDemoOpenBadgeReadOnly(requireClearFooter757=true)=="QT DEMO • FOOTER LIBER 757" ||
+        TouchTestService.inspectVisibleDemoOpenBadgeReadOnly(requireExplicitZero746=true)=="QT DEMO • ZERO POZIȚII EXPLICIT PE GRAFIC")) 0 else null
   }
 
   private fun verifyNewVisualDemoBadge512(
@@ -4510,7 +4512,7 @@ class ScalpOverlayService : Service() {
         if (checks >= 30 && (!manualOnly784 || checks >= 180)) {
           if(!shuttingDown && prefs.getBoolean("attempted",false) && prefs.getLong("attemptedWallAt454",-1L)==attemptedWall && prefs.getBoolean("liveDemo724",false)) {
             cfDiagnostic717(expectedPair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),"LIVE_DEMO_BROKER_BADGE_TIMEOUT_NO_OPEN_ID")
-            liveDemoStatus724="GEST FINALIZAT • FĂRĂ CONFIRMARE BROKER • VERIFICĂ DESCHISE"
+            liveDemoStatus724="GEST FINALIZAT • FĂRĂ CONFIRMARE BROKER PE GRAFIC"
             diagnosticStatus733=liveDemoStatus724
             diagnosticStatusUntil733=android.os.SystemClock.elapsedRealtime()+15000L
           }
@@ -4921,7 +4923,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA784 • SCAN"
+      text = "SA785 • SCAN"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -6247,7 +6249,7 @@ class ScalpOverlayService : Service() {
         observedShockPercent = 0
         observedShockAt = 0L
         qualityText?.text = "—%"
-        compactStatusText?.text = "SA784 • ROTAȚIE"
+        compactStatusText?.text = "SA785 • ROTAȚIE"
         // 513: suspend ONLY the per-pair execution permit. The persistent
         // robotArmedContinuously513 LIVE arm remains true while navigating.
         autoDemoArmed = false
@@ -9612,7 +9614,12 @@ class ScalpOverlayService : Service() {
       Toast.makeText(this,"TEST BLOCAT: "+identity776,Toast.LENGTH_LONG).show()
       cfDiagnostic717(pair,now,tick,"LIVE_DEMO_TEST_REJECT_IDENTITY_"+identity776);return
     }
-    // Never use the diagnostic to clear a preexisting attempt or unknown position.
+    // Use direct broker chart reconciliation only. A single tap cannot bypass
+    // the two-read expiry/position checks or the persisted one-order lock.
+    if(manualOnly784 && autoDemoSessionConsumed) {
+      val pkg=TouchTestService.activeDemoExecutorPackageForReview()
+      recoverExplicitChartZero746(tick,pkg) ?: recoverSimpleExpiredDemo757(tick,pkg)
+    }
     if(autoDemoSessionConsumed || getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false) ||
        tradePositionGate.state()!=TradePositionGate.State.READY ||
        demoRecoveryLedger.verifiedOpenPositionId429()!=null) {
@@ -11495,6 +11502,7 @@ class ScalpOverlayService : Service() {
   private var simpleDemoBadge783:TextView?=null
   private var simpleRec783:TextView?=null
   private var simpleDockMode783=2
+  private var dockAnchored785=false
   @Volatile private var simpleDockFits783=false
   // The broker controls cannot be resized by an Android overlay. Use their
   // independently verified screen bounds to choose a safe bottom-only layout.
@@ -11520,8 +11528,12 @@ class ScalpOverlayService : Service() {
     if(bounds==null || root.height<=0 || audioOptions710?.visibility==View.VISIBLE) {
       simpleDockFits783=false;test.isEnabled=false;return
     }
+    val params=overlayWindowParams ?:return
     val loc=IntArray(2);root.getLocationOnScreen(loc)
-    val room=loc[1]+root.height-bounds.bottom
+    // Bottom gravity: adding the existing inset recovers the available bottom.
+    // Preserve the last verified dock while read-only rotation is in progress.
+    val bottom=loc[1]+root.height+params.y
+    val room=bottom-bounds.bottom-dp(2)
     val mode=if(room>=dp(84))2 else if(room>=dp(36))1 else 0
     if(mode!=simpleDockMode783) {
       simpleDockFits783=false
@@ -11543,8 +11555,22 @@ class ScalpOverlayService : Service() {
       root.requestLayout()
       return
     }
+    if(mode==0) {simpleDockFits783=false;test.isEnabled=false;return}
     val area=currentOverlayBounds488()
-    simpleDockFits783=(mode>0 && area.top>=bounds.bottom && !Rect.intersects(area,bounds))
+    val targetWidth=bounds.width()
+    val targetX=params.x+bounds.centerX()-area.centerX()
+    val targetY=(bottom-bounds.bottom-dp(2)-root.height).coerceAtLeast(dp(2))
+    if(params.width!=targetWidth || kotlin.math.abs(area.centerX()-bounds.centerX())>2 ||
+        kotlin.math.abs(area.top-(bounds.bottom+dp(2)))>2 && params.y!=targetY) {
+      simpleDockFits783=false;test.isEnabled=false
+      params.width=targetWidth;params.x=targetX;params.y=targetY
+      dockAnchored785=true
+      try { windowManager.updateViewLayout(root,params);root.post {refreshSimpleDock783()} } catch(_:Throwable){}
+      return
+    }
+    dockAnchored785=true
+    simpleDockFits783=(mode>0 && area.top>=bounds.bottom && !Rect.intersects(area,bounds) &&
+      kotlin.math.abs(area.left-bounds.left)<=2 && kotlin.math.abs(area.right-bounds.right)<=2)
     test.isEnabled=simpleDockFits783 && !realAccountSafetyStop517 && !accountRecheckPending &&
       !diagnosticDispatch775 && !autoDemoSessionConsumed && tradePositionGate.state()==TradePositionGate.State.READY &&
       !getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false)
@@ -11559,6 +11585,10 @@ class ScalpOverlayService : Service() {
     // 577: ignore historic drag/corner preferences; Android's available
     // window defines the bottom, not raw display height or saved Y.
     val gravity577 = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+    if(manualOnly784 && simplePanel783!=null && dockAnchored785) {
+      refreshSimpleDock783()
+      return false
+    }
     val width577 = horizontalOverlayWidth553()
     val inset577 = dp(2)
     if (params.gravity == gravity577 && params.width == width577 &&
@@ -11594,12 +11624,12 @@ class ScalpOverlayService : Service() {
       if(cfResearch713 || pressureVirtual722){
         // SA780 • FITIL DINAMIC ÎN CANAL.
         compactStatusText?.text=if(!pressureVirtual722) "CF OBS" else when {
-          realAccountSafetyStop517 -> "SA784 • STOP"
+          realAccountSafetyStop517 -> "SA785 • STOP"
           diagnosticStatus733!=null && android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733 -> diagnosticStatus733.orEmpty()
-          autoDemoSessionConsumed -> "SA784 • PAUZĂ"
-          liveDemoEnabled724 -> "SA784 • DEMO"
-          liveDemoAutoPending726 -> "SA784 • SCAN"
-          else -> "SA784 • OFF"
+          autoDemoSessionConsumed -> "SA785 • PAUZĂ"
+          liveDemoEnabled724 -> "SA785 • DEMO"
+          liveDemoAutoPending726 -> "SA785 • SCAN"
+          else -> "SA785 • OFF"
         }
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
