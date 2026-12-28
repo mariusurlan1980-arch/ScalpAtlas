@@ -547,10 +547,25 @@ open class TouchTestService : AccessibilityService() {
       }
       // A complete tree containing both labels is an account chooser:
       // veto every action while visible, but allow a verified Demo return.
-      // Complete Real without Demo requires deliberate user restart.
-      // Incomplete/ambiguous evidence remains blocked until proven Demo.
-      if (seenReal && !seenDemo) hardRealLatch771 = true
+      // SA781: any visible Real label always vetoes actions immediately.
+      // A hard manual-restart latch is reserved for an independently verified
+      // foreground Real account tile AND chart, not a transient selector or
+      // background window with only its Real row rendered.
+      // Ambiguous evidence stays latched until two complete fresh Demo proofs.
+      if (seenReal && !seenDemo && verifiedForegroundRealChart781(root))
+        hardRealLatch771 = true
       return seenReal
+    }
+
+    private fun verifiedForegroundRealChart781(root: AccessibilityNodeInfo): Boolean {
+      val svc = connected ?: return false
+      if (svc.rootInActiveWindow != root) return false
+      val state = activeDemoHistoryNodes(false, realAccount = true, foregroundOnly = true)
+        ?: return false
+      if (state.second != root || state.third.any { (node, _) -> hasFxCurrencyHeader(node) })
+        return false
+      val pair = readVisibleFxPair(true) ?: return false
+      return isPreferredFxPair517(pair) && svc.rootInActiveWindow == root
     }
 
     @Volatile private var realLatch754 = false
@@ -574,8 +589,10 @@ open class TouchTestService : AccessibilityService() {
       realOption748(root)
     }
 
-    fun realFxAccountInForeground(): Boolean =
-      realLatch754 || realOption748(connected?.rootInActiveWindow) == true
+    fun realFxAccountInForeground(): Boolean {
+      val current = realOption748(connected?.rootInActiveWindow)
+      return realLatch754 || current == true
+    }
 
     fun demoIdentityDiagnostic755(): String {
       if (realLatch754) return if (hardRealLatch771) "REAL_LATCH" else "CHOOSER_WAIT_DEMO"
