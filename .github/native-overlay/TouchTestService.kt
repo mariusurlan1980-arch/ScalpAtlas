@@ -2273,10 +2273,10 @@ open class TouchTestService : AccessibilityService() {
           namedPositive752.matches(item.value.replace(Regex("""\s+""")," ").trim().trimEnd('.'))
       }.mapNotNull { item -> Regex("""[1-9][0-9]*""").find(item.value)?.value?.toIntOrNull() }.distinct()
       // Some WebViews expose the badge and footer caption in a single node.
-      val combinedTab770=Regex("""(?i)^(?:Tranzacții|Tranzactii|Transactions|Trades)\s*[:·]?\s*\(?([1-9][0-9]*)\)?$""")
+      val combinedTab770=Regex("""(?i)^(?:Tranzacții|Tranzactii|Transactions|Trades)\s*[:·,]?\s*\(?([1-9][0-9]*)\)?$""")
       val tabCounts770=labels.filter { it.rect.centerX()<w*.36f && it.rect.centerY()>h*.83f &&
         it.rect.centerY()<h*.99f && it.rect.height()<h*.085f && it.rect.width()<w*.40f }
-        .mapNotNull { combinedTab770.matchEntire(it.value)?.groupValues?.get(1)?.toIntOrNull() }.distinct()
+        .mapNotNull { combinedTab770.matchEntire(it.value.replace(Regex("""\s+""")," ").trim())?.groupValues?.get(1)?.toIntOrNull() }.distinct()
       val combinedCounts768=(positives+namedCounts768+tabCounts770).distinct()
       if(combinedCounts768.isNotEmpty() && (truncated749 || queue.isNotEmpty() ||
           realFxAccountVisible() || !demoFxAccountInForeground() ||
