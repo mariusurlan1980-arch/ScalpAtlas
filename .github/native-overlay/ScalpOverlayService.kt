@@ -4293,7 +4293,8 @@ class ScalpOverlayService : Service() {
     if(count!=null && count>1) {
       chartMultipleAttempt745=attempt;chartSingleOpenAttempt742=-1L;chartResultProof743=null
     }
-    if(chartMultipleAttempt745==attempt || chartSingleOpenAttempt742==attempt)return
+    if(chartMultipleAttempt745==attempt || chartSingleOpenAttempt742==attempt ||
+      (manualOnly784 && androidAcceptedAttempt787!=attempt))return
     if(System.currentTimeMillis()-attempt !in 0L..(TREND_EXPIRY_MS_703-15000L) || count!=1) {
       chartOpenReadAttempt745=-1L;return
     }
@@ -4338,8 +4339,13 @@ class ScalpOverlayService : Service() {
         r.centerY()>=tab.centerY()-h*.045f && r.centerY()<=tab.centerY()+h*.012f &&
         !Rect.intersects(r,tab)}}
       .mapNotNull{(label,_)->label.trim().toIntOrNull()}
+    val namedOpen789=Regex("""(?i)^(?:([1-9][0-9]*)\s+(?:open|active)\s+(?:trades?|positions?)|(?:(?:open|active)\s+(?:trades?|positions?)|(?:tranzacții|tranzactii|poziții|pozitii)\s+deschise)\s*[:=]?\s*\(?\s*([1-9][0-9]*)\s*\)?)$""")
+    val chartOpen789=labels.filter { (_,r)->r.centerY()>h*.16f && r.centerY()<h*.99f &&
+      r.height()<h*.09f && r.width()<w*.75f && !Rect.intersects(r,overlay) }
+      .mapNotNull{(label,_)-> namedOpen789.matchEntire(label.trim())
+        ?.groupValues?.let{it[1].ifEmpty{it[2]} }?.toIntOrNull()}
     val counts=(footer.mapNotNull { (label,_)->combined.matchEntire(label.trim())
-      ?.groupValues?.getOrNull(1)?.toIntOrNull() }+split788).distinct()
+      ?.groupValues?.getOrNull(1)?.toIntOrNull() }+split788+chartOpen789).distinct()
     if(counts.any{it>1}){chartMultipleAttempt745=attempt;chartFooterOcrAttempt787=-1L;return}
     val count=counts.singleOrNull()
     // Never use arbitrary isolated numbers, payout, amount, or absence as proof.
@@ -8349,7 +8355,7 @@ class ScalpOverlayService : Service() {
               TouchTestService.readVisibleDemoPair()!=cropPair758))) return@addOnSuccessListener
         // The crop excludes the expiry controls, app header, and broker orders.
         // Require a line beginning with the exact broker TF caption.
-        val pattern = Regex("""(?i)^\s*(?:M\s*(1|2|3|4|5|10|15|30|60)|(5|10|15)\s*M)(?:\s+\d{1,2}:\d{2})?\s*$""")
+        val pattern = Regex("""(?i)^\s*(?:M\s*(1|2|3|4|5|10|15|30|60)|(5|10|15)\s*M)(?:\s*[,·]?\s*\d{1,2}:\d{2})?\s*$""")
         val lines768=result.textBlocks.flatMap { it.lines }
         val tokens768=lines768.map { it.text } +
           (if(pressureVirtual722)lines768.flatMap { line -> line.elements.map { it.text } } else emptyList())
@@ -9232,7 +9238,7 @@ class ScalpOverlayService : Service() {
         // expiry duration or "TF AUTO M10" cannot confirm a timeframe.
         val pattern = Regex("""(?i)(?<![A-Z0-9])(?:M\s*(5|10|15)|(5|10|15)\s*M)(?![A-Z0-9])""")
         val overlay758=currentOverlayBounds488()
-        val axisTf758=Regex("""(?i)^\s*(?:M\s*(1|2|3|4|5|10|15|30|60)|(5|10|15)\s*M)(?:\s+\d{1,2}:\d{2})?\s*$""")
+        val axisTf758=Regex("""(?i)^\s*(?:M\s*(1|2|3|4|5|10|15|30|60)|(5|10|15)\s*M)(?:\s*[,·]?\s*\d{1,2}:\d{2})?\s*$""")
         val tfLines768=result.textBlocks.flatMap { it.lines }
         val tfTokens768=tfLines768.map { it.text to it.boundingBox } +
           (if(pressureVirtual722)tfLines768.flatMap { line -> line.elements.map { it.text to it.boundingBox } }
@@ -9657,6 +9663,7 @@ class ScalpOverlayService : Service() {
     val tf=TouchTestService.readVisibleDemoTimeframe752(pair)
     if(tf!=null && tf!="M5"){if(manualOnly784)recordManualTf787(pair,chartIdentityGeneration560,now,tf);return "M5 NECONFIRMAT: "+tf}
     if(manualOnly784) {
+      if(tf=="M5")recordManualTf787(pair,chartIdentityGeneration560,now,tf)
       // A transient missing Accessibility label is not an explicit conflict.
       // Require two recent independent reads on this exact chart, even when
       // the last synchronous label is temporarily absent.

@@ -685,7 +685,7 @@ open class TouchTestService : AccessibilityService() {
       val wm=svc.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
       @Suppress("DEPRECATION")
       wm.defaultDisplay.getRealMetrics(dm)
-      val pattern=Regex("""(?i)^\s*(?:M\s*(1|2|3|4|5|10|15|30|60)|(5|10|15)\s*M)(?:\s+\d{1,2}:\d{2})?\s*$""")
+      val pattern=Regex("""(?i)^\s*(?:M\s*(1|2|3|4|5|10|15|30|60)|(5|10|15)\s*M)(?:\s*[,·]?\s*\d{1,2}:\d{2})?\s*$""")
       val values=labels.flatMap { (node,r) ->
         if(r.centerY() !in (dm.heightPixels*.17f).toInt()..(dm.heightPixels*.72f).toInt() ||
             r.centerX()<dm.widthPixels*.65f || r.height()>dm.heightPixels*.08f ||
@@ -831,9 +831,9 @@ open class TouchTestService : AccessibilityService() {
     fun reopenFxList(pair: String, overlayBounds: Rect, physicalOnly: Boolean, realAccount: Boolean,
       alternateClickable519: Boolean = false, verifiedLabelTap635: Boolean = false): Boolean {
       fun reject(reason:String="DESCHIDE MANUAL VALUTE"): Boolean { fxSelectorReason633 = reason; return false }
-      if (realAccount || physicalOnly ||
-          realFxAccountVisible() || readVisibleDemoPair()!=pair || fxListVisible(false)) return reject()
-      val (svc,root,labels)=demoRotationNodes629() ?: return reject()
+      if (realAccount || physicalOnly || realFxAccountVisible()) return reject("CONT / MOD BLOCAT 789")
+      if(readVisibleDemoPair()!=pair || fxListVisible(false))return reject("PERECHE / LISTĂ SCHIMBATĂ 789")
+      val (svc,root,labels)=demoRotationNodes629() ?: return reject("FEREASTRĂ DEMO NECONFIRMATĂ 789")
       val dm=android.util.DisplayMetrics()
       val wm=svc.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
       @Suppress("DEPRECATION")
@@ -854,7 +854,9 @@ open class TouchTestService : AccessibilityService() {
       fun isolated(r:Rect, accountBounds:List<Rect> = accounts):Boolean = accountBounds.isNotEmpty() &&
         r.left>=w*.03f && r.right<=w*.48f && r.top>=h*.105f &&
         r.bottom<=h*.23f && r.height()<=h*.075f && !Rect.intersects(r,overlayBounds) &&
-        accountBounds.all { ar -> r.right+w*.035f<=ar.left && r.top>=ar.bottom+h*.008f }
+        // The pair and account tiles can share a row on the G24. They
+        // must still be independently separated horizontally, with no overlap.
+        accountBounds.all { ar -> r.right+w*.035f<=ar.left && !Rect.intersects(r,ar) }
       // SA763: readVisibleFxPair already joins adjacent OTC tokens on G24.
       // Use the identical narrow, independently visible chip evidence for
       // navigation too. No guessing a suffix, account control or coordinates.
@@ -917,7 +919,7 @@ open class TouchTestService : AccessibilityService() {
               listOf(narrow) else emptyList()
           }
         val first=exactLabels759(labels,accounts).singleOrNull() ?: return reject("CHIP EXACT LIPSĂ / AMBIGUU")
-        val fresh=demoRotationNodes629() ?: return reject()
+        val fresh=demoRotationNodes629() ?: return reject("FEREASTRĂ DEMO NECONFIRMATĂ 789")
         if(fresh.first!==svc || fresh.second!=root || readVisibleDemoPair()!=pair ||
             fxListVisible(false) || !first.first.refresh()) return reject()
         val freshAccounts=fresh.third.filter { (n,_) ->
@@ -929,7 +931,7 @@ open class TouchTestService : AccessibilityService() {
             !labelMatches757(first.first,bounds,fresh.third,freshAccounts) || !accountFreeTarget629(first.first) ||
             !isolated(bounds,freshAccounts) || svc.rootInActiveWindow!=root ||
             !demoFxAccountInForeground() || realFxAccountVisible() ||
-            realOption748(root)!=false || realLatch754) return reject()
+            realOption748(root)!=false || realLatch754) return reject("CHIP / CONT SCHIMBAT 789")
         val path=Path().apply { moveTo(bounds.exactCenterX(),bounds.exactCenterY()) }
         val gesture=GestureDescription.Builder()
           .addStroke(GestureDescription.StrokeDescription(path,0L,65L)).build()
@@ -946,7 +948,7 @@ open class TouchTestService : AccessibilityService() {
       }
       val match=candidates757(labels,accounts).singleOrNull() ?: return reject("CONTROL VALUTĂ LIPSĂ / AMBIGUU")
       val (node,bounds)=match
-      val fresh=demoRotationNodes629() ?: return reject()
+      val fresh=demoRotationNodes629() ?: return reject("FEREASTRĂ DEMO NECONFIRMATĂ 789")
       if (fresh.first!==svc || fresh.second!=root || readVisibleDemoPair()!=pair || fxListVisible(false) ||
           !node.refresh() || !clickable757(node)) return reject()
       val freshAccounts=fresh.third.filter { (n,_) ->
@@ -956,10 +958,10 @@ open class TouchTestService : AccessibilityService() {
       if(freshMatch.first!=node || freshMatch.second!=bounds)return reject()
       val after=Rect();node.getBoundsInScreen(after)
       if (after!=bounds || !isolated(after,freshAccounts) || svc.rootInActiveWindow!=root ||
-          realOption748(root)!=false || realLatch754) return reject()
+          realOption748(root)!=false || realLatch754) return reject("CHIP / CONT SCHIMBAT 789")
       // Direct accessibility action on the unique exact instrument control.
       // No physical header coordinates, alternate account target or blind fallback.
-      if (!node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return reject()
+      if (!node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return reject("ANDROID CLICK REFUZAT 789")
       fxSelectorReason633="SELECTOR VALUTE • AȘTEPT CONFIRMARE"
       return true
     }
@@ -3645,7 +3647,23 @@ open class TouchTestService : AccessibilityService() {
           .putLong("lastAcceptedWindow703",previousWindow728).commit()
         return "PRECHECK_NO_GESTURE: TEST EXPIRAT / IDENTITATE SCHIMBATĂ"
       }
-      if(liveDemo724 && currentTarget737!=null && !manualTest778 &&
+      // SA789: validate both directional controls before choosing the transport.
+      // Prefer one verified semantic CLICK; only if not advertised may the
+      // physical label tap be used. Never send both for the same order.
+      val label788=currentTarget737?.labelBounds788
+      val opposite788=Rect()
+      other.target?.node?.getBoundsInScreen(opposite788)
+      if(manualTest778 && (opposite788.isEmpty || Rect.intersects(rect,opposite788) || label788==null || !Rect.intersects(label788,target.labelBounds788) ||
+          !freshRect768.contains(label788.centerX(),label788.centerY()) ||
+          panel737==null || Rect.intersects(panel737,label788) ||
+          manualGuard778?.invoke()!=true || !demoFxAccountInForeground() ||
+          realFxAccountVisible() || readVisibleDemoPair()!=expectedPair ||
+          !confirmedThreeMinuteDemoExpiry651() || !freshSignal778())) {
+        store.edit().putLong("lastAcceptedAt",previousAt728)
+          .putLong("lastAcceptedWindow703",previousWindow728).commit()
+        return "PRECHECK_NO_GESTURE: ETICHETĂ BUTON SCHIMBATĂ 788"
+      }
+      if(liveDemo724 && currentTarget737!=null &&
           currentTarget737.node.actionList.any { it.id==AccessibilityNodeInfo.ACTION_CLICK }) {
         return try {
           val accepted770=currentTarget737.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
@@ -3657,21 +3675,6 @@ open class TouchTestService : AccessibilityService() {
             "GEST ANDROID NECONFIRMAT • FĂRĂ REPETARE"
           }
         } catch (_:Throwable) { "GEST ANDROID NECONFIRMAT • FĂRĂ REPETARE" }
-      }
-      // SA788: the TEST uses a single physical tap anchored to the verified
-      // visible direction caption instead of the clickable parent centre.
-      val label788=currentTarget737?.labelBounds788
-      val opposite788=Rect()
-      other.target?.node?.getBoundsInScreen(opposite788)
-      if(manualTest778 && (opposite788.isEmpty || Rect.intersects(rect,opposite788) || label788==null || label788!=target.labelBounds788 ||
-          !freshRect768.contains(label788.centerX(),label788.centerY()) ||
-          panel737==null || Rect.intersects(panel737,label788) ||
-          manualGuard778?.invoke()!=true || !demoFxAccountInForeground() ||
-          realFxAccountVisible() || readVisibleDemoPair()!=expectedPair ||
-          !confirmedThreeMinuteDemoExpiry651() || !freshSignal778())) {
-        store.edit().putLong("lastAcceptedAt",previousAt728)
-          .putLong("lastAcceptedWindow703",previousWindow728).commit()
-        return "PRECHECK_NO_GESTURE: ETICHETĂ BUTON SCHIMBATĂ 788"
       }
       val tapX788=if(manualTest778 && label788!=null)label788.exactCenterX() else x
       val tapY788=if(manualTest778 && label788!=null)label788.exactCenterY() else y
