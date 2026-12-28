@@ -1899,7 +1899,7 @@ class ScalpOverlayService : Service() {
     chartFooterOldFlags753=params.flags
     reviewChildren735=(0 until view.childCount).map { view.getChildAt(it) }
     val message=TextView(this).apply {
-      text="SA776 • DEMO\nCITESC POZIȚII"
+      text="SA777 • DEMO\nCITESC POZIȚII"
       textSize=11f;gravity=Gravity.CENTER
       setTextColor(Color.rgb(48,57,79))
       importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -4871,7 +4871,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA776 • SCAN"
+      text = "SA777 • SCAN"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -5645,6 +5645,34 @@ class ScalpOverlayService : Service() {
       var pendingPair774:String?=null
       var pendingPrevious774:String?=null
       var pendingSince774=0L
+      var semanticPair777:String?=null
+      var semanticFirst777=0L
+      var semanticLast777=0L
+      var semanticReads777=0
+      fun resetSemantic777() {
+        semanticPair777=null;semanticFirst777=0L;semanticLast777=0L;semanticReads777=0
+      }
+      fun manualPause777():Boolean = pressureVirtual722 &&
+        (diagnosticPanel775?.visibility==View.VISIBLE || diagnosticArm732!=null || diagnosticDispatch775)
+      // Read-only recovery; never assigns market identity or authorizes an order.
+      fun semanticChart777(actual:String?,tick:Long,since:Long):Boolean {
+        val rawOptical=visualFxProof764
+        if(actual==null || tick-since<3000L || historyPageVisible433 ||
+            TouchTestService.fxListVisible(false) || !TouchTestService.demoFxAccountInForeground() ||
+            TouchTestService.realFxAccountVisible() || !TouchTestService.isPreferredFxPair517(actual) ||
+            (rawOptical!=null && rawOptical.generation==chartIdentityGeneration560 &&
+             rawOptical.lastTick>=since && tick-rawOptical.lastTick in 0L..6500L && rawOptical.pair!=actual) ||
+            TouchTestService.readFxChartPayout(actual,false)==null ||
+            TouchTestService.readVisibleDemoPair()!=actual) {
+          resetSemantic777();return false
+        }
+        if(semanticPair777!=actual || tick-semanticLast777>4500L) {
+          resetSemantic777();semanticPair777=actual;semanticFirst777=tick;semanticLast777=tick
+          semanticReads777=1;return false
+        }
+        if(tick-semanticLast777>=750L) { semanticLast777=tick;semanticReads777++ }
+        return semanticReads777>=3 && tick-semanticFirst777>=1500L
+      }
       fun resetScan744() {
         scanPair744=null;scanGeneration744=-1L;scanEpoch744=-1L
         scanStarted744=0L;holdUntil744=0L;holdRun744=0
@@ -5867,7 +5895,9 @@ class ScalpOverlayService : Service() {
           if (!running || overlayView !== root || shuttingDown || mediaProjection == null)
             stop("ROTAȚIE OPRITĂ • LIVE INDISPONIBIL")
           else try {
-            work()
+            // A TEST opened between scheduled selector callbacks cancels
+            // further navigation gestures. Existing confirmation stays read-only.
+            if(manualPause777()) seekChart() else work()
           } catch (_: Exception) {
             recoverNavigation(lastChartPair, "SELECTOR NECONFIRMAT")
           }
@@ -5883,6 +5913,24 @@ class ScalpOverlayService : Service() {
       // may be navigated. An old/active order still blocks ALL new trades.
       fun seekChart() {
         if (!running || stopOnReal517()) return
+        if(manualPause777()) {
+          if(TouchTestService.fxListVisible(false)) {
+            resetSemantic777()
+            fxButton.text="TEST • ÎNCHIDE SELECTORUL"
+            after(1000L){seekChart()};return
+          }
+          if(rotationConfirmPending774 && pendingPair774!=null) {
+            confirmSelection(checkNotNull(pendingPair774),pendingPrevious774,false,pendingSince774);return
+          }
+          if(fxRotationNavigating) {
+            val actual=TouchTestService.readVisibleDemoPair()
+            if(actual!=null) confirmSelection(actual,lastChartPair,false)
+            else after(1000L){seekChart()}
+            return
+          }
+          fxButton.text="TEST • ROTAȚIE PAUZĂ"
+          after(1000L){seekChart()};return
+        }
         if(rotationConfirmPending774 && pendingPair774!=null) {
           confirmSelection(checkNotNull(pendingPair774),pendingPrevious774,false,pendingSince774);return
         }
@@ -6143,7 +6191,7 @@ class ScalpOverlayService : Service() {
         observedShockPercent = 0
         observedShockAt = 0L
         qualityText?.text = "—%"
-        compactStatusText?.text = "SA776 • ROTAȚIE"
+        compactStatusText?.text = "SA777 • ROTAȚIE"
         // 513: suspend ONLY the per-pair execution permit. The persistent
         // robotArmedContinuously513 LIVE arm remains true while navigating.
         autoDemoArmed = false
@@ -6748,6 +6796,7 @@ class ScalpOverlayService : Service() {
           pendingPair774=pair;pendingPrevious774=previous;pendingSince774=since
           if(!rotationConfirmPending774) {
             rotationConfirmPending774=true
+            resetSemantic777()
             visualFxProof764=null
             fxRotationNavigating=true
           }
@@ -6759,16 +6808,24 @@ class ScalpOverlayService : Service() {
           val verified=optical!=null && optical.firstTick>=since &&
             (actual==optical.pair || actual==null) &&
             TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible()
-          if(verified && optical!=null && (optical.pair==pair || tick-since>=15_000L)) {
-            val observed=optical.pair
+          // SA777: missing chip OCR must not hold navigation indefinitely
+          // when the closed chart has three fresh, agreeing semantic reads.
+          // An explicit optical mismatch still vetoes semantic recovery.
+          val semanticReady777=semanticChart777(actual,tick,since)
+          val semanticFallback777=semanticReady777 && actual!=null &&
+            (actual==pair || tick-since>=15_000L)
+          val opticalReady777=verified && optical!=null && (optical.pair==pair || tick-since>=15_000L)
+          if(opticalReady777 || semanticFallback777) {
+            val observed=if(opticalReady777)checkNotNull(optical).pair else checkNotNull(actual)
             if(observed!=pair)rejectedPairs.add(pair)
             if(previous!=observed){
               resetScan744();scanPair744=observed;scanStarted744=tick
               lastVisualRetryPair766=null
               cfDiagnostic717(observed,System.currentTimeMillis(),tick,"LIVE_ROTATE_CONFIRMED774"+
-                (if(actual==observed)"_OCR_ACCESSIBILITY" else "_SCAN_ONLY"))
+                (if(!opticalReady777)"_SEMANTIC_RECOVERY777" else if(actual==observed)"_OCR_ACCESSIBILITY" else "_SCAN_ONLY"))
             }
             rotationConfirmPending774=false;pendingPair774=null;pendingSince774=0L
+            resetSemantic777()
             selectorStarted707=0L
             restoreOverlay()
             fxRotationNavigating=false
@@ -6783,6 +6840,8 @@ class ScalpOverlayService : Service() {
           return
         }
         rotationConfirmPending774=false;pendingPair774=null;pendingSince774=0L
+        resetSemantic777()
+        if(manualPause777()){after(1000L){seekChart()};return}
         // A row gesture ACK is not a chart switch; honor the list deadline.
         if(selectorStarted707>0L &&
             android.os.SystemClock.elapsedRealtime()-selectorStarted707>=20_000L) {
@@ -9540,7 +9599,8 @@ class ScalpOverlayService : Service() {
         },2500L)
       }
     }
-    liveDemoStatus724=result
+    liveDemoStatus724=if(diagnostic732 && result.startsWith("PRECHECK_NO_GESTURE:"))
+      "FĂRĂ GEST • "+result.removePrefix("PRECHECK_NO_GESTURE:").trim() else result
     cfDiagnostic717(pair,System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),
       (if(diagnostic732)"LIVE_DEMO_TEST_" else "LIVE_DEMO_")+result.take(100))
   }
@@ -11277,12 +11337,12 @@ class ScalpOverlayService : Service() {
       if(cfResearch713 || pressureVirtual722){
         // SA764 • FITIL LUNG / 2X, exact SA757 simulation.
         compactStatusText?.text=if(!pressureVirtual722) "CF OBS" else when {
-          realAccountSafetyStop517 -> "SA776 • STOP"
+          realAccountSafetyStop517 -> "SA777 • STOP"
           diagnosticStatus733!=null && android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733 -> diagnosticStatus733.orEmpty()
-          autoDemoSessionConsumed -> "SA776 • PAUZĂ"
-          liveDemoEnabled724 -> "SA776 • DEMO"
-          liveDemoAutoPending726 -> "SA776 • SCAN"
-          else -> "SA776 • OFF"
+          autoDemoSessionConsumed -> "SA777 • PAUZĂ"
+          liveDemoEnabled724 -> "SA777 • DEMO"
+          liveDemoAutoPending726 -> "SA777 • SCAN"
+          else -> "SA777 • OFF"
         }
         fibObservationView592?.text=if(pressureVirtual722)cfStatus713 else "CF numeric • FĂRĂ ORDINE"
         touchProbeStatus?.text=if(pressureVirtual722) (diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733} ?: liveDemoStatus724) else cfStatus713+" • "+cfCore713.quoteCount()+" citiri"
