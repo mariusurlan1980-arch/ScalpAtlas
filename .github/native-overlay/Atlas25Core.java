@@ -15,6 +15,7 @@ public final class Atlas25Core {
         public final DynamicLevel dynamic;
         // Same structural level after an observed early cross; never starts an entry.
         public final DynamicLevel continuation802;
+        public final TwoCandle803 two803;
         public final boolean referenceWatch799;
         // Scan only: signed count of consecutive closed bodies; MIN_VALUE = unreadable.
         public final int rotationRun744;
@@ -31,7 +32,10 @@ public final class Atlas25Core {
             this(side,x,width,open,close,chartHeight,dynamic,run,referenceWatch,dynamic);
         }
         LiveBody(int side,int x,int width,int open,int close,int chartHeight,DynamicLevel dynamic,int run,boolean referenceWatch,DynamicLevel continuation) {
-            this.side=side;this.x=x;this.width=width;this.open=open;this.close=close;this.chartHeight=chartHeight;this.dynamic=dynamic;this.rotationRun744=run;this.referenceWatch799=referenceWatch;this.continuation802=continuation;
+            this(side,x,width,open,close,chartHeight,dynamic,run,referenceWatch,continuation,null);
+        }
+        LiveBody(int side,int x,int width,int open,int close,int chartHeight,DynamicLevel dynamic,int run,boolean referenceWatch,DynamicLevel continuation,TwoCandle803 two) {
+            this.side=side;this.x=x;this.width=width;this.open=open;this.close=close;this.chartHeight=chartHeight;this.dynamic=dynamic;this.rotationRun744=run;this.referenceWatch799=referenceWatch;this.continuation802=continuation;this.two803=two;
         }
         double size(){return Math.abs(open-close)/(double)chartHeight;}
     }
@@ -390,9 +394,109 @@ public final class Atlas25Core {
         DynamicLevel level=live==null?null:earlyBodyCross800(bars,live,open,close,h);
         return new LiveBody(lastSide,x,width,open,close,h,level,rotationRun744(bars,live),
             level==null && referencePotential799(bars,live),
-            live==null?null:bodyLevel802(bars,live,open,close,h,true));
+            live==null?null:bodyLevel802(bars,live,open,close,h,true),
+            twoCandle803(bars,live));
     }
 
+
+
+    /** L1 is the first closed candle of a same-colour run, L2 is live.
+     * No wick, breakout, price distance or legacy strategy requirement. */
+    public static final class TwoCandle803 {
+        public final int side,referenceX,referenceTop,referenceBottom;
+        TwoCandle803(int side,Bar first) {
+            this.side=side;referenceX=first.x;referenceTop=first.bodyTop;referenceBottom=first.bodyBottom;
+        }
+    }
+    static TwoCandle803 twoCandle803(java.util.List<Bar> bars,Bar live) {
+        if(live==null||live.side==0||bars.size()<6)return null;
+        int n=bars.size();
+        Bar first=bars.get(n-1),older=bars.get(n-2);
+        int gap=live.x-first.x;
+        if(gap<3||first.side!=live.side||older.side!=-first.side)return null;
+        // Need five readable preceding closed candles to define "moderate".
+        int[] sizes=new int[5];
+        Bar next=first;
+        for(int i=0;i<5;i++) {
+            Bar b=bars.get(n-2-i);
+            int dx=next.x-b.x;
+            if(b.side==0||dx<.65*gap||dx>1.5*gap||b.bodyBottom<=b.bodyTop)return null;
+            sizes[i]=b.bodyBottom-b.bodyTop+1;next=b;
+        }
+        java.util.Arrays.sort(sizes);
+        int body=first.bodyBottom-first.bodyTop+1;
+        if(body<3||body>sizes[2]*1.5)return null;
+        return new TwoCandle803(first.side,first);
+    }
+
+    /** Read actual M5 countdown from the axis crop, never the order expiry
+     * or the wall clock. Two distinct consistent readings required. */
+    public static final class CandleClock803 {
+        private static final java.util.regex.Pattern TIMER=java.util.regex.Pattern.compile(
+            "(?<![0-9:])([0-5]|0[0-5]):([0-5][0-9])(?![0-9:])");
+        private String pair="";
+        private long gen=-1,last=-1;
+        private int remaining=-1,proof=0;
+        public static Integer parseRemaining(String text) {
+            if(text==null||!"M5".equals(AtlasIdentity801.parseTimeframe(text)))return null;
+            var m=TIMER.matcher(text);Integer result=null;
+            while(m.find()){
+                int v=Integer.parseInt(m.group(1))*60+Integer.parseInt(m.group(2));
+                if(v>300||result!=null)return null;
+                result=v;
+            }
+            return result;
+        }
+        public synchronized void invalidate(){pair="";gen=-1;last=-1;remaining=-1;proof=0;}
+        public synchronized void observe(String p,long g,long tick,Integer seconds) {
+            if(p==null||p.isEmpty()||tick<0)return;
+            if(!p.equals(pair)||g!=gen){invalidate();pair=p;gen=g;}
+            if(tick<=last)return;
+            if(seconds==null||seconds<0||seconds>300){last=tick;remaining=-1;proof=0;return;}
+            long dt=tick-last;
+            int decrease=remaining-seconds;
+            boolean consistent=last>=0&&remaining>=0&&dt>=500&&dt<=3000&&
+                decrease>=0&&Math.abs(decrease*1000L-dt)<=1100L;
+            proof=consistent?Math.min(2,proof+1):1;
+            remaining=seconds;last=tick;
+        }
+        /** Estimated elapsed time from the broker's integer countdown,
+         * valid only on fresh frames. Quantization is at most about 1 s. */
+        public synchronized long ageMs(String p,long g,long tick) {
+            if(!pair.equals(p)||gen!=g||proof<2||tick-last<0||tick-last>2000L)return -1;
+            return (300L-remaining)*1000L+tick-last;
+        }
+    }
+
+    /** Strategy 1–2, one entry at the first fresh eligible frame in the
+     * 8-second window. No stale signal or first sight after the window. */
+    public static final class TwoTracker803 {
+        public static final long ENTRY_MS=8000L, WINDOW_END_MS=9500L;
+        private String pair="";
+        private long epoch=-1,gen=-1,lastTick=-1,issuedAt=-1,previousAge=-1;
+        private LiveBody previous;
+        private boolean waiting;
+        public synchronized boolean waiting(){return waiting;}
+        public synchronized LiveEntry observe(String p,long e,long g,long tick,LiveBody b,long age) {
+            if(p==null||p.isEmpty()){clear();pair="";return null;}
+            if(!p.equals(pair)||epoch!=e||gen!=g){clear();pair=p;epoch=e;gen=g;}
+            if(issuedAt>=0&&tick-issuedAt<300000L){waiting=false;return null;}
+            if(b==null||b.two803==null||age<0||age>WINDOW_END_MS){previous=null;lastTick=-1;previousAge=-1;waiting=false;return null;}
+            if(tick<=lastTick)return null;
+            LiveBody prior=previous;long delta=tick-lastTick,priorAge=previousAge;
+            previous=b;lastTick=tick;previousAge=age;waiting=age<ENTRY_MS;
+            if(prior==null||delta>2000L||prior.side!=b.side||prior.chartHeight!=b.chartHeight||
+                Math.abs(prior.x-b.x)>2||Math.abs(prior.open-b.open)>2||
+                Math.abs(prior.two803.referenceX-b.two803.referenceX)>2||
+                Math.abs(prior.two803.referenceTop-b.two803.referenceTop)>2||
+                Math.abs(prior.two803.referenceBottom-b.two803.referenceBottom)>2)return null;
+            // Do not start a signal after 8 s: the preceding compatible
+            // observation must itself have occurred before the entry window.
+            if(age<ENTRY_MS||priorAge>=ENTRY_MS||priorAge<0||Math.abs((age-priorAge)-delta)>1200L)return null;
+            issuedAt=tick;waiting=false;return new LiveEntry(p,b.side>0?"BUY":"SELL",e,tick);
+        }
+        private void clear(){previous=null;lastTick=-1;issuedAt=-1;previousAge=-1;waiting=false;}
+    }
 
     /** Hold a verified setup only while fresh and for at most 60s after the scan. */
     public static boolean keepWatching(long now,long deadline,long observed,boolean sameSetup) {

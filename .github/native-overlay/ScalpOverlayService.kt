@@ -7483,7 +7483,8 @@ class ScalpOverlayService : Service() {
   // SA798 — strategy-only integration. Legacy order paths remain disabled.
   // Observation is optical and never fabricates a broker receipt.
   private data class AtlasSetup798(val pair:String,val epoch:Long,val generation:Long,val tick:Long,val side:String)
-  private val atlasTracker798=Atlas25Core.DelayedTracker802()
+  private val atlasTracker798=Atlas25Core.TwoTracker803()
+  private val atlasClock803=Atlas25Core.CandleClock803()
   private val atlasIdentity801=AtlasIdentity801()
   @Volatile private var lastAtlasCaptureTick801=0L
   @Volatile private var lastAtlasTfAttempt801=0L
@@ -7493,13 +7494,14 @@ class ScalpOverlayService : Service() {
       recordVisiblePair(expected,wall)
   }
 
-  private fun recordAtlasTf801(pair:String,generation:Long,captured:Long,tf:String):Boolean {
+  private fun recordAtlasTf801(pair:String,generation:Long,captured:Long,tf:String,clockText803:String?=null):Boolean {
     if(shuttingDown || mediaProjection==null || fxRotationNavigating || historyPageVisible433 ||
         realAccountSafetyStop517 || accountRecheckPending || pair.isBlank() ||
         currentDwellPair549!=pair || generation!=chartIdentityGeneration560 ||
         android.os.SystemClock.elapsedRealtime()-captured !in 0L..3000L ||
         !TouchTestService.demoFxAccountInForeground() || TouchTestService.realFxAccountVisible() ||
         TouchTestService.fxListVisible(false) || TouchTestService.readVisibleDemoPair()!=pair)return false
+    if(clockText803!=null) atlasClock803.observe(pair,generation,captured,Atlas25Core.CandleClock803.parseRemaining(clockText803))
     return atlasIdentity801.observeTf(pair,generation,captured,tf)
   }
 
@@ -7521,7 +7523,7 @@ class ScalpOverlayService : Service() {
     tfCropOcrRecognizer.process(InputImage.fromBitmap(enlarged,0))
       .addOnSuccessListener { result ->
         val tf=AtlasIdentity801.parseTimeframe(result.text)
-        if(tf!=null&&recordAtlasTf801(pair,generation,tick,tf))
+        if(tf!=null&&recordAtlasTf801(pair,generation,tick,tf,result.text))
           recordVisibleTimeframe(tf,System.currentTimeMillis(),"AXĂ ATLAS")
       }.addOnCompleteListener {
         enlarged.recycle()
@@ -7530,7 +7532,7 @@ class ScalpOverlayService : Service() {
   }
 
   @Volatile private var atlasSetup798:AtlasSetup798?=null
-  @Volatile private var atlasStatus798="ATLAS 2–5 • AȘTEPT NIVEL • DEMO"
+  @Volatile private var atlasStatus798="ATLAS 1–2 • AȘTEPT L2 • 8S"
 
   private fun atlasContext798(pair:String,epoch:Long,generation:Long):Boolean {
     val now=System.currentTimeMillis()
@@ -7577,41 +7579,32 @@ class ScalpOverlayService : Service() {
       }
     } else null
     mainHandler.post {
-      // Most scan frames contain no setup; do not tax the verified SA797
-      // accessibility/selector motor with redundant reads on those frames.
-      if(body==null || (body.dynamic==null && !body.referenceWatch799 &&
-          !(atlasTracker798.waiting() && body.continuation802!=null))) {
+      // Only a freshly identified L2 with a moderate closed L1 can arm.
+      // No legacy 2–5 crossing, wick, delay or price-distance gate.
+      if(body==null || body.two803==null) {
         atlasSetup798=null
-        atlasTracker798.observe(pair,epoch,generation,tick,null)
-        if(!autoDemoSessionConsumed) atlasStatus798=when {
-          body==null -> "ATLAS 2–5 • LUMÂNARE NECITITĂ"
-          !atlasIdentity801.ready(currentDwellPair549,generation,android.os.SystemClock.elapsedRealtime()) ->
-            "ATLAS 2–5 • CADRU CITIT • VERIFIC M5/PERECHE"
-          else -> "ATLAS 2–5 • SCAN • FĂRĂ MODEL"
-        }
+        atlasTracker798.observe(pair,epoch,generation,tick,null,-1L)
+        if(!autoDemoSessionConsumed) atlasStatus798=if(body==null)
+          "ATLAS 1–2 • LUMÂNARE NECITITĂ" else "ATLAS 1–2 • FĂRĂ L2 VALIDĂ"
         return@post
       }
       if(android.os.SystemClock.elapsedRealtime()-tick !in 0L..1250L ||
           !atlasContext798(pair,epoch,generation)) {
         atlasSetup798=null
-        atlasTracker798.observe(pair,epoch,generation,tick,null)
-        if(!autoDemoSessionConsumed)atlasStatus798="ATLAS 2–5 • MODEL VIZIBIL • VERIFIC DEMO/M5"
+        atlasTracker798.observe(pair,epoch,generation,tick,null,-1L)
+        if(!autoDemoSessionConsumed)atlasStatus798="ATLAS 1–2 • VERIFIC DEMO/M5"
         return@post
       }
-      val level=body.dynamic
-      atlasSetup798=if(level!=null || body.referenceWatch799)
+      val age803=atlasClock803.ageMs(pair,generation,tick)
+      val entry=atlasTracker798.observe(pair,epoch,generation,tick,body,age803)
+      // Reuse the unchanged bounded WATCH to keep only a valid L2 until 8s.
+      atlasSetup798=if(atlasTracker798.waiting())
         AtlasSetup798(pair,epoch,generation,tick,if(body.side>0)"BUY" else "SELL") else null
       atlasStatus798=when {
-        body.referenceWatch799 -> "ATLAS 2–5 • FITIL • AȘTEPT URMĂTOAREA"
-        level==null -> "ATLAS 2–5 • SCAN"
-        else -> "ATLAS 2–5 • L"+level.ordinal+" "+(if(body.side>0)"BUY" else "SELL")+" • AȘTEPT NIVEL"
-      }
-      val entry=atlasTracker798.observe(pair,epoch,generation,tick,body)
-      if(atlasTracker798.waiting()) {
-        // A still-valid pending signal qualifies for the existing bounded
-        // WATCH; selector timing, navigation and expiry remain unchanged.
-        atlasSetup798=AtlasSetup798(pair,epoch,generation,tick,if(body.side>0)"BUY" else "SELL")
-        atlasStatus798="ATLAS 2–5 • CONFIRM "+((atlasTracker798.remaining(tick)+999L)/1000L)+" S"
+        age803<0L -> "ATLAS 1–2 • AȘTEPT TIMER M5"
+        entry!=null -> "ATLAS 1–2 • L2 • 8S"
+        atlasTracker798.waiting() -> "ATLAS 1–2 • L2 • "+(age803/1000L)+"/8 S"
+        else -> "ATLAS 1–2 • FEREASTRĂ ÎNCHISĂ"
       }
       if(entry!=null) submitAtlas25Demo798(entry,generation)
     }

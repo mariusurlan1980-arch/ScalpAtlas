@@ -94,7 +94,66 @@ public final class Atlas25CoreTest {
             check(t.observe("DEMO",1,1,1000,continued)==null&&t.observe("DEMO",1,1,2000,continued)==null&&!t.waiting(),label+" late-only observation never arms");
         }
     }
+
+    static Atlas25Core.LiveBody twoPicture803(boolean buy,boolean large,boolean third,boolean wrongColor){
+        int w=500,h=240;
+        int[] p=new int[w*h];
+        paint(p,w,bar(buy,180,90,105,2,2));
+        paint(p,w,bar(buy,200,105,90,2,2));
+        paint(p,w,bar(buy,220,90,105,2,2));
+        paint(p,w,bar(buy,240,105,120,2,2));
+        paint(p,w,bar(buy,260,120,third?135:105,2,2));
+        int opening=third?135:105,ending=opening+(large?40:15);
+        paint(p,w,bar(buy,280,opening,ending,2,2));
+        int close=ending+(wrongColor?-4:4);
+        paint(p,w,bar(buy,300,ending,close,0,0));
+        return Atlas25Core.findEarlyCandleCross800(p,w,h,y(buy,close),450);
+    }
+    static void twoTests803(){
+        for(boolean buy:new boolean[]{false,true}){
+            String side=buy?"BUY":"SELL";
+            var b=twoPicture803(buy,false,false,false);
+            check(b!=null&&b.two803!=null,side+" L1 moderate L2 same colour");
+            check(twoPicture803(buy,true,false,false).two803==null,side+" long L1 blocked");
+            check(twoPicture803(buy,false,true,false).two803==null,side+" third candle blocked");
+            check(twoPicture803(buy,false,false,true).two803==null,side+" opposite L2 blocked");
+            var t=new Atlas25Core.TwoTracker803();
+            check(t.observe("DEMO",1,1,1000,b,6000)==null&&t.waiting(),side+" waits at 6s");
+            check(t.observe("DEMO",1,1,2000,b,7000)==null&&t.waiting(),side+" waits at 7s");
+            var e=t.observe("DEMO",1,1,3000,b,8000);
+            check(e!=null&&e.side.equals(side)&&e.tick==3000&&!t.waiting(),side+" emits at 8s");
+            check(t.observe("DEMO",1,1,4000,b,9000)==null,side+" no duplicate");
+            t=new Atlas25Core.TwoTracker803();
+            check(t.observe("DEMO",1,1,1000,b,8000)==null&&t.observe("DEMO",1,1,2000,b,9000)==null,side+" late first sight never enters");
+            t=new Atlas25Core.TwoTracker803();
+            t.observe("DEMO",1,1,1000,b,7000);
+            check(t.observe("OTHER",1,1,2000,b,8000)==null,side+" rotation invalidates old signal");
+            t=new Atlas25Core.TwoTracker803();
+            t.observe("DEMO",1,1,1000,b,7000);
+            check(t.observe("DEMO",1,1,2000,null,8000)==null&&!t.waiting(),side+" invalid context cancels");
+            t=new Atlas25Core.TwoTracker803();
+            t.observe("DEMO",1,1,1000,b,7000);
+            check(t.observe("DEMO",1,1,2000,b,-1)==null&&!t.waiting(),side+" unreadable timer cancels");
+            t=new Atlas25Core.TwoTracker803();
+            t.observe("DEMO",1,1,1000,b,7000);
+            check(t.observe("DEMO",1,1,4000,b,10000)==null&&!t.waiting(),side+" expired entry window");
+        }
+        check(Atlas25Core.CandleClock803.parseRemaining("M5\n04:52")==292,"broker M5 04:52 = 8s");
+        check(Atlas25Core.CandleClock803.parseRemaining("M5\n5:00")==300,"new candle countdown");
+        check(Atlas25Core.CandleClock803.parseRemaining("M10\n04:52")==null,"not M5");
+        check(Atlas25Core.CandleClock803.parseRemaining("M5\n04:52\n03:00")==null,"ambiguous timer");
+        var c=new Atlas25Core.CandleClock803();
+        c.observe("DEMO",1,1000,294);
+        check(c.ageMs("DEMO",1,1000)<0,"one read insufficient");
+        c.observe("DEMO",1,2000,293);
+        check(c.ageMs("DEMO",1,3000)==8000,"two timer readings anchor 8s");
+        check(c.ageMs("DEMO",2,3000)<0,"generation mismatch");
+        check(c.ageMs("DEMO",1,4001)<0,"stale timer expires");
+        c.observe("DEMO",1,3000,300);
+        check(c.ageMs("DEMO",1,3000)<0,"new countdown needs fresh proof");
+    }
     public static void main(String[] args) {
+        twoTests803();
         delayTests();
         for(boolean buy:new boolean[]{false,true}){
             String side=buy?"BUY":"SELL";
