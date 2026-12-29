@@ -4708,6 +4708,7 @@ class ScalpOverlayService : Service() {
       }
 
       fun beginNavigation() {
+        atlasIdentity801.invalidate()
         clearChannelMarker555()
         chartIdentityGeneration560 += 1L
         clearChannelPhase558()
@@ -4833,6 +4834,10 @@ class ScalpOverlayService : Service() {
         val payout = if (visiblePair == pair) TouchTestService.readFxChartPayout(pair,false) else null
         val demo = TouchTestService.demoFxAccountInForeground() &&
           !TouchTestService.realFxAccountVisible() && !TouchTestService.fxListVisible(false)
+        // Use the same verified semantic pair/payout reader as the working
+        // SA797 TEST. Distinct reads feed the existing identity model before
+        // the legacy WebView/OCR result, without authorizing any order.
+        observeAtlasPair801(pair,visiblePair,payout,now,elapsed,demo)
         if (!demo || (visiblePair != null && visiblePair != pair) ||
             (payout != null && payout != 92) || elapsed >= identityDeadline) {
           rejectedPairs.add(pair)
@@ -4846,7 +4851,8 @@ class ScalpOverlayService : Service() {
         val tfReady560 = selectedTimeframe == "M5" && !manualTfConflict &&
           (!tfAutomatic || (tfVerified && now-confirmedTfAt in 0L..TF_STALE_MS))
         if (visiblePair == pair && payout == 92 && pairReady(now) &&
-            currentPair(now) == pair && tfReady560) {
+            currentPair(now) == pair && tfReady560 &&
+            atlasIdentity801.ready(pair,chartIdentityGeneration560,elapsed)) {
           // Keep the existing safety gate and full 10-second structure scan.
           chartDwellStartedAt549 = elapsed
           channelScanReason561 = "AȘTEPT CADRE"
@@ -4856,7 +4862,11 @@ class ScalpOverlayService : Service() {
           dwell(pair, channelScanDeadline558, 12)
           return
         }
-        fxButton.text = "$pair • CONFIRM OCR ${(identityDeadline-elapsed+999L)/1000L} S"
+        val remaining801=(identityDeadline-elapsed+999L)/1000L
+        fxButton.text = if(!atlasIdentity801.pairReady(pair,chartIdentityGeneration560,elapsed) ||
+            !pairReady(now) || currentPair(now)!=pair)
+          "$pair • CONFIRM PERECHE $remaining801 S"
+        else "$pair • CONFIRM M5 $remaining801 S"
         after(500L) { waitForScanIdentity560(pair,identityDeadline) }
       }
 
@@ -4870,6 +4880,9 @@ class ScalpOverlayService : Service() {
           val livePair559 = TouchTestService.readVisibleFxPair(false)
           val livePayout559 = if (livePair559 == pair)
             TouchTestService.readFxChartPayout(pair,false) else null
+          observeAtlasPair801(pair,livePair559,livePayout559,System.currentTimeMillis(),payoutClock559,
+            TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible() &&
+            !TouchTestService.fxListVisible(false))
           if (livePayout559 == 92) payoutMissingSince559 = 0L
           else {
             autoDemoArmed = false
@@ -6911,11 +6924,12 @@ class ScalpOverlayService : Service() {
     }
   }
 
-  private fun scheduleTimeframeOcr(frame: Bitmap, now: Long) {
+  private fun scheduleTimeframeOcr(frame: Bitmap, now: Long, captureTick801:Long) {
     if (ocrBusy || now - lastOcrAttemptAt < OCR_INTERVAL_MS) return
     ocrBusy = true
     lastOcrAttemptAt = now
     val identityGeneration560 = chartIdentityGeneration560
+    val expectedPair801=currentDwellPair549
 
     val targetWidth = minOf(840, frame.width)
     val targetHeight = max(1, (frame.height * targetWidth.toFloat() / frame.width).roundToInt())
@@ -7026,6 +7040,7 @@ class ScalpOverlayService : Service() {
         if (values.size == 1) {
           // Primary full-frame OCR: still needs two consistent observations.
           recordVisibleTimeframe(values[0], observedAt, "ECRAN")
+          recordAtlasTf801(expectedPair801,identityGeneration560,captureTick801,values[0])
         } else if (values.isEmpty()) {
           // M5 is often too small at native right-edge text size; enlarge only
           // the axis caption, without lowering confirmation gates.
@@ -7269,7 +7284,11 @@ class ScalpOverlayService : Service() {
         errorCount += 1
         updateOverlay("AȘTEAPTĂ", "Motor întârziat", "Rezultat expirat • reiau analiza")
       }
-      if (!analyzerReady || analysisBusy || now - lastFrameAt < MIN_FRAME_INTERVAL_MS) return
+      val tick801=android.os.SystemClock.elapsedRealtime()
+      val legacyDue801=analyzerReady && !analysisBusy && now-lastFrameAt>=MIN_FRAME_INTERVAL_MS
+      val atlasDue801=tick801-lastAtlasCaptureTick801>=MIN_FRAME_INTERVAL_MS
+      if(!legacyDue801 && !atlasDue801)return
+      if(atlasDue801)lastAtlasCaptureTick801=tick801
 
       val plane = image.planes.firstOrNull() ?: return
       val buffer = plane.buffer
@@ -7296,9 +7315,19 @@ class ScalpOverlayService : Service() {
 
       // OCR reads the BROKER SCREEN, not the reduced chart crop.
       // No signal is permitted in AUTO until timeframe is confirmed.
-      try { observeChartWinVisual553(fullFrame, now) }
-      catch (_: Throwable) { /* Cosmetic observer cannot interrupt the motor. */ }
-      scheduleTimeframeOcr(fullFrame, now)
+      if(legacyDue801) {
+        try { observeChartWinVisual553(fullFrame, now) }
+        catch (_: Throwable) { /* Cosmetic observer cannot interrupt the motor. */ }
+      }
+      // SA801: read the live candle and small M5 caption independently of
+      // the legacy JS callback and BEFORE stale identity/M5 gating.
+      // This is observation only until two native pair and two real M5
+      // frame reads are confirmed by atlasContext798.
+      if(atlasDue801 && !historyPageVisible433 && !fxRotationNavigating) {
+        try { observeAtlas25Frame798(fullFrame,now,tick801) } catch (_:Throwable) {}
+      }
+      scheduleTimeframeOcr(fullFrame,now,tick801)
+      if(!legacyDue801){fullFrame.recycle();return}
       // 433: The transaction-history screen is not a chart. Prevent all
       // new optical trade analysis until the chart is independently
       // re-identified after navigating back.
@@ -7361,8 +7390,6 @@ class ScalpOverlayService : Service() {
         }
         return
       }
-
-      try { observeAtlas25Frame798(fullFrame, now) } catch (_: Throwable) { /* fail closed */ }
 
       // Single automatic visible chart region. Exclude the trading buttons
       // beneath Pocket Option candles; the hidden old GRAFIC 1/2/3 switch
@@ -7457,6 +7484,51 @@ class ScalpOverlayService : Service() {
   // Observation is optical and never fabricates a broker receipt.
   private data class AtlasSetup798(val pair:String,val epoch:Long,val generation:Long,val tick:Long,val side:String)
   private val atlasTracker798=Atlas25Core.CrossTracker799()
+  private val atlasIdentity801=AtlasIdentity801()
+  @Volatile private var lastAtlasCaptureTick801=0L
+  @Volatile private var lastAtlasTfAttempt801=0L
+
+  private fun observeAtlasPair801(expected:String,visible:String?,payout:Int?,wall:Long,tick:Long,demo:Boolean) {
+    if(atlasIdentity801.observePair(expected,visible,chartIdentityGeneration560,tick,demo,payout?:-1))
+      recordVisiblePair(expected,wall)
+  }
+
+  private fun recordAtlasTf801(pair:String,generation:Long,captured:Long,tf:String):Boolean {
+    if(shuttingDown || mediaProjection==null || fxRotationNavigating || historyPageVisible433 ||
+        realAccountSafetyStop517 || accountRecheckPending || pair.isBlank() ||
+        currentDwellPair549!=pair || generation!=chartIdentityGeneration560 ||
+        android.os.SystemClock.elapsedRealtime()-captured !in 0L..3000L ||
+        !TouchTestService.demoFxAccountInForeground() || TouchTestService.realFxAccountVisible() ||
+        TouchTestService.fxListVisible(false) || TouchTestService.readVisibleDemoPair()!=pair)return false
+    return atlasIdentity801.observeTf(pair,generation,captured,tf)
+  }
+
+  private fun scheduleAtlasTf801(frame:Bitmap,wall:Long,tick:Long,badge:Atlas25Core.BadgeDetection,
+      pair:String,generation:Long) {
+    if(tfCropBusy || wall-lastAtlasTfAttempt801<1200L || pair.isBlank() || fxRotationNavigating)return
+    val roi=AtlasIdentity801.crop(frame.width,frame.height,badge.right,(badge.top+badge.bottom)/2)?:return
+    val left=roi[0];val top=roi[1];val width=roi[2]-left;val height=roi[3]-top
+    val enlarged=try {
+      val small=Bitmap.createBitmap(frame,left,top,width,height)
+      val scaled=Bitmap.createScaledBitmap(small,width*3,height*3,true)
+      if(scaled!==small)small.recycle()
+      scaled
+    }catch(_:Throwable){return}
+    lastAtlasTfAttempt801=wall
+    tfCropBusy=true
+    // Precisely the visible M5 caption near the quote badge, not expiry.
+    // 2 real, distinct captures required; ambiguous 'MS' not guessed.
+    tfCropOcrRecognizer.process(InputImage.fromBitmap(enlarged,0))
+      .addOnSuccessListener { result ->
+        val tf=AtlasIdentity801.parseTimeframe(result.text)
+        if(tf!=null&&recordAtlasTf801(pair,generation,tick,tf))
+          recordVisibleTimeframe(tf,System.currentTimeMillis(),"AXĂ ATLAS")
+      }.addOnCompleteListener {
+        enlarged.recycle()
+        tfCropBusy=false
+      }
+  }
+
   @Volatile private var atlasSetup798:AtlasSetup798?=null
   @Volatile private var atlasStatus798="ATLAS 2–5 • AȘTEPT NIVEL • DEMO"
 
@@ -7474,6 +7546,7 @@ class ScalpOverlayService : Service() {
       now-confirmedTfAt !in 0L..TF_STALE_MS ||
       epoch!=marketEpoch || generation!=chartIdentityGeneration560 ||
       currentDwellPair549!=pair || channelScanDeadline558<=0L ||
+      !atlasIdentity801.ready(pair,generation,android.os.SystemClock.elapsedRealtime()) ||
       !pairReady(now) || currentPair(now)!=pair ||
       overlayView?.visibility!=View.VISIBLE) return false
     return TouchTestService.ready() && TouchTestService.demoFxAccountInForeground() &&
@@ -7483,8 +7556,7 @@ class ScalpOverlayService : Service() {
       !TouchTestService.inspectVisibleDemoOpenBadgeReadOnly().startsWith("QT DEMO • INDICATOR")
   }
 
-  private fun observeAtlas25Frame798(frame:Bitmap,wall:Long) {
-    val tick=android.os.SystemClock.elapsedRealtime()
+  private fun observeAtlas25Frame798(frame:Bitmap,wall:Long,tick:Long) {
     val pair=currentPair(wall)
     val epoch=marketEpoch
     val generation=chartIdentityGeneration560
@@ -7496,6 +7568,7 @@ class ScalpOverlayService : Service() {
       frame.getPixels(roi,0,roiW,x0,y0,roiW,roiH)
       val badge=Atlas25Core.findQuoteBadge(roi,roiW,roiH,x0,y0,w,h)
       if(!badge.found()) null else {
+        scheduleAtlasTf801(frame,wall,tick,badge,currentDwellPair549,generation)
         val top=(h*.17f).toInt(); val bottom=(h*.62f).toInt()
         val pixels=IntArray(w*(bottom-top))
         frame.getPixels(pixels,0,w,0,top,w,bottom-top)
@@ -7509,15 +7582,19 @@ class ScalpOverlayService : Service() {
       if(body==null || (body.dynamic==null && !body.referenceWatch799)) {
         atlasSetup798=null
         atlasTracker798.observe(pair,epoch,generation,tick,null)
-        if(!autoDemoSessionConsumed) atlasStatus798=if(body==null)
-          "ATLAS 2–5 • LUMÂNARE NECITITĂ" else "ATLAS 2–5 • SCAN"
+        if(!autoDemoSessionConsumed) atlasStatus798=when {
+          body==null -> "ATLAS 2–5 • LUMÂNARE NECITITĂ"
+          !atlasIdentity801.ready(currentDwellPair549,generation,android.os.SystemClock.elapsedRealtime()) ->
+            "ATLAS 2–5 • CADRU CITIT • VERIFIC M5/PERECHE"
+          else -> "ATLAS 2–5 • SCAN • FĂRĂ MODEL"
+        }
         return@post
       }
       if(android.os.SystemClock.elapsedRealtime()-tick !in 0L..1250L ||
           !atlasContext798(pair,epoch,generation)) {
         atlasSetup798=null
         atlasTracker798.observe(pair,epoch,generation,tick,null)
-        if(!autoDemoSessionConsumed)atlasStatus798="ATLAS 2–5 • AȘTEPT GRAFIC DEMO / M5"
+        if(!autoDemoSessionConsumed)atlasStatus798="ATLAS 2–5 • MODEL VIZIBIL • VERIFIC DEMO/M5"
         return@post
       }
       val level=body.dynamic
@@ -9389,8 +9466,8 @@ class ScalpOverlayService : Service() {
           reason546 else if (freshReason580) entryReason580 else "AȘTEPT CADRU NOU"
         // Keep the safety reason and state visible; detailed counters remain in diagnostics.
         touchProbeStatus?.text = state546 + "\n" + compactReason580 + "\n" +
-          "BO: " + (if (autoDemoSessionConsumed) "ORDIN ÎN CURS / VERIFICARE"
-            else if (freshReason580) entryReason580 else "CADRU NECONFIRMAT")
+          "ATLAS: " + (if (autoDemoSessionConsumed) "ORDIN ÎN CURS / VERIFICARE"
+            else atlasStatus798.take(54))
       }
       captureStatusText?.text = scanStatus
       setLiveCameraDotActive(scanStatus == "LIVE")
