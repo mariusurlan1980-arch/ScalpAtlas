@@ -1,13 +1,15 @@
-name: SA797 MANUAL BUY 3 MIN QT DEMO
+name: SA798 ATLAS 2-5 QT DEMO
 
 on:
   push:
-    branches: [recovery/sa618-motor-796]
+    branches: [recovery/atlas25-798-demo]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
       - '.github/scripts/integrate_scarita_observer600.mjs'
       - '.github/native-overlay/ScalpOverlayService.kt'
+      - '.github/native-overlay/Atlas25Core.java'
+      - '.github/scripts/Atlas25CoreTest.java'
       - 'scalp-atlas-new/shockNativeEngine.ts'
       - 'experiments/atlas70/**'
       - 'experiments/scalp-channel/**'
@@ -17,7 +19,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa797-manual-demo
+  group: sa798-atlas25-demo
   cancel-in-progress: true
 
 permissions:
@@ -73,10 +75,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.128'
+          expo['version']='3.3.129'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=797
+          expo['android']['versionCode']=798
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -125,8 +127,25 @@ jobs:
           assert manual.index('.putBoolean("attempted", true)') < manual.index('pressVerifiedDemoStakeOnce429(')
           assert 'startTradeDiagnosticRec618(pair552, "BUY", true)' in manual
           assert 'finalDemoVeto796' in t
-          print('PASS manual 3-minute Demo only, single deliberate BUY, breakout disabled, recording and durable order guard')
+          import subprocess
+          old=subprocess.check_output(['git','show','b484dd167d44a131a3173798752ce2c7418846a5:.github/native-overlay/ScalpOverlayService.kt'],text=True)
+          def manual_block(v):return v.split('val tapTestButton552 = localButton(',1)[1].split('tapTestRow552.addView(tapTestButton552,',1)[0]
+          assert manual_block(old)==manual_block(s)
+          assert 'Atlas25Core.SCAN_MS' in s and 'Atlas25Core.keepWatching' in s
+          auto=s.split('private fun submitAtlas25Demo798(',1)[1].split('private fun verifyAtlas25Badge798(',1)[0]
+          assert auto.count('pressVerifiedDemoStakeOnce429(')==1
+          assert auto.index('.putBoolean("attempted",true)')<auto.index('pressVerifiedDemoStakeOnce429(')
+          assert 'quote.second!=92' in auto and 'startTradeDiagnosticRec618(pair,side,atlas798=true)' in auto
+          assert 'tradePositionGate.uncertainResult()' in auto
+          print('PASS unchanged manual test and exact SA797 gesture; ATLAS 2–5 separately gated')
           PY796
+
+      - name: Test ATLAS 2–5 optical detector, fresh wick and bounded rotation watch
+        run: |
+          set -e
+          mkdir -p /tmp/atlas798
+          javac -encoding UTF-8 -d /tmp/atlas798 .github/native-overlay/Atlas25Core.java .github/scripts/Atlas25CoreTest.java
+          java -cp /tmp/atlas798 com.scalpatlas.app.Atlas25CoreTest
 
       - name: Install dependencies
         working-directory: scalp-atlas-new
@@ -208,6 +227,8 @@ jobs:
           cp .github/native-overlay/ScalpOverlayPackage.kt "$JAVA_DIR/ScalpOverlayPackage.kt"
           cp .github/native-overlay/ScalpOverlayModule.kt "$JAVA_DIR/ScalpOverlayModule.kt"
           cp .github/native-overlay/ScalpOverlayService.kt "$JAVA_DIR/ScalpOverlayService.kt"
+          cp .github/native-overlay/Atlas25Core.java "$JAVA_DIR/Atlas25Core.java"
+          sed -i 's/^package com.scalpatlas.app;$/package com.scalpatlas.livealerts;/' "$JAVA_DIR/Atlas25Core.java"
           cp .github/native-overlay/ScaritaMotor.kt "$JAVA_DIR/ScaritaMotor.kt"
           sed -i 's/^package com.scalpatlas.app$/package com.scalpatlas.livealerts/' "$JAVA_DIR/ScaritaMotor.kt"
           cp .github/native-overlay/SignalJournal.kt "$JAVA_DIR/SignalJournal.kt"
@@ -447,24 +468,24 @@ jobs:
           set -euo pipefail
           git diff --exit-code 396d9f70bc7b426d78931aee02b26d7dd351ee28 HEAD -- .github/native-overlay/TradePositionGate.kt .github/native-overlay/BrokerAdapterRegistry.kt
           test "$(git hash-object .github/native-overlay/TouchTestService.kt)" = "d66d497bc4b8fe74ad9b600ded80765882bef80e"
-          test "$(git hash-object .github/native-overlay/ScalpOverlayService.kt)" = "a154a748e4695afde2b93adda76b0421df5bed4a"
+          test "$(git hash-object .github/native-overlay/ScalpOverlayService.kt)" = "97317a94229ad09fe04c36afc0f67ea6f5f23214"
           APK="$(find scalp-atlas-new/android/app/build/outputs/apk/release -name '*.apk' | head -1)"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='797'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='798'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-797-MANUAL-DEMO-G24-TEST.apk
-          sha256sum ScalpAtlas-797-MANUAL-DEMO-G24-TEST.apk > ScalpAtlas-797-SHA256.txt
+          cp "$APK" ScalpAtlas-798-ATLAS25-DEMO-G24.apk
+          sha256sum ScalpAtlas-798-ATLAS25-DEMO-G24.apk > ScalpAtlas-798-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-797-MANUAL-DEMO-G24-TEST
+          name: ScalpAtlas-798-ATLAS25-DEMO-G24
           path: |
-            ScalpAtlas-797-MANUAL-DEMO-G24-TEST.apk
-            ScalpAtlas-797-SHA256.txt
+            ScalpAtlas-798-ATLAS25-DEMO-G24.apk
+            ScalpAtlas-798-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7

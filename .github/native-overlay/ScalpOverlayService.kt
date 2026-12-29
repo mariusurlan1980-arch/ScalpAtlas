@@ -127,7 +127,7 @@ class ScalpOverlayService : Service() {
     // broker gesture lock remains aligned to the verified 5-minute DEMO
     // expiry; time alone never proves CLOSED and never triggers MG.
     private const val DEMO_TEST_EXPIRY_MS_465 = 5 * 60_000L // legacy attempts only
-    private const val MANUAL_ONLY_797 = true
+    private const val MANUAL_ONLY_797 = true // keep legacy BREAKOUT disabled; ATLAS 2–5 has its own entry path
     private const val MANUAL_EXPIRY_797 = 180_000L
     private const val TF_STALE_MS = 18000L
     private const val MARKET_STALE_MS = 12_000L
@@ -160,13 +160,13 @@ class ScalpOverlayService : Service() {
   private fun orderExpiry797(prefs: android.content.SharedPreferences):Long =
     if(prefs.getLong("expectedExpiryMs797",0L)==MANUAL_EXPIRY_797) MANUAL_EXPIRY_797 else DEMO_TEST_EXPIRY_MS_465
 
-  private fun startTradeDiagnosticRec618(pair: String, side: String, manual797: Boolean = false) {
+  private fun startTradeDiagnosticRec618(pair: String, side: String, manual797: Boolean = false, atlas798: Boolean = false) {
     // Diagnostic only: this is called after Android accepted the existing
     // automatic DEMO gesture. It never authorizes or confirms an order.
     if (shuttingDown || mediaProjection == null ||
         side !in listOf("BUY","SELL")) return
     val label = (if(manual797) "TEST_" else "AUTO_") + pair.replace(Regex("[^A-Za-z0-9_-]"), "_").take(40) + "_" + side
-    val duration = if(manual797) 185_000L else 305_000L // expiry plus settlement tail
+    val duration = if(manual797 || atlas798) 185_000L else 305_000L // expiry plus settlement tail
     val current = diagnosticRec566
     if (current == null) {
       startDiagnosticRec566(duration, label)
@@ -882,7 +882,7 @@ class ScalpOverlayService : Service() {
           mainHandler.post {
             touchProbeStatus?.text = if (autoDemoSessionConsumed)
               "🤖 TRANZACȚIE DEMO ANTERIOARĂ • VERIFIC ÎNCHIDEREA"
-            else "🤖 LIVE • DEMO AUTO LA ȘOC • REAL BLOCAT"
+            else "🤖 ATLAS 2–5 • QT DEMO • REAL BLOCAT"
           }
           // Stay eligible while the Android-authorized LIVE screen capture
           // exists. Only a user stop, OS capture revocation, or service death
@@ -4852,7 +4852,7 @@ class ScalpOverlayService : Service() {
           channelScanReason561 = "AȘTEPT CADRE"
           channelScanFrames561 = 0
           channelWatchDirection561 = ""
-          channelScanDeadline558 = android.os.SystemClock.elapsedRealtime()+10_000L
+          channelScanDeadline558 = android.os.SystemClock.elapsedRealtime()+Atlas25Core.SCAN_MS
           dwell(pair, channelScanDeadline558, 12)
           return
         }
@@ -4904,6 +4904,20 @@ class ScalpOverlayService : Service() {
             "PAYOUT? • PAUZĂ ORDINE • ${(remaining+999L)/1000L} S"
             else "$pair • VERIFIC PAYOUT 92%"
           after(minOf(remaining,1_000L)) { dwell(pair,deadline,retries) }
+          return
+        }
+        // ATLAS 2–5: the SA797 selector is unchanged. Extend only the
+        // current eligible chart while a NEW compatible setup remains visible.
+        val atlasNow798=android.os.SystemClock.elapsedRealtime()
+        val atlasWatch798=atlasSetup798
+        if(remaining<=0L && payoutMissingSince559==0L &&
+            Atlas25Core.keepWatching(atlasNow798,deadline,atlasWatch798?.tick?:0L,
+              atlasWatch798!=null && atlasWatch798.pair==pair &&
+                atlasWatch798.epoch==marketEpoch && atlasWatch798.generation==chartIdentityGeneration560 &&
+                autoDemoSessionRequested && !autoDemoSessionConsumed &&
+                !manualDemoDiagnosticActive552 && !fxRotationNavigating)) {
+          fxButton.text="ATLAS 2–5 • WATCH "+atlasWatch798?.side
+          after(250L){dwell(pair,deadline,retries)}
           return
         }
         if (channelWatchUntil558 == 0L) {
@@ -7348,6 +7362,8 @@ class ScalpOverlayService : Service() {
         return
       }
 
+      try { observeAtlas25Frame798(fullFrame, now) } catch (_: Throwable) { /* fail closed */ }
+
       // Single automatic visible chart region. Exclude the trading buttons
       // beneath Pocket Option candles; the hidden old GRAFIC 1/2/3 switch
       // no longer controls the region. Other brokers must pass optical gates.
@@ -7437,6 +7453,173 @@ class ScalpOverlayService : Service() {
     }
   }
 
+  // SA798 — strategy-only integration. Legacy order paths remain disabled.
+  // Observation is optical and never fabricates a broker receipt.
+  private data class AtlasSetup798(val pair:String,val epoch:Long,val generation:Long,val tick:Long,val side:String)
+  private val atlasTracker798=Atlas25Core.WickTracker780()
+  @Volatile private var atlasSetup798:AtlasSetup798?=null
+  @Volatile private var atlasStatus798="ATLAS 2–5 • AȘTEPT FITIL • DEMO"
+
+  private fun atlasContext798(pair:String,epoch:Long,generation:Long):Boolean {
+    val now=System.currentTimeMillis()
+    if(shuttingDown || mediaProjection==null || !robotArmedContinuously513 ||
+      !autoDemoSessionRequested || autoDemoSessionConsumed || manualDemoDiagnosticActive552 ||
+      realAccountSafetyStop517 || accountRecheckPending || fxRotationNavigating ||
+      fxRotationTradePaused516 || historyPageVisible433 || closedHistoryInspectionInProgress ||
+      tradePositionGate.state()!=TradePositionGate.State.READY ||
+      demoRecoveryLedger.verifiedOpenPositionId429()!=null ||
+      getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false) ||
+      getSharedPreferences(sell404TestPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false) ||
+      selectedTimeframe!="M5" || manualTfConflict || !tfAutomatic || !tfVerified ||
+      now-confirmedTfAt !in 0L..TF_STALE_MS ||
+      epoch!=marketEpoch || generation!=chartIdentityGeneration560 ||
+      currentDwellPair549!=pair || channelScanDeadline558<=0L ||
+      !pairReady(now) || currentPair(now)!=pair ||
+      overlayView?.visibility!=View.VISIBLE) return false
+    return TouchTestService.ready() && TouchTestService.demoFxAccountInForeground() &&
+      !TouchTestService.realFxAccountVisible() && !TouchTestService.fxListVisible(false) &&
+      TouchTestService.isPreferredFxPair517(pair) && TouchTestService.readVisibleDemoPair()==pair &&
+      TouchTestService.readFxChartPayout(pair,false)==92 &&
+      !TouchTestService.inspectVisibleDemoOpenBadgeReadOnly().startsWith("QT DEMO • INDICATOR")
+  }
+
+  private fun observeAtlas25Frame798(frame:Bitmap,wall:Long) {
+    val tick=android.os.SystemClock.elapsedRealtime()
+    val pair=currentPair(wall)
+    val epoch=marketEpoch
+    val generation=chartIdentityGeneration560
+    val w=frame.width;val h=frame.height
+    val body=if(w>=240 && h>=450 && h>=w && !fxRotationNavigating) {
+      val x0=(w*.65f).toInt(); val y0=(h*.135f).toInt(); val y1=(h*.735f).toInt()
+      val roiW=w-x0; val roiH=y1-y0
+      val roi=IntArray(roiW*roiH)
+      frame.getPixels(roi,0,roiW,x0,y0,roiW,roiH)
+      val badge=Atlas25Core.findQuoteBadge(roi,roiW,roiH,x0,y0,w,h)
+      if(!badge.found()) null else {
+        val top=(h*.17f).toInt(); val bottom=(h*.62f).toInt()
+        val pixels=IntArray(w*(bottom-top))
+        frame.getPixels(pixels,0,w,0,top,w,bottom-top)
+        Atlas25Core.findStairWickBody790(pixels,w,bottom-top,(badge.top+badge.bottom)/2-top,
+          (badge.right-w*.06f).toInt())
+      }
+    } else null
+    mainHandler.post {
+      // Most scan frames contain no setup; do not tax the verified SA797
+      // accessibility/selector motor with redundant reads on those frames.
+      if(body==null || body.dynamic==null) {
+        atlasSetup798=null
+        atlasTracker798.observe(pair,epoch,generation,tick,null)
+        if(!autoDemoSessionConsumed) atlasStatus798=if(body==null)
+          "ATLAS 2–5 • LUMÂNARE NECITITĂ" else "ATLAS 2–5 • SCAN"
+        return@post
+      }
+      if(android.os.SystemClock.elapsedRealtime()-tick !in 0L..1250L ||
+          !atlasContext798(pair,epoch,generation)) {
+        atlasSetup798=null
+        atlasTracker798.observe(pair,epoch,generation,tick,null)
+        if(!autoDemoSessionConsumed)atlasStatus798="ATLAS 2–5 • AȘTEPT GRAFIC DEMO / M5"
+        return@post
+      }
+      val level=body.dynamic
+      atlasSetup798=if(level!=null)
+        AtlasSetup798(pair,epoch,generation,tick,if(body.side>0)"BUY" else "SELL") else null
+      atlasStatus798=when {
+        level==null -> "ATLAS 2–5 • SCAN"
+        else -> "ATLAS 2–5 • "+(if(body.side>0)"BUY" else "SELL")+" • AȘTEPT FITIL"
+      }
+      val entry=atlasTracker798.observe(pair,epoch,generation,tick,body)
+      if(entry!=null) submitAtlas25Demo798(entry,generation)
+    }
+  }
+
+  // Reuse the exact SA797 preflight + executor; keep the durable one-position
+  // lock and leave the manual TEST BUY handler byte-for-byte unchanged.
+  private fun submitAtlas25Demo798(entry:Atlas25Core.LiveEntry,generation:Long) {
+    val pair=entry.instrument
+    val side=entry.side
+    fun fresh()=android.os.SystemClock.elapsedRealtime()-entry.tick in 0L..Atlas25Core.MAX_FRAME_AGE_MS &&
+      atlasContext798(pair,entry.epoch,generation)
+    if(side !in listOf("BUY","SELL") || !fresh()) return
+    val preflight=TouchTestService.inspectBrokerDemoOrder488(pair,currentOverlayBounds488())
+    val quote=TouchTestService.readBrokerDemoOrder476(pair)
+    if(!preflight.startsWith("PREGĂTIT AUTO DEMO") || quote==null || quote.second!=92 || !fresh()) {
+      atlasStatus798="ATLAS 2–5 • FĂRĂ GEST • "+preflight.take(55)
+      return
+    }
+    val pkg=TouchTestService.activeDemoExecutorPackageForReview() ?: return
+    if(!tradePositionGate.beginAttempt())return
+    val prefs=getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
+    val wall=System.currentTimeMillis()
+    val saved=prefs.edit().putBoolean("attempted",true)
+      .putLong("expectedExpiryMs797",MANUAL_EXPIRY_797)
+      .putString("expectedPair429",pair).putString("expectedPackage429",pkg)
+      .putLong("expectedStakeCents429",quote.first).putBoolean("brokerStake476",true)
+      .putInt("expectedPayout429",quote.second).putString("expectedSide437",side)
+      .putLong("attemptedAt429",android.os.SystemClock.elapsedRealtime())
+      .putLong("attemptedWallAt454",wall).commit()
+    if(!saved){tradePositionGate.cancelBeforeDispatch();return}
+    autoDemoSessionConsumed=true
+    autoDemoArmed=false
+    autoDemoMarket=null
+    autoDemoExpiry=0L
+    atlasSetup798=null
+    manualDemoTapStatus552=null
+    demoDiagGestureChecks546+=1
+    val result=try {
+      // The unchanged SA797 executor independently validates exact broker
+      // account, pair, payout, expiry, button geometry, cooldown and final Real veto.
+      if(android.os.SystemClock.elapsedRealtime()-entry.tick !in 0L..Atlas25Core.MAX_FRAME_AGE_MS)
+        "PRECHECK_NO_GESTURE: SEMNAL ATLAS EXPIRAT"
+      else TouchTestService.pressVerifiedDemoStakeOnce429(side,pair,quote.first,quote.second)
+    } catch(e:Exception){"GEST QT DEMO NECONFIRMAT: "+e.javaClass.simpleName.take(24)}
+    demoDiagLastGesture546=result.take(95)
+    atlasStatus798=result.take(95)
+    touchProbeStatus?.text=atlasStatus798
+    if(result.startsWith("PRECHECK_NO_GESTURE:")) {
+      if(prefs.edit().putBoolean("attempted",false).commit() && tradePositionGate.cancelBeforeDispatch())
+        autoDemoSessionConsumed=false
+      else tradePositionGate.uncertainResult()
+      return
+    }
+    tradePositionGate.uncertainResult()
+    if(result.contains("TRANSMIS • AȘTEPT ID OPEN")) {
+      try { startTradeDiagnosticRec618(pair,side,atlas798=true) } catch (_:Throwable) {}
+      if(bellEnabled) {
+        try { liveTest.onBeep(System.currentTimeMillis(),side,pair) } catch (_:Throwable) {}
+        playBip(side)
+      }
+      verifyAtlas25Badge798(pair,pkg,wall)
+    }
+  }
+
+  private fun verifyAtlas25Badge798(pair:String,pkg:String,wall:Long) {
+    val prefs=getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
+    mainHandler.postDelayed(object:Runnable{
+      var checks=0
+      var consecutive=0
+      override fun run(){
+        if(shuttingDown || mediaProjection==null || realAccountSafetyStop517 ||
+          TouchTestService.realFxAccountVisible() || !prefs.getBoolean("attempted",false) ||
+          prefs.getLong("attemptedWallAt454",-1L)!=wall)return
+        if(checks++>=18){
+          atlasStatus798="GEST TRANSMIS • ORDIN PE GRAFIC NECONFIRMAT"
+          android.util.Log.i("Atlas25","BROKER_UNCONFIRMED")
+          return
+        }
+        val visible=TouchTestService.demoFxAccountInForeground() &&
+          TouchTestService.activeDemoExecutorPackageForReview()==pkg &&
+          TouchTestService.readVisibleDemoPair()==pair && !TouchTestService.fxListVisible(false) &&
+          readDemoBadgeForEffect512()==1
+        consecutive=if(visible)consecutive+1 else 0
+        if(consecutive>=2){
+          atlasStatus798="ORDIN DEMO VIZIBIL 2/2 • ID NECITIT"
+          android.util.Log.i("Atlas25","BROKER_BADGE_VISIBLE_2_OF_2")
+          // No position ID or CLOSED proof is inferred from this read.
+        }else mainHandler.postDelayed(this,700L)
+      }
+    },750L)
+  }
+
   // 578: a fresh same-color, stair-aligned result is required at dispatch.
   // 580: short, read-only reason for the last analyzed frame.
   private var entryReason580 = ""
@@ -7471,7 +7654,7 @@ class ScalpOverlayService : Service() {
   private var scaritaAt600 = 0L
   private var scaritaEpoch600 = -1L
   private fun showScarita600(evidence: JSONObject?, now: Long, observationBlocker611: String = "") {
-    if(MANUAL_ONLY_797) { fibObservationView592?.text="STRATEGIE OPRITĂ • QT DEMO"; return }
+    if(MANUAL_ONLY_797) { fibObservationView592?.text=atlasStatus798; return }
     val side = evidence?.optString("side","NONE") ?: "NONE"
     scaritaObservation600 = when {
       observationBlocker611.isNotBlank() -> "OBS • " + observationBlocker611
@@ -8787,7 +8970,7 @@ class ScalpOverlayService : Service() {
       val shockDisplay = if (shockObserved) percentFromCandle.toString() + "%" else "—%"
       qualityText?.text = shockDisplay
       compactStatusText?.text = when {
-        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA • ROTAȚIE" else "SA • TEST MANUAL 3 MIN"
+        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA • ROTAȚIE" else "SA • ATLAS 2–5 • DEMO"
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
           activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • BREAKOUT")
@@ -8814,7 +8997,7 @@ class ScalpOverlayService : Service() {
       if (brokerConnected && fibDemoDisplay592 && freshReversal594(now))
         fibObservationView592?.text = "REV OBS " + reversalObservation594
       if (continuationOnly596) fibObservationView592?.text = marketLabel593
-      if(MANUAL_ONLY_797) fibObservationView592?.text="STRATEGIE OPRITĂ • QT DEMO"
+      if(MANUAL_ONLY_797) fibObservationView592?.text=atlasStatus798
       else if(scaritaEpoch600==marketEpoch && now-scaritaAt600 in 0L..2500L && !fxRotationNavigating)
         fibObservationView592?.text=scaritaObservation600
       compactStatusText?.setTextColor(when (activeSignal) {
@@ -8988,7 +9171,7 @@ class ScalpOverlayService : Service() {
           autoDemoSessionConsumed -> demoOrderVerificationStatus()
         fxRotationNavigating ->
           "🤖 ARMAT • ROTAȚIE • FĂRĂ ORDIN"
-        MANUAL_ONLY_797 -> "TEST MANUAL • QT DEMO • 3 MIN"
+        MANUAL_ONLY_797 -> atlasStatus798
         autoDemoArmed && autoDemoSessionRequested ->
           "🤖 ARMAT • PREFLIGHT QT DEMO OK • ȘOC/TREND"
         autoDemoSessionRequested ->
@@ -9044,7 +9227,7 @@ class ScalpOverlayService : Service() {
       if (autoDemoSessionRequested && !autoDemoSessionConsumed &&
           lastBrokerAccountStatus.contains("QT DEMO IDENTIFICAT")) {
         touchProbeStatus?.text = when {
-          MANUAL_ONLY_797 -> manualDemoTapStatus552 ?: "TEST MANUAL • QT DEMO • 3 MIN"
+          MANUAL_ONLY_797 -> manualDemoTapStatus552 ?: atlasStatus798
           fxRotationNavigating -> "🤖 AUTO ACTIV • ROTAȚIE • EXECUȚIE ÎN PAUZĂ"
           // A real SCALP TREND alert may legitimately BIP on M5; only SHOCK
           // is permitted to submit a DEMO broker order in this build.
