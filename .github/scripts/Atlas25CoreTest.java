@@ -26,7 +26,7 @@ public final class Atlas25CoreTest {
         paint(p,w,bar(buy,280,120,151,3,variant==2?0:8));
         if(variant==3) { // live wrong colour
             paint(p,w,bar(buy,300,151,147,0,0));
-            return Atlas25Core.findSecondCandleCross799(p,w,h,y(buy,147),450);
+            return Atlas25Core.findEarlyCandleCross800(p,w,h,y(buy,147),450);
         }
         int start=variant==4?159:151;
         int x=variant==5?330:300;
@@ -38,20 +38,48 @@ public final class Atlas25CoreTest {
             paint(p,w,bar(buy,280,120,151,3,8));
         }
         paint(p,w,bar(buy,x,start,start+progress,0,0));
-        return Atlas25Core.findSecondCandleCross799(p,w,h,y(buy,start+progress),450);
+        return Atlas25Core.findEarlyCandleCross800(p,w,h,y(buy,start+progress),450);
+    }
+    static Atlas25Core.LiveBody staircase(boolean buy,int closed,int progress,boolean missingWick){
+        int w=500,h=240;
+        int[] p=new int[w*h];
+        paint(p,w,bar(buy,220,72,108,3,6));
+        paint(p,w,bar(buy,240,108,95,2,2));
+        int opening=95,ending=125;
+        for(int i=0;i<closed;i++){
+            paint(p,w,bar(buy,260+i*20,opening,ending,3,(missingWick&&i==closed-1)?0:8));
+            opening=ending;ending+=15;
+        }
+        paint(p,w,bar(buy,260+closed*20,opening,opening+progress,0,0));
+        return Atlas25Core.findEarlyCandleCross800(p,w,h,y(buy,opening+progress),450);
     }
     static Atlas25Core.CrossTracker799 tracker(){return new Atlas25Core.CrossTracker799();}
     static boolean noSetup(Atlas25Core.LiveBody body){return body==null||body.dynamic==null;}
     public static void main(String[] args) {
         for(boolean buy:new boolean[]{false,true}){
             String side=buy?"BUY":"SELL";
+            for(int closed=1;closed<=4;closed++){
+                var near=staircase(buy,closed,1,false);
+                var crossed=staircase(buy,closed,4,false);
+                int number=closed+1;
+                check(near!=null&&near.dynamic!=null&&near.dynamic.ordinal==number,side+" candle "+number+" identified at level");
+                check(crossed!=null&&crossed.dynamic!=null&&crossed.dynamic.rejected&&crossed.dynamic.ordinal==number,side+" candle "+number+" early body crossing");
+                var tr=tracker();
+                check(tr.observe("DEMO",1,1,1000,near)==null,side+" candle "+number+" no entry before crossing");
+                var signal=tr.observe("DEMO",1,1,1500,crossed);
+                check(signal!=null&&signal.side.equals(side),side+" candle "+number+" eligible for one early entry");
+                check(tr.observe("DEMO",1,1,2000,near)==null&&tr.observe("DEMO",1,1,2500,crossed)==null,side+" candle "+number+" duplicate blocked");
+                check(noSetup(staircase(buy,closed,4,true)),side+" candle "+number+" preceding wick missing");
+                check(noSetup(staircase(buy,closed,20,false)),side+" candle "+number+" late crossing rejected");
+            }
+            check(noSetup(staircase(buy,5,4,false)),side+" candle 6 rejected");
             int w=500,h=240;
             int[] p1=new int[w*h];
             paint(p1,w,bar(buy,220,72,108,3,6));
             paint(p1,w,bar(buy,240,108,128,3,5));
             paint(p1,w,bar(buy,260,128,120,2,2));
             paint(p1,w,bar(buy,280,120,151,3,8));
-            var first=Atlas25Core.findSecondCandleCross799(p1,w,h,y(buy,151),450);
+            var first=Atlas25Core.findEarlyCandleCross800(p1,w,h,y(buy,151),450);
             check(first!=null&&first.referenceWatch799&&first.dynamic==null,side+" candle 1 watch only, never entry");
             var firstTracker=tracker();
             check(firstTracker.observe("PAIR",1,1,1000,first)==null&&firstTracker.observe("PAIR",1,1,1500,first)==null,side+" candle 1 cannot order");
@@ -64,7 +92,7 @@ public final class Atlas25CoreTest {
             var e=t.observe("PAIR",1,1,1500,cross);
             check(e!=null&&e.side.equals(side),side+" live crossing triggers once");
             check(t.observe("PAIR",1,1,2000,at)==null&&t.observe("PAIR",1,1,2500,cross)==null,side+" no duplicate");
-            for(int v=1;v<=6;v++)check(noSetup(picture(buy,4,v)),side+" rejects "+switch(v){case 1->"candle 3 / nonisolated 1";case 2->"missing reference wick";case 3->"different colour";case 4->"gap across level";case 5->"missing adjacent candle";default->"trend not continued";});
+            for(int v=1;v<=6;v++)check(noSetup(picture(buy,4,v)),side+" rejects "+switch(v){case 1->"no isolated sequence start";case 2->"missing reference wick";case 3->"different colour";case 4->"gap across level";case 5->"missing adjacent candle";default->"trend not continued";});
             check(noSetup(picture(buy,15,0)),side+" late entry rejected");
             t=tracker();check(t.observe("PAIR",1,1,1000,cross)==null&&t.observe("PAIR",1,1,1500,cross)==null,side+" static post-cross rejected");
             t=tracker();check(t.observe("PAIR",1,1,1000,at)==null&&t.observe("PAIR",1,1,3501,cross)==null,side+" stale frame rejected");
@@ -77,6 +105,6 @@ public final class Atlas25CoreTest {
         check(!Atlas25Core.keepWatching(16000,12000,11900,true),"watch stale setup rejected");
         check(!Atlas25Core.keepWatching(12000,12000,11900,false),"watch changed pair rejected");
         check(!Atlas25Core.keepWatching(72000,12000,71900,true),"watch bounded to 60s");
-        System.out.println("TOTAL SA799 checks "+checks);
+        System.out.println("TOTAL SA800 checks "+checks);
     }
 }

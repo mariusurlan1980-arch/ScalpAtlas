@@ -1,8 +1,8 @@
-name: SA799 ATLAS 1-2 NIVEL QT DEMO
+name: SA800 ATLAS 2-5 NIVEL TIMPURIU QT DEMO
 
 on:
   push:
-    branches: [recovery/atlas12-799-demo]
+    branches: [recovery/atlas25-800-early-demo]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa799-atlas12-demo
+  group: sa800-atlas25-early-demo
   cancel-in-progress: true
 
 permissions:
@@ -75,10 +75,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.130'
+          expo['version']='3.3.131'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=799
+          expo['android']['versionCode']=800
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -137,20 +137,20 @@ jobs:
           assert auto.index('.putBoolean("attempted",true)')<auto.index('pressVerifiedDemoStakeOnce429(')
           assert 'quote.second!=92' in auto and 'startTradeDiagnosticRec618(pair,side,atlas798=true)' in auto
           assert 'tradePositionGate.uncertainResult()' in auto
-          assert 'Atlas25Core.CrossTracker799()' in s and 'Atlas25Core.findSecondCandleCross799' in s
+          assert 'Atlas25Core.CrossTracker799()' in s and 'Atlas25Core.findEarlyCandleCross800' in s
           assert 'body.referenceWatch799' in s
           previous=subprocess.check_output(['git','show','1427627d0af3b4d508ddd403719457788080dfa6:.github/native-overlay/ScalpOverlayService.kt'],text=True)
-          def submit_block(v):return v.split('private fun submitAtlas25Demo798(',1)[1].split('private fun verifyAtlas25Badge798(',1)[0].replace('ATLAS 2–5','ATLAS 1–2')
+          def submit_block(v):return v.split('private fun submitAtlas25Demo798(',1)[1].split('private fun verifyAtlas25Badge798(',1)[0].replace('ATLAS 1–2','ATLAS 2–5')
           assert submit_block(previous)==submit_block(s)
-          print('PASS unchanged SA797 gesture, original manual TEST BUY and SA798 guarded AUTO executor; new detector only')
+          print('PASS unchanged SA797 gesture, original manual TEST BUY and SA798 guarded AUTO executor; early entries 2–5')
           PY796
 
-      - name: Test ATLAS candle 1 reference wick, candle 2 fresh crossing and bounded watch
+      - name: Test ATLAS 2–5 early body crossing, previous wick and bounded watch
         run: |
           set -e
-          mkdir -p /tmp/atlas799
-          javac -encoding UTF-8 -d /tmp/atlas799 .github/native-overlay/Atlas25Core.java .github/scripts/Atlas25CoreTest.java
-          java -cp /tmp/atlas799 com.scalpatlas.app.Atlas25CoreTest
+          mkdir -p /tmp/atlas800
+          javac -encoding UTF-8 -d /tmp/atlas800 .github/native-overlay/Atlas25Core.java .github/scripts/Atlas25CoreTest.java
+          java -cp /tmp/atlas800 com.scalpatlas.app.Atlas25CoreTest
 
       - name: Install dependencies
         working-directory: scalp-atlas-new
@@ -473,24 +473,24 @@ jobs:
           set -euo pipefail
           git diff --exit-code 396d9f70bc7b426d78931aee02b26d7dd351ee28 HEAD -- .github/native-overlay/TradePositionGate.kt .github/native-overlay/BrokerAdapterRegistry.kt
           test "$(git hash-object .github/native-overlay/TouchTestService.kt)" = "d66d497bc4b8fe74ad9b600ded80765882bef80e"
-          test "$(git hash-object .github/native-overlay/ScalpOverlayService.kt)" = "429dc67906653590f14ed450bcd78641573cdad8"
+          test "$(git hash-object .github/native-overlay/ScalpOverlayService.kt)" = "5ece10f9313b77d25a5f1882cdfd64cd44961059"
           APK="$(find scalp-atlas-new/android/app/build/outputs/apk/release -name '*.apk' | head -1)"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='799'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='800'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-799-ATLAS12-DEMO-G24.apk
-          sha256sum ScalpAtlas-799-ATLAS12-DEMO-G24.apk > ScalpAtlas-799-SHA256.txt
+          cp "$APK" ScalpAtlas-800-ATLAS25-EARLY-DEMO-G24.apk
+          sha256sum ScalpAtlas-800-ATLAS25-EARLY-DEMO-G24.apk > ScalpAtlas-800-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-799-ATLAS12-DEMO-G24
+          name: ScalpAtlas-800-ATLAS25-EARLY-DEMO-G24
           path: |
-            ScalpAtlas-799-ATLAS12-DEMO-G24.apk
-            ScalpAtlas-799-SHA256.txt
+            ScalpAtlas-800-ATLAS25-EARLY-DEMO-G24.apk
+            ScalpAtlas-800-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7

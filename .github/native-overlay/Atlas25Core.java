@@ -1,6 +1,6 @@
 package com.scalpatlas.app;
 import java.util.ArrayList;
-/** Pure optical ATLAS 1–2 marked-level detector. No broker or Android dependency. */
+/** Pure optical ATLAS 2–5 early marked-level detector. No broker or Android dependency. */
 public final class Atlas25Core {
     public static final long SCAN_MS=12000L, MAX_WATCH_MS=60000L, MAX_FRAME_AGE_MS=2500L;
     public static final class LiveEntry {
@@ -41,8 +41,9 @@ public final class Atlas25Core {
         public final int side;
         public final double level, tolerance, distance;
         public final boolean rejected;
-        DynamicLevel(int side,double level,double tolerance,double distance,boolean rejected){
-            this.side=side;this.level=level;this.tolerance=tolerance;this.distance=distance;this.rejected=rejected;
+        public final int ordinal;
+        DynamicLevel(int side,double level,double tolerance,double distance,boolean rejected,int ordinal){
+            this.side=side;this.level=level;this.tolerance=tolerance;this.distance=distance;this.rejected=rejected;this.ordinal=ordinal;
         }
     }
     static final class Bar {
@@ -90,69 +91,83 @@ public final class Atlas25Core {
         }
         return count*last.side;
     }
-    /** The marked level is the CLOSE of reference candle 1's BODY, not
-     * its wick. Candle 1 must start an isolated same-colour sequence after
-     * an opposite-colour candle. Candle 2 must cross in the same direction.
-     * Reject a gap, a later candle, an unclear trend or an already late entry. */
-    static DynamicLevel firstBodyCross799(java.util.List<Bar> bars,Bar live,int open,int close,int h) {
+    /** Count a real trend-aligned, contiguous same-colour staircase.
+     * Its first candle follows an opposite-colour pullback. A missing bar,
+     * direction break or more than four CLOSED candles is not eligible. */
+    static int sequenceCount800(java.util.List<Bar> bars,Bar reference,int gap) {
+        if(bars.size()<2||reference==null||reference.side==0||gap<3)return 0;
+        int n=bars.size(),side=reference.side;
+        int count=1;
+        Bar next=reference;
+        for(int i=n-1;i>=0;i--){
+            Bar a=bars.get(i);
+            int dx=next.x-a.x;
+            if(dx<.65*gap||dx>1.5*gap)return 0;
+            if(a.side==-side) {
+                // Candle 1 is the isolated start of the sequence, not a
+                // renumbered fifth/sixth red or green candle.
+                int firstClose=side>0?next.bodyTop:next.bodyBottom;
+                Bar later=a;
+                for(int j=i-1;j>=Math.max(0,i-3);j--){
+                    Bar older=bars.get(j);
+                    int olderGap=later.x-older.x;
+                    if(olderGap<.65*gap||olderGap>1.5*gap)return 0;
+                    if(older.side==side){
+                        int olderClose=side>0?older.bodyTop:older.bodyBottom;
+                        return side*(olderClose-firstClose)>=2?count:0;
+                    }
+                    if(older.side!=-side)return 0;
+                    later=older;
+                }
+                return 0;
+            }
+            if(a.side!=side||side*(a.bodyCenter()-next.bodyCenter())<1)return 0;
+            int aClose=side>0?a.bodyTop:a.bodyBottom;
+            int nextClose=side>0?next.bodyTop:next.bodyBottom;
+            if(side*(aClose-nextClose)<1||++count>4)return 0;
+            next=a;
+        }
+        // The beginning of this run was not observed.
+        return 0;
+    }
+
+    /** Candle 1 is reference only. Candles 2–5 can trigger early at the
+     * CLOSE of the preceding body's level, provided the preceding closed
+     * candle has the approved directional wick. No wick wait on the live candle. */
+    static DynamicLevel earlyBodyCross800(java.util.List<Bar> bars,Bar live,int open,int close,int h) {
         if(bars.size()<3||live==null||h<=0||live.side==0||live.top<0||live.bottom>=h||
             live.top>Math.min(open,close)||live.bottom<Math.max(open,close)||live.side*(open-close)<=0)return null;
         int side=live.side,n=bars.size();
-        Bar reference=bars.get(n-1), before=bars.get(n-2);
-        int gap=live.x-reference.x, prior=reference.x-before.x;
-        if(gap<3||prior<.65*gap||prior>1.5*gap||reference.side!=side||before.side!=-side)return null;
-
-        // Direction must continue a prior directional move across a short
-        // opposite-colour pullback; candle #1's close must extend that move.
+        Bar reference=bars.get(n-1);
+        int gap=live.x-reference.x;
+        if(reference.side!=side||side*(reference.bodyCenter()-live.bodyCenter())<1)return null;
+        int closed=sequenceCount800(bars.subList(0,n-1),reference,gap);
+        if(closed<1||closed>4)return null;
         int level=side>0?reference.bodyTop:reference.bodyBottom;
-        int earlierClose=Integer.MIN_VALUE;
-        for(int i=n-3;i>=Math.max(0,n-5);i--){
-            Bar a=bars.get(i),next=bars.get(i+1);
-            int dx=next.x-a.x;
-            if(dx<.65*gap||dx>1.5*gap)break;
-            if(a.side==side){earlierClose=side>0?a.bodyTop:a.bodyBottom;break;}
-            if(a.side!=-side)break;
-        }
-        if(earlierClose==Integer.MIN_VALUE||side*(earlierClose-level)<2)return null;
         double typical=Math.max(2,reference.bodyBottom-reference.bodyTop+1);
-        // Keep the approved wick criterion on candle #1: upper BUY,
-        // lower SELL. Candle #2 does not need to form a new wick.
-        int referenceWick=side>0?reference.bodyTop-reference.top:reference.bottom-reference.bodyBottom;
-        if(referenceWick<Math.max(3,typical*.15))return null;
+        int wick=side>0?reference.bodyTop-reference.top:reference.bottom-reference.bodyBottom;
+        if(wick<Math.max(3,typical*.15))return null;
         double near=Math.max(2,Math.min(4,typical*.08));
         double maxEarly=Math.max(4,Math.min(10,typical*.20));
-        // Open must be anchored to the marked level. A gap or a close far
-        // beyond it is not evidence that we witnessed the crossing live.
         if(Math.abs(open-level)>near)return null;
         double distance=side*(level-close);
         if(distance< -near||distance>maxEarly)return null;
-        return new DynamicLevel(side,level,typical,distance,distance>=2);
+        return new DynamicLevel(side,level,typical,distance,distance>=2,closed+1);
     }
 
-    /** Read-only watch on a potential reference candle #1. It is not
-     * closed yet and therefore can never authorize a gesture. */
+    /** Read-only watch on candle 1–4 with a directional wick. While the
+     * candle is still forming it cannot count as a CLOSED reference. */
     static boolean referencePotential799(java.util.List<Bar> bars,Bar first) {
         if(bars.size()<2||first==null||first.side==0)return false;
-        int n=bars.size(),side=first.side,level=side>0?first.bodyTop:first.bodyBottom;
-        Bar prior=bars.get(n-1);
-        int gap=first.x-prior.x;
-        if(gap<3||prior.side!=-side)return false;
-        for(int i=n-2;i>=Math.max(0,n-4);i--){
-            Bar a=bars.get(i),next=bars.get(i+1);
-            int dx=next.x-a.x;
-            if(dx<.65*gap||dx>1.5*gap)return false;
-            if(a.side==side) {
-                int earlierClose=side>0?a.bodyTop:a.bodyBottom;
-                double typical=Math.max(2,first.bodyBottom-first.bodyTop+1);
-                int wick=side>0?first.bodyTop-first.top:first.bottom-first.bodyBottom;
-                return side*(earlierClose-level)>=2 && wick>=Math.max(3,typical*.15);
-            }
-            if(a.side!=-side)return false;
-        }
-        return false;
+        int side=first.side,gap=first.x-bars.get(bars.size()-1).x;
+        int run=sequenceCount800(bars,first,gap);
+        if(run<1||run>4)return false;
+        double typical=Math.max(2,first.bodyBottom-first.bodyTop+1);
+        int wick=side>0?first.bodyTop-first.top:first.bottom-first.bodyBottom;
+        return wick>=Math.max(3,typical*.15);
     }
 
-    /** Two fresh, compatible frames of the SAME candle #2. The first is
+    /** Two fresh, compatible frames of the SAME eligible candle 2–5. The first is
      * close to the marked body level, the second crosses it early in the
      * direction of its colour. Never emit a static, late or repeated entry. */
     public static final class CrossTracker799 {
@@ -172,7 +187,7 @@ public final class Atlas25Core {
             previous=b;previousAt=tick;
             if(p==null||elapsed>2000||p.side!=b.side||p.chartHeight!=b.chartHeight||
                Math.abs(p.x-b.x)>2||Math.abs(p.width-b.width)>2||Math.abs(p.open-b.open)>2||
-               Math.abs(p.dynamic.level-b.dynamic.level)>1)return null;
+               Math.abs(p.dynamic.level-b.dynamic.level)>1||p.dynamic.ordinal!=b.dynamic.ordinal)return null;
             double near=Math.max(2,Math.min(4,b.dynamic.tolerance*.08));
             double maxEarly=Math.max(4,Math.min(10,b.dynamic.tolerance*.20));
             if(!b.dynamic.rejected||p.dynamic.distance>near||p.dynamic.distance< -near||
@@ -283,7 +298,7 @@ public final class Atlas25Core {
         if(n!=1)return new BadgeDetection(0,0,0,0,bands.size(),n);
         return new BadgeDetection(accepted[0],accepted[1],accepted[2],accepted[3],bands.size(),n);
     }
-    public static LiveBody findSecondCandleCross799(int[] px,int w,int h,int badgeY,int rightLimit) {
+    public static LiveBody findEarlyCandleCross800(int[] px,int w,int h,int badgeY,int rightLimit) {
         if(px==null||w<240||h<100||px.length!=w*h)return null;
         int left=(int)(w*.40), right=Math.min((int)(w*.91),rightLimit);
         if(right<=left)return null;
@@ -320,7 +335,7 @@ public final class Atlas25Core {
         int x=(lastStart+lastEnd)/2;
         ArrayList<Bar> bars=readClosedBars744(px,w,h,lastStart,lastEnd);
         Bar live=readBar(px,w,h,lastStart,lastEnd,lastSide,2);
-        DynamicLevel level=live==null?null:firstBodyCross799(bars,live,open,close,h);
+        DynamicLevel level=live==null?null:earlyBodyCross800(bars,live,open,close,h);
         return new LiveBody(lastSide,x,width,open,close,h,level,rotationRun744(bars,live),
             level==null && referencePotential799(bars,live));
     }
