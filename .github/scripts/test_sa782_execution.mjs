@@ -15,7 +15,7 @@ assert(s.includes('payout,timers.singleOrNull() ?: -1'));
 assert(s.includes('WICK782_ENTRY_BLOCKED_AUTO_OFF_'));
 assert(s.includes('age>=60_000L'));
 const tap=block(t,'fun pressVerifiedDemoStakeOnce429(', 'fun previewOneDollarDemoOrder(');
-assert(tap.includes('if(liveDemo724 && !manualTest778 && currentTarget737!=null'));
+assert(tap.includes('if(liveDemo724 && currentTarget737!=null'));
 assert.equal((tap.match(/\.performAction\(/g)||[]).length,1);
 assert.equal((tap.match(/svc\.dispatchGesture\(/g)||[]).length,1);
 assert(tap.includes('manualGuard778?.invoke()!=true'));

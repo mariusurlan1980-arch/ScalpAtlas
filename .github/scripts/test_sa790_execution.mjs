@@ -15,7 +15,7 @@ assert(s.includes('if(directChartProof790 && simplePanel783!=null && dockAnchore
 assert(t.includes('CAPABILITY_CAN_PERFORM_GESTURES') && t.includes('CAPABILITY_CAN_RETRIEVE_WINDOW_CONTENT'));
 for(const x of ['second.second!=first.second','second.first.refresh()','accountFreeTarget629(second.first)','active790!=fresh.second','realOption748(active790)!=false','realLatch754','readVisibleDemoPair()!=pair','fxListVisible(false)'])assert(selector.includes(x),x);
 assert(!selector.includes('second.first!=first.first'));
-assert(dispatch.includes('if(liveDemo724 && !manualTest778 && currentTarget737!=null'));
+assert(dispatch.includes('if(liveDemo724 && currentTarget737!=null'));
 assert(dispatch.includes('if(manualTest778 && label788!=null)label788.exactCenterX()'));
 assert.equal((dispatch.match(/svc\.dispatchGesture\(/g)||[]).length,1);
 assert.equal((dispatch.match(/\.performAction\(/g)||[]).length,1);

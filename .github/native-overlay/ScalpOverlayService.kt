@@ -2277,6 +2277,7 @@ class ScalpOverlayService : Service() {
           accountRecheckPending = false
           chartIdentityGeneration560 += 1L
           cfM5At713=0L;cfM5First713=0L;tfVerified=false;confirmedTfAt=0L
+          manualTfProof786=null
           cfCore713.invalidate("DEMO REVERIFICAT • CADRE NOI")
           val resumeAuto781=resumeAfterChooser771 || liveDemoEnabled724 || liveDemoAutoPending726
           liveDemoEnabled724=false
@@ -2298,7 +2299,8 @@ class ScalpOverlayService : Service() {
           liveDemoAutoPending726 = false
           autoDemoArmed = false
           autoDemoSessionRequested = false
-          liveDemoStatus724 = "AUTO OFF • QT REAL / MENIU CONT BLOCAT"
+          liveDemoStatus724 = if(TouchTestService.demoIdentityDiagnostic755()=="REAL_LATCH")
+            "REAL BLOCAT • REVINO QT DEMO / REIA AUTO" else "AUTO OFF • QT REAL / MENIU CONT BLOCAT"
         }
         if(pressureVirtual722)refreshSimpleDock783()
         if (diagnostic != lastBrokerAccountStatus) {
@@ -5279,7 +5281,9 @@ class ScalpOverlayService : Service() {
               resumeAfterChooser771=false
               realAccountSafetyStop517=false
               accountRecheckPending=false
-              cfM5At713=0L;cfM5First713=0L
+              chartIdentityGeneration560 += 1L
+              cfM5At713=0L;cfM5First713=0L;tfVerified=false;confirmedTfAt=0L
+              manualTfProof786=null
               cfCore713.invalidate("DEMO REVERIFICAT • CADRE NOI")
               // Local rotation controller is declared later; invoke its existing UI restart handler.
               resumeVerifiedRotation772?.invoke()
@@ -7220,16 +7224,26 @@ class ScalpOverlayService : Service() {
       // 502: one-way restart, never a hidden stop. The user's requested
       // continuous scanning starts automatically with LIVE; tapping the bar
       // when already running must not turn rotation off during a drag.
+      if (realAccountSafetyStop517 || TouchTestService.realFxAccountVisible()) {
+        // Explicit user action only; do not make a broker account-selection gesture.
+        if(mediaProjection==null || !TouchTestService.restartVerifiedDemo754()) {
+          fxButton.text="REVINO QT DEMO • APOI APASĂ ROTAȚIE"
+          return@setOnClickListener
+        }
+        fxRotation.stop("QT DEMO REVERIFICAT")
+        realAccountSafetyStop517=false
+        accountRecheckPending=false
+        resumeAfterChooser771=false
+        chartIdentityGeneration560 += 1L
+        cfM5At713=0L;cfM5First713=0L;tfVerified=false;confirmedTfAt=0L
+        manualTfProof786=null
+        cfCore713.invalidate("DEMO REVERIFICAT • CADRE NOI")
+        liveDemoAutoPending726=(!manualOnly784 && true)
+      }
       if (!fxRotation.running) {
         // A deliberate scan restart exits the isolated manual diagnostic.
         manualDemoDiagnosticActive552 = false
         manualDemoTapStatus552 = null
-        if (realAccountSafetyStop517 && mediaProjection != null &&
-            TouchTestService.restartVerifiedDemo754()) {
-          realAccountSafetyStop517 = false
-          resumeAfterChooser771=false
-          liveDemoAutoPending726 = (!manualOnly784 && true)
-        }
         try { fxRotation.start() }
         catch (_: Exception) {
           fxRotation.stop("ROTAȚIE • SELECTOR NECONFIRMAT")
@@ -9937,6 +9951,8 @@ class ScalpOverlayService : Service() {
     TouchTestService.realFxAccountVisible() || !TouchTestService.demoFxAccountInForeground() -> "DEMO_UNCONFIRMED_"+TouchTestService.demoIdentityDiagnostic755()
     manualTfConflict -> "M5_CONFLICT"
     cfM5At713<=0L || now-cfM5At713 !in 0L..TF_STALE_MS || selectedTimeframe != "M5" -> "M5_UNCONFIRMED"
+    directChartProof790 && manualTfProof786?.let { it.pair==pair && it.generation==chartIdentityGeneration560 &&
+        it.reads>=2 && now-it.wall in 0L..6000L && it.wall>tfConflictAt772 }!=true -> "M5_UNCONFIRMED"
     pair == "NEIDENTIFICAT" || !pairReady(now) || currentPair(now)!=pair -> "PAIR_STABILIZING"
     TouchTestService.readVisibleDemoPair()!=pair -> "PAIR_UNCONFIRMED"
     else -> null
@@ -10088,6 +10104,12 @@ class ScalpOverlayService : Service() {
     manualTfProof786=ManualTfProof786(pair,generation,wall,
       if(prior!=null && prior.pair==pair && prior.generation==generation &&
         wall-prior.wall in 1000L..6000L && prior.wall>tfConflictAt772) 2 else 1)
+    if(manualTfProof786?.reads==2) {
+      // The exact same pair/generation-bound M5 proof serves TEST and AUTO.
+      cfM5At713=wall;cfM5First713=wall
+      selectedTimeframe="M5";tfVerified=true;confirmedTfAt=wall
+      manualTfConflict=false
+    }
   }
 
   // Only broker identity and payout telemetry, no price/body motor.

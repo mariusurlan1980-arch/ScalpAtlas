@@ -638,7 +638,10 @@ open class TouchTestService : AccessibilityService() {
     // Explicit restart is the only way to clear a confirmed Real-only latch.
     @Synchronized
     fun restartVerifiedDemo754(): Boolean {
-      if (verifiedDemoChart771() == null) return false
+      val first792 = verifiedDemoChart771() ?: return false
+      val second792 = verifiedDemoChart771() ?: return false
+      if(first792.pkg!=second792.pkg || first792.window!=second792.window ||
+          first792.pair!=second792.pair || realOption748(connected?.rootInActiveWindow)!=false) return false
       val wasHard772=hardRealLatch771
       realLatch754 = false
       hardRealLatch771 = false
@@ -3671,8 +3674,14 @@ open class TouchTestService : AccessibilityService() {
       // physical label tap be used. Never send both for the same order.
       val label788=currentTarget737?.labelBounds788
       val opposite788=Rect()
-      other.target?.node?.getBoundsInScreen(opposite788)
-      if(manualTest778 && (opposite788.isEmpty || Rect.intersects(rect,opposite788) || label788==null || !Rect.intersects(label788,target.labelBounds788) ||
+      val freshOther792=if(manualTest778) checkOneDollarDemoTarget(
+        if(side=="BUY") "SELL" else "BUY",true,stakeCents.takeIf { brokerPayout==null }) else other
+      freshOther792.target?.node?.getBoundsInScreen(opposite788)
+      val semantic792=currentTarget737?.node?.actionList?.any { it.id==AccessibilityNodeInfo.ACTION_CLICK }==true
+      if(manualTest778 && (freshOther792.stakeCents!=stakeCents || freshOther792.payoutPercent!=brokerPayout ||
+          freshOther792.target?.activePackage!=target.activePackage ||
+          opposite788.isEmpty || Rect.intersects(rect,opposite788) || label788==null ||
+          (!semantic792 && !Rect.intersects(label788,target.labelBounds788)) ||
           !freshRect768.contains(label788.centerX(),label788.centerY()) ||
           panel737==null || Rect.intersects(panel737,label788) ||
           manualGuard778?.invoke()!=true || !demoFxAccountInForeground() ||
@@ -3682,8 +3691,7 @@ open class TouchTestService : AccessibilityService() {
           .putLong("lastAcceptedWindow703",previousWindow728).commit()
         return "PRECHECK_NO_GESTURE: ETICHETĂ BUTON SCHIMBATĂ 788"
       }
-      if(liveDemo724 && !manualTest778 && currentTarget737!=null &&
-          currentTarget737.node.actionList.any { it.id==AccessibilityNodeInfo.ACTION_CLICK }) {
+      if(liveDemo724 && currentTarget737!=null && semantic792) {
         return try {
           val accepted770=currentTarget737.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
           if(accepted770) {

@@ -174,7 +174,7 @@ for(const marker of ['WICK769_BODY_UNREADABLE','WICK769_BODY_OK_NO_SETUP','WICK7
 console.log('PASS SA769: bounded selector recovery and explicit M5 conflict recovery; wick diagnostics separate from quote OCR.');
 
 // SA770: unique semantic CLICK OR original physical dispatch; no fallback after false/exception.
-const semantic770=dispatch.slice(dispatch.indexOf('if(liveDemo724 && !manualTest778 && currentTarget737!=null'),dispatch.indexOf('val path = Path()',dispatch.indexOf('if(liveDemo724 && !manualTest778 && currentTarget737!=null')));
+const semantic770=dispatch.slice(dispatch.indexOf('if(liveDemo724 && currentTarget737!=null'),dispatch.indexOf('val path = Path()',dispatch.indexOf('if(liveDemo724 && currentTarget737!=null')));
 assert.equal((semantic770.match(/\.performAction\(/g)||[]).length,1);
 assert(semantic770.includes('AccessibilityNodeInfo.ACTION_CLICK') && semantic770.includes('ACCESSIBILITY_CLICK_ACCEPTED'));
 assert(semantic770.includes('FĂRĂ REPETARE') && !semantic770.includes('dispatchGesture('));
