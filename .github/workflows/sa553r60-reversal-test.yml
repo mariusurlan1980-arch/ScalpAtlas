@@ -1,8 +1,8 @@
-name: SA801 ATLAS 2-5 CITIRE TIMPURIE QT DEMO
+name: SA802 ATLAS 2-5 DELAY 15S QT DEMO
 
 on:
   push:
-    branches: [recovery/atlas25-801-read-demo]
+    branches: [recovery/atlas25-802-delay15-demo]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa801-atlas25-read-demo
+  group: sa802-atlas25-delay15-demo
   cancel-in-progress: true
 
 permissions:
@@ -77,10 +77,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.132'
+          expo['version']='3.3.133'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=801
+          expo['android']['versionCode']=802
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -139,21 +139,25 @@ jobs:
           assert auto.index('.putBoolean("attempted",true)')<auto.index('pressVerifiedDemoStakeOnce429(')
           assert 'quote.second!=92' in auto and 'startTradeDiagnosticRec618(pair,side,atlas798=true)' in auto
           assert 'tradePositionGate.uncertainResult()' in auto
-          assert 'Atlas25Core.CrossTracker799()' in s and 'Atlas25Core.findEarlyCandleCross800' in s
+          assert 'Atlas25Core.DelayedTracker802()' in s and 'Atlas25Core.findEarlyCandleCross800' in s
           assert 'body.referenceWatch799' in s
           previous=subprocess.check_output(['git','show','1427627d0af3b4d508ddd403719457788080dfa6:.github/native-overlay/ScalpOverlayService.kt'],text=True)
           def submit_block(v):return v.split('private fun submitAtlas25Demo798(',1)[1].split('private fun verifyAtlas25Badge798(',1)[0].replace('ATLAS 1–2','ATLAS 2–5')
           assert submit_block(previous)==submit_block(s)
           baseline=subprocess.check_output(['git','show','338e1ba1417b9d800e5692a5e2908093574084c3:.github/native-overlay/ScalpOverlayService.kt'],text=True)
           assert submit_block(baseline)==submit_block(s)
-          assert subprocess.check_output(['git','hash-object','.github/native-overlay/Atlas25Core.java'],text=True).strip()=='806b8bc3d2459c75ef81f5e1319588808aeaa99b'
+          assert 'DELAY_MS=15000L' in Path('.github/native-overlay/Atlas25Core.java').read_text()
+          old801=subprocess.check_output(['git','show','9b239041cd3047b17ff0781f8410f2932e60da9b:.github/native-overlay/ScalpOverlayService.kt'],text=True)
+          def rotation(v):return v.split('fun dwell(pair:',1)[1].split('private fun observeAtlas25Frame798',1)[0].split('private data class AtlasSetup798',1)[0]
+          assert rotation(s)==rotation(old801)
+          assert submit_block(s)==submit_block(old801)
           assert 'atlasIdentity801.ready(pair,generation,android.os.SystemClock.elapsedRealtime())' in s
           cap=s.split('private fun processLatestImage(',1)[1].split('private fun observeAtlasPair801(',1)[0]
           assert cap.index('observeAtlas25Frame798(fullFrame,now,tick801)')<cap.index('if(!legacyDue801){fullFrame.recycle();return}')
           assert cap.index('observeAtlas25Frame798(fullFrame,now,tick801)')<cap.index('if (selectedTimeframe != "M5"')
           assert 'observeAtlasPair801(pair,visiblePair,payout,now,elapsed,demo)' in s
           assert 'AtlasIdentity801.parseTimeframe(result.text)' in s
-          print('PASS unchanged detector, SA797 gesture and TEST; native pair and distinct M5 proof, independent early capture')
+          print('PASS unchanged rotation, SA797 gesture and TEST; SA802 delay and fresh Demo identity')
           PY796
 
       - name: Test ATLAS 2–5 early body crossing, previous wick and bounded watch
@@ -488,24 +492,24 @@ jobs:
           set -euo pipefail
           git diff --exit-code 396d9f70bc7b426d78931aee02b26d7dd351ee28 HEAD -- .github/native-overlay/TradePositionGate.kt .github/native-overlay/BrokerAdapterRegistry.kt
           test "$(git hash-object .github/native-overlay/TouchTestService.kt)" = "d66d497bc4b8fe74ad9b600ded80765882bef80e"
-          test "$(git hash-object .github/native-overlay/ScalpOverlayService.kt)" = "e069070f7cc8dbc1a86d97acc041ac78c8a3e10a"
+          git diff --exit-code 9b239041cd3047b17ff0781f8410f2932e60da9b HEAD -- .github/native-overlay/TouchTestService.kt .github/native-overlay/AtlasIdentity801.java
           APK="$(find scalp-atlas-new/android/app/build/outputs/apk/release -name '*.apk' | head -1)"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='801'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='802'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-801-ATLAS25-READ-DEMO-G24.apk
-          sha256sum ScalpAtlas-801-ATLAS25-READ-DEMO-G24.apk > ScalpAtlas-801-SHA256.txt
+          cp "$APK" ScalpAtlas-802-ATLAS25-DELAY15-DEMO-G24.apk
+          sha256sum ScalpAtlas-802-ATLAS25-DELAY15-DEMO-G24.apk > ScalpAtlas-802-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-801-ATLAS25-READ-DEMO-G24
+          name: ScalpAtlas-802-ATLAS25-DELAY15-DEMO-G24
           path: |
-            ScalpAtlas-801-ATLAS25-READ-DEMO-G24.apk
-            ScalpAtlas-801-SHA256.txt
+            ScalpAtlas-802-ATLAS25-DELAY15-DEMO-G24.apk
+            ScalpAtlas-802-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7

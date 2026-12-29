@@ -13,6 +13,8 @@ public final class Atlas25Core {
     public static final class LiveBody {
         public final int side,x,width,open,close,chartHeight;
         public final DynamicLevel dynamic;
+        // Same structural level after an observed early cross; never starts an entry.
+        public final DynamicLevel continuation802;
         public final boolean referenceWatch799;
         // Scan only: signed count of consecutive closed bodies; MIN_VALUE = unreadable.
         public final int rotationRun744;
@@ -26,7 +28,10 @@ public final class Atlas25Core {
             this(side,x,width,open,close,chartHeight,dynamic,run,false);
         }
         LiveBody(int side,int x,int width,int open,int close,int chartHeight,DynamicLevel dynamic,int run,boolean referenceWatch) {
-            this.side=side;this.x=x;this.width=width;this.open=open;this.close=close;this.chartHeight=chartHeight;this.dynamic=dynamic;this.rotationRun744=run;this.referenceWatch799=referenceWatch;
+            this(side,x,width,open,close,chartHeight,dynamic,run,referenceWatch,dynamic);
+        }
+        LiveBody(int side,int x,int width,int open,int close,int chartHeight,DynamicLevel dynamic,int run,boolean referenceWatch,DynamicLevel continuation) {
+            this.side=side;this.x=x;this.width=width;this.open=open;this.close=close;this.chartHeight=chartHeight;this.dynamic=dynamic;this.rotationRun744=run;this.referenceWatch799=referenceWatch;this.continuation802=continuation;
         }
         double size(){return Math.abs(open-close)/(double)chartHeight;}
     }
@@ -135,6 +140,9 @@ public final class Atlas25Core {
      * CLOSE of the preceding body's level, provided the preceding closed
      * candle has the approved directional wick. No wick wait on the live candle. */
     static DynamicLevel earlyBodyCross800(java.util.List<Bar> bars,Bar live,int open,int close,int h) {
+        return bodyLevel802(bars,live,open,close,h,false);
+    }
+    private static DynamicLevel bodyLevel802(java.util.List<Bar> bars,Bar live,int open,int close,int h,boolean continuation) {
         if(bars.size()<3||live==null||h<=0||live.side==0||live.top<0||live.bottom>=h||
             live.top>Math.min(open,close)||live.bottom<Math.max(open,close)||live.side*(open-close)<=0)return null;
         int side=live.side,n=bars.size();
@@ -151,7 +159,7 @@ public final class Atlas25Core {
         double maxEarly=Math.max(4,Math.min(10,typical*.20));
         if(Math.abs(open-level)>near)return null;
         double distance=side*(level-close);
-        if(distance< -near||distance>maxEarly)return null;
+        if(distance< -near||(!continuation&&distance>maxEarly))return null;
         return new DynamicLevel(side,level,typical,distance,distance>=2,closed+1);
     }
 
@@ -195,6 +203,50 @@ public final class Atlas25Core {
                 b.side*(p.close-b.close)<1)return null;
             issuedX=b.x;issuedOpen=b.open;issuedAt=tick;clearSample();
             return new LiveEntry(instrument,b.side>0?"BUY":"SELL",e,tick);
+        }
+    }
+
+
+    /** 15 seconds AFTER the original two-frame crossing. No asynchronous order
+     * scheduling: only a newly captured, continuously valid same candle can
+     * emit. A lost frame, context, marked level or direction cancels the setup. */
+    public static final class DelayedTracker802 {
+        public static final long DELAY_MS=15000L;
+        private final CrossTracker799 early=new CrossTracker799();
+        private LiveEntry pending;
+        private LiveBody anchor;
+        private long generation,lastTick;
+        public synchronized boolean waiting(){return pending!=null;}
+        public synchronized long remaining(long tick){return pending==null?0:Math.max(0,DELAY_MS-(tick-pending.tick));}
+        private void cancel(){pending=null;anchor=null;lastTick=-1;}
+        public synchronized LiveEntry observe(String pair,long epoch,long gen,long tick,LiveBody b) {
+            if(pending!=null) {
+                DynamicLevel level=b==null?null:b.continuation802;
+                if(!pending.instrument.equals(pair)||pending.epoch!=epoch||generation!=gen||
+                    tick<lastTick||tick-lastTick>MAX_FRAME_AGE_MS||
+                    tick-pending.tick>DELAY_MS+MAX_FRAME_AGE_MS||
+                    b==null||level==null||!level.rejected||level.ordinal<2||level.ordinal>5||
+                    b.side!=anchor.side||level.side!=anchor.side||
+                    b.chartHeight!=anchor.chartHeight||Math.abs(b.x-anchor.x)>2||
+                    Math.abs(b.width-anchor.width)>2||Math.abs(b.open-anchor.open)>2||
+                    Math.abs(level.level-anchor.dynamic.level)>1||level.ordinal!=anchor.dynamic.ordinal) {
+                    cancel();
+                    early.observe(pair,epoch,gen,tick,null);
+                    return null;
+                }
+                // Duplicate observations never satisfy the final proof.
+                if(tick==lastTick)return null;
+                lastTick=tick;
+                if(tick-pending.tick<DELAY_MS)return null;
+                LiveEntry ready=new LiveEntry(pair,pending.side,epoch,tick);
+                cancel();
+                return ready;
+            }
+            LiveEntry candidate=early.observe(pair,epoch,gen,tick,b);
+            if(candidate!=null&&b.dynamic.ordinal>=2&&b.dynamic.ordinal<=5) {
+                pending=candidate;anchor=b;generation=gen;lastTick=tick;
+            }
+            return null;
         }
     }
 
@@ -337,7 +389,8 @@ public final class Atlas25Core {
         Bar live=readBar(px,w,h,lastStart,lastEnd,lastSide,2);
         DynamicLevel level=live==null?null:earlyBodyCross800(bars,live,open,close,h);
         return new LiveBody(lastSide,x,width,open,close,h,level,rotationRun744(bars,live),
-            level==null && referencePotential799(bars,live));
+            level==null && referencePotential799(bars,live),
+            live==null?null:bodyLevel802(bars,live,open,close,h,true));
     }
 
 

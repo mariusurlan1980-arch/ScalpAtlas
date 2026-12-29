@@ -55,7 +55,47 @@ public final class Atlas25CoreTest {
     }
     static Atlas25Core.CrossTracker799 tracker(){return new Atlas25Core.CrossTracker799();}
     static boolean noSetup(Atlas25Core.LiveBody body){return body==null||body.dynamic==null;}
+
+    static Atlas25Core.DelayedTracker802 pending(boolean buy,int closed) {
+        var t=new Atlas25Core.DelayedTracker802();
+        check(t.observe("DEMO",1,1,1000,staircase(buy,closed,1,false))==null,"no order on baseline");
+        check(t.observe("DEMO",1,1,1500,staircase(buy,closed,4,false))==null&&t.waiting(),"early crossing starts delay");
+        return t;
+    }
+    static void delayTests() {
+        for(boolean buy:new boolean[]{false,true})for(int closed=1;closed<=4;closed++){
+            String label=(buy?"BUY":"SELL")+" L"+(closed+1);
+            var t=pending(buy,closed);
+            var continued=staircase(buy,closed,12,false);
+            check(continued!=null&&continued.dynamic==null&&continued.continuation802!=null&&continued.continuation802.rejected,label+" same level remains valid past early zone");
+            for(long tick=2500;tick<=15500;tick+=1000)
+                check(t.observe("DEMO",1,1,tick,continued)==null,label+" waits at "+(tick-1500));
+            check(t.observe("DEMO",1,1,16499,continued)==null,label+" no order at 14999ms");
+            var entry=t.observe("DEMO",1,1,16500,continued);
+            check(entry!=null&&entry.tick==16500&&entry.side.equals(buy?"BUY":"SELL")&&!t.waiting(),label+" fresh order after 15000ms");
+            check(t.observe("DEMO",1,1,17500,continued)==null,label+" no duplicate");
+            t=pending(buy,closed);
+            check(t.observe("DEMO",1,1,2500,null)==null&&!t.waiting(),label+" unreadable or unsafe context cancels");
+            t=pending(buy,closed);
+            check(t.observe("OTHER",1,1,2500,continued)==null&&!t.waiting(),label+" pair switch cancels");
+            t=pending(buy,closed);
+            check(t.observe("DEMO",1,2,2500,continued)==null&&!t.waiting(),label+" chart generation change cancels");
+            t=pending(buy,closed);
+            check(t.observe("DEMO",2,1,2500,continued)==null&&!t.waiting(),label+" epoch change cancels");
+            t=pending(buy,closed);
+            check(t.observe("DEMO",1,1,4501,continued)==null&&!t.waiting(),label+" stale frame cancels");
+            t=pending(buy,closed);
+            check(t.observe("DEMO",1,1,2500,staircase(buy,closed,1,false))==null&&!t.waiting(),label+" lost cross cancels");
+            t=pending(buy,closed);
+            check(t.observe("DEMO",1,1,2500,staircase(!buy,closed,4,false))==null&&!t.waiting(),label+" direction change cancels");
+            t=pending(buy,closed);
+            check(t.observe("DEMO",1,1,2500,staircase(buy,closed+1,4,false))==null&&!t.waiting(),label+" next candle cancels");
+            t=new Atlas25Core.DelayedTracker802();
+            check(t.observe("DEMO",1,1,1000,continued)==null&&t.observe("DEMO",1,1,2000,continued)==null&&!t.waiting(),label+" late-only observation never arms");
+        }
+    }
     public static void main(String[] args) {
+        delayTests();
         for(boolean buy:new boolean[]{false,true}){
             String side=buy?"BUY":"SELL";
             for(int closed=1;closed<=4;closed++){

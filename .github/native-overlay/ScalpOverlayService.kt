@@ -7483,7 +7483,7 @@ class ScalpOverlayService : Service() {
   // SA798 — strategy-only integration. Legacy order paths remain disabled.
   // Observation is optical and never fabricates a broker receipt.
   private data class AtlasSetup798(val pair:String,val epoch:Long,val generation:Long,val tick:Long,val side:String)
-  private val atlasTracker798=Atlas25Core.CrossTracker799()
+  private val atlasTracker798=Atlas25Core.DelayedTracker802()
   private val atlasIdentity801=AtlasIdentity801()
   @Volatile private var lastAtlasCaptureTick801=0L
   @Volatile private var lastAtlasTfAttempt801=0L
@@ -7579,7 +7579,8 @@ class ScalpOverlayService : Service() {
     mainHandler.post {
       // Most scan frames contain no setup; do not tax the verified SA797
       // accessibility/selector motor with redundant reads on those frames.
-      if(body==null || (body.dynamic==null && !body.referenceWatch799)) {
+      if(body==null || (body.dynamic==null && !body.referenceWatch799 &&
+          !(atlasTracker798.waiting() && body.continuation802!=null))) {
         atlasSetup798=null
         atlasTracker798.observe(pair,epoch,generation,tick,null)
         if(!autoDemoSessionConsumed) atlasStatus798=when {
@@ -7606,6 +7607,12 @@ class ScalpOverlayService : Service() {
         else -> "ATLAS 2–5 • L"+level.ordinal+" "+(if(body.side>0)"BUY" else "SELL")+" • AȘTEPT NIVEL"
       }
       val entry=atlasTracker798.observe(pair,epoch,generation,tick,body)
+      if(atlasTracker798.waiting()) {
+        // A still-valid pending signal qualifies for the existing bounded
+        // WATCH; selector timing, navigation and expiry remain unchanged.
+        atlasSetup798=AtlasSetup798(pair,epoch,generation,tick,if(body.side>0)"BUY" else "SELL")
+        atlasStatus798="ATLAS 2–5 • CONFIRM "+((atlasTracker798.remaining(tick)+999L)/1000L)+" S"
+      }
       if(entry!=null) submitAtlas25Demo798(entry,generation)
     }
   }
