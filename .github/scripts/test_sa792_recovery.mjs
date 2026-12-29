@@ -4,7 +4,7 @@ const t=fs.readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
 const s=fs.readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
 const block=(str,a,b)=>str.slice(str.indexOf(a),str.indexOf(b,str.indexOf(a)));
 const restart=block(t,'fun restartVerifiedDemo754()', 'fun recoverDemoAfterChooser771()');
-assert(restart.includes('val first792 = verifiedDemoChart771() ?: return false'));
+assert(restart.includes('else verifiedDemoChart771() ?: return false'));
 assert(restart.includes('val second792 = verifiedDemoChart771() ?: return false'));
 for(const x of ['first792.pkg!=second792.pkg','first792.window!=second792.window','first792.pair!=second792.pair','realOption748(connected?.rootInActiveWindow)!=false'])assert(restart.includes(x),x);
 assert(!/dispatchGesture|performAction/.test(restart));

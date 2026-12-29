@@ -280,6 +280,7 @@ class ScalpOverlayService : Service() {
   private var fxRotationStatusButton513: TextView? = null
   private var retryDemoRotationAfterLiveRestart: (() -> Unit)? = null
   private var resumeVerifiedRotation772: (() -> Unit)? = null
+  private var resetRotationAfterDemo793: (() -> Unit)? = null
   private var fxRotationNavigating = false
   @Volatile private var rotationConfirmPending774 = false
   // 516: LIVE scanning may be armed while FX rotation pauses for an active
@@ -2272,6 +2273,7 @@ class ScalpOverlayService : Service() {
         // Real remains latched until deliberate restart on verified Demo.
         // A service latch can arrive before the overlay has recorded its stop.
         // Recover either way, but only through the two fresh Demo proofs.
+        TouchTestService.observeHardDemoReturn793()
         if (TouchTestService.recoverDemoAfterChooser771()) {
           realAccountSafetyStop517 = false
           accountRecheckPending = false
@@ -2284,10 +2286,12 @@ class ScalpOverlayService : Service() {
           liveDemoAutoPending726=(!manualOnly784 && resumeAuto781)
           resumeAfterChooser771=false
           liveDemoStatus724="QT DEMO REVERIFICAT • AȘTEPT M5"
+          resetRotationAfterDemo793?.invoke()
           resumeVerifiedRotation772?.invoke()
         }
         if (TouchTestService.realFxAccountVisible()) {
           if (!realAccountSafetyStop517) {
+            manualTfProof786=null
             chartIdentityGeneration560 += 1L
             cfM5At713=0L;cfM5First713=0L;tfVerified=false;confirmedTfAt=0L
             cfCore713.invalidate("CONT NECONFIRMAT • CADRE NOI")
@@ -4572,6 +4576,7 @@ class ScalpOverlayService : Service() {
       var checks = 0
       var consecutive = 0
       var singleConsecutive742 = 0
+      var firstPositive793 = 0L
       var lastObserved784: String? = null
       override fun run() {
         if(directChartProof790 && chartSingleOpenAttempt742==attemptedWall)return
@@ -4596,7 +4601,7 @@ class ScalpOverlayService : Service() {
         if (accountRecheckPending || !TouchTestService.demoFxAccountInForeground() ||
             TouchTestService.activeDemoExecutorPackageForReview() != expectedPackage ||
             TouchTestService.fxListVisible(false)) {
-          consecutive=0;singleConsecutive742=0
+          consecutive=0;singleConsecutive742=0;firstPositive793=0L
           mainHandler.postDelayed(this,700L)
           return
         }
@@ -4615,7 +4620,10 @@ class ScalpOverlayService : Service() {
           consecutive + 1 else 0
         singleConsecutive742=if(newPair==expectedPair && currentBadge==1 && beforeCount==0) singleConsecutive742+1 else 0
         if(currentBadge!=null && currentBadge>1 && chartEntryWall742==attemptedWall)chartMultipleAttempt745=attemptedWall
-        if (consecutive >= 2) {
+        val observedTick793=android.os.SystemClock.elapsedRealtime()
+        if(consecutive==0)firstPositive793=0L
+        else if(firstPositive793==0L)firstPositive793=observedTick793
+        if (consecutive >= 2 && observedTick793-firstPositive793>=1000L) {
           if(directChartProof790 && chartSingleOpenAttempt742==attemptedWall)return
           if(singleConsecutive742>=2 && chartEntryWall742==attemptedWall && chartEntryEpoch742==marketEpoch && chartMultipleAttempt745!=attemptedWall)
             chartSingleOpenAttempt742=attemptedWall
@@ -7966,6 +7974,12 @@ class ScalpOverlayService : Service() {
     // action on a freshly verified Demo chart (or a new LIVE session).
     retryDemoRotationAfterLiveRestart = null
     // Automatic recovery cannot call the manual restart handler or clear hard Real.
+    resetRotationAfterDemo793 = {
+      // A stopped/latched selector must not retain its old confirmation or
+      // scan deadline when the broker has returned to a verified Demo chart.
+      // stop() touches only navigation state, not the persisted order gate.
+      fxRotation.stop("QT DEMO REVERIFICAT • ROTAȚIE 60 S")
+    }
     resumeVerifiedRotation772 = {
       if (!fxRotation.running && !realAccountSafetyStop517 &&
           TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible()) {
@@ -9923,6 +9937,7 @@ class ScalpOverlayService : Service() {
   @Volatile private var tfConflictAt772 = 0L
   private fun rejectM5Evidence772(at:Long) {
     tfConflictAt772=maxOf(tfConflictAt772,at)
+    manualTfProof786=null
     cfM5At713=0L;cfM5First713=0L;tfVerified=false;confirmedTfAt=0L
     manualTfConflict=true
     pendingTf=null;pendingTfCount=0;pendingTfAt=0L
@@ -10561,6 +10576,13 @@ class ScalpOverlayService : Service() {
         if(reviewUntil734>0L || !identityFresh719 || now-lastOcrAttemptAt>=5000L) {
           scheduleTimeframeOcr(fullFrame,now)
         }
+        // The direct M5 proof expires after six seconds. Read the enlarged
+        // axis independently of full-frame OCR so a missed label does not
+        // force waiting for the slower full-frame scheduling cycle.
+        if(directChartProof790 && reviewUntil734==0L && !fxRotationNavigating &&
+            !rotationConfirmPending774 && !accountRecheckPending &&
+            (manualTfProof786?.let { it.reads>=2 && now-it.wall in 0L..2700L }!=true))
+          scheduleRightAxisTfOcr(fullFrame,now)
         if(wickDue764)try{observeWick764(fullFrame,now)}catch(_:Throwable){}
         if(!manualOnly784 && reviewUntil734==0L)try{observeRotation744(fullFrame)}catch(_:Throwable){}
         if(directChartProof790)observeManual784(now)
@@ -12838,6 +12860,7 @@ class ScalpOverlayService : Service() {
       try { overlayView?.let { windowManager.removeView(it) } } catch (_: Throwable) {}
       retryDemoRotationAfterLiveRestart = null
       resumeVerifiedRotation772 = null
+      resetRotationAfterDemo793 = null
       overlayView = null
     }
 

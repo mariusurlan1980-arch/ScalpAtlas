@@ -5,7 +5,7 @@ const s=fs.readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
 const block=(str,a,b)=>str.slice(str.indexOf(a),str.indexOf(b,str.indexOf(a)));
 const scan=block(t,'private fun realOption748(', 'private fun verifiedForegroundRealChart781(');
 assert(scan.includes('realLatch754 = true'));
-assert(scan.includes('if (seenReal) { chooserProof771 = null; return true }'));
+assert(scan.includes('if (seenReal) { chooserProof771 = null; realChartProof793 = null; return true }'));
 assert(scan.includes('return seenReal'));
 assert(scan.includes('if (seenReal && !seenDemo && verifiedForegroundRealChart781(root))'));
 const real=block(t,'private fun verifiedForegroundRealChart781(', '@Volatile private var realLatch754');

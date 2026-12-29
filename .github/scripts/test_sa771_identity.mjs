@@ -5,7 +5,7 @@ const s=fs.readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
 const scan=t.slice(t.indexOf('private fun realOption748('),t.indexOf('fun realFxAccountVisible()'));
 assert(scan.includes('realLatch754 = true'));
 assert(scan.includes('if (seenReal && !seenDemo && verifiedForegroundRealChart781(root))'));
-assert(scan.includes('if (seenReal) { chooserProof771 = null; return true }'));
+assert(scan.includes('if (seenReal) { chooserProof771 = null; realChartProof793 = null; return true }'));
 assert(scan.includes('node.getChild(i) ?: return incomplete()'));
 const proof=t.slice(t.indexOf('private fun verifiedDemoChart771()'),t.indexOf('fun restartVerifiedDemo754()'));
 for(const x of ['foregroundOnly = true','realOption748(state.second) != false','rootInActiveWindow != state.second','hasFxCurrencyHeader(node)','readVisibleDemoPair() ?: return null','isPreferredFxPair517(pair)','realOption748(state.first.rootInActiveWindow) != false']) assert(proof.includes(x),x);

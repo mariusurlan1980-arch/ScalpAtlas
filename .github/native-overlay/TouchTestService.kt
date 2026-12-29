@@ -517,9 +517,9 @@ open class TouchTestService : AccessibilityService() {
     // A truncated/inaccessible tree cannot authorize a Demo action.
     @Synchronized
     private fun realOption748(root: AccessibilityNodeInfo?): Boolean? {
-      root ?: return null
+      if(root == null) { realChartProof793 = null; return null }
       val pkg = root.packageName?.toString().orEmpty()
-      if (!BrokerAdapterRegistry.hasDemoExecutor(pkg)) return null
+      if (!BrokerAdapterRegistry.hasDemoExecutor(pkg)) { realChartProof793 = null; return null }
       val queue = ArrayDeque<AccessibilityNodeInfo>()
       queue.add(root)
       var visited = 0
@@ -531,7 +531,8 @@ open class TouchTestService : AccessibilityService() {
       // distinguish a Real-only account from a partially rendered chooser.
       // Keep the immediate veto, and require two complete fresh Demo proofs.
       fun incomplete(): Boolean? {
-        if (seenReal) { chooserProof771 = null; return true }
+        realChartProof793 = null
+        if (seenReal) { chooserProof771 = null; realChartProof793 = null; return true }
         return null
       }
       while (queue.isNotEmpty()) {
@@ -543,6 +544,7 @@ open class TouchTestService : AccessibilityService() {
             realLatch754 = true
             seenReal = true
             chooserProof771 = null
+            hardDemoProof793 = null
           }
           if (texts.any { demo.containsMatchIn(it) }) seenDemo = true
         }
@@ -557,8 +559,18 @@ open class TouchTestService : AccessibilityService() {
       // foreground Real account tile AND chart, not a transient selector or
       // background window with only its Real row rendered.
       // Ambiguous evidence stays latched until two complete fresh Demo proofs.
-      if (seenReal && !seenDemo && verifiedForegroundRealChart781(root))
-        hardRealLatch771 = true
+      if (seenReal && !seenDemo && verifiedForegroundRealChart781(root)) {
+        // A single transient Real-only tree during selector redraw is not a
+        // verified Real chart. Every Real observation still latches all actions
+        // off immediately above; only the manual-only escalation is debounced.
+        val tick793 = android.os.SystemClock.elapsedRealtime()
+        val key793 = root.packageName.toString() + ":" + root.windowId
+        val old793 = realChartProof793
+        if(old793 == null || old793.first != key793 || tick793-old793.second !in 0L..7000L)
+          realChartProof793 = key793 to tick793
+        else if(tick793-old793.second >= 1000L)
+          hardRealLatch771 = true
+      } else realChartProof793 = null
       return seenReal
     }
 
@@ -573,6 +585,7 @@ open class TouchTestService : AccessibilityService() {
       return isPreferredFxPair517(pair) && svc.rootInActiveWindow == root
     }
 
+    @Volatile private var realChartProof793: Pair<String,Long>? = null
     @Volatile private var realLatch754 = false
     @Volatile private var hardRealLatch771 = false
     private data class ChooserProof771(val pkg:String,val window:Int,val pair:String,val tick:Long)
@@ -589,6 +602,7 @@ open class TouchTestService : AccessibilityService() {
     private fun observeRealEvent771(root: AccessibilityNodeInfo?) {
       realLatch754 = true
       chooserProof771 = null
+      hardDemoProof793 = null
       // An event alone cannot establish an active Real-only account.
       // A complete broker tree can; every event still latches all actions OFF.
       realOption748(root)
@@ -635,16 +649,32 @@ open class TouchTestService : AccessibilityService() {
         android.os.SystemClock.elapsedRealtime())
     }
 
+    // Monitor may collect a proof while hard-latched but NEVER releases it.
+    @Volatile private var hardDemoProof793: ChooserProof771? = null
+    @Synchronized
+    fun observeHardDemoReturn793() {
+      if(!hardRealLatch771) { hardDemoProof793=null; return }
+      val proof=verifiedDemoChart771()
+      if(proof==null) { hardDemoProof793=null; return }
+      val prior=hardDemoProof793
+      if(prior==null || prior.pkg!=proof.pkg || prior.window!=proof.window ||
+         prior.pair!=proof.pair || proof.tick-prior.tick !in 0L..7000L)
+        hardDemoProof793=proof
+    }
+
     // Explicit restart is the only way to clear a confirmed Real-only latch.
     @Synchronized
     fun restartVerifiedDemo754(): Boolean {
-      val first792 = verifiedDemoChart771() ?: return false
+      val first792 = if(hardRealLatch771) hardDemoProof793 ?: return false
+        else verifiedDemoChart771() ?: return false
       val second792 = verifiedDemoChart771() ?: return false
+      if(hardRealLatch771 && second792.tick-first792.tick !in 1000L..7000L)return false
       if(first792.pkg!=second792.pkg || first792.window!=second792.window ||
           first792.pair!=second792.pair || realOption748(connected?.rootInActiveWindow)!=false) return false
       val wasHard772=hardRealLatch771
       realLatch754 = false
       hardRealLatch771 = false
+      hardDemoProof793 = null
       chooserProof771 = null
       if (demoFxAccountInForeground()) return true
       // A window change during final validation must not strand the monitor
@@ -3674,17 +3704,17 @@ open class TouchTestService : AccessibilityService() {
       // physical label tap be used. Never send both for the same order.
       val label788=currentTarget737?.labelBounds788
       val opposite788=Rect()
-      val freshOther792=if(manualTest778) checkOneDollarDemoTarget(
-        if(side=="BUY") "SELL" else "BUY",true,stakeCents.takeIf { brokerPayout==null }) else other
+      val freshOther792=checkOneDollarDemoTarget(
+        if(side=="BUY") "SELL" else "BUY",true,stakeCents.takeIf { brokerPayout==null })
       freshOther792.target?.node?.getBoundsInScreen(opposite788)
       val semantic792=currentTarget737?.node?.actionList?.any { it.id==AccessibilityNodeInfo.ACTION_CLICK }==true
-      if(manualTest778 && (freshOther792.stakeCents!=stakeCents || freshOther792.payoutPercent!=brokerPayout ||
+      if(liveDemo724 && (freshOther792.stakeCents!=stakeCents || freshOther792.payoutPercent!=brokerPayout ||
           freshOther792.target?.activePackage!=target.activePackage ||
           opposite788.isEmpty || Rect.intersects(rect,opposite788) || label788==null ||
           (!semantic792 && !Rect.intersects(label788,target.labelBounds788)) ||
           !freshRect768.contains(label788.centerX(),label788.centerY()) ||
           panel737==null || Rect.intersects(panel737,label788) ||
-          manualGuard778?.invoke()!=true || !demoFxAccountInForeground() ||
+          (manualTest778 && manualGuard778?.invoke()!=true) || !demoFxAccountInForeground() ||
           realFxAccountVisible() || readVisibleDemoPair()!=expectedPair ||
           !confirmedThreeMinuteDemoExpiry651() || !freshSignal778())) {
         store.edit().putLong("lastAcceptedAt",previousAt728)
