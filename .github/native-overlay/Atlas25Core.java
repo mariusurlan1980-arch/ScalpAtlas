@@ -1,6 +1,6 @@
 package com.scalpatlas.app;
 import java.util.ArrayList;
-/** Pure optical ATLAS 2–5 detector. No broker or Android dependency. */
+/** Pure optical ATLAS 1–2 marked-level detector. No broker or Android dependency. */
 public final class Atlas25Core {
     public static final long SCAN_MS=12000L, MAX_WATCH_MS=60000L, MAX_FRAME_AGE_MS=2500L;
     public static final class LiveEntry {
@@ -13,6 +13,7 @@ public final class Atlas25Core {
     public static final class LiveBody {
         public final int side,x,width,open,close,chartHeight;
         public final DynamicLevel dynamic;
+        public final boolean referenceWatch799;
         // Scan only: signed count of consecutive closed bodies; MIN_VALUE = unreadable.
         public final int rotationRun744;
         public LiveBody(int side,int x,int width,int open,int close,int chartHeight) {
@@ -22,7 +23,10 @@ public final class Atlas25Core {
             this(side,x,width,open,close,chartHeight,dynamic,Integer.MIN_VALUE);
         }
         LiveBody(int side,int x,int width,int open,int close,int chartHeight,DynamicLevel dynamic,int run) {
-            this.side=side;this.x=x;this.width=width;this.open=open;this.close=close;this.chartHeight=chartHeight;this.dynamic=dynamic;this.rotationRun744=run;
+            this(side,x,width,open,close,chartHeight,dynamic,run,false);
+        }
+        LiveBody(int side,int x,int width,int open,int close,int chartHeight,DynamicLevel dynamic,int run,boolean referenceWatch) {
+            this.side=side;this.x=x;this.width=width;this.open=open;this.close=close;this.chartHeight=chartHeight;this.dynamic=dynamic;this.rotationRun744=run;this.referenceWatch799=referenceWatch;
         }
         double size(){return Math.abs(open-close)/(double)chartHeight;}
     }
@@ -86,30 +90,72 @@ public final class Atlas25Core {
         }
         return count*last.side;
     }
-    static DynamicLevel stairWick790(java.util.List<Bar> bars,Bar live,int open,int close,int h) {
-        if(bars.isEmpty()||live==null||h<=0||live.side==0||live.top<0||live.bottom>=h||
+    /** The marked level is the CLOSE of reference candle 1's BODY, not
+     * its wick. Candle 1 must start an isolated same-colour sequence after
+     * an opposite-colour candle. Candle 2 must cross in the same direction.
+     * Reject a gap, a later candle, an unclear trend or an already late entry. */
+    static DynamicLevel firstBodyCross799(java.util.List<Bar> bars,Bar live,int open,int close,int h) {
+        if(bars.size()<3||live==null||h<=0||live.side==0||live.top<0||live.bottom>=h||
             live.top>Math.min(open,close)||live.bottom<Math.max(open,close)||live.side*(open-close)<=0)return null;
         int side=live.side,n=bars.size();
-        Bar last=bars.get(n-1);
-        int gap=live.x-last.x;
-        if(gap<3||last.side!=side||side*(last.bodyCenter()-live.bodyCenter())<1)return null;
-        int closed=1;
-        for(int i=n-2;i>=0;i--){
-            Bar a=bars.get(i),b=bars.get(i+1);
-            int dx=b.x-a.x;
+        Bar reference=bars.get(n-1), before=bars.get(n-2);
+        int gap=live.x-reference.x, prior=reference.x-before.x;
+        if(gap<3||prior<.65*gap||prior>1.5*gap||reference.side!=side||before.side!=-side)return null;
+
+        // Direction must continue a prior directional move across a short
+        // opposite-colour pullback; candle #1's close must extend that move.
+        int level=side>0?reference.bodyTop:reference.bodyBottom;
+        int earlierClose=Integer.MIN_VALUE;
+        for(int i=n-3;i>=Math.max(0,n-5);i--){
+            Bar a=bars.get(i),next=bars.get(i+1);
+            int dx=next.x-a.x;
             if(dx<.65*gap||dx>1.5*gap)break;
-            if(a.side!=side||side*(a.bodyCenter()-b.bodyCenter())<1)break;
-            if(++closed>=5)return null; // candle 6+ is not in the approved sketch
+            if(a.side==side){earlierClose=side>0?a.bodyTop:a.bodyBottom;break;}
+            if(a.side!=-side)break;
         }
-        double typical=Math.max(2,last.bodyBottom-last.bodyTop+1);
-        int extreme=side>0?live.top:live.bottom;
-        int wick=side*(close-extreme);
-        return new DynamicLevel(side,extreme,typical,wick,wick>=Math.max(3,typical*.15));
+        if(earlierClose==Integer.MIN_VALUE||side*(earlierClose-level)<2)return null;
+        double typical=Math.max(2,reference.bodyBottom-reference.bodyTop+1);
+        // Keep the approved wick criterion on candle #1: upper BUY,
+        // lower SELL. Candle #2 does not need to form a new wick.
+        int referenceWick=side>0?reference.bodyTop-reference.top:reference.bottom-reference.bodyBottom;
+        if(referenceWick<Math.max(3,typical*.15))return null;
+        double near=Math.max(2,Math.min(4,typical*.08));
+        double maxEarly=Math.max(4,Math.min(10,typical*.20));
+        // Open must be anchored to the marked level. A gap or a close far
+        // beyond it is not evidence that we witnessed the crossing live.
+        if(Math.abs(open-level)>near)return null;
+        double distance=side*(level-close);
+        if(distance< -near||distance>maxEarly)return null;
+        return new DynamicLevel(side,level,typical,distance,distance>=2);
     }
 
-    // A fresh retreat must be measured on the same live candle, not inferred
-    // from an already existing wick. One observation pair, no rebound delay.
-    public static final class WickTracker780 {
+    /** Read-only watch on a potential reference candle #1. It is not
+     * closed yet and therefore can never authorize a gesture. */
+    static boolean referencePotential799(java.util.List<Bar> bars,Bar first) {
+        if(bars.size()<2||first==null||first.side==0)return false;
+        int n=bars.size(),side=first.side,level=side>0?first.bodyTop:first.bodyBottom;
+        Bar prior=bars.get(n-1);
+        int gap=first.x-prior.x;
+        if(gap<3||prior.side!=-side)return false;
+        for(int i=n-2;i>=Math.max(0,n-4);i--){
+            Bar a=bars.get(i),next=bars.get(i+1);
+            int dx=next.x-a.x;
+            if(dx<.65*gap||dx>1.5*gap)return false;
+            if(a.side==side) {
+                int earlierClose=side>0?a.bodyTop:a.bodyBottom;
+                double typical=Math.max(2,first.bodyBottom-first.bodyTop+1);
+                int wick=side>0?first.bodyTop-first.top:first.bottom-first.bodyBottom;
+                return side*(earlierClose-level)>=2 && wick>=Math.max(3,typical*.15);
+            }
+            if(a.side!=-side)return false;
+        }
+        return false;
+    }
+
+    /** Two fresh, compatible frames of the SAME candle #2. The first is
+     * close to the marked body level, the second crosses it early in the
+     * direction of its colour. Never emit a static, late or repeated entry. */
+    public static final class CrossTracker799 {
         private String pair="";
         private long epoch=-1,generation=-1,previousAt=-1,issuedAt=-1;
         private int issuedX=-10000,issuedOpen=-10000;
@@ -126,10 +172,12 @@ public final class Atlas25Core {
             previous=b;previousAt=tick;
             if(p==null||elapsed>2000||p.side!=b.side||p.chartHeight!=b.chartHeight||
                Math.abs(p.x-b.x)>2||Math.abs(p.width-b.width)>2||Math.abs(p.open-b.open)>2||
-               Math.abs(p.dynamic.level-b.dynamic.level)>Math.max(2,b.dynamic.tolerance*.12))return null;
-            double delta=Math.max(2,b.dynamic.tolerance*.12);
-            if(!b.dynamic.rejected||b.side*(b.close-p.close)<delta||
-               b.dynamic.distance-p.dynamic.distance<delta)return null;
+               Math.abs(p.dynamic.level-b.dynamic.level)>1)return null;
+            double near=Math.max(2,Math.min(4,b.dynamic.tolerance*.08));
+            double maxEarly=Math.max(4,Math.min(10,b.dynamic.tolerance*.20));
+            if(!b.dynamic.rejected||p.dynamic.distance>near||p.dynamic.distance< -near||
+                b.dynamic.distance>maxEarly||b.dynamic.distance<=p.dynamic.distance||
+                b.side*(p.close-b.close)<1)return null;
             issuedX=b.x;issuedOpen=b.open;issuedAt=tick;clearSample();
             return new LiveEntry(instrument,b.side>0?"BUY":"SELL",e,tick);
         }
@@ -147,7 +195,7 @@ public final class Atlas25Core {
             if(n>0){top=Math.min(top,y);bottom=y;}
             if(n>=Math.ceil(width*.75)){filled++;run++;if(run>best){best=run;bb=y;bt=y-run+1;}}else run=0;
         }
-        if(top<=0||bottom>=h-1||bottom-top<3||bottom-top>h*.55||filled<minFilled)return null;
+        if(top<=0||bottom>=h-1||bottom-top<(minFilled==2?1:3)||bottom-top>h*.55||filled<minFilled)return null;
         return new Bar((start+end)/2,top,bottom,side,bt,bb);
     }
 
@@ -235,7 +283,7 @@ public final class Atlas25Core {
         if(n!=1)return new BadgeDetection(0,0,0,0,bands.size(),n);
         return new BadgeDetection(accepted[0],accepted[1],accepted[2],accepted[3],bands.size(),n);
     }
-    public static LiveBody findStairWickBody790(int[] px,int w,int h,int badgeY,int rightLimit) {
+    public static LiveBody findSecondCandleCross799(int[] px,int w,int h,int badgeY,int rightLimit) {
         if(px==null||w<240||h<100||px.length!=w*h)return null;
         int left=(int)(w*.40), right=Math.min((int)(w*.91),rightLimit);
         if(right<=left)return null;
@@ -272,8 +320,9 @@ public final class Atlas25Core {
         int x=(lastStart+lastEnd)/2;
         ArrayList<Bar> bars=readClosedBars744(px,w,h,lastStart,lastEnd);
         Bar live=readBar(px,w,h,lastStart,lastEnd,lastSide,2);
-        DynamicLevel level=live==null?null:stairWick790(bars,live,open,close,h);
-        return new LiveBody(lastSide,x,width,open,close,h,level,rotationRun744(bars,live));
+        DynamicLevel level=live==null?null:firstBodyCross799(bars,live,open,close,h);
+        return new LiveBody(lastSide,x,width,open,close,h,level,rotationRun744(bars,live),
+            level==null && referencePotential799(bars,live));
     }
 
 

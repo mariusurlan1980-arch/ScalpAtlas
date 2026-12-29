@@ -1,52 +1,82 @@
 package com.scalpatlas.app;
 import java.util.*;
 public final class Atlas25CoreTest {
-  static int checks;
-  static void check(boolean value,String what){if(!value)throw new AssertionError(what);checks++;System.out.println("PASS "+what);}
-  static int y(boolean buy,int v){return buy?v:220-v;}
-  static Atlas25Core.Bar bar(boolean buy,int x,int top,int bottom,int bt,int bb){
-    return new Atlas25Core.Bar(x,Math.min(y(buy,top),y(buy,bottom)),Math.max(y(buy,top),y(buy,bottom)),buy?1:-1,Math.min(y(buy,bt),y(buy,bb)),Math.max(y(buy,bt),y(buy,bb)));
-  }
-  static List<Atlas25Core.Bar> series(boolean buy,int n){
-    List<Atlas25Core.Bar> list=new ArrayList<>();
-    for(int i=0;i<n;i++){int c=160-i*16;list.add(bar(buy,220+i*20,c-22,c+9,c-6,c+9));}
-    return list;
-  }
-  static void paint(int[] p,int w,Atlas25Core.Bar b){
-    int col=b.side>0?0xff14d56a:0xffe83437;
-    for(int j=b.top;j<=b.bottom;j++)p[j*w+b.x]=col;
-    for(int j=b.bodyTop;j<=b.bodyBottom;j++)for(int x=b.x-3;x<=b.x+3;x++)p[j*w+x]=col;
-  }
-  static Atlas25Core.LiveBody pixel(boolean buy,int closed,int wick,boolean oppose,boolean flat){
-    int w=500,h=220;int[] p=new int[w*h];List<Atlas25Core.Bar> bars=series(buy,closed);
-    for(Atlas25Core.Bar b:bars)paint(p,w,b);
-    int c=160-closed*16+(flat?25:0),extreme=c-15,open=c+9,close=extreme+wick;
-    paint(p,w,bar(oppose?!buy:buy,220+closed*20,extreme,open,close,open));
-    return Atlas25Core.findStairWickBody790(p,w,h,y(oppose?!buy:buy,close),450);
-  }
-  public static void main(String[] args){
-    for(boolean buy:new boolean[]{true,false}){
-      String side=buy?"BUY":"SELL";
-      for(int n=1;n<=4;n++){
-        Atlas25Core.LiveBody a=pixel(buy,n,0,false,false),b=pixel(buy,n,5,false,false);
-        check(a!=null&&a.dynamic!=null&&!a.dynamic.rejected&&b!=null&&b.dynamic!=null&&b.dynamic.rejected,side+" candle "+(n+1)+" detected from pixels");
-        Atlas25Core.WickTracker780 t=new Atlas25Core.WickTracker780();
-        check(t.observe("EUR/USD",1,1,1000,a)==null,side+" baseline does not signal");
-        Atlas25Core.LiveEntry e=t.observe("EUR/USD",1,1,1500,b);
-        check(e!=null&&e.side.equals(side),side+" candle "+(n+1)+" fresh wick signal");
-        check(t.observe("EUR/USD",1,1,2000,b)==null,side+" no repeat");
-      }
-      for(int n:new int[]{0,5}){Atlas25Core.LiveBody b=pixel(buy,n,5,false,false);check(b!=null&&b.dynamic==null,side+" candle "+(n+1)+" rejected");}
-      Atlas25Core.LiveBody a=pixel(buy,2,0,false,false),b=pixel(buy,2,5,false,false),flat=pixel(buy,2,5,false,true),opp=pixel(buy,2,5,true,false);
-      check(flat==null||flat.dynamic==null,side+" direction rejected");check(opp==null||opp.dynamic==null,side+" opposing candle rejected");
-      Atlas25Core.WickTracker780 t=new Atlas25Core.WickTracker780();
-      check(t.observe("EUR/USD",1,1,1000,b)==null&&t.observe("EUR/USD",1,1,1500,b)==null,side+" static wick rejected");
-      t.reset();check(t.observe("EUR/USD",1,1,1000,a)==null&&t.observe("USD/JPY",2,2,1500,b)==null,side+" rotation resets evidence");
+    static int checks=0;
+    static void check(boolean ok,String name){if(!ok)throw new AssertionError(name);checks++;System.out.println("PASS "+name);}
+    static int y(boolean buy,int v){return buy?240-v:v;}
+    static Atlas25Core.Bar bar(boolean buy,int x,int open,int close,int upper,int lower) {
+        int a=y(buy,open),b=y(buy,close),t=y(buy,Math.min(open,close)-upper),u=y(buy,Math.max(open,close)+lower);
+        return new Atlas25Core.Bar(x,Math.min(t,u),Math.max(t,u),a>b?1:-1,Math.min(a,b),Math.max(a,b));
     }
-    check(Atlas25Core.keepWatching(12000,12000,11900,true),"watch fresh setup");
-    check(!Atlas25Core.keepWatching(16000,12000,11900,true),"watch stale setup rejected");
-    check(!Atlas25Core.keepWatching(12000,12000,11900,false),"watch changed pair rejected");
-    check(!Atlas25Core.keepWatching(72000,12000,71900,true),"watch bounded to 60s");
-    System.out.println("TOTAL ATLAS 2–5 checks "+checks);
-  }
+    static void paint(int[] p,int w,Atlas25Core.Bar b){
+        int c=b.side>0?0xff14d56a:0xffe83437;
+        for(int j=b.top;j<=b.bottom;j++)p[j*w+b.x]=c;
+        for(int j=b.bodyTop;j<=b.bodyBottom;j++)for(int x=b.x-3;x<=b.x+3;x++)p[j*w+x]=c;
+    }
+    // Mirror the user's screenshot: prior directional red, one green
+    // pullback, isolated red with lower wick, next red breaks its close.
+    static Atlas25Core.LiveBody picture(boolean buy,int progress,int variant){
+        int w=500,h=240;
+        int[] p=new int[w*h];
+        paint(p,w,bar(buy,220,72,108,3,6));
+        paint(p,w,bar(buy,240,108,128,3,5));
+        paint(p,w,bar(buy,260,128,120,2,2));
+        if(variant==1) // #3, not #2: preceding reference is not isolated
+            paint(p,w,bar(buy,260,105,120,2,2));
+        paint(p,w,bar(buy,280,120,151,3,variant==2?0:8));
+        if(variant==3) { // live wrong colour
+            paint(p,w,bar(buy,300,151,147,0,0));
+            return Atlas25Core.findSecondCandleCross799(p,w,h,y(buy,147),450);
+        }
+        int start=variant==4?159:151;
+        int x=variant==5?330:300;
+        if(variant==6){ // reference fails to extend prior direction
+            Arrays.fill(p,0);
+            paint(p,w,bar(buy,220,72,108,3,6));
+            paint(p,w,bar(buy,240,108,157,3,5));
+            paint(p,w,bar(buy,260,157,120,2,2));
+            paint(p,w,bar(buy,280,120,151,3,8));
+        }
+        paint(p,w,bar(buy,x,start,start+progress,0,0));
+        return Atlas25Core.findSecondCandleCross799(p,w,h,y(buy,start+progress),450);
+    }
+    static Atlas25Core.CrossTracker799 tracker(){return new Atlas25Core.CrossTracker799();}
+    static boolean noSetup(Atlas25Core.LiveBody body){return body==null||body.dynamic==null;}
+    public static void main(String[] args) {
+        for(boolean buy:new boolean[]{false,true}){
+            String side=buy?"BUY":"SELL";
+            int w=500,h=240;
+            int[] p1=new int[w*h];
+            paint(p1,w,bar(buy,220,72,108,3,6));
+            paint(p1,w,bar(buy,240,108,128,3,5));
+            paint(p1,w,bar(buy,260,128,120,2,2));
+            paint(p1,w,bar(buy,280,120,151,3,8));
+            var first=Atlas25Core.findSecondCandleCross799(p1,w,h,y(buy,151),450);
+            check(first!=null&&first.referenceWatch799&&first.dynamic==null,side+" candle 1 watch only, never entry");
+            var firstTracker=tracker();
+            check(firstTracker.observe("PAIR",1,1,1000,first)==null&&firstTracker.observe("PAIR",1,1,1500,first)==null,side+" candle 1 cannot order");
+            Atlas25Core.LiveBody at=picture(buy,1,0),cross=picture(buy,4,0);
+            check(at!=null&&at.dynamic!=null&&!at.dynamic.rejected,side+" candle 2 at reference body level");
+            check(cross!=null&&cross.dynamic!=null&&cross.dynamic.rejected,side+" candle 2 crosses level, without wick on candle 2");
+            check(Math.abs(cross.dynamic.level-y(buy,151))<.1,side+" level equals reference body close, not wick");
+            Atlas25Core.CrossTracker799 t=tracker();
+            check(t.observe("PAIR",1,1,1000,at)==null,side+" baseline alone does not enter");
+            var e=t.observe("PAIR",1,1,1500,cross);
+            check(e!=null&&e.side.equals(side),side+" live crossing triggers once");
+            check(t.observe("PAIR",1,1,2000,at)==null&&t.observe("PAIR",1,1,2500,cross)==null,side+" no duplicate");
+            for(int v=1;v<=6;v++)check(noSetup(picture(buy,4,v)),side+" rejects "+switch(v){case 1->"candle 3 / nonisolated 1";case 2->"missing reference wick";case 3->"different colour";case 4->"gap across level";case 5->"missing adjacent candle";default->"trend not continued";});
+            check(noSetup(picture(buy,15,0)),side+" late entry rejected");
+            t=tracker();check(t.observe("PAIR",1,1,1000,cross)==null&&t.observe("PAIR",1,1,1500,cross)==null,side+" static post-cross rejected");
+            t=tracker();check(t.observe("PAIR",1,1,1000,at)==null&&t.observe("PAIR",1,1,3501,cross)==null,side+" stale frame rejected");
+            t=tracker();check(t.observe("PAIR",1,1,1000,at)==null&&t.observe("OTHER",2,2,1500,cross)==null,side+" pair switch invalidates evidence");
+            t=tracker();check(t.observe("PAIR",1,1,1000,at)==null&&t.observe("PAIR",1,1,1500,null)==null&&t.observe("PAIR",1,1,2000,cross)==null,side+" unreadable frame invalidates evidence");
+            t=tracker();check(t.observe("PAIR",1,1,1000,picture(buy,5,0))==null&&t.observe("PAIR",1,1,1500,picture(buy,6,0))==null,side+" first sight already too far rejected");
+            t=tracker();check(t.observe("PAIR",1,1,1000,cross)==null&&t.observe("PAIR",1,1,1500,at)==null,side+" reversal not continuation");
+        }
+        check(Atlas25Core.keepWatching(12000,12000,11900,true),"watch fresh setup");
+        check(!Atlas25Core.keepWatching(16000,12000,11900,true),"watch stale setup rejected");
+        check(!Atlas25Core.keepWatching(12000,12000,11900,false),"watch changed pair rejected");
+        check(!Atlas25Core.keepWatching(72000,12000,71900,true),"watch bounded to 60s");
+        System.out.println("TOTAL SA799 checks "+checks);
+    }
 }
