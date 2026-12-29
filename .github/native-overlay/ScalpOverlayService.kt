@@ -7840,6 +7840,13 @@ class ScalpOverlayService : Service() {
         setTextColor(Color.WHITE);setTypeface(typeface,android.graphics.Typeface.BOLD)
         background=rounded(Color.rgb(53,70,92),Color.rgb(53,70,92))
       }
+      badge.contentDescription="STOP: apasă pentru reverificare exclusiv QT Demo, fără ordin"
+      badge.setOnClickListener {
+        if(realAccountSafetyStop517 || TouchTestService.realFxAccountVisible() ||
+            !TouchTestService.demoFxAccountInForeground())requestExplicitDemoReturn794()
+        else Toast.makeText(this,"QT DEMO verificat",Toast.LENGTH_SHORT).show()
+      }
+      bindDirectTouch733(badge)
       simpleDemoBadge783=badge
       top.addView(badge,LinearLayout.LayoutParams(dp(63),dp(22)))
       // Small utility controls retain explicit STOP and manual rearm/export,
@@ -9659,6 +9666,52 @@ class ScalpOverlayService : Service() {
   private data class DiagnosticArm732(val side:String,val pair:String,val epoch:Long,val generation:Long,val tick:Long)
   private var diagnosticArm732:DiagnosticArm732?=null
   private var diagnosticDispatch775=false
+  @Volatile private var explicitReturnRunning794=false
+
+  // One explicit local tap requests a bounded READ-ONLY recovery. Neither
+  // account selection nor an order is dispatched from this recovery routine.
+  private fun requestExplicitDemoReturn794() {
+    if(explicitReturnRunning794 || shuttingDown || mediaProjection==null)return
+    explicitReturnRunning794=true
+    val started=android.os.SystemClock.elapsedRealtime()
+    val wasAuto=resumeAfterChooser771 || liveDemoEnabled724 || liveDemoAutoPending726
+    liveDemoEnabled724=false;liveDemoAutoPending726=false
+    liveDemoStatus724="VERIFIC QT DEMO • FĂRĂ ORDINE"
+    mainHandler.post(object:Runnable{
+      override fun run() {
+        if(shuttingDown || mediaProjection==null){explicitReturnRunning794=false;return}
+        TouchTestService.observeHardDemoReturn793()
+        if(TouchTestService.restartVerifiedDemo754() &&
+            TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible()){
+          explicitReturnRunning794=false
+          realAccountSafetyStop517=false;accountRecheckPending=false
+          resumeAfterChooser771=false
+          chartIdentityGeneration560+=1L
+          cfM5At713=0L;cfM5First713=0L;tfVerified=false;confirmedTfAt=0L;manualTfProof786=null
+          cfCore713.invalidate("DEMO REVERIFICAT • CADRE NOI");wickTracker764.reset()
+          liveDemoAutoPending726=!manualOnly784 && (wasAuto || pressureVirtual722)
+          resetRotationAfterDemo793?.invoke()
+          resumeVerifiedRotation772?.invoke()
+          liveDemoStatus724="QT DEMO REVERIFICAT • AȘTEPT M5"
+          cfDiagnostic717(TouchTestService.readVisibleDemoPair()?:"NEIDENTIFICAT",System.currentTimeMillis(),
+            android.os.SystemClock.elapsedRealtime(),"SA794_DEMO_RESTART_VERIFIED")
+          Toast.makeText(this@ScalpOverlayService,liveDemoStatus724,Toast.LENGTH_LONG).show()
+          refreshSimpleDock783();return
+        }
+        if(android.os.SystemClock.elapsedRealtime()-started>=8000L){
+          explicitReturnRunning794=false
+          val reason=TouchTestService.demoIdentityDiagnostic755()
+          liveDemoStatus724="STOP • "+reason
+          cfDiagnostic717("NEIDENTIFICAT",System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),
+            "SA794_DEMO_RESTART_BLOCK_"+reason)
+          Toast.makeText(this@ScalpOverlayService,"QT DEMO încă neconfirmat: "+reason,Toast.LENGTH_LONG).show()
+          refreshSimpleDock783();return
+        }
+        mainHandler.postDelayed(this,1250L)
+      }
+    })
+  }
+
   private var diagnosticPanel775:View?=null
   private val diagnosticButtons738=mutableMapOf<String,TextView>()
   @Volatile private var diagnosticStatus733:String?=null
@@ -9685,6 +9738,7 @@ class ScalpOverlayService : Service() {
   // stabilized candle stream. Account, M5, rotation and order safety remain strict.
   private fun diagnosticIdentity776(now:Long,pair:String):String? {
     if(shuttingDown || mediaProjection==null)return "LIVE OPRIT"
+    if(explicitReturnRunning794)return "REVERIFICARE QT DEMO"
     if(realAccountSafetyStop517 || accountRecheckPending || TouchTestService.realFxAccountVisible() ||
         !TouchTestService.demoFxAccountInForeground())return "QT DEMO NECONFIRMAT"
     if(historyPageVisible433 || fxRotationNavigating || rotationConfirmPending774 || TouchTestService.fxListVisible(false))return "GRAFIC ÎN ROTAȚIE"
@@ -9709,10 +9763,6 @@ class ScalpOverlayService : Service() {
   private fun requestDemoDiagnostic732(side:String,singleTap783:Boolean=false) {
     if(side!="BUY" && side!="SELL")return
     if(diagnosticDispatch775 || (!singleTap783 && diagnosticPanel775?.visibility!=View.VISIBLE))return
-    if(singleTap783 && !simpleDockFits783) {
-      Toast.makeText(this,"TEST BLOCAT • SPAȚIU SUB BUY/SELL NECONFIRMAT",Toast.LENGTH_SHORT).show()
-      return
-    }
     // Check eligibility before pausing automatic execution for a deliberate TEST.
     val now=System.currentTimeMillis()
     val tick=android.os.SystemClock.elapsedRealtime()
@@ -9733,6 +9783,12 @@ class ScalpOverlayService : Service() {
       Toast.makeText(this,"TEST BLOCAT: "+identity776,Toast.LENGTH_LONG).show()
       cfDiagnostic717(pair,now,tick,"LIVE_DEMO_TEST_REJECT_IDENTITY_"+identity776);return
     }
+    if(singleTap783 && !simpleDockFits783) {
+      status("TEST BLOCAT • SPAȚIU / BUTOANE NECONFIRMATE")
+      Toast.makeText(this,liveDemoStatus724,Toast.LENGTH_LONG).show()
+      cfDiagnostic717(pair,now,tick,"SA794_TEST_BLOCK_DOCK")
+      return
+    }
     // Use direct broker chart reconciliation only. A single tap cannot bypass
     // the two-read expiry/position checks or the persisted one-order lock.
     if(directChartProof790 && autoDemoSessionConsumed) {
@@ -9750,6 +9806,9 @@ class ScalpOverlayService : Service() {
     // Opening TEST and selecting one explicit direction is the authorization.
     // No second direction press and no retry on ambiguity.
     cfDiagnostic717(pair,now,tick,"LIVE_DEMO_TEST_SINGLE_TAP779_"+side)
+    // A one-shot TEST must not silently switch a previously enabled AUTO off
+    // forever. Restore only its pending intent after this dispatch is finished.
+    val resumeAuto794=liveDemoEnabled724 || liveDemoAutoPending726
     // Never queue a strategy signal: the test runs once after the menu closes.
     liveDemoEnabled724=false
     liveDemoAutoPending726=false
@@ -9770,12 +9829,20 @@ class ScalpOverlayService : Service() {
       }
       Toast.makeText(this@ScalpOverlayService,liveDemoStatus724,Toast.LENGTH_LONG).show()
       diagnosticDispatch775=false
+      if(resumeAuto794 && !manualOnly784 && !shuttingDown && mediaProjection!=null) {
+        if(realAccountSafetyStop517 || TouchTestService.realFxAccountVisible())
+          resumeAfterChooser771=true
+        else if(!accountRecheckPending)liveDemoAutoPending726=true
+        // New strategy evidence only. Existing persisted position lock remains.
+        wickTracker764.reset()
+      }
     },350L)
   }
 
   private fun sendLiveDemo724(entry:CandleForceCore.LiveEntry, generation:Long, diagnostic732:Boolean=false) {
     // All ML Kit callbacks run on main. No retry, queued signal, or fallback tap.
     if(manualOnly784 && !diagnostic732)return // fail closed: only explicit TEST can place a Demo order
+    if(explicitReturnRunning794)return
     val pair=entry.instrument
     fun entryIdentity776():Boolean = if(diagnostic732)
       diagnosticIdentity776(System.currentTimeMillis(),pair)==null
@@ -10088,7 +10155,7 @@ class ScalpOverlayService : Service() {
         !cfIdentity713(System.currentTimeMillis(),pair) || realAccountSafetyStop517 ||
         accountRecheckPending || fxRotationTradePaused516)return@post
       val payout=TouchTestService.readFxChartPayout(pair,false)?:-1
-      if(liveDemoAutoPending726 && payout in 92..100 && !visualPayoutVeto766(pair) && body!=null){
+      if(liveDemoAutoPending726 && !diagnosticDispatch775 && !explicitReturnRunning794 && payout in 92..100 && !visualPayoutVeto766(pair) && body!=null){
         liveDemoAutoPending726=false
         liveDemoEnabled724=!manualOnly784
         liveDemoStatus724="AUTO ON • QT DEMO • 3 MIN"
@@ -10316,6 +10383,7 @@ class ScalpOverlayService : Service() {
         // Auto-arm once after fresh verified Demo data. No automatic rearm
         // after pause or Real; persisted position guards remain independent.
         if(liveDemoAutoPending726 && pressureVirtual722 && !realAccountSafetyStop517 &&
+            !diagnosticDispatch775 && !explicitReturnRunning794 &&
             !accountRecheckPending && payout in 92..100 &&
             cfCore713.sampleReady(pair,epoch,android.os.SystemClock.elapsedRealtime()) &&
             cfIdentity713(System.currentTimeMillis(),pair)){
@@ -11679,20 +11747,26 @@ class ScalpOverlayService : Service() {
     val test=simpleTest783 ?:return
     val demo=TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible()
     simpleDemoBadge783?.apply {
-      text=if(realAccountSafetyStop517)"STOP" else if(demo)"DEMO" else "VERIFIC"
+      text=if(explicitReturnRunning794)"VERIFIC" else if(realAccountSafetyStop517)"STOP"
+        else if(demo && liveDemoEnabled724)"AUTO ON"
+        else if(demo && liveDemoAutoPending726)"DEMO"
+        else if(demo)"AUTO OFF" else "VERIFIC"
       val c=if(demo && !realAccountSafetyStop517)Color.rgb(25,135,74)
         else if(realAccountSafetyStop517)Color.rgb(188,52,62) else Color.rgb(53,70,92)
       background=rounded(c,c)
     }
     simpleRec783?.text=if(diagnosticRec566!=null)"REC" else ""
     val recent=diagnosticStatus733?.takeIf{android.os.SystemClock.elapsedRealtime()<=diagnosticStatusUntil733}
-    test.text=if(autoDemoSessionConsumed) {
+    test.text=if(realAccountSafetyStop517 || !demo) "TEST TRADE · STOP"
+      else if(autoDemoSessionConsumed) {
       if(simpleDockMode783==2) (recent ?: liveDemoStatus724).take(48)
       else if(chartSingleOpenAttempt742==getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getLong("attemptedWallAt454",-2L)) "ORDIN 2/2" else "AȘTEPT"
     } else "TEST TRADE"
     val bounds=if(demo)TouchTestService.readVerifiedDemoButtonBounds783() else null
     if(bounds==null || root.height<=0 || audioOptions710?.visibility==View.VISIBLE) {
-      simpleDockFits783=false;test.isEnabled=false;return
+      simpleDockFits783=false
+      test.isEnabled=!diagnosticDispatch775 && !explicitReturnRunning794 && audioOptions710?.visibility!=View.VISIBLE
+      return
     }
     val params=overlayWindowParams ?:return
     val loc=IntArray(2);root.getLocationOnScreen(loc)
@@ -11737,9 +11811,9 @@ class ScalpOverlayService : Service() {
     dockAnchored785=true
     simpleDockFits783=(mode>0 && area.top>=bounds.bottom && !Rect.intersects(area,bounds) &&
       kotlin.math.abs(area.left-bounds.left)<=2 && kotlin.math.abs(area.right-bounds.right)<=2)
-    test.isEnabled=simpleDockFits783 && !realAccountSafetyStop517 && !accountRecheckPending &&
-      !diagnosticDispatch775 && !autoDemoSessionConsumed && tradePositionGate.state()==TradePositionGate.State.READY &&
-      !getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false)
+    // The local TEST click may report a rejection; only request/send can
+    // authorize a gesture. This avoids silent taps when a safety guard is active.
+    test.isEnabled=!diagnosticDispatch775 && !explicitReturnRunning794
   }
   private fun horizontalOverlayWidth553(): Int =
     WindowManager.LayoutParams.MATCH_PARENT

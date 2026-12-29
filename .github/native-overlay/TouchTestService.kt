@@ -600,12 +600,15 @@ open class TouchTestService : AccessibilityService() {
 
     @Synchronized
     private fun observeRealEvent771(root: AccessibilityNodeInfo?) {
+      // WebView can repeat an old account-menu event after the actual chart
+      // has returned to Demo. Such events must not keep erasing TWO live Demo
+      // reads. Recheck the complete foreground tree and explicit Demo chart.
+      // A visible Real label, incomplete tree or non-Demo root still latches.
+      val current794=realOption748(root)
+      if(current794==false && verifiedDemoChart771()!=null)return
       realLatch754 = true
       chooserProof771 = null
       hardDemoProof793 = null
-      // An event alone cannot establish an active Real-only account.
-      // A complete broker tree can; every event still latches all actions OFF.
-      realOption748(root)
     }
 
     fun realFxAccountInForeground(): Boolean {
