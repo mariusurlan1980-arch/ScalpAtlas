@@ -434,7 +434,8 @@ jobs:
       - name: Verify experimental APK and unchanged order safeguards
         run: |
           set -euo pipefail
-          git diff --exit-code dfdb609e2870174e2833e9d9a3164982b426302c HEAD -- .github/native-overlay/TradePositionGate.kt .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/TouchTestService.kt
+          git diff --exit-code 396d9f70bc7b426d78931aee02b26d7dd351ee28 HEAD -- .github/native-overlay/TradePositionGate.kt .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/ScalpOverlayService.kt
+          test "$(git hash-object .github/native-overlay/TouchTestService.kt)" = "9aebb25d5fc0006c5a084b8838be46cb6a3f4c3f"
           APK="$(find scalp-atlas-new/android/app/build/outputs/apk/release -name '*.apk' | head -1)"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
