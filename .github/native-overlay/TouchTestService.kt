@@ -2538,6 +2538,23 @@ open class TouchTestService : AccessibilityService() {
       return "GATA TEST SELL QT DEMO • 1 USD • ORICE PERECHE • PAYOUT EXACT 92%"
     }
 
+    // SA796: preserve the SA618 physical motor; revalidate the foreground
+    // Demo identity immediately before each order gesture/click.
+    private fun finalDemoVeto796(
+      svc: TouchTestService, side: String, expectedPackage: String,
+      stake: Long?, require92: Boolean, expectedBounds: Rect?
+    ): Boolean {
+      if (!demoFxAccountInForeground() || realFxAccountVisible() ||
+          svc.rootInActiveWindow?.packageName?.toString() != expectedPackage) return false
+      val fresh = checkOneDollarDemoTarget(side, require92, stake).target ?: return false
+      val bounds = Rect()
+      fresh.node.getBoundsInScreen(bounds)
+      return fresh.activePackage == expectedPackage && !bounds.isEmpty &&
+        (expectedBounds == null || bounds == expectedBounds) &&
+        demoFxAccountInForeground() && !realFxAccountVisible() &&
+        svc.rootInActiveWindow?.packageName?.toString() == expectedPackage
+    }
+
     @Synchronized
     fun pressAnyPairDemoBuyOnce(onResult: (String) -> Unit): String {
       val svc = connected ?: return "BLOCAT: ACCESIBILITATE NECONECTATĂ"
@@ -2581,6 +2598,8 @@ open class TouchTestService : AccessibilityService() {
         return "BLOCAT: NU POT SALVA LIMITA GESTULUI"
       if (svc.rootInActiveWindow?.packageName?.toString() != target.activePackage)
         return "BLOCAT: BROKERUL S-A SCHIMBAT • FĂRĂ GEST"
+      if (!finalDemoVeto796(svc, "BUY", target.activePackage, 100L, true, bounds))
+        return "BLOCAT: QT DEMO / BUTON BUY SCHIMBAT • FĂRĂ GEST"
       val path = Path().apply { moveTo(x, y) }
       val gesture = GestureDescription.Builder()
         .addStroke(GestureDescription.StrokeDescription(path, 0L, 85L))
@@ -2646,6 +2665,8 @@ open class TouchTestService : AccessibilityService() {
         return "BLOCAT: NU POT SALVA LIMITA GESTULUI"
       if (svc.rootInActiveWindow?.packageName?.toString() != target.activePackage)
         return "BLOCAT: BROKERUL S-A SCHIMBAT • FĂRĂ GEST"
+      if (!finalDemoVeto796(svc, "SELL", target.activePackage, 100L, true, bounds))
+        return "BLOCAT: QT DEMO / BUTON SELL SCHIMBAT • FĂRĂ GEST"
       val path = Path().apply { moveTo(x, y) }
       val gesture = GestureDescription.Builder()
         .addStroke(GestureDescription.StrokeDescription(path, 0L, 85L))
@@ -2806,6 +2827,9 @@ open class TouchTestService : AccessibilityService() {
         return "SELL BLOCAT: LIMITA ORDINULUI NU POATE FI SALVATĂ"
       if (svc.rootInActiveWindow?.packageName?.toString() != target.activePackage)
         return "SELL BLOCAT: BROKERUL NU MAI ESTE ACTIV"
+      if (!finalDemoVeto796(svc, "SELL", target.activePackage, 100L, true, rect) ||
+          readVisibleDemoPair() != expectedPair)
+        return "BLOCAT: QT DEMO / PERECHE SCHIMBATĂ • FĂRĂ GEST"
       val path = Path().apply { moveTo(x, y) }
       val gesture = GestureDescription.Builder()
         .addStroke(GestureDescription.StrokeDescription(path, 0L, 85L))
@@ -3127,6 +3151,9 @@ open class TouchTestService : AccessibilityService() {
       // The attempt is consumed even when Android rejects the gesture.
       if (svc.rootInActiveWindow?.packageName?.toString() != target.activePackage)
         return "GEST NECONFIRMAT • BROKER SCHIMBAT • FĂRĂ REPETARE"
+      if (!finalDemoVeto796(svc, side, target.activePackage, stakeCents.takeIf { brokerPayout == null }, true, rect) ||
+          readVisibleDemoPair() != expectedPair || (brokerPayout != null && !confirmedFiveMinuteDemoExpiry465()))
+        return "GEST NECONFIRMAT • QT DEMO / BUTON SCHIMBAT • FĂRĂ REPETARE"
       val path = Path().apply { moveTo(x, y) }
       val gesture = GestureDescription.Builder()
         .addStroke(GestureDescription.StrokeDescription(path, 0L, 85L)).build()
@@ -3164,6 +3191,10 @@ open class TouchTestService : AccessibilityService() {
         return "BLOCAT: NU POT SALVA BLOCAREA COMENZII"
       if (svc.rootInActiveWindow?.packageName?.toString() != target.activePackage)
         return "BLOCAT: BROKERUL NU MAI ESTE ACTIV"
+      val oldBounds796 = Rect()
+      target.node.getBoundsInScreen(oldBounds796)
+      if (!finalDemoVeto796(svc, side, target.activePackage, 100L, false, oldBounds796))
+        return "BLOCAT: QT DEMO / BUTON SCHIMBAT • FĂRĂ CLIC"
       val accepted = target.node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
       return if (accepted)
         "DEMO " + side + ": CLIC ACCEPTAT • VERIFICĂ TRANZACȚIA"
