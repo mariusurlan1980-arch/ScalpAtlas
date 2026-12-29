@@ -1965,6 +1965,41 @@ class ScalpOverlayService : Service() {
     directZeroDiagnostic751=reason
     cfDiagnostic717(pair,System.currentTimeMillis(),tick,"LIVE_DEMO_RECOVERY_"+reason)
   }
+  // SA795: timeout ends the chart observation pause, not the order lock.
+  // Never infer that a missing broker badge means the order did not execute.
+  private var navigationReleasedAttempt795=-1L
+  private fun unconfirmedNavigation795(tick:Long):Boolean {
+    val prefs=getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
+    val attempt=prefs.getLong("attemptedWallAt454",-1L)
+    val started=prefs.getLong("attemptedAt429",-1L)
+    val elapsedAge=tick-started
+    val wallAge=System.currentTimeMillis()-attempt
+    if(!pressureVirtual722 || !prefs.getBoolean("attempted",false) ||
+       !prefs.getBoolean("liveDemo724",false) || attempt<=0L || started<=0L ||
+       chartEntryWall742!=attempt || elapsedAge<60_000L || wallAge<60_000L ||
+       kotlin.math.abs(wallAge-elapsedAge)>10_000L ||
+       chartSingleOpenAttempt742==attempt || chartMultipleAttempt745==attempt ||
+       chartResultProof743?.attempt==attempt ||
+       tradePositionGate.state()!=TradePositionGate.State.UNKNOWN ||
+       demoRecoveryLedger.verifiedOpenPositionId429()!=null ||
+       realAccountSafetyStop517 || accountRecheckPending || shuttingDown ||
+       mediaProjection==null || !TouchTestService.demoFxAccountInForeground() ||
+       TouchTestService.realFxAccountVisible() ||
+       TouchTestService.activeDemoExecutorPackageForReview()!=prefs.getString("expectedPackage429",null))return false
+    // Keep permission only through the already-authorized currency selector.
+    // On every actual chart, recheck the broker indicator independently.
+    if(TouchTestService.fxListVisible(false))return navigationReleasedAttempt795==attempt
+    val raw=TouchTestService.inspectVisibleDemoOpenBadgeReadOnly()
+    val allowed=raw=="QT DEMO • NR. TRANZACȚII NEVERIFICAT • NU DUBLEZ" ||
+      TouchTestService.inspectVisibleDemoOpenBadgeReadOnly(requireExplicitZero746=true)=="QT DEMO • ZERO POZIȚII EXPLICIT PE GRAFIC"
+    if(allowed && navigationReleasedAttempt795!=attempt) {
+      navigationReleasedAttempt795=attempt
+      cfDiagnostic717(prefs.getString("expectedPair429",null)?:"NEIDENTIFICAT",
+        System.currentTimeMillis(),tick,"LIVE_ROTATION_60S_UNCONFIRMED795_ORDER_LOCK_RETAINED")
+    }
+    return allowed
+  }
+
   private fun recoverExplicitChartZero746(nowElapsed:Long,pkg:String?):String? {
     val prefs=getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
     val attempt=prefs.getLong("attemptedWallAt454",-1L)
@@ -2092,6 +2127,7 @@ class ScalpOverlayService : Service() {
 
     if (pressureVirtual722 && prefs.getBoolean("attempted",false)) {
       val age742=System.currentTimeMillis()-prefs.getLong("attemptedWallAt454",-1L)
+      if(unconfirmedNavigation795(nowElapsed))return "GEST NECONFIRMAT • SCANEZ • ORDINE BLOCATE"
       return if(age742 in 0L..192_000L) "AȘTEPT REZULTAT BROKER PE GRAFIC"
         else "REZULTAT NECONFIRMAT • AȘTEPT DOVADĂ PE GRAFIC"
     }
@@ -5834,6 +5870,7 @@ class ScalpOverlayService : Service() {
         val minAge=attemptExpiry703(prefs)+60_000L
         val wallAge=System.currentTimeMillis()-attemptWall
         val elapsedAge=elapsed-attemptTick
+        if(unconfirmedNavigation795(elapsed))return false // read-only; persisted attempt remains locked
         if(attemptWall<=0L || wallAge<minAge)return true
         // Allow the independent direct-chart recovery to finish its second read.
         if(directZeroAttempt746==attemptWall && elapsed-directZeroReadAt746 in 0L..8000L)return true
@@ -5884,7 +5921,7 @@ class ScalpOverlayService : Service() {
         val expectedExpiry = attemptExpiry703(prefs)
         val pendingOrder = prefs.getBoolean("attempted", false) &&
           attemptedAt > 0L &&
-          elapsed - attemptedAt in 0L..(expectedExpiry + SETTLE_MARGIN_MS_703)
+          elapsed - attemptedAt in 0L..(expectedExpiry + SETTLE_MARGIN_MS_703) && !unconfirmedNavigation795(elapsed)
         val badge = readDemoBadgeForEffect512()
         if (badge != null && badge > 0) {
           tradeBadgePositiveReads516 = (tradeBadgePositiveReads516 + 1).coerceAtMost(3)
@@ -6204,6 +6241,9 @@ class ScalpOverlayService : Service() {
           if(scanPair744!=pair) {
             resetScan744()
             scanPair744=pair;scanStarted744=tick
+            val pending795=getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
+            if(unconfirmedNavigation795(tick) && pending795.getString("expectedPair429",null)==pair)
+              scanStarted744=pending795.getLong("attemptedAt429",tick)
             cfDiagnostic717(pair,System.currentTimeMillis(),tick,"LIVE_ROTATION_60S_START786")
             lowPayoutPair738=null;lowPayoutReads738=0
           }

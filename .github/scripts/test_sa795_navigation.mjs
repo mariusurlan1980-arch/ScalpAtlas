@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const s=fs.readFileSync('.github/native-overlay/ScalpOverlayService.kt','utf8');
+const t=fs.readFileSync('.github/native-overlay/TouchTestService.kt','utf8');
+const piece=(v,a,b)=>v.slice(v.indexOf(a),v.indexOf(b,v.indexOf(a)));
+const h=piece(s,'private fun unconfirmedNavigation795','private fun recoverExplicitChartZero746');
+for(const x of ['elapsedAge<60_000L','wallAge<60_000L','chartSingleOpenAttempt742==attempt','chartMultipleAttempt745==attempt','chartResultProof743?.attempt==attempt','TradePositionGate.State.UNKNOWN','realFxAccountVisible()','demoFxAccountInForeground()','verifiedOpenPositionId429()!=null','requireExplicitZero746=true'])assert(h.includes(x),x);
+assert(!/\.edit\(|releaseUnknown|dispatchGesture|performAction|sendLiveDemo724/.test(h));
+assert(piece(s,'fun rotationBlocked744()','fun leavePair744').includes('if(unconfirmedNavigation795(elapsed))return false'));
+assert(piece(s,'fun pauseForTrade516()','fun stopOnReal517').includes('!unconfirmedNavigation795(elapsed)'));
+const send=piece(s,'private fun sendLiveDemo724','@Volatile private var cfM5At713');
+assert(send.includes('if(prefs.getBoolean("attempted",false))'));
+assert(send.includes('tradePositionGate.state()!=TradePositionGate.State.READY'));
+const tap=piece(t,'fun pressVerifiedDemoStakeOnce429','fun previewOneDollarDemoOrder');
+assert(tap.includes('freshRect768.exactCenterX()') && tap.includes('freshRect768.exactCenterY()'));
+assert.equal((tap.match(/svc\.dispatchGesture\(/g)||[]).length,1);
+assert.equal((tap.match(/\.performAction\(/g)||[]).length,1);
+console.log('PASS SA795 source: separate navigation from order lock; verified button center; no second dispatch; unchanged Real veto.');

@@ -3736,8 +3736,10 @@ open class TouchTestService : AccessibilityService() {
           }
         } catch (_:Throwable) { "GEST ANDROID NECONFIRMAT • FĂRĂ REPETARE" }
       }
-      val tapX788=if(manualTest778 && label788!=null)label788.exactCenterX() else x
-      val tapY788=if(manualTest778 && label788!=null)label788.exactCenterY() else y
+      // SA795: TEST and AUTO use exactly the same verified button center.
+      // The label alone may be a non-interactive child in the WebView.
+      val tapX788=freshRect768.exactCenterX().takeIf { liveDemo724 } ?: x
+      val tapY788=freshRect768.exactCenterY().takeIf { liveDemo724 } ?: y
       val path = Path().apply { moveTo(tapX788, tapY788) }
       val gesture = GestureDescription.Builder()
         .addStroke(GestureDescription.StrokeDescription(path, 0L, 85L)).build()

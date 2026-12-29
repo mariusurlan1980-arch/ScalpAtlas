@@ -1,4 +1,4 @@
-name: SA794 EXECUȚIE QT DEMO
+name: SA795 EXECUȚIE QT DEMO
 
 on:
   push:
@@ -38,6 +38,7 @@ on:
       - '.github/scripts/test_sa792_recovery.mjs'
       - '.github/scripts/test_sa793_recovery.mjs'
       - '.github/scripts/test_sa794_recovery.mjs'
+      - '.github/scripts/test_sa795_navigation.mjs'
       - '.github/scripts/CandleForceCoreTest.java'
       - '.github/scripts/DynamicReversalTest.java'
       - '.github/scripts/RapidPullbackTest.java'
@@ -52,7 +53,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa794-demo-execution
+  group: sa795-demo-execution
   cancel-in-progress: true
 
 permissions:
@@ -108,10 +109,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.125'
+          expo['version']='3.3.126'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=794
+          expo['android']['versionCode']=795
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -169,6 +170,7 @@ jobs:
           node .github/scripts/test_sa792_recovery.mjs
           node .github/scripts/test_sa793_recovery.mjs
           node .github/scripts/test_sa794_recovery.mjs
+          node .github/scripts/test_sa795_navigation.mjs
 
       - name: Verify CANDLE FORCE offline Java and Python research
         run: |
@@ -572,7 +574,7 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='794'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='795'"
           unzip -p "$APK" 'classes*.dex' > /tmp/sa720-dex.bin
           grep -aFq 'Lcom/scalpatlas/livealerts/CandleForceCore;' /tmp/sa720-dex.bin
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
@@ -599,14 +601,14 @@ jobs:
                   assert len(matches)==1, f'{clip.name}: exact audio missing or duplicated: {matches}'
                   print(f'PASS APK audio {clip.name} -> {matches[0]} {expected}')
           PY710
-          cp "$APK" ScalpAtlas-794-TEST-DEMO.apk
-          sha256sum ScalpAtlas-794-TEST-DEMO.apk > ScalpAtlas-794-SHA256.txt
+          cp "$APK" ScalpAtlas-795-TEST-DEMO.apk
+          sha256sum ScalpAtlas-795-TEST-DEMO.apk > ScalpAtlas-795-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-794-TEST-DEMO
+          name: ScalpAtlas-795-TEST-DEMO
           path: |
-            ScalpAtlas-794-TEST-DEMO.apk
-            ScalpAtlas-794-SHA256.txt
+            ScalpAtlas-795-TEST-DEMO.apk
+            ScalpAtlas-795-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
