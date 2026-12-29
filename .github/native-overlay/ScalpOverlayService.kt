@@ -126,7 +126,9 @@ class ScalpOverlayService : Service() {
     // 465: no hard count limit or extra 7-minute pause. The 5-minute
     // broker gesture lock remains aligned to the verified 5-minute DEMO
     // expiry; time alone never proves CLOSED and never triggers MG.
-    private const val DEMO_TEST_EXPIRY_MS_465 = 5 * 60_000L
+    private const val DEMO_TEST_EXPIRY_MS_465 = 5 * 60_000L // legacy attempts only
+    private const val MANUAL_ONLY_797 = true
+    private const val MANUAL_EXPIRY_797 = 180_000L
     private const val TF_STALE_MS = 18000L
     private const val MARKET_STALE_MS = 12_000L
     private const val MARKET_SETTLE_MS = 6_000L
@@ -155,13 +157,16 @@ class ScalpOverlayService : Service() {
     startDiagnosticRec566(90_000L, null)
   }
 
-  private fun startTradeDiagnosticRec618(pair: String, side: String) {
+  private fun orderExpiry797(prefs: android.content.SharedPreferences):Long =
+    if(prefs.getLong("expectedExpiryMs797",0L)==MANUAL_EXPIRY_797) MANUAL_EXPIRY_797 else DEMO_TEST_EXPIRY_MS_465
+
+  private fun startTradeDiagnosticRec618(pair: String, side: String, manual797: Boolean = false) {
     // Diagnostic only: this is called after Android accepted the existing
     // automatic DEMO gesture. It never authorizes or confirms an order.
     if (shuttingDown || mediaProjection == null ||
         side !in listOf("BUY","SELL")) return
-    val label = "AUTO_" + pair.replace(Regex("[^A-Za-z0-9_-]"), "_").take(40) + "_" + side
-    val duration = 305_000L // 5 minutes plus a 5-second settlement observation
+    val label = (if(manual797) "TEST_" else "AUTO_") + pair.replace(Regex("[^A-Za-z0-9_-]"), "_").take(40) + "_" + side
+    val duration = if(manual797) 185_000L else 305_000L // expiry plus settlement tail
     val current = diagnosticRec566
     if (current == null) {
       startDiagnosticRec566(duration, label)
@@ -1584,15 +1589,15 @@ class ScalpOverlayService : Service() {
       return "464 • ORDIN VECHI INCOMPLET • NECESITĂ DOVADĂ BROKER"
 
     val wallAge = System.currentTimeMillis() - priorWall
-    if (wallAge in 0 until DEMO_TEST_EXPIRY_MS_465)
-      return "465 • AȘTEPT EXPIRAREA DEMO 5 MIN • FĂRĂ ORDIN"
+    if (wallAge in 0 until orderExpiry797(prefs))
+      return "465 • AȘTEPT EXPIRAREA DEMO • FĂRĂ ORDIN"
     // Clock reversal and obsolete attempts cannot be reconciled by timing.
-    if (wallAge !in DEMO_TEST_EXPIRY_MS_465..(24 * 60 * 60_000L))
+    if (wallAge !in orderExpiry797(prefs)..(24 * 60 * 60_000L))
       return "465 • TIMP ORDIN NECUNOSCUT • NECESITĂ DOVADĂ"
     if (!TouchTestService.priorDemoGestureCooldownComplete())
       return "465 • TRADE ÎNCĂ ÎN COOLDOWN ANDROID • FĂRĂ ORDIN"
-    if (!TouchTestService.confirmedFiveMinuteDemoExpiry465())
-      return "465 • EXPIRARE 00:05:00 NECONFIRMATĂ • FĂRĂ ORDIN"
+    if (!TouchTestService.confirmedThreeMinuteDemoExpiry797())
+      return "465 • EXPIRARE 00:03:00 NECONFIRMATĂ • FĂRĂ ORDIN"
 
     // A real broker OPEN UUID, a previous verified LOSS, or an active MG
     // cycle from an older build requires broker proof before timed rearm.
@@ -3014,6 +3019,7 @@ class ScalpOverlayService : Service() {
   }
 
   private fun updateChannelMarker555(result: JSONObject, now: Long) {
+    if(MANUAL_ONLY_797) { clearChannelMarker555(); return }
     if (fxRotationNavigating || historyPageVisible433) { clearChannelMarker555(); return }
     if (
         result.optLong("frameId",-1L) != channelFrameId555 ||
@@ -3872,7 +3878,7 @@ class ScalpOverlayService : Service() {
     val headerGap = View(this)
     header.addView(headerGap, LinearLayout.LayoutParams(0, dp(1), 1f))
     val compactStatus = TextView(this).apply {
-      text = "SA • BREAKOUT"
+      text = "SA • TEST MANUAL"
       textSize = 12f
       gravity = Gravity.CENTER
       setTextColor(Color.rgb(74, 93, 106))
@@ -4326,7 +4332,7 @@ class ScalpOverlayService : Service() {
       textSize = 10f
       contentDescription = "Activează sau dezactivează testul automat pe o singură pereche fără ordine"
       setOnClickListener {
-        if (onePairEvalEnabled) {
+        if (!MANUAL_ONLY_797 && onePairEvalEnabled) {
           onePairEvalEnabled = false
           onePairEvalPair = null
           text = "AUTO SIM OFF"
@@ -4472,7 +4478,7 @@ class ScalpOverlayService : Service() {
         val attemptedAt = prefs.getLong("attemptedAt429", 0L)
         val pendingFiveMinuteOrder = prefs.getBoolean("attempted", false) &&
           attemptedAt > 0L &&
-          elapsed - attemptedAt in 0L..(DEMO_TEST_EXPIRY_MS_465 + 15_000L)
+          elapsed - attemptedAt in 0L..(orderExpiry797(prefs) + 15_000L)
         val badge = readDemoBadgeForEffect512()
         if (badge != null && badge > 0) {
           tradeBadgePositiveReads516 = (tradeBadgePositiveReads516 + 1).coerceAtMost(3)
@@ -4499,7 +4505,7 @@ class ScalpOverlayService : Service() {
         if (orderMayBeActive && tradePauseStart516 == 0L)
           tradePauseStart516 = elapsed
         val insideBound = tradePauseStart516 > 0L &&
-          elapsed - tradePauseStart516 in 0L..(DEMO_TEST_EXPIRY_MS_465 + 45_000L)
+          elapsed - tradePauseStart516 in 0L..(orderExpiry797(prefs) + 45_000L)
         if (orderMayBeActive && insideBound) {
           fxRotationTradePaused516 = true
           fxRotationNavigating = false
@@ -4611,7 +4617,7 @@ class ScalpOverlayService : Service() {
         // Navigation can continue after the known DEMO window. The persisted
         // attempt and order gate still block execution until normal reconciliation.
         return attemptedAt <= 0L || attemptedWall <= 0L ||
-          elapsedAge < DEMO_TEST_EXPIRY_MS_465 || wallAge < DEMO_TEST_EXPIRY_MS_465 ||
+          elapsedAge < orderExpiry797(prefs) || wallAge < orderExpiry797(prefs) ||
           kotlin.math.abs(wallAge - elapsedAge) > 60_000L
       }
 
@@ -5421,12 +5427,12 @@ class ScalpOverlayService : Service() {
     }
     val tapTestButton552 = localButton("TEST BUY DEMO", Color.rgb(91, 62, 116)).apply {
       textSize = 9f
-      contentDescription = "Test fizic BUY numai QT Demo, două confirmări, o singură tentativă; fără semnal de tranzacționare"
+      contentDescription = "Test fizic BUY numai QT Demo, o singură apăsare confirmată explicit, o singură tentativă; fără semnal de tranzacționare"
       setOnClickListener {
         val now552 = System.currentTimeMillis()
         val tick552 = android.os.SystemClock.elapsedRealtime()
-        val pair552 = currentPair(now552)
         val visiblePair560 = TouchTestService.readVisibleDemoPair()
+        val pair552 = visiblePair560 ?: "NEIDENTIFICAT"
         val previousAttempt552 =
           getSharedPreferences(autoShockAttemptPrefs, Context.MODE_PRIVATE)
             .getBoolean("attempted", false) ||
@@ -5442,12 +5448,13 @@ class ScalpOverlayService : Service() {
             "BLOCAT: QT DEMO NU ESTE ÎN PRIM-PLAN"
           previousAttempt552 || tradePositionGate.state() != TradePositionGate.State.READY ||
             closedHistoryInspectionInProgress -> "BLOCAT: ORDIN VECHI NEVERIFICAT"
-          TouchTestService.fxListVisible(false) || visiblePair560 == null ->
+          fxRotationNavigating || historyPageVisible433 || TouchTestService.fxListVisible(false) || visiblePair560 == null ->
             "BLOCAT: AȘTEAPTĂ GRAFICUL PERECHII"
           TouchTestService.readFxChartPayout(visiblePair560,false) != 92 ->
             "BLOCAT: PAYOUT DIFERIT / NECONFIRMAT 92%"
           !TouchTestService.isPreferredFxPair517(visiblePair560) ->
             "BLOCAT: NU ESTE PERECHE VALUTARĂ CONFIRMATĂ"
+          TouchTestService.inspectVisibleDemoOpenBadgeReadOnly().startsWith("QT DEMO • INDICATOR") -> "BLOCAT: POZIȚIE DEMO ACTIVĂ"
           else -> null
         }
         if (rejection552 != null) {
@@ -5457,63 +5464,30 @@ class ScalpOverlayService : Service() {
           probeStatus.text = rejection552
           return@setOnClickListener
         }
-        // Pause only after an exact live DEMO pair and 92% are verified.
-        // Never submit just because OCR becomes ready: a deliberate tap remains required.
-        if (!manualDemoDiagnosticActive552 || manualWaitPair560 != visiblePair560) {
-          clearDemoTapArm552()
-          fxRotation.stop("ROTAȚIE PAUZĂ • TEST DEMO")
-          manualWaitPair560 = visiblePair560
-          manualDemoDiagnosticActive552 = true
-          autoDemoArmed = false
-          autoDemoMarket = null
-          autoDemoExpiry = 0L
+        // Manual BUY is independent of strategy and chart OCR; only the
+        // actual broker-side semantic pair/order fields authorize the test.
+        val preflight797 = TouchTestService.inspectBrokerDemoOrder488(pair552,currentOverlayBounds488())
+        val quote552 = try { TouchTestService.readBrokerDemoOrder476(pair552) } catch (_:Exception) { null }
+        if (!preflight797.startsWith("PREGĂTIT AUTO DEMO") || quote552==null || quote552.second!=92) {
+          manualDemoTapStatus552=preflight797
+          probeStatus.text=manualDemoTapStatus552
+          return@setOnClickListener
         }
-        val waitToken560 = ++manualWaitToken560
+        clearChannelMarker555()
+        fxRotation.stop("ROTAȚIE PAUZĂ • TEST DEMO")
+        manualDemoDiagnosticActive552=true
+        autoDemoArmed=false
+        autoDemoMarket=null
+        autoDemoExpiry=0L
+        val waitToken560=++manualWaitToken560
         mainHandler.postDelayed({
-          if (manualWaitToken560 == waitToken560 && manualDemoDiagnosticActive552 &&
-              overlayView === root && !shuttingDown) {
+          if(manualWaitToken560==waitToken560 && overlayView===root && !shuttingDown) {
+            manualDemoDiagnosticActive552=false
+            manualWaitPair560=null
             clearDemoTapArm552()
-            manualWaitPair560 = null
-            manualDemoDiagnosticActive552 = false
-            manualDemoTapStatus552 = null
-            tapTestRow552.getChildAt(0).let { (it as? TextView)?.text = "TEST BUY DEMO" }
-            // Restart invokes the original account/position checks.
-            // A persisted uncertain/active order is NEVER cleared here.
-            if (!fxRotation.running) fxRotation.start()
+            if(!fxRotation.running)fxRotation.start()
           }
-        }, 20_000L)
-        if (!pairReady(now552) || pair552 != visiblePair560 || pair552 == "NEIDENTIFICAT") {
-          clearDemoTapArm552()
-          text = "VERIFIC OCR • REAPASĂ"
-          manualDemoTapStatus552 = "ROTAȚIE PAUZĂ • AȘTEPT OCR • FĂRĂ ORDIN"
-          probeStatus.text = manualDemoTapStatus552
-          return@setOnClickListener
-        }
-        val quote552 = try {
-          TouchTestService.readBrokerDemoOrder476(pair552)
-        } catch (_: Exception) { null }
-        if (quote552 == null || quote552.second != 92) {
-          clearDemoTapArm552()
-          text = "TEST BUY DEMO"
-          manualDemoTapStatus552 =
-            TouchTestService.inspectBrokerDemoOrder488(pair552, currentOverlayBounds488())
-          probeStatus.text = manualDemoTapStatus552
-          return@setOnClickListener
-        }
-        val confirmed552 = demoTapArmedPair552 == pair552 &&
-          demoTapArmedStake552 == quote552.first &&
-          demoTapArmedAt552 > 0L && tick552 - demoTapArmedAt552 in 0L..8_000L
-        if (!confirmed552) {
-          demoTapArmedPair552 = pair552
-          demoTapArmedStake552 = quote552.first
-          demoTapArmedAt552 = tick552
-          text = "CONFIRMĂ BUY"
-          val amount552 = quote552.first.toDouble() / 100.0
-          manualDemoTapStatus552 =
-            "CONFIRMĂ 1 BUY QT DEMO • " + amount552 + " USD • 92%"
-          probeStatus.text = manualDemoTapStatus552
-          return@setOnClickListener
-        }
+        }, 4_000L)
         clearDemoTapArm552()
         text = "TEST BUY EFECTUAT"
         // Exactly the same durable one-order lock as automatic execution.
@@ -5530,6 +5504,7 @@ class ScalpOverlayService : Service() {
           autoShockAttemptPrefs, Context.MODE_PRIVATE
         ).edit()
           .putBoolean("attempted", true)
+          .putLong("expectedExpiryMs797", MANUAL_EXPIRY_797)
           .putString("expectedPair429", pair552)
           .putString("expectedPackage429", pkg552)
           .putLong("expectedStakeCents429", quote552.first)
@@ -5576,7 +5551,11 @@ class ScalpOverlayService : Service() {
           // SUBMITTING is no longer accurate; UNKNOWN still blocks new orders
           // and retains the durable attempted marker. No settlement is inferred.
           tradePositionGate.uncertainResult()
+          if(result552.contains("TRANSMIS • AȘTEPT ID OPEN")) {
+            try { startTradeDiagnosticRec618(pair552, "BUY", true) } catch (_:Throwable) {}
+          }
         }
+        text="TEST BUY DEMO"
         manualDemoTapStatus552 = result552.take(95)
         probeStatus.text = manualDemoTapStatus552
       }
@@ -6102,7 +6081,7 @@ class ScalpOverlayService : Service() {
   /**
    * ML Kit reads the broker's visible timeframe caption in a full-size frame.
    * Only recognises a leading, standalone M5/M10/M15 or 5m/10m/15m:
-   * avoids '00:05:00' (expiry) and 'TF M10' inside our own floating window.
+   * avoids '00:03:00' (expiry) and 'TF M10' inside our own floating window.
    * Two consistent reads are required; uncertain OCR means NO SIGNAL.
    */
   /**
@@ -7492,6 +7471,7 @@ class ScalpOverlayService : Service() {
   private var scaritaAt600 = 0L
   private var scaritaEpoch600 = -1L
   private fun showScarita600(evidence: JSONObject?, now: Long, observationBlocker611: String = "") {
+    if(MANUAL_ONLY_797) { fibObservationView592?.text="STRATEGIE OPRITĂ • QT DEMO"; return }
     val side = evidence?.optString("side","NONE") ?: "NONE"
     scaritaObservation600 = when {
       observationBlocker611.isNotBlank() -> "OBS • " + observationBlocker611
@@ -7684,7 +7664,7 @@ class ScalpOverlayService : Service() {
     val breakout601 = channel557?.optJSONObject("scaritaV1")
     val breakoutSide601 = breakout601?.optString("side","NONE") ?: "NONE"
     val breakoutLate617 = breakout601?.optBoolean("late617",false) == true
-    val scanValid558 = breakout601?.optBoolean("breakout601",false)==true &&
+    val scanValid558 = !MANUAL_ONLY_797 && breakout601?.optBoolean("breakout601",false)==true &&
       breakout601.optBoolean("singleLine616",false) && breakout601.optJSONObject("level")!=null &&
       channelDemo557 && result.optLong("frameId",-1L)==channelFrameId555 &&
       result.optLong("frameId",-1L)==frameCount && now-lastFrameAt in 0L..2500L
@@ -7735,7 +7715,7 @@ class ScalpOverlayService : Service() {
     recordChannelScan558(
       stairScanKey595,
       result.optLong("frameId",-1L),android.os.SystemClock.elapsedRealtime())
-    val rawSignal = if (scanValid558 && breakoutSide601 in listOf("BUY","SELL")) breakoutSide601 else "NONE"
+    val rawSignal = if (!MANUAL_ONLY_797 && scanValid558 && breakoutSide601 in listOf("BUY","SELL")) breakoutSide601 else "NONE"
     val rawStrategy = if (rawSignal == "BUY" || rawSignal == "SELL") "BREAKOUT" else "NONE"
     val stairX582 = stair574?.optJSONObject("marker")?.optDouble("x",Double.NaN) ?: Double.NaN
     val channelKey557 = if (rawSignal != "NONE") currentPair(now)+":"+marketEpoch+":"+
@@ -8373,11 +8353,11 @@ class ScalpOverlayService : Service() {
       }
       // A new BUY/SELL is displayed on the first confirmed analysis callback.
       // Animation is gated by a real, unexpired signal lock, never OCR colors.
-      val activeSignal = if (brokerConnected && (green || red) &&
+      val activeSignal = if (!MANUAL_ONLY_797 && brokerConnected && (green || red) &&
           lockedDir == signal && now < lockedUntil) signal else "NONE"
       // Single-pair pilot. Auto SIM runs only on a NEW confirmed BIP lock.
       // This is an own-app gesture test, NEVER an order in the broker.
-      if (onePairEvalEnabled) {
+      if (!MANUAL_ONLY_797 && onePairEvalEnabled) {
         val trackedPair = onePairEvalPair
         val observedPair = currentPair(now)
         if (!pairReady(now) && latestMarketAt > 0L &&
@@ -8409,7 +8389,7 @@ class ScalpOverlayService : Service() {
       // payout exact 92%, visible-pair and unique BUY/SELL checks as the former button.
       // If Android/WebView cannot prove them, NO ORDER is sent.
       val eligibleSignal547 =
-        activeStrategy == "BREAKOUT" &&
+        !MANUAL_ONLY_797 && activeStrategy == "BREAKOUT" &&
         selectedTimeframe == "M5" &&
         try { channelDisplayAllowed555() } catch (_: Throwable) { false }
       val freshShockForPreflight = entryFrameId > 0L && entryFrameId == frameCount &&
@@ -8433,7 +8413,7 @@ class ScalpOverlayService : Service() {
         autoDemoLastPreflightAt = 0L
         autoDemoLastPreflightReason = "SINCRONIZEZ PERECHEA ACTUALĂ"
       }
-      if (!manualDemoDiagnosticActive552 &&
+      if (!MANUAL_ONLY_797 && !manualDemoDiagnosticActive552 &&
           !fxRotationNavigating && autoDemoSessionRequested && !autoDemoSessionConsumed && !autoDemoArmed &&
           tradePositionGate.state() == TradePositionGate.State.READY &&
           !closedHistoryInspectionInProgress) {
@@ -8518,7 +8498,7 @@ class ScalpOverlayService : Service() {
       }
       // One-shot DEMO order ONLY on a NEW analyzer-confirmed SHOCK lock (sound optional).
       // A five-minute signal display is never a fresh entry instruction.
-      if (autoDemoArmed && !manualDemoDiagnosticActive552) {
+      if (!MANUAL_ONLY_797 && autoDemoArmed && !manualDemoDiagnosticActive552) {
         val expectedPair = autoDemoMarket
         val seenPair = currentPair(now)
         val nowClock = android.os.SystemClock.elapsedRealtime()
@@ -8807,6 +8787,7 @@ class ScalpOverlayService : Service() {
       val shockDisplay = if (shockObserved) percentFromCandle.toString() + "%" else "—%"
       qualityText?.text = shockDisplay
       compactStatusText?.text = when {
+        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA • ROTAȚIE" else "SA • TEST MANUAL 3 MIN"
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
           activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • BREAKOUT")
@@ -8833,7 +8814,8 @@ class ScalpOverlayService : Service() {
       if (brokerConnected && fibDemoDisplay592 && freshReversal594(now))
         fibObservationView592?.text = "REV OBS " + reversalObservation594
       if (continuationOnly596) fibObservationView592?.text = marketLabel593
-      if(scaritaEpoch600==marketEpoch && now-scaritaAt600 in 0L..2500L && !fxRotationNavigating)
+      if(MANUAL_ONLY_797) fibObservationView592?.text="STRATEGIE OPRITĂ • QT DEMO"
+      else if(scaritaEpoch600==marketEpoch && now-scaritaAt600 in 0L..2500L && !fxRotationNavigating)
         fibObservationView592?.text=scaritaObservation600
       compactStatusText?.setTextColor(when (activeSignal) {
         "BUY" -> Color.rgb(13, 119, 69)
@@ -9006,6 +8988,7 @@ class ScalpOverlayService : Service() {
           autoDemoSessionConsumed -> demoOrderVerificationStatus()
         fxRotationNavigating ->
           "🤖 ARMAT • ROTAȚIE • FĂRĂ ORDIN"
+        MANUAL_ONLY_797 -> "TEST MANUAL • QT DEMO • 3 MIN"
         autoDemoArmed && autoDemoSessionRequested ->
           "🤖 ARMAT • PREFLIGHT QT DEMO OK • ȘOC/TREND"
         autoDemoSessionRequested ->
@@ -9061,6 +9044,7 @@ class ScalpOverlayService : Service() {
       if (autoDemoSessionRequested && !autoDemoSessionConsumed &&
           lastBrokerAccountStatus.contains("QT DEMO IDENTIFICAT")) {
         touchProbeStatus?.text = when {
+          MANUAL_ONLY_797 -> manualDemoTapStatus552 ?: "TEST MANUAL • QT DEMO • 3 MIN"
           fxRotationNavigating -> "🤖 AUTO ACTIV • ROTAȚIE • EXECUȚIE ÎN PAUZĂ"
           // A real SCALP TREND alert may legitimately BIP on M5; only SHOCK
           // is permitted to submit a DEMO broker order in this build.

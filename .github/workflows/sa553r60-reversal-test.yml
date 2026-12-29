@@ -1,4 +1,4 @@
-name: SA796 RESTORE MOTOR SA618 QT DEMO
+name: SA797 MANUAL BUY 3 MIN QT DEMO
 
 on:
   push:
@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa796-restore-sa618
+  group: sa797-manual-demo
   cancel-in-progress: true
 
 permissions:
@@ -73,10 +73,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.127'
+          expo['version']='3.3.128'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=796
+          expo['android']['versionCode']=797
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -114,7 +114,18 @@ jobs:
               assert b.index('finalDemoVeto796(')<min([b.index(x) for x in ('svc.dispatchGesture(', 'target.node.performAction(') if x in b]), name
           assert 'if (real) return DemoOrderCheck(reason = "BLOCAT: QT REAL PE ECRAN")' in t
           assert 'DEMO_TEST_EXPIRY_MS_465 = 5 * 60_000L' in s
-          print('PASS restored legacy physical motor; all broker order paths have final Demo veto')
+          assert 'MANUAL_ONLY_797 = true' in s
+          assert 'MANUAL_EXPIRY_797 = 180_000L' in s
+          assert 'Închidere automată' in t and 'durations.single() == "00:03:00"' in t
+          assert 'if(MANUAL_ONLY_797) { clearChannelMarker555(); return }' in s
+          assert 'if (!MANUAL_ONLY_797 && autoDemoArmed && !manualDemoDiagnosticActive552)' in s
+          manual=s.split('val tapTestButton552 = localButton(',1)[1].split('tapTestRow552.addView(tapTestButton552,',1)[0]
+          assert 'pairReady(' not in manual and 'CONFIRMĂ BUY' not in manual
+          assert manual.count('pressVerifiedDemoStakeOnce429(')==1
+          assert manual.index('.putBoolean("attempted", true)') < manual.index('pressVerifiedDemoStakeOnce429(')
+          assert 'startTradeDiagnosticRec618(pair552, "BUY", true)' in manual
+          assert 'finalDemoVeto796' in t
+          print('PASS manual 3-minute Demo only, single deliberate BUY, breakout disabled, recording and durable order guard')
           PY796
 
       - name: Install dependencies
@@ -434,25 +445,26 @@ jobs:
       - name: Verify experimental APK and unchanged order safeguards
         run: |
           set -euo pipefail
-          git diff --exit-code 396d9f70bc7b426d78931aee02b26d7dd351ee28 HEAD -- .github/native-overlay/TradePositionGate.kt .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/ScalpOverlayService.kt
-          test "$(git hash-object .github/native-overlay/TouchTestService.kt)" = "9aebb25d5fc0006c5a084b8838be46cb6a3f4c3f"
+          git diff --exit-code 396d9f70bc7b426d78931aee02b26d7dd351ee28 HEAD -- .github/native-overlay/TradePositionGate.kt .github/native-overlay/BrokerAdapterRegistry.kt
+          test "$(git hash-object .github/native-overlay/TouchTestService.kt)" = "d66d497bc4b8fe74ad9b600ded80765882bef80e"
+          test "$(git hash-object .github/native-overlay/ScalpOverlayService.kt)" = "a154a748e4695afde2b93adda76b0421df5bed4a"
           APK="$(find scalp-atlas-new/android/app/build/outputs/apk/release -name '*.apk' | head -1)"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='796'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='797'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-796-RESTORE-SA618-G24-TEST.apk
-          sha256sum ScalpAtlas-796-RESTORE-SA618-G24-TEST.apk > ScalpAtlas-796-SHA256.txt
+          cp "$APK" ScalpAtlas-797-MANUAL-DEMO-G24-TEST.apk
+          sha256sum ScalpAtlas-797-MANUAL-DEMO-G24-TEST.apk > ScalpAtlas-797-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-796-RESTORE-SA618-G24-TEST
+          name: ScalpAtlas-797-MANUAL-DEMO-G24-TEST
           path: |
-            ScalpAtlas-796-RESTORE-SA618-G24-TEST.apk
-            ScalpAtlas-796-SHA256.txt
+            ScalpAtlas-797-MANUAL-DEMO-G24-TEST.apk
+            ScalpAtlas-797-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
