@@ -1853,7 +1853,7 @@ open class TouchTestService : AccessibilityService() {
       val svc = connected ?: return false
       val prefs797 = svc.getSharedPreferences("scalp_demo_order_safety", Context.MODE_PRIVATE)
       val prior = prefs797.getLong("lastAcceptedAt", 0L)
-      val window797 = if(prefs797.getLong("lastAcceptedWindow797",0L)==185_000L) 185_000L else 300_000L
+      val window797 = when(prefs797.getLong("lastAcceptedWindow797",0L)){185_000L->185_000L;305_000L->305_000L;else->300_000L}
       if (prior == 0L) return true
       val uptime = android.os.SystemClock.elapsedRealtime()
       val elapsed = uptime - prior
@@ -2863,7 +2863,7 @@ open class TouchTestService : AccessibilityService() {
      * does NOT establish that a previous broker order closed successfully.
      * If the timer is obscured or the broker theme changed, do not rearm.
      */
-    fun confirmedThreeMinuteDemoExpiry797(): Boolean {
+    fun confirmedFiveMinuteDemoExpiry805(): Boolean {
       val svc = connected ?: return false
       val root = readOnlyBrokerRoot(svc) ?: return false
       val pkg = root.packageName?.toString().orEmpty()
@@ -2933,7 +2933,7 @@ open class TouchTestService : AccessibilityService() {
           .matchEntire(label.value.trim())?.groupValues?.get(1)
       }
       val durations = (values + combined).distinct()
-      return durations.size == 1 && durations.single() == "00:03:00"
+      return durations.size == 1 && durations.single() == "00:05:00"
     }
 
     private fun readBrokerDemoOrder488(
@@ -2944,8 +2944,8 @@ open class TouchTestService : AccessibilityService() {
       if (visiblePair551 != expectedPair) return null to
         (if (visiblePair551 == null) "BLOCAT: ANTET QT DEMO/FX NECITIT"
          else "BLOCAT: CER " + expectedPair.take(15) + " • VĂD " + visiblePair551.take(15))
-      if (!confirmedThreeMinuteDemoExpiry797())
-        return null to "BLOCAT: EXPIRARE DEMO 00:03:00 NECONFIRMATĂ"
+      if (!confirmedFiveMinuteDemoExpiry805())
+        return null to "BLOCAT: EXPIRARE DEMO 00:05:00 NECONFIRMATĂ"
       val buy = checkOneDollarDemoTarget("BUY", true, null)
       val sell = checkOneDollarDemoTarget("SELL", true, null)
       val buyTarget = buy.target ?: return null to buy.reason
@@ -2978,8 +2978,8 @@ open class TouchTestService : AccessibilityService() {
       // 465: the previous broker attempt can remain open if the user
       // switches the expiry. Only the explicitly displayed 5-minute
       // QT DEMO field may authorize the continuous $1 pilot.
-      if (!confirmedThreeMinuteDemoExpiry797())
-        return "BLOCAT: TIMP QT DEMO 00:03:00 NECONFIRMAT"
+      if (!confirmedFiveMinuteDemoExpiry805())
+        return "BLOCAT: TIMP QT DEMO 00:05:00 NECONFIRMAT"
       // The readiness button MUST use the exact same Qt Demo / 1 USD /
       // payout exact 92% validators as the automatic one-shot click.
       // An optimistic preview must never claim that AUTO DEMO is ready
@@ -3139,7 +3139,7 @@ open class TouchTestService : AccessibilityService() {
           readVisibleDemoPair() != expectedPair ||
           (brokerPayout != null && (check.stakeCents != stakeCents ||
             other.stakeCents != stakeCents || check.payoutPercent != brokerPayout ||
-            other.payoutPercent != brokerPayout || !confirmedThreeMinuteDemoExpiry797())) ||
+            other.payoutPercent != brokerPayout || !confirmedFiveMinuteDemoExpiry805())) ||
           (brokerPayout == null && stakeCents > 100L &&
             !DemoStakeEditor.verifiedExactDemoStakeReadOnly(svc, stakeCents)))
         return "PRECHECK_NO_GESTURE: BROKER / SUMĂ SCHIMBATĂ"
@@ -3148,13 +3148,13 @@ open class TouchTestService : AccessibilityService() {
       val last = store.getLong("lastAcceptedAt", 0L)
       if (!priorDemoGestureCooldownComplete())
         return "PRECHECK_NO_GESTURE: COOLDOWN DEMO"
-      if (!store.edit().putLong("lastAcceptedAt", tick).putLong("lastAcceptedWindow797",if(brokerPayout!=null) 185_000L else 300_000L).commit())
+      if (!store.edit().putLong("lastAcceptedAt", tick).putLong("lastAcceptedWindow797",if(brokerPayout!=null) 305_000L else 300_000L).commit())
         return "PRECHECK_NO_GESTURE: BLOCARE NESALVATĂ"
       // The attempt is consumed even when Android rejects the gesture.
       if (svc.rootInActiveWindow?.packageName?.toString() != target.activePackage)
         return "GEST NECONFIRMAT • BROKER SCHIMBAT • FĂRĂ REPETARE"
       if (!finalDemoVeto796(svc, side, target.activePackage, stakeCents.takeIf { brokerPayout == null }, true, rect) ||
-          readVisibleDemoPair() != expectedPair || (brokerPayout != null && !confirmedThreeMinuteDemoExpiry797()))
+          readVisibleDemoPair() != expectedPair || (brokerPayout != null && !confirmedFiveMinuteDemoExpiry805()))
         return "GEST NECONFIRMAT • QT DEMO / BUTON SCHIMBAT • FĂRĂ REPETARE"
       val path = Path().apply { moveTo(x, y) }
       val gesture = GestureDescription.Builder()

@@ -1,13 +1,22 @@
-name: SA797 MANUAL BUY 3 MIN QT DEMO
+name: SA805 SCARITA DINAMICA QT DEMO
 
 on:
   push:
-    branches: [recovery/sa618-motor-796]
+    branches: [recovery/scarita-805-demo]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
       - '.github/scripts/integrate_scarita_observer600.mjs'
       - '.github/native-overlay/ScalpOverlayService.kt'
+      - '.github/native-overlay/Atlas25Core.java'
+      - '.github/native-overlay/ImpulseCore804.java'
+      - '.github/native-overlay/ScaritaCore805.java'
+      - '.github/native-overlay/TouchTestService.kt'
+      - '.github/scripts/ScaritaCore805Test.java'
+      - '.github/scripts/ImpulseCore804Test.java'
+      - '.github/native-overlay/AtlasIdentity801.java'
+      - '.github/scripts/AtlasIdentity801Test.java'
+      - '.github/scripts/Atlas25CoreTest.java'
       - 'scalp-atlas-new/shockNativeEngine.ts'
       - 'experiments/atlas70/**'
       - 'experiments/scalp-channel/**'
@@ -17,7 +26,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa797-manual-demo
+  group: sa805-scarita-demo
   cancel-in-progress: true
 
 permissions:
@@ -73,10 +82,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.128'
+          expo['version']='3.3.136'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=797
+          expo['android']['versionCode']=805
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -115,8 +124,8 @@ jobs:
           assert 'if (real) return DemoOrderCheck(reason = "BLOCAT: QT REAL PE ECRAN")' in t
           assert 'DEMO_TEST_EXPIRY_MS_465 = 5 * 60_000L' in s
           assert 'MANUAL_ONLY_797 = true' in s
-          assert 'MANUAL_EXPIRY_797 = 180_000L' in s
-          assert 'Închidere automată' in t and 'durations.single() == "00:03:00"' in t
+          assert 'MANUAL_EXPIRY_797 = 300_000L' in s
+          assert 'Închidere automată' in t and 'durations.single() == "00:05:00"' in t
           assert 'if(MANUAL_ONLY_797) { clearChannelMarker555(); return }' in s
           assert 'if (!MANUAL_ONLY_797 && autoDemoArmed && !manualDemoDiagnosticActive552)' in s
           manual=s.split('val tapTestButton552 = localButton(',1)[1].split('tapTestRow552.addView(tapTestButton552,',1)[0]
@@ -125,8 +134,48 @@ jobs:
           assert manual.index('.putBoolean("attempted", true)') < manual.index('pressVerifiedDemoStakeOnce429(')
           assert 'startTradeDiagnosticRec618(pair552, "BUY", true)' in manual
           assert 'finalDemoVeto796' in t
-          print('PASS manual 3-minute Demo only, single deliberate BUY, breakout disabled, recording and durable order guard')
+          import subprocess
+          old=subprocess.check_output(['git','show','b484dd167d44a131a3173798752ce2c7418846a5:.github/native-overlay/ScalpOverlayService.kt'],text=True)
+          def manual_block(v):return v.split('val tapTestButton552 = localButton(',1)[1].split('tapTestRow552.addView(tapTestButton552,',1)[0]
+          assert manual_block(old)==manual_block(s)
+          base='b484dd167d44a131a3173798752ce2c7418846a5'
+          old_t=subprocess.check_output(['git','show',base+':.github/native-overlay/TouchTestService.kt'],text=True)
+          expected_t=old_t.replace('confirmedThreeMinuteDemoExpiry797','confirmedFiveMinuteDemoExpiry805').replace('00:03:00','00:05:00')
+          expected_t=expected_t.replace('val window797 = if(prefs797.getLong("lastAcceptedWindow797",0L)==185_000L) 185_000L else 300_000L','val window797 = when(prefs797.getLong("lastAcceptedWindow797",0L)){185_000L->185_000L;305_000L->305_000L;else->300_000L}')
+          expected_t=expected_t.replace('if(brokerPayout!=null) 185_000L else 300_000L','if(brokerPayout!=null) 305_000L else 300_000L')
+          assert expected_t==t, 'Motor change outside expiration'
+          assert 'ScaritaCore805.SCAN_MS' in s and 'ScaritaCore805.keepWatching' in s
+          auto=s.split('private fun submitAtlas25Demo798(',1)[1].split('private fun verifyAtlas25Badge798(',1)[0]
+          assert auto.count('pressVerifiedDemoStakeOnce429(')==1
+          assert auto.index('.putBoolean("attempted",true)')<auto.index('pressVerifiedDemoStakeOnce429(')
+          assert 'quote.second!=92' in auto and 'startTradeDiagnosticRec618(pair,side,atlas798=true)' in auto
+          assert 'tradePositionGate.uncertainResult()' in auto
+          assert 'ScaritaCore805.Tracker()' in s and 'Atlas25Core.findScaritaFrame805' in s
+          assert 'body?.scarita805' in s and 'ScaritaCore805.ANALYSIS_MS' in s
+          observer=s.split('private fun observeAtlas25Frame798(',1)[1].split('private fun submitAtlas25Demo798(',1)[0]
+          assert all(x not in observer for x in ('atlasClock803','two803','findEarlyCandleCross800','findImpulseFrame804'))
+          assert 'if (verifiedOpen || (orderMayBeActive && insideBound))' in s
+          assert 'SCAN_MS=10_000L, ANALYSIS_MS=1_000L, FRESH_MS=2_500L, WATCH_MS=300_000L' in Path('.github/native-overlay/ScaritaCore805.java').read_text()
+          assert 'atlasIdentity801.ready(pair,generation,android.os.SystemClock.elapsedRealtime())' in s
+          cap=s.split('private fun processLatestImage(',1)[1].split('private fun observeAtlasPair801(',1)[0]
+          assert cap.index('observeAtlas25Frame798(fullFrame,now,tick801)')<cap.index('if(!legacyDue801){fullFrame.recycle();return}')
+          assert cap.index('observeAtlas25Frame798(fullFrame,now,tick801)')<cap.index('if (selectedTimeframe != "M5"')
+          assert 'observeAtlasPair801(pair,visiblePair,payout,now,elapsed,demo)' in s
+          assert 'AtlasIdentity801.parseTimeframe(result.text)' in s
+          assert 'val duration = 305_000L' in s
+          print('PASS exact SA797 TEST handler and gesture code (only expiry changes); strict Demo, one-position, five-minute expiry, ten-second scan, 1s analysis')
           PY796
+
+      - name: Test large and small stairs, wick rejection, watch limit and regressions
+        run: |
+          set -e
+          mkdir -p /tmp/atlas805
+          javac -encoding UTF-8 -d /tmp/atlas805 .github/native-overlay/AtlasIdentity801.java .github/native-overlay/Atlas25Core.java .github/native-overlay/ImpulseCore804.java .github/native-overlay/ScaritaCore805.java .github/scripts/Atlas25CoreTest.java .github/scripts/ImpulseCore804Test.java .github/scripts/ScaritaCore805Test.java
+          java -cp /tmp/atlas805 com.scalpatlas.app.Atlas25CoreTest
+          java -cp /tmp/atlas805 com.scalpatlas.app.ImpulseCore804Test
+          java -cp /tmp/atlas805 com.scalpatlas.app.ScaritaCore805Test
+          javac -encoding UTF-8 -d /tmp/atlas805 .github/native-overlay/AtlasIdentity801.java .github/scripts/AtlasIdentity801Test.java
+          java -cp /tmp/atlas805 com.scalpatlas.app.AtlasIdentity801Test
 
       - name: Install dependencies
         working-directory: scalp-atlas-new
@@ -208,6 +257,14 @@ jobs:
           cp .github/native-overlay/ScalpOverlayPackage.kt "$JAVA_DIR/ScalpOverlayPackage.kt"
           cp .github/native-overlay/ScalpOverlayModule.kt "$JAVA_DIR/ScalpOverlayModule.kt"
           cp .github/native-overlay/ScalpOverlayService.kt "$JAVA_DIR/ScalpOverlayService.kt"
+          cp .github/native-overlay/Atlas25Core.java "$JAVA_DIR/Atlas25Core.java"
+          cp .github/native-overlay/ImpulseCore804.java "$JAVA_DIR/ImpulseCore804.java"
+          cp .github/native-overlay/ScaritaCore805.java "$JAVA_DIR/ScaritaCore805.java"
+          sed -i 's/^package com.scalpatlas.app;$/package com.scalpatlas.livealerts;/' "$JAVA_DIR/ScaritaCore805.java"
+          sed -i 's/^package com.scalpatlas.app;$/package com.scalpatlas.livealerts;/' "$JAVA_DIR/ImpulseCore804.java"
+          cp .github/native-overlay/AtlasIdentity801.java "$JAVA_DIR/AtlasIdentity801.java"
+          sed -i 's/^package com.scalpatlas.app;$/package com.scalpatlas.livealerts;/' "$JAVA_DIR/AtlasIdentity801.java"
+          sed -i 's/^package com.scalpatlas.app;$/package com.scalpatlas.livealerts;/' "$JAVA_DIR/Atlas25Core.java"
           cp .github/native-overlay/ScaritaMotor.kt "$JAVA_DIR/ScaritaMotor.kt"
           sed -i 's/^package com.scalpatlas.app$/package com.scalpatlas.livealerts/' "$JAVA_DIR/ScaritaMotor.kt"
           cp .github/native-overlay/SignalJournal.kt "$JAVA_DIR/SignalJournal.kt"
@@ -445,26 +502,24 @@ jobs:
       - name: Verify experimental APK and unchanged order safeguards
         run: |
           set -euo pipefail
-          git diff --exit-code 396d9f70bc7b426d78931aee02b26d7dd351ee28 HEAD -- .github/native-overlay/TradePositionGate.kt .github/native-overlay/BrokerAdapterRegistry.kt
-          test "$(git hash-object .github/native-overlay/TouchTestService.kt)" = "d66d497bc4b8fe74ad9b600ded80765882bef80e"
-          test "$(git hash-object .github/native-overlay/ScalpOverlayService.kt)" = "a154a748e4695afde2b93adda76b0421df5bed4a"
+          git diff --exit-code b484dd167d44a131a3173798752ce2c7418846a5 HEAD -- .github/native-overlay/TradePositionGate.kt .github/native-overlay/BrokerAdapterRegistry.kt .github/native-overlay/DemoRecoveryLedger.kt
           APK="$(find scalp-atlas-new/android/app/build/outputs/apk/release -name '*.apk' | head -1)"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='797'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='805'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-797-MANUAL-DEMO-G24-TEST.apk
-          sha256sum ScalpAtlas-797-MANUAL-DEMO-G24-TEST.apk > ScalpAtlas-797-SHA256.txt
+          cp "$APK" ScalpAtlas-805-SCARITA-DEMO-G24.apk
+          sha256sum ScalpAtlas-805-SCARITA-DEMO-G24.apk > ScalpAtlas-805-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-797-MANUAL-DEMO-G24-TEST
+          name: ScalpAtlas-805-SCARITA-DEMO-G24
           path: |
-            ScalpAtlas-797-MANUAL-DEMO-G24-TEST.apk
-            ScalpAtlas-797-SHA256.txt
+            ScalpAtlas-805-SCARITA-DEMO-G24.apk
+            ScalpAtlas-805-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
