@@ -16,6 +16,7 @@ public final class Atlas25Core {
         // Same structural level after an observed early cross; never starts an entry.
         public final DynamicLevel continuation802;
         public final TwoCandle803 two803;
+        public final ImpulseCore804.Setup impulse804;
         public final boolean referenceWatch799;
         // Scan only: signed count of consecutive closed bodies; MIN_VALUE = unreadable.
         public final int rotationRun744;
@@ -35,7 +36,10 @@ public final class Atlas25Core {
             this(side,x,width,open,close,chartHeight,dynamic,run,referenceWatch,continuation,null);
         }
         LiveBody(int side,int x,int width,int open,int close,int chartHeight,DynamicLevel dynamic,int run,boolean referenceWatch,DynamicLevel continuation,TwoCandle803 two) {
-            this.side=side;this.x=x;this.width=width;this.open=open;this.close=close;this.chartHeight=chartHeight;this.dynamic=dynamic;this.rotationRun744=run;this.referenceWatch799=referenceWatch;this.continuation802=continuation;this.two803=two;
+            this(side,x,width,open,close,chartHeight,dynamic,run,referenceWatch,continuation,two,null);
+        }
+        LiveBody(int side,int x,int width,int open,int close,int chartHeight,DynamicLevel dynamic,int run,boolean referenceWatch,DynamicLevel continuation,TwoCandle803 two,ImpulseCore804.Setup impulse) {
+            this.side=side;this.x=x;this.width=width;this.open=open;this.close=close;this.chartHeight=chartHeight;this.dynamic=dynamic;this.rotationRun744=run;this.referenceWatch799=referenceWatch;this.continuation802=continuation;this.two803=two;this.impulse804=impulse;
         }
         double size(){return Math.abs(open-close)/(double)chartHeight;}
     }
@@ -355,6 +359,12 @@ public final class Atlas25Core {
         return new BadgeDetection(accepted[0],accepted[1],accepted[2],accepted[3],bands.size(),n);
     }
     public static LiveBody findEarlyCandleCross800(int[] px,int w,int h,int badgeY,int rightLimit) {
+        return findChartBody804(px,w,h,badgeY,rightLimit,false);
+    }
+    public static LiveBody findImpulseFrame804(int[] px,int w,int h,int badgeY,int rightLimit) {
+        return findChartBody804(px,w,h,badgeY,rightLimit,true);
+    }
+    private static LiveBody findChartBody804(int[] px,int w,int h,int badgeY,int rightLimit,boolean impulseOnly) {
         if(px==null||w<240||h<100||px.length!=w*h)return null;
         int left=(int)(w*.40), right=Math.min((int)(w*.91),rightLimit);
         if(right<=left)return null;
@@ -391,6 +401,8 @@ public final class Atlas25Core {
         int x=(lastStart+lastEnd)/2;
         ArrayList<Bar> bars=readClosedBars744(px,w,h,lastStart,lastEnd);
         Bar live=readBar(px,w,h,lastStart,lastEnd,lastSide,2);
+        if(impulseOnly)return new LiveBody(lastSide,x,width,open,close,h,null,rotationRun744(bars,live),false,null,null,
+            ImpulseCore804.detect(bars,live,h));
         DynamicLevel level=live==null?null:earlyBodyCross800(bars,live,open,close,h);
         return new LiveBody(lastSide,x,width,open,close,h,level,rotationRun744(bars,live),
             level==null && referencePotential799(bars,live),
