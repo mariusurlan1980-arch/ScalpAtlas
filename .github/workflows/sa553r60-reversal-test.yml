@@ -1,8 +1,8 @@
-name: SA808 ATLAS CONTINUARE TREND QT DEMO
+name: SA809 ATLAS RETRAGERE 50% QT DEMO
 
 on:
   push:
-    branches: [recovery/continuare-trend-808-demo]
+    branches: [recovery/retragere50-809-demo]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -29,7 +29,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa808-continuare-trend-demo
+  group: sa809-retragere50-demo
   cancel-in-progress: true
 
 permissions:
@@ -85,10 +85,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.139'
+          expo['version']='3.3.140'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=808
+          expo['android']['versionCode']=809
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -159,12 +159,15 @@ jobs:
           assert all(x not in observer for x in ('atlasClock803','two803','findEarlyCandleCross800','findImpulseFrame804','findScaritaFrame805'))
           previous=subprocess.check_output(['git','show','534b47d1180c8d7a2871e050adba6490bd4e134a:.github/native-overlay/ScalpOverlayService.kt'],text=True)
           def method(v,a,b):return v.split(a,1)[1].split(b,1)[0]
-          assert method(previous,'private fun submitAtlas25Demo798(','private fun verifyAtlas25Badge798(').replace('SCĂRIȚĂ DINAMICĂ','ATLAS CONTINUARE') == auto
+          assert method(previous,'private fun submitAtlas25Demo798(','private fun verifyAtlas25Badge798(').replace('SCĂRIȚĂ DINAMICĂ','ATLAS RETRAGERE 50%') == auto
           assert method(previous,'private fun verifyAtlas25Badge798(','// 578:')==method(s,'private fun verifyAtlas25Badge798(','// 578:')
-          previous807=subprocess.check_output(['git','show','70c202313b627a75a53db3bc006ffb81edb09e09:.github/native-overlay/ScalpOverlayService.kt'],text=True)
-          expected807=previous807.replace('ATLAS INVERSARE','ATLAS CONTINUARE').replace('AȘTEPT INVERSAREA','AȘTEPT RELUAREA')
-          expected807=expected807.replace('// Option A: old trend exhausts on a small candle, then first live\n      // opposite-color candle confirms by fresh movement. No legacy entry.','// Continuation: a small correction exhausts, then the first live\n      // trend-aligned candle confirms by fresh movement. No legacy entry.')
-          assert s==expected807, 'SA807 executor/rotation/overlay geometry must remain unchanged'
+          previous808=subprocess.check_output(['git','show','781deb505f5f4b61fb31e321a0ba2e30e3558104:.github/native-overlay/ScalpOverlayService.kt'],text=True)
+          expected808=previous808.replace('ATLAS CONTINUARE','ATLAS RETRAGERE 50%')
+          expected808=expected808.replace('// Continuation: a small correction exhausts, then the first live\n      // trend-aligned candle confirms by fresh movement. No legacy entry.','// Live 50% shock retracement followed by two fresh trend-aligned\n      // recovery observations within the same candle. No legacy entry.')
+          start=expected808.index('      atlasStatus798=when {',expected808.index('private fun observeAtlas25Frame798'))
+          end=expected808.index('      if(entry!=null) submitAtlas25Demo798',start)
+          expected808=expected808[:start]+'      atlasStatus798=if(entry!=null) "ATLAS RETRAGERE 50% • REVENIRE "+side\n        else "ATLAS RETRAGERE 50% • "+atlasTracker798.phase()+" "+side\n'+expected808[end:]
+          assert s==expected808, 'SA808 executor/rotation/overlay geometry must remain unchanged'
           assert 'if (verifiedOpen || (orderMayBeActive && insideBound))' in s
           assert 'SCAN_MS=10_000L, ANALYSIS_MS=1_000L, FRESH_MS=2_500L, WATCH_MS=300_000L' in ' '.join(Path('.github/native-overlay/ReversalCore807.java').read_text().split())
           assert 'atlasIdentity801.ready(pair,generation,android.os.SystemClock.elapsedRealtime())' in s
@@ -177,18 +180,18 @@ jobs:
           print('PASS exact SA797 TEST handler and gesture code (only expiry changes); strict Demo, one-position, five-minute expiry, ten-second scan, 1s analysis')
           PY796
 
-      - name: Test dominant trend continuation, counter-trend rejection, watch limit and legacy regressions
+      - name: Test same M5 candle 50% shock retracement, recovery and legacy regressions
         run: |
           set -e
-          mkdir -p /tmp/atlas808
-          javac -encoding UTF-8 -d /tmp/atlas808 .github/native-overlay/AtlasIdentity801.java .github/native-overlay/Atlas25Core.java .github/native-overlay/ImpulseCore804.java .github/native-overlay/ScaritaCore805.java .github/native-overlay/ReversalCore807.java .github/scripts/ReversalCore807Test.java .github/scripts/Atlas25CoreTest.java .github/scripts/ImpulseCore804Test.java .github/scripts/ScaritaCore805Test.java .github/scripts/ScaritaCore806Test.java
-          java -cp /tmp/atlas808 com.scalpatlas.app.Atlas25CoreTest
-          java -cp /tmp/atlas808 com.scalpatlas.app.ImpulseCore804Test
-          java -cp /tmp/atlas808 com.scalpatlas.app.ScaritaCore805Test
-          java -cp /tmp/atlas808 com.scalpatlas.app.ScaritaCore806Test
-          java -cp /tmp/atlas808 com.scalpatlas.app.ReversalCore807Test
-          javac -encoding UTF-8 -d /tmp/atlas808 .github/native-overlay/AtlasIdentity801.java .github/scripts/AtlasIdentity801Test.java
-          java -cp /tmp/atlas808 com.scalpatlas.app.AtlasIdentity801Test
+          mkdir -p /tmp/atlas809
+          javac -encoding UTF-8 -d /tmp/atlas809 .github/native-overlay/AtlasIdentity801.java .github/native-overlay/Atlas25Core.java .github/native-overlay/ImpulseCore804.java .github/native-overlay/ScaritaCore805.java .github/native-overlay/ReversalCore807.java .github/scripts/ReversalCore807Test.java .github/scripts/Atlas25CoreTest.java .github/scripts/ImpulseCore804Test.java .github/scripts/ScaritaCore805Test.java .github/scripts/ScaritaCore806Test.java
+          java -cp /tmp/atlas809 com.scalpatlas.app.Atlas25CoreTest
+          java -cp /tmp/atlas809 com.scalpatlas.app.ImpulseCore804Test
+          java -cp /tmp/atlas809 com.scalpatlas.app.ScaritaCore805Test
+          java -cp /tmp/atlas809 com.scalpatlas.app.ScaritaCore806Test
+          java -cp /tmp/atlas809 com.scalpatlas.app.ReversalCore807Test
+          javac -encoding UTF-8 -d /tmp/atlas809 .github/native-overlay/AtlasIdentity801.java .github/scripts/AtlasIdentity801Test.java
+          java -cp /tmp/atlas809 com.scalpatlas.app.AtlasIdentity801Test
 
       - name: Install dependencies
         working-directory: scalp-atlas-new
@@ -524,17 +527,17 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='808'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='809'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-808-CONTINUARE-DEMO-G24.apk
-          sha256sum ScalpAtlas-808-CONTINUARE-DEMO-G24.apk > ScalpAtlas-808-SHA256.txt
+          cp "$APK" ScalpAtlas-809-RETRAGERE50-DEMO-G24.apk
+          sha256sum ScalpAtlas-809-RETRAGERE50-DEMO-G24.apk > ScalpAtlas-809-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-808-CONTINUARE-DEMO-G24
+          name: ScalpAtlas-809-RETRAGERE50-DEMO-G24
           path: |
-            ScalpAtlas-808-CONTINUARE-DEMO-G24.apk
-            ScalpAtlas-808-SHA256.txt
+            ScalpAtlas-809-RETRAGERE50-DEMO-G24.apk
+            ScalpAtlas-809-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
