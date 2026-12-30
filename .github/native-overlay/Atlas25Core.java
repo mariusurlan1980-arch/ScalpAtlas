@@ -18,6 +18,7 @@ public final class Atlas25Core {
         public final TwoCandle803 two803;
         public final ImpulseCore804.Setup impulse804;
         public final ScaritaCore805.Setup scarita805;
+        public final ReversalCore807.Setup reversal807;
         public final boolean referenceWatch799;
         // Scan only: signed count of consecutive closed bodies; MIN_VALUE = unreadable.
         public final int rotationRun744;
@@ -43,7 +44,10 @@ public final class Atlas25Core {
             this(side,x,width,open,close,chartHeight,dynamic,run,referenceWatch,continuation,two,impulse,null);
         }
         LiveBody(int side,int x,int width,int open,int close,int chartHeight,DynamicLevel dynamic,int run,boolean referenceWatch,DynamicLevel continuation,TwoCandle803 two,ImpulseCore804.Setup impulse,ScaritaCore805.Setup scarita) {
-            this.side=side;this.x=x;this.width=width;this.open=open;this.close=close;this.chartHeight=chartHeight;this.dynamic=dynamic;this.rotationRun744=run;this.referenceWatch799=referenceWatch;this.continuation802=continuation;this.two803=two;this.impulse804=impulse;this.scarita805=scarita;
+            this(side,x,width,open,close,chartHeight,dynamic,run,referenceWatch,continuation,two,impulse,scarita,null);
+        }
+        LiveBody(int side,int x,int width,int open,int close,int chartHeight,DynamicLevel dynamic,int run,boolean referenceWatch,DynamicLevel continuation,TwoCandle803 two,ImpulseCore804.Setup impulse,ScaritaCore805.Setup scarita,ReversalCore807.Setup reversal) {
+            this.side=side;this.x=x;this.width=width;this.open=open;this.close=close;this.chartHeight=chartHeight;this.dynamic=dynamic;this.rotationRun744=run;this.referenceWatch799=referenceWatch;this.continuation802=continuation;this.two803=two;this.impulse804=impulse;this.scarita805=scarita;this.reversal807=reversal;
         }
         double size(){return Math.abs(open-close)/(double)chartHeight;}
     }
@@ -71,6 +75,9 @@ public final class Atlas25Core {
         double bodyCenter(){return (bodyTop+bodyBottom)/2d;}
     }
     private static ArrayList<Bar> readClosedBars744(int[] px,int w,int h,int liveStart,int liveEnd) {
+        return readClosedBars744(px,w,h,liveStart,liveEnd,3);
+    }
+    private static ArrayList<Bar> readClosedBars744(int[] px,int w,int h,int liveStart,int liveEnd,int minBody) {
         ArrayList<Bar> bars=new ArrayList<>();
         int start=-1,end=-1,dir=0;
         int liveWidth=liveEnd-liveStart+1;
@@ -79,11 +86,11 @@ public final class Atlas25Core {
             if(x<liveStart)for(int y=0;y<h;y++){
                 int color=candleColor(px[y*w+x]);if(color>0)green++;else if(color<0)red++;
             }
-            int next=green>=3&&green>2*red?1:red>=3&&red>2*green?-1:0;
+            int next=green>=minBody&&green>2*red?1:red>=minBody&&red>2*green?-1:0;
             if(start>=0&&(next==0||next!=dir)){
                 int width=end-start+1;
                 if(width>=Math.max(3,liveWidth*.55)&&width<=liveWidth*1.7){
-                    Bar b=readBar(px,w,h,start,end,dir);
+                    Bar b=readBar(px,w,h,start,end,dir,minBody);
                     if(b!=null)bars.add(b);
                 }
                 start=-1;
@@ -429,6 +436,9 @@ public final class Atlas25Core {
     public static LiveBody findScaritaFrame805(int[] px,int w,int h,int badgeY,int rightLimit) {
         return findChartBody804(px,w,h,badgeY,rightLimit,2);
     }
+    public static LiveBody findReversalFrame807(int[] px,int w,int h,int badgeY,int rightLimit) {
+        return findChartBody804(px,w,h,badgeY,rightLimit,3);
+    }
     private static LiveBody findChartBody804(int[] px,int w,int h,int badgeY,int rightLimit,int mode) {
         if(px==null||w<240||h<100||px.length!=w*h)return null;
         int left=(int)(w*.40), right=Math.min((int)(w*.91),rightLimit);
@@ -464,8 +474,12 @@ public final class Atlas25Core {
         int close=lastSide>0?bestTop:bestBottom, open=lastSide>0?bestBottom:bestTop;
         if(Math.abs(close-badgeY)>Math.max(5,h*.025))return null;
         int x=(lastStart+lastEnd)/2;
-        ArrayList<Bar> bars=readClosedBars744(px,w,h,lastStart,lastEnd);
+        ArrayList<Bar> bars=readClosedBars744(px,w,h,lastStart,lastEnd,mode==3?2:3);
         Bar live=readBar(px,w,h,lastStart,lastEnd,lastSide,2);
+        if(mode==3){
+            bars=recoverStairBars806(px,w,h,bars,live,width);
+            return new LiveBody(lastSide,x,width,open,close,h,null,rotationRun744(bars,live),false,null,null,null,null,ReversalCore807.detect(bars,live,h));
+        }
         if(mode==2){
             bars=recoverStairBars806(px,w,h,bars,live,width);
             return new LiveBody(lastSide,x,width,open,close,h,null,rotationRun744(bars,live),false,null,null,null,ScaritaCore805.detect(bars,live,h));
