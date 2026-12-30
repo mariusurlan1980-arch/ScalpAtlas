@@ -127,7 +127,7 @@ class ScalpOverlayService : Service() {
     // broker gesture lock remains aligned to the verified 5-minute DEMO
     // expiry; time alone never proves CLOSED and never triggers MG.
     private const val DEMO_TEST_EXPIRY_MS_465 = 5 * 60_000L // legacy attempts only
-    private const val MANUAL_ONLY_797 = true // keep legacy BREAKOUT disabled; ATLAS INVERSARE has its own entry path
+    private const val MANUAL_ONLY_797 = true // keep legacy BREAKOUT disabled; ATLAS IRC has its own entry path
     private const val MANUAL_EXPIRY_797 = 300_000L
     private const val TF_STALE_MS = 18000L
     private const val MARKET_STALE_MS = 12_000L
@@ -882,7 +882,7 @@ class ScalpOverlayService : Service() {
           mainHandler.post {
             touchProbeStatus?.text = if (autoDemoSessionConsumed)
               "🤖 TRANZACȚIE DEMO ANTERIOARĂ • VERIFIC ÎNCHIDEREA"
-            else "🤖 ATLAS INVERSARE • QT DEMO • REAL BLOCAT"
+            else "🤖 ATLAS IRC • QT DEMO • REAL BLOCAT"
           }
           // Stay eligible while the Android-authorized LIVE screen capture
           // exists. Only a user stop, OS capture revocation, or service death
@@ -4853,12 +4853,12 @@ class ScalpOverlayService : Service() {
         if (visiblePair == pair && payout == 92 && pairReady(now) &&
             currentPair(now) == pair && tfReady560 &&
             atlasIdentity801.ready(pair,chartIdentityGeneration560,elapsed)) {
-          // Keep the existing safety gate and full 10-second structure scan.
+          // Keep the existing safety gate and full 60-second structure scan.
           chartDwellStartedAt549 = elapsed
           channelScanReason561 = "AȘTEPT CADRE"
           channelScanFrames561 = 0
           channelWatchDirection561 = ""
-          channelScanDeadline558 = android.os.SystemClock.elapsedRealtime()+ReversalCore807.SCAN_MS
+          channelScanDeadline558 = android.os.SystemClock.elapsedRealtime()+StructureCore808.SCAN_MS
           dwell(pair, channelScanDeadline558, 12)
           return
         }
@@ -4919,17 +4919,17 @@ class ScalpOverlayService : Service() {
           after(minOf(remaining,1_000L)) { dwell(pair,deadline,retries) }
           return
         }
-        // ATLAS INVERSARE: the SA797 selector is unchanged. Extend only the
+        // ATLAS IRC: the SA797 selector is unchanged. Extend only the
         // current eligible chart while a NEW compatible setup remains visible.
         val atlasNow798=android.os.SystemClock.elapsedRealtime()
         val atlasWatch798=atlasSetup798
         if(remaining<=0L && payoutMissingSince559==0L &&
-            ReversalCore807.keepWatching(atlasNow798,deadline,atlasWatch798?.tick?:0L,
+            StructureCore808.keepWatching(atlasNow798,deadline,atlasWatch798?.tick?:0L,
               atlasWatch798!=null && atlasWatch798.pair==pair &&
                 atlasWatch798.epoch==marketEpoch && atlasWatch798.generation==chartIdentityGeneration560 &&
                 autoDemoSessionRequested && !autoDemoSessionConsumed &&
                 !manualDemoDiagnosticActive552 && !fxRotationNavigating)) {
-          fxButton.text="ATLAS INVERSARE • WATCH "+atlasWatch798?.side
+          fxButton.text="ATLAS IRC • WATCH "+atlasWatch798?.side
           after(250L){dwell(pair,deadline,retries)}
           return
         }
@@ -7286,7 +7286,7 @@ class ScalpOverlayService : Service() {
       }
       val tick801=android.os.SystemClock.elapsedRealtime()
       val legacyDue801=analyzerReady && !analysisBusy && now-lastFrameAt>=MIN_FRAME_INTERVAL_MS
-      val atlasDue801=tick801-lastAtlasCaptureTick801>=ReversalCore807.ANALYSIS_MS
+      val atlasDue801=tick801-lastAtlasCaptureTick801>=StructureCore808.ANALYSIS_MS
       if(!legacyDue801 && !atlasDue801)return
       if(atlasDue801)lastAtlasCaptureTick801=tick801
 
@@ -7483,7 +7483,7 @@ class ScalpOverlayService : Service() {
   // SA798 — strategy-only integration. Legacy order paths remain disabled.
   // Observation is optical and never fabricates a broker receipt.
   private data class AtlasSetup798(val pair:String,val epoch:Long,val generation:Long,val tick:Long,val side:String)
-  private val atlasTracker798=ReversalCore807.Tracker()
+  private val atlasTracker798=StructureCore808.Tracker()
   private val atlasIdentity801=AtlasIdentity801()
   @Volatile private var lastAtlasCaptureTick801=0L
   @Volatile private var lastAtlasTfAttempt801=0L
@@ -7530,7 +7530,7 @@ class ScalpOverlayService : Service() {
   }
 
   @Volatile private var atlasSetup798:AtlasSetup798?=null
-  @Volatile private var atlasStatus798="ATLAS INVERSARE • AȘTEPT TREND"
+  @Volatile private var atlasStatus798="ATLAS IRC • AȘTEPT TREND"
 
   private fun atlasContext798(pair:String,epoch:Long,generation:Long):Boolean {
     val now=System.currentTimeMillis()
@@ -7546,7 +7546,7 @@ class ScalpOverlayService : Service() {
       now-confirmedTfAt !in 0L..TF_STALE_MS ||
       epoch!=marketEpoch || generation!=chartIdentityGeneration560 ||
       currentDwellPair549!=pair || channelScanDeadline558<=0L ||
-      android.os.SystemClock.elapsedRealtime()-channelScanDeadline558 >= ReversalCore807.WATCH_MS-ReversalCore807.SCAN_MS ||
+      android.os.SystemClock.elapsedRealtime()-channelScanDeadline558 >= StructureCore808.WATCH_MS-StructureCore808.SCAN_MS ||
       !atlasIdentity801.ready(pair,generation,android.os.SystemClock.elapsedRealtime()) ||
       !pairReady(now) || currentPair(now)!=pair ||
       overlayView?.visibility!=View.VISIBLE) return false
@@ -7573,26 +7573,26 @@ class ScalpOverlayService : Service() {
         val top=(h*.17f).toInt(); val bottom=(h*.68f).toInt()
         val pixels=IntArray(w*(bottom-top))
         frame.getPixels(pixels,0,w,0,top,w,bottom-top)
-        Atlas25Core.findReversalFrame807(pixels,w,bottom-top,(badge.top+badge.bottom)/2-top,
+        Atlas25Core.findStructureFrame808(pixels,w,bottom-top,(badge.top+badge.bottom)/2-top,
           (badge.right-w*.06f).toInt())
       }
     } else null
     mainHandler.post {
-      // Option A: old trend exhausts on a small candle, then first live
-      // opposite-color candle confirms by fresh movement. No legacy entry.
-      val model=body?.reversal807
+      // IRC: detect trend, impulse and pullback geometrically, then require
+      // a fresh continuation cross. No candle-color sequence or legacy entry.
+      val model=body?.structure808
       if(body==null || model==null) {
         atlasSetup798=null
         atlasTracker798.observe(pair,epoch,generation,tick,null)
         if(!autoDemoSessionConsumed) atlasStatus798=if(body==null)
-          "ATLAS INVERSARE • LUMÂNARE NECITITĂ" else "ATLAS INVERSARE • FĂRĂ MODEL"
+          "ATLAS IRC • LUMÂNARE NECITITĂ" else "ATLAS IRC • FĂRĂ MODEL"
         return@post
       }
       if(android.os.SystemClock.elapsedRealtime()-tick !in 0L..1250L ||
           !atlasContext798(pair,epoch,generation)) {
         atlasSetup798=null
         atlasTracker798.observe(pair,epoch,generation,tick,null)
-        if(!autoDemoSessionConsumed)atlasStatus798="ATLAS INVERSARE • VERIFIC DEMO/M5"
+        if(!autoDemoSessionConsumed)atlasStatus798="ATLAS IRC • VERIFIC DEMO/M5"
         return@post
       }
       val entry=atlasTracker798.observe(pair,epoch,generation,tick,body)
@@ -7602,10 +7602,10 @@ class ScalpOverlayService : Service() {
       atlasSetup798=if(atlasTracker798.waiting())
         AtlasSetup798(pair,epoch,generation,tick,side) else null
       atlasStatus798=when {
-        entry!=null -> "ATLAS INVERSARE • PRIMA LUMÂNARE "+side
-        !atlasTracker798.waiting() -> "ATLAS INVERSARE • SEMNAL DEJA EVALUAT"
-        !model.confirmable -> "ATLAS INVERSARE • AȘTEPT INVERSAREA "+side
-        else -> "ATLAS INVERSARE • CONFIRM MIȘCAREA "+side
+        entry!=null -> "ATLAS IRC • CONTINUARE "+side
+        !atlasTracker798.waiting() -> "ATLAS IRC • SEMNAL DEJA EVALUAT"
+        !model.confirmable -> "ATLAS IRC • RETRAGERE • AȘTEPT RELUAREA "+side
+        else -> "ATLAS IRC • CONFIRM CONTINUAREA "+side
       }
       if(entry!=null) submitAtlas25Demo798(entry,generation)
     }
@@ -7622,7 +7622,7 @@ class ScalpOverlayService : Service() {
     val preflight=TouchTestService.inspectBrokerDemoOrder488(pair,currentOverlayBounds488())
     val quote=TouchTestService.readBrokerDemoOrder476(pair)
     if(!preflight.startsWith("PREGĂTIT AUTO DEMO") || quote==null || quote.second!=92 || !fresh()) {
-      atlasStatus798="ATLAS INVERSARE • FĂRĂ GEST • "+preflight.take(55)
+      atlasStatus798="ATLAS IRC • FĂRĂ GEST • "+preflight.take(55)
       return
     }
     val pkg=TouchTestService.activeDemoExecutorPackageForReview() ?: return
@@ -9049,7 +9049,7 @@ class ScalpOverlayService : Service() {
       val shockDisplay = if (shockObserved) percentFromCandle.toString() + "%" else "—%"
       qualityText?.text = shockDisplay
       compactStatusText?.text = when {
-        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA • ROTAȚIE" else "SA • ATLAS INVERSARE • DEMO"
+        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA • ROTAȚIE" else "SA • ATLAS IRC • DEMO"
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
           activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • BREAKOUT")
