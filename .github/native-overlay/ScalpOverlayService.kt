@@ -7570,7 +7570,7 @@ class ScalpOverlayService : Service() {
       val badge=Atlas25Core.findQuoteBadge(roi,roiW,roiH,x0,y0,w,h)
       if(!badge.found()) null else {
         scheduleAtlasTf801(frame,wall,tick,badge,currentDwellPair549,generation)
-        val top=(h*.17f).toInt(); val bottom=(h*.62f).toInt()
+        val top=(h*.17f).toInt(); val bottom=(h*.68f).toInt()
         val pixels=IntArray(w*(bottom-top))
         frame.getPixels(pixels,0,w,0,top,w,bottom-top)
         Atlas25Core.findScaritaFrame805(pixels,w,bottom-top,(badge.top+badge.bottom)/2-top,

@@ -92,6 +92,64 @@ public final class Atlas25Core {
         }
         return bars;
     }
+    /** SA806 only: recover a genuinely visible narrow/doji candle inside a
+     * geometrically established spacing gap. No price or missing candle is
+     * fabricated; if neither color has enough contiguous pixel support, keep
+     * the gap unreadable and the strategy will refuse that local line. */
+    private static ArrayList<Bar> recoverStairBars806(int[] px,int w,int h,ArrayList<Bar> original,Bar live,int liveWidth) {
+        if(live==null||original.size()<3)return original;
+        ArrayList<Bar> all=new ArrayList<>(original);all.add(live);
+        int[] gaps=new int[Math.min(all.size()-1,24)];
+        for(int i=0;i<gaps.length;i++){int j=all.size()-1-i;gaps[i]=all.get(j).x-all.get(j-1).x;}
+        java.util.Arrays.sort(gaps);
+        double spacing=gaps[gaps.length/2];
+        if(spacing<3||spacing>liveWidth*5d)return original;
+        ArrayList<Bar> recovered=new ArrayList<>();
+        for(int i=0;i<all.size()-1;i++){
+            Bar a=all.get(i),b=all.get(i+1);recovered.add(a);
+            int dx=b.x-a.x, count=(int)Math.round(dx/spacing);
+            if(count<2||count>6||Math.abs(dx-spacing*count)>spacing*.55)continue;
+            double local=(double)dx/count;
+            int half=Math.max(1,Math.min((int)((local-1)/2),Math.max(1,liveWidth/2)));
+            for(int j=1;j<count;j++){
+                int center=(int)Math.round(a.x+j*local);
+                int start=Math.max(a.x+1,center-half),end=Math.min(b.x-1,center+half);
+                if(start<0||end>=w||end-start+1<3)continue;
+                Bar chosen=null;
+                for(int dir:new int[]{1,-1}){
+                    int best=0,bt=-1,bb=-1,run=0;
+                    for(int y=1;y<h-1;y++){
+                        int same=0,opposite=0;
+                        for(int x=start;x<=end;x++){
+                            int c=candleColor(px[y*w+x]);if(c==dir)same++;else if(c==-dir)opposite++;
+                        }
+                        if(same>=2&&opposite==0){run++;if(run>best){best=run;bb=y;bt=y-run+1;}}
+                        else run=0;
+                    }
+                    if(best<1||best>h*.35)continue;
+                    // Search only the real colored pixels connected to the
+                    // body. The narrow bar must have at least 3 colored rows.
+                    int top=bt,bottom=bb;
+                    for(int y=bt-1;y>0;y--){
+                        boolean hit=false;for(int x=Math.max(start,center-1);x<=Math.min(end,center+1);x++)
+                            if(candleColor(px[y*w+x])==dir){hit=true;break;}
+                        if(!hit)break;top=y;
+                    }
+                    for(int y=bb+1;y<h-1;y++){
+                        boolean hit=false;for(int x=Math.max(start,center-1);x<=Math.min(end,center+1);x++)
+                            if(candleColor(px[y*w+x])==dir){hit=true;break;}
+                        if(!hit)break;bottom=y;
+                    }
+                    if(bottom-top<2||bottom-top>h*.55)continue;
+                    Bar candidate=new Bar(center,top,bottom,dir,bt,bb);
+                    if(chosen!=null){chosen=null;break;} // ambiguous mixed colors
+                    chosen=candidate;
+                }
+                if(chosen!=null)recovered.add(chosen);
+            }
+        }
+        return recovered;
+    }
     static int rotationRun744(java.util.List<Bar> bars,Bar live) {
         if(live==null||bars.size()<2)return Integer.MIN_VALUE;
         int n=bars.size();
@@ -408,7 +466,10 @@ public final class Atlas25Core {
         int x=(lastStart+lastEnd)/2;
         ArrayList<Bar> bars=readClosedBars744(px,w,h,lastStart,lastEnd);
         Bar live=readBar(px,w,h,lastStart,lastEnd,lastSide,2);
-        if(mode==2)return new LiveBody(lastSide,x,width,open,close,h,null,rotationRun744(bars,live),false,null,null,null,ScaritaCore805.detect(bars,live,h));
+        if(mode==2){
+            bars=recoverStairBars806(px,w,h,bars,live,width);
+            return new LiveBody(lastSide,x,width,open,close,h,null,rotationRun744(bars,live),false,null,null,null,ScaritaCore805.detect(bars,live,h));
+        }
         if(mode==1)return new LiveBody(lastSide,x,width,open,close,h,null,rotationRun744(bars,live),false,null,null,
             ImpulseCore804.detect(bars,live,h));
         DynamicLevel level=live==null?null:earlyBodyCross800(bars,live,open,close,h);
