@@ -3,7 +3,7 @@ package com.scalpatlas.app;
 import java.util.Arrays;
 import java.util.List;
 
-/** ATLAS INVERSARE A: first live candle against a fading prior trend.
+/** ATLAS CONTINUARE: first live candle resuming a verified dominant trend after a fading pullback.
  * Read-only geometry, exact mirror for BUY and SELL; never dispatches an order. */
 public final class ReversalCore807 {
     public static final long SCAN_MS=10_000L, ANALYSIS_MS=1_000L,
@@ -36,46 +36,82 @@ public final class ReversalCore807 {
         return b.x-a.x>=gap*.65&&b.x-a.x<=gap*1.5;
     }
 
+    private static double high(int side,Atlas25Core.Bar b) {
+        return -side*(side>0?b.top:b.bottom);
+    }
+    private static double medianHeight(List<Atlas25Core.Bar> bars,int from,int to) {
+        int[] heights=new int[to-from];
+        for(int i=from;i<to;i++)heights[i-from]=height(bars.get(i));
+        Arrays.sort(heights);
+        return Math.max(3,heights[heights.length/2]);
+    }
+
+    /** Dominant direction must be visible BEFORE the local correction.
+     * Five or more consecutive closed bars; compare directional closes and
+     * the two halves' actual highs/lows, not merely candle color. */
+    private static boolean dominant(List<Atlas25Core.Bar> bars,int from,int to,int side,
+            double body) {
+        int n=to-from, mid=from+n/2, favorable=0;
+        if(n<5 || bars.get(to-1).side!=side)return false;
+        double firstHigh=Double.NEGATIVE_INFINITY,firstLow=Double.POSITIVE_INFINITY;
+        double lastHigh=Double.NEGATIVE_INFINITY,lastLow=Double.POSITIVE_INFINITY;
+        for(int i=from;i<to;i++){
+            Atlas25Core.Bar b=bars.get(i);
+            if(i>from&&close(side,b)>close(side,bars.get(i-1)))favorable++;
+            if(i<mid){firstHigh=Math.max(firstHigh,high(side,b));firstLow=Math.min(firstLow,extreme(side,b));}
+            else {lastHigh=Math.max(lastHigh,high(side,b));lastLow=Math.min(lastLow,extreme(side,b));}
+        }
+        double step=Math.max(2,body*.20);
+        return favorable*5>=3*(n-1)
+            &&close(side,bars.get(to-1))-open(side,bars.get(from))>=body*1.5
+            &&lastHigh>=firstHigh+step&&lastLow>=firstLow+step;
+    }
+
     static Setup detect(List<Atlas25Core.Bar> bars,Atlas25Core.Bar live,int chartHeight) {
-        if(bars==null||live==null||live.side==0||bars.size()<5||chartHeight<100)return null;
+        if(bars==null||live==null||live.side==0||bars.size()<7||chartHeight<100)return null;
         int n=bars.size();
         Atlas25Core.Bar neutral=bars.get(n-1);
         if(neutral.side==0)return null;
         int side=-neutral.side, gap=live.x-neutral.x;
         if(gap<3)return null;
 
-        // Adaptive window: at least four readable trend candles, with up to 12
-        // previous consecutive candles, not a compulsory seven-candle pattern.
-        int first=n-1;
-        while(first>0&&n-1-first<12&&adjacent(bars.get(first-1),bars.get(first),gap))first--;
-        for(int start=Math.max(first,n-13);start<=n-5;start++) {
-            int m=n-1-start;
-            int[] heights=new int[m];int opposite=0,advances=0;
-            double priorExtreme=Double.POSITIVE_INFINITY;
-            for(int i=start;i<n-1;i++){
+        int contiguous=n-1;
+        while(contiguous>0&&n-contiguous<18&&adjacent(bars.get(contiguous-1),bars.get(contiguous),gap))contiguous--;
+
+        // A short counter-direction correction contains the small fading
+        // candle from SA807. Its reversal must agree with the older trend;
+        // long reversals, flat markets and ambiguous/hidden context fail closed.
+        for(int pull=2;pull<=6;pull++) {
+            int start=n-pull, from=Math.max(contiguous,start-12);
+            if(start-from<5)continue;
+            double typical=medianHeight(bars,from,start);
+            if(!dominant(bars,from,start,side,typical))continue;
+            double peak=high(side,bars.get(start-1)),base=Double.POSITIVE_INFINITY;
+            for(int i=from;i<start;i++)base=Math.min(base,extreme(side,bars.get(i)));
+            double impulse=peak-base;
+            if(impulse<typical*1.5)continue;
+
+            int opposite=0,advances=0;
+            double floor=Double.POSITIVE_INFINITY;
+            boolean broken=false;
+            for(int i=start;i<n;i++){
                 Atlas25Core.Bar b=bars.get(i);
                 if(b.side==-side)opposite++;
-                if(i>start&&close(side,b)<close(side,bars.get(i-1)))advances++;
-                heights[i-start]=height(b);
-                priorExtreme=Math.min(priorExtreme,extreme(side,b));
+                if(i==start ? close(side,b)<close(side,bars.get(i-1)) :
+                    close(side,b)<=close(side,bars.get(i-1)))advances++;
+                if(high(side,b)>peak+Math.max(3,typical*.25))broken=true;
+                floor=Math.min(floor,extreme(side,b));
             }
-            Arrays.sort(heights);
-            double typical=Math.max(3,heights[m/2]);
-            double before=close(side,bars.get(n-2)), nc=close(side,neutral), ne=extreme(side,neutral);
-            double movement=open(side,bars.get(start))-before;
-
-            // Clear prior decline (BUY) or rise (SELL), with loss of momentum
-            // on a small last candle of the old direction near the extreme.
-            if(opposite*5<m*3||advances*2<m-1||movement<typical*1.4)continue;
-            if(height(neutral)>Math.max(3,typical*.50))continue;
-            if(ne>priorExtreme+Math.max(2,typical*.22))continue;
-            if(nc>before+Math.max(2,typical*.20))continue;
+            if(broken||opposite*5<pull*3||advances*2<pull)continue;
+            double depth=peak-floor;
+            if(depth<Math.max(3,typical*.25)||depth>impulse*.65||floor<=base)continue;
+            double before=close(side,bars.get(n-2)),nc=close(side,neutral),ne=extreme(side,neutral);
+            if(height(neutral)>Math.max(3,typical*.60))continue;
+            if(ne>floor+Math.max(2,typical*.22)||nc>before+Math.max(2,typical*.20))continue;
 
             double o=open(side,live),p=close(side,live),le=extreme(side,live);
             if(Math.abs(o-nc)>Math.max(3,typical*.30))continue;
-            if(le<ne-Math.max(3,typical*.45))continue;
-            // Do not chase an already elongated live candle. The last
-            // closed candle must still be the small opposite-color candle.
+            if(le<ne-Math.max(3,typical*.45)||peak-le>impulse*.65||le<=base)continue;
             if(height(live)>Math.max(4,typical*.85))continue;
             boolean confirmable=live.side==side&&p-o>=Math.max(2,typical*.06)
                 &&p-nc>=Math.max(1,typical*.04);
@@ -108,7 +144,7 @@ public final class ReversalCore807 {
             Setup a=previous;
             long delta=tick-previousAt;
             previous=s;previousAt=tick;waiting=true;
-            // On first visible reversal candle: a fresh observation followed
+            // On first live continuation candle after a verified pullback: a fresh observation followed
             // by actual movement toward its new color; never wait for candle B.
             if(a==null||delta<500||delta>FRESH_MS||!s.confirmable||a.side!=s.side||
                 Math.abs(a.neutralX-s.neutralX)>2||Math.abs(a.liveX-s.liveX)>2||
