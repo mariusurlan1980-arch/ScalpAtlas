@@ -284,14 +284,11 @@ public final class StructureCore808 {
         for(int i=first;i<n;i++)ranges[i-first]=bars.get(i).bottom-bars.get(i).top+1;
         Arrays.sort(ranges);
         double typical=Math.max(4,ranges[ranges.length/2]);
-        // SA815: determine the independent dominant direction across the
-        // complete readable 5–12 candle window, not the last five alone.
-        // A short counter-move must not become an opposing trade.
-        int direction=dominantDirection815(bars,first,n,typical);
-        if(direction==0)return new Inspection(null,"TREND NECONFIRMAT");
-        if(direction!=d)return new Inspection(null,
-            "TREND "+(direction>0?"BUY":"SELL")+" • CULOARE CONTRARĂ");
-        if(ref.side!=d)return new Inspection(null,"TREND "+(d>0?"BUY":"SELL")+" • AȘTEPT L1/L2 ACEEAȘI CULOARE");
+        // SA816: the same-colour L1/L2 sequence selects BUY or SELL.
+        // No dominant trend, directional slope or trend-strength filter.
+        // The closed-bar window is still used for local distance, extremes,
+        // support/resistance and optical quality checks, not direction.
+        if(ref.side!=d)return new Inspection(null,"AȘTEPT L1/L2 ACEEAȘI CULOARE");
         if(before.side!=-d)return new Inspection(null,"L3+ / SECVENȚĂ DEJA AVANSATĂ");
         // Reject an already abnormally extended reference candle.
         if(Math.abs(ref.bodyBottom-ref.bodyTop)>2.5*typical)
