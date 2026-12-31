@@ -3,12 +3,14 @@ package com.scalpatlas.app;
 import java.util.Arrays;
 import java.util.List;
 
-/** ATLAS IRC: direction from price structure, not a candle-color sequence.
+/** SA811 ATLAS IRC EARLY: direction from price structure, not a candle-color sequence.
  * All quantities are optical chart pixels, normalized to the candidate direction.
  * No broker, stake, Android or order permissions. */
 public final class StructureCore808 {
     public static final long SCAN_MS=60_000L, ANALYSIS_MS=1_000L,
         FRESH_MS=2_500L, WATCH_MS=300_000L;
+    // Experimental Demo parameters: more admissible pullbacks, earlier recovery.
+    static final double MIN_PULL=.18, MAX_PULL=.67, RECOVER=.30, MAX_RECOVER=.60;
     public static final class Setup {
         public final int side, anchorX, liveX;
         public final double peak, floor, level, price, typical;
@@ -75,32 +77,32 @@ public final class StructureCore808 {
         // highs/lows, positive center slope, and non-choppy net progress.
         double earlyHi=Math.max(hi(d,a),hi(d,b)), earlyLo=Math.min(lo(d,a),lo(d,b));
         double lateHi=Math.max(hi(d,prev),hi(d,e)), lateLo=Math.min(lo(d,prev),lo(d,e));
-        if(lateHi-earlyHi<typical*.65||lateLo-earlyLo<typical*.45)return null;
+        if(lateHi-earlyHi<typical*.45||lateLo-earlyLo<typical*.25)return null;
         double travel=0;int advances=0;
         for(int i=end-3;i<=end;i++){
             double delta=mid(d,bars.get(i))-mid(d,bars.get(i-1));
             travel+=Math.abs(delta);if(delta>eps)advances++;
         }
         double net=mid(d,e)-mid(d,a);
-        if(advances<3||net<typical||travel<=0||net/travel<.62)return null;
+        if(advances<2||net<typical*.75||travel<=0||net/travel<.50)return null;
         // A genuine recent impulse: directional highs/lows and close advance.
         double impulseStart=lo(d,c),peak=hi(d,e),amp=peak-impulseStart;
-        if(amp<Math.max(8,typical*1.5)||hi(d,e)<hi(d,prev)+eps||
+        if(amp<Math.max(8,typical*1.25)||hi(d,e)<hi(d,prev)||
             lo(d,e)<lo(d,prev)-eps||hi(d,prev)<hi(d,c)-eps||
-            mid(d,e)-mid(d,c)<typical*.85||peak-close(d,e)>typical*.5)return null;
+            mid(d,e)-mid(d,c)<typical*.65||peak-close(d,e)>typical*.65)return null;
         double floor=lo(d,live),pullHigh=Double.NEGATIVE_INFINITY;
         for(int i=end+1;i<n;i++){
             Atlas25Core.Bar p=bars.get(i);
             floor=Math.min(floor,lo(d,p));pullHigh=Math.max(pullHigh,hi(d,p));
         }
         double price=close(d,live),depth=peak-floor;
-        // Require an actual 25–65% correction that preserves the impulse origin.
-        // A break of the prior peak before entry or overly deep pullback cancels.
-        if(depth<Math.max(3,amp*.25)||depth>amp*.65||floor<=impulseStart||
+        // Allow a real 18–67% correction, including shallower pullbacks.
+        // Noise, breaks of the impulse origin or prior peak still invalidate.
+        if(depth<Math.max(Math.max(4,typical*.25),amp*MIN_PULL)||depth>amp*MAX_PULL||floor<=impulseStart||
             pullHigh>peak+eps||hi(d,live)>peak+eps)return null;
-        double level=floor+depth*.45,room=Math.max(2,typical*.20);
-        if(price>=peak-room)return null; // no chasing near prior extreme
-        boolean confirmable=price>=level+eps && price<=level+Math.max(3,depth*.28);
+        double level=floor+depth*RECOVER,room=Math.max(Math.max(2,typical*.30),depth*(1-MAX_RECOVER));
+        if(price>peak-room)return null; // leave meaningful room before the previous extreme
+        boolean confirmable=price>=level+eps && price<=floor+depth*MAX_RECOVER;
         return new Setup(d,e.x,live.x,peak,floor,level,price,typical,confirmable);
     }
 
@@ -132,9 +134,10 @@ public final class StructureCore808 {
                 Math.abs(a.peak-s.peak)>2||Math.abs(a.floor-s.floor)>2||
                 Math.abs(a.level-s.level)>2)return null;
             double eps=Math.max(1,s.typical*.06);
-            // Observed cross from the pullback side of the recovery level on
-            // two fresh frames, not a static photo or an already advanced candle.
-            if(a.price>a.level||s.price<s.level+eps||s.price-a.price<eps)return null;
+            // Early recovery on two fresh frames. Accept a one-epsilon band
+            // around the threshold to tolerate pixel rounding, not a late chase.
+            // No signal if the prior frame was already confirmable or if price stalls.
+            if(a.confirmable||a.price>a.level+eps||s.price<s.level+eps||s.price-a.price<eps)return null;
             issuedAt=tick;issuedAnchor=s.anchorX;issuedSide=s.side;waiting=false;
             return new Atlas25Core.LiveEntry(p,s.side>0?"BUY":"SELL",e,tick);
         }
