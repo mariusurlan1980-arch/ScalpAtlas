@@ -450,6 +450,9 @@ public final class Atlas25Core {
     public static LiveBody findStructureFrame808(int[] px,int w,int h,int badgeY,int rightLimit) {
         return findChartBody804(px,w,h,badgeY,rightLimit,4);
     }
+    public static LiveBody findFreePullbackFrame813(int[] px,int w,int h,int badgeY,int rightLimit) {
+        return findChartBody804(px,w,h,badgeY,rightLimit,5);
+    }
     private static LiveBody findChartBody804(int[] px,int w,int h,int badgeY,int rightLimit,int mode) {
         if(px==null||w<240||h<100||px.length!=w*h)return null;
         int left=(int)(w*.40), right=Math.min((int)(w*.91),rightLimit);
@@ -487,9 +490,9 @@ public final class Atlas25Core {
         int x=(lastStart+lastEnd)/2;
         ArrayList<Bar> bars=readClosedBars744(px,w,h,lastStart,lastEnd,mode>=3?2:3);
         Bar live=readBar(px,w,h,lastStart,lastEnd,lastSide,2);
-        if(mode==4){
+        if(mode==4||mode==5){
             bars=recoverStairBars806(px,w,h,bars,live,width);
-            StructureCore808.Inspection inspection=StructureCore808.inspect(bars,live,h);
+            StructureCore808.Inspection inspection=mode==5?StructureCore808.inspectFree813(bars,live,h):StructureCore808.inspect(bars,live,h);
             return new LiveBody(lastSide,x,width,open,close,h,null,rotationRun744(bars,live),false,null,null,null,null,null,inspection.setup,inspection.reason);
         }
         if(mode==3){
