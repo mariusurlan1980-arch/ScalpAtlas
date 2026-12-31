@@ -1634,6 +1634,9 @@ class ScalpOverlayService : Service() {
     if (TouchTestService.activeDemoExecutorPackageForReview() != visiblePackage)
       return "464 • FEREASTRĂ DEMO SCHIMBATĂ • FĂRĂ ORDIN"
 
+    if(try {readDemoBadgeForEffect512()?.let { it>0 }==true}catch(_:Exception){true})
+      return "465 • INDICATOR ORDIN ACTIV • FĂRĂ REPETARE"
+
     // This state change is only a timed DEMO pilot release of UNKNOWN.
     // It is NOT a brokerVerifiedEmptyDemoReview and books NO P/L.
     if (!tradePositionGate.releaseUnknownGestureForExpiredDemoPilot464(
@@ -1674,6 +1677,13 @@ class ScalpOverlayService : Service() {
   }
 
   private fun demoOrderVerificationStatus(): String {
+    if(MANUAL_ONLY_797 && getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
+        .getBoolean("attempted",false)) {
+      val visible=orderObservation815.status()
+      val reason=demoOrderVerificationReason
+      return if(reason.isNullOrBlank() || reason.contains("AȘTEPT EXPIRAREA"))visible
+        else visible+" • "+reason.replaceFirst(Regex("^\\d+ • "),"").take(40)
+    }
     val reason = demoOrderVerificationReason
     return if (reason.isNullOrBlank()) "ARMAT · VERIFIC ORDINUL"
     else "ORDINE ÎN PAUZĂ · " + reason
@@ -1743,6 +1753,7 @@ class ScalpOverlayService : Service() {
             verifiedDemoAccountAt > 0L &&
             proofNow463 - verifiedDemoAccountAt in 0L..90_000L &&
             !diagnostic.contains("QT REAL IDENTIFICAT")
+          observeDemoOrder815(proofNow463)
           val passiveStatus463 = inspectPassiveDemoProof463(
             proofNow463, proofPackage463, chartCache463
           )
@@ -1754,6 +1765,12 @@ class ScalpOverlayService : Service() {
           if (effectiveStatus464 != null) {
             lastAutoDemoHistoryNavStatus = effectiveStatus464
             lastAutoDemoHistoryNavStatusAt = proofNow463
+          }
+          if(!getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false)) {
+            orderObservation815.clear()
+            // Stale manual gesture text previously hid live strategy diagnostics.
+            if(manualDemoTapStatus552?.contains("TRANSMIS • AȘTEPT ID OPEN")==true)
+              manualDemoTapStatus552=null
           }
           if (autoDemoSessionConsumed) {
             touchProbeStatus?.text = demoOrderVerificationStatus()
@@ -7669,32 +7686,39 @@ class ScalpOverlayService : Service() {
     }
   }
 
+  // SA815: a shared read-only monitor covers manual TEST and automatic
+  // entries without changing either gesture path or rotation. Do not equate
+  // the Android gesture or the visible chart counter with a broker UUID.
+  private val orderObservation815=StructureCore808.OrderObservation815()
+  private fun observeDemoOrder815(nowElapsed:Long) {
+    val prefs=getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
+    if(!prefs.getBoolean("attempted",false)){
+      orderObservation815.clear()
+      return
+    }
+    val token=prefs.getLong("attemptedWallAt454",-1L)
+    val pair=prefs.getString("expectedPair429",null)
+    val pkg=prefs.getString("expectedPackage429",null)
+    val verified=try { pair!=null && pkg!=null && !shuttingDown && mediaProjection!=null &&
+        !realAccountSafetyStop517 && !accountRecheckPending && !historyPageVisible433 &&
+        !fxRotationNavigating && TouchTestService.ready() &&
+        TouchTestService.demoFxAccountInForeground() && !TouchTestService.realFxAccountVisible() &&
+        TouchTestService.activeDemoExecutorPackageForReview()==pkg &&
+        TouchTestService.readVisibleDemoPair()==pair && !TouchTestService.fxListVisible(false) }catch(_:Exception){false}
+    val badge=if(verified)try {readDemoBadgeForEffect512()}catch(_:Exception){null} else null
+    val status=orderObservation815.observe(token,nowElapsed,System.currentTimeMillis()-token,
+        orderExpiry797(prefs),verified,badge)
+    // Only the current receipt is displayed. The durable position guard is
+    // untouched, and absence of the chart counter is not closure evidence.
+    if(autoDemoSessionConsumed && token>0L)atlasStatus798=status
+  }
+
   private fun verifyAtlas25Badge798(pair:String,pkg:String,wall:Long) {
     val prefs=getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE)
-    mainHandler.postDelayed(object:Runnable{
-      var checks=0
-      var consecutive=0
-      override fun run(){
-        if(shuttingDown || mediaProjection==null || realAccountSafetyStop517 ||
-          TouchTestService.realFxAccountVisible() || !prefs.getBoolean("attempted",false) ||
-          prefs.getLong("attemptedWallAt454",-1L)!=wall)return
-        if(checks++>=18){
-          atlasStatus798="GEST TRANSMIS • INDICATOR ORDIN NECITIT"
-          android.util.Log.i("Atlas25","BROKER_UNCONFIRMED")
-          return
-        }
-        val visible=TouchTestService.demoFxAccountInForeground() &&
-          TouchTestService.activeDemoExecutorPackageForReview()==pkg &&
-          TouchTestService.readVisibleDemoPair()==pair && !TouchTestService.fxListVisible(false) &&
-          readDemoBadgeForEffect512()==1
-        consecutive=if(visible)consecutive+1 else 0
-        if(consecutive>=2){
-          atlasStatus798="ORDIN DEMO VIZIBIL 2/2 • ID NECITIT"
-          android.util.Log.i("Atlas25","BROKER_BADGE_VISIBLE_2_OF_2")
-          // No position ID or CLOSED proof is inferred from this read.
-        }else mainHandler.postDelayed(this,700L)
-      }
-    },750L)
+    if(prefs.getLong("attemptedWallAt454",-1L)==wall &&
+        prefs.getString("expectedPair429",null)==pair &&
+        prefs.getString("expectedPackage429",null)==pkg)
+      observeDemoOrder815(android.os.SystemClock.elapsedRealtime())
   }
 
   // 578: a fresh same-color, stair-aligned result is required at dispatch.
@@ -9047,7 +9071,7 @@ class ScalpOverlayService : Service() {
       val shockDisplay = if (shockObserved) percentFromCandle.toString() + "%" else "—%"
       qualityText?.text = shockDisplay
       compactStatusText?.text = when {
-        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA814 • ROTAȚIE" else "SA814 • ATLAS L2 • DEMO"
+        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA815 • ROTAȚIE" else "SA815 • ATLAS L2 • DEMO"
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
           activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • BREAKOUT")
@@ -9419,6 +9443,8 @@ class ScalpOverlayService : Service() {
         val reason546 = when {
           realAccountIdentified || realAccountSafetyStop517 -> "QT REAL: ORDINE BLOCATE"
           !demoAccountIdentified -> "CONT DEMO NECONFIRMAT"
+          autoDemoSessionConsumed ->
+            "ORDIN: " + demoOrderVerificationStatus().take(72)
           manualDemoTapStatus552 != null ->
             manualDemoTapStatus552!!.take(75)
           fxRotationNavigating ->
@@ -9426,8 +9452,6 @@ class ScalpOverlayService : Service() {
             else if (lastCompletedPair549 != "FĂRĂ PERECHE ANALIZATĂ")
               "ULTIMA: " + lastCompletedPair549.take(61)
             else "ROTAȚIE: " + lastFxRotationMismatch548.take(72)
-          autoDemoSessionConsumed ->
-            "ORDIN: " + demoOrderVerificationStatus().take(72)
           MANUAL_ONLY_797 && autoDemoSessionRequested ->
             "L2: " + atlasStatus798.removePrefix("ATLAS L2 • ").take(65)
           demoDiagGestureChecks546 > 0 ->
