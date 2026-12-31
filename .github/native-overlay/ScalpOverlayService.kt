@@ -882,7 +882,7 @@ class ScalpOverlayService : Service() {
           mainHandler.post {
             touchProbeStatus?.text = if (autoDemoSessionConsumed)
               "🤖 TRANZACȚIE DEMO ANTERIOARĂ • VERIFIC ÎNCHIDEREA"
-            else "🤖 ATLAS RL • QT DEMO • REAL BLOCAT"
+            else "🤖 ATLAS L2 • QT DEMO • REAL BLOCAT"
           }
           // Stay eligible while the Android-authorized LIVE screen capture
           // exists. Only a user stop, OS capture revocation, or service death
@@ -4710,7 +4710,8 @@ class ScalpOverlayService : Service() {
       fun beginNavigation() {
         atlasIdentity801.invalidate()
         atlasSetup798=null
-        atlasStatus798="ATLAS RL • SCHIMB PERECHE"
+        atlasPending814=null
+        atlasStatus798="ATLAS L2 • SCHIMB PERECHE"
         clearChannelMarker555()
         chartIdentityGeneration560 += 1L
         clearChannelPhase558()
@@ -4857,7 +4858,7 @@ class ScalpOverlayService : Service() {
             atlasIdentity801.ready(pair,chartIdentityGeneration560,elapsed)) {
           // Keep the existing safety gate and full 60-second structure scan.
           chartDwellStartedAt549 = elapsed
-          atlasStatus798="ATLAS RL • AȘTEPT CADRE"
+          atlasStatus798="ATLAS L2 • AȘTEPT CADRE"
           channelScanReason561 = "AȘTEPT CADRE"
           channelScanFrames561 = 0
           channelWatchDirection561 = ""
@@ -4924,7 +4925,7 @@ class ScalpOverlayService : Service() {
           after(minOf(remaining,1_000L)) { dwell(pair,deadline,retries) }
           return
         }
-        // ATLAS RL: the SA797 selector is unchanged. Extend only the
+        // ATLAS L2: the SA797 selector is unchanged. Extend only the
         // current eligible chart while a NEW compatible setup remains visible.
         val atlasNow798=android.os.SystemClock.elapsedRealtime()
         val atlasWatch798=atlasSetup798
@@ -4934,18 +4935,18 @@ class ScalpOverlayService : Service() {
                 atlasWatch798.epoch==marketEpoch && atlasWatch798.generation==chartIdentityGeneration560 &&
                 autoDemoSessionRequested && !autoDemoSessionConsumed &&
                 !manualDemoDiagnosticActive552 && !fxRotationNavigating)) {
-          fxButton.text="ATLAS RL • WATCH "+atlasWatch798?.side
+          fxButton.text="ATLAS L2 • WATCH "+atlasWatch798?.side
           after(250L){dwell(pair,deadline,retries)}
           return
         }
         // SA812: only RL decides whether to hold or rotate. No legacy
         // breakout/channel qualification, contrary trend or SHOCK extension.
         if(remaining>0L){
-          fxButton.text="SCAN ${(remaining+999L)/1000L}S • "+atlasStatus798.removePrefix("ATLAS RL • ").take(46)
+          fxButton.text="SCAN ${(remaining+999L)/1000L}S • "+atlasStatus798.removePrefix("ATLAS L2 • ").take(46)
           after(minOf(remaining,250L)){dwell(pair,deadline,retries)}
           return
         }
-        channelLastScan561="$pair • "+atlasStatus798.removePrefix("ATLAS RL • ").take(45)+" • F"+channelScanFrames561
+        channelLastScan561="$pair • "+atlasStatus798.removePrefix("ATLAS L2 • ").take(45)+" • F"+channelScanFrames561
         beginNavigation()
         openList(pair,false)
       }
@@ -7230,7 +7231,7 @@ class ScalpOverlayService : Service() {
       }
       val tick801=android.os.SystemClock.elapsedRealtime()
       val legacyDue801=analyzerReady && !analysisBusy && now-lastFrameAt>=MIN_FRAME_INTERVAL_MS
-      val atlasDue801=tick801-lastAtlasCaptureTick801>=StructureCore808.ANALYSIS_MS
+      val atlasDue801=tick801-lastAtlasCaptureTick801>=StructureCore808.ANALYSIS_MS || atlasPending814!=null
       if(!legacyDue801 && !atlasDue801)return
       if(atlasDue801)lastAtlasCaptureTick801=tick801
 
@@ -7268,7 +7269,7 @@ class ScalpOverlayService : Service() {
       // This is observation only until two native pair and two real M5
       // frame reads are confirmed by atlasContext798.
       if(atlasDue801 && !historyPageVisible433 && !fxRotationNavigating) {
-        try { observeAtlas25Frame798(fullFrame,now,tick801) } catch (_:Throwable) {}
+        try { observeAtlas25Frame798(fullFrame,now,tick801,image.timestamp) } catch (_:Throwable) {}
       }
       scheduleTimeframeOcr(fullFrame,now,tick801)
       if(!legacyDue801){fullFrame.recycle();return}
@@ -7427,7 +7428,7 @@ class ScalpOverlayService : Service() {
   // SA798 — strategy-only integration. Legacy order paths remain disabled.
   // Observation is optical and never fabricates a broker receipt.
   private data class AtlasSetup798(val pair:String,val epoch:Long,val generation:Long,val tick:Long,val side:String)
-  private val atlasTracker798=StructureCore808.FreeTracker813()
+  private val atlasTracker798=StructureCore808.EarlyTracker814()
   private val atlasIdentity801=AtlasIdentity801()
   @Volatile private var lastAtlasCaptureTick801=0L
   @Volatile private var lastAtlasTfAttempt801=0L
@@ -7473,8 +7474,11 @@ class ScalpOverlayService : Service() {
       }
   }
 
+  private data class AtlasPending814(val entry:Atlas25Core.LiveEntry,val generation:Long,
+      val body:Atlas25Core.LiveBody,val sourceStamp:Long)
+  @Volatile private var atlasPending814:AtlasPending814?=null
   @Volatile private var atlasSetup798:AtlasSetup798?=null
-  @Volatile private var atlasStatus798="ATLAS RL • AȘTEPT TREND"
+  @Volatile private var atlasStatus798="ATLAS L2 • AȘTEPT TREND"
 
   // SA812: identical fail-closed checks, with the first failed condition exposed.
   private fun atlasContext798(pair:String,epoch:Long,generation:Long):Boolean =
@@ -7514,7 +7518,7 @@ class ScalpOverlayService : Service() {
     return null
   }
 
-  private fun observeAtlas25Frame798(frame:Bitmap,wall:Long,tick:Long) {
+  private fun observeAtlas25Frame798(frame:Bitmap,wall:Long,tick:Long,sourceStamp:Long) {
     val pair=currentPair(wall)
     val epoch=marketEpoch
     val generation=chartIdentityGeneration560
@@ -7530,11 +7534,41 @@ class ScalpOverlayService : Service() {
         val top=(h*.17f).toInt(); val bottom=(h*.68f).toInt()
         val pixels=IntArray(w*(bottom-top))
         frame.getPixels(pixels,0,w,0,top,w,bottom-top)
-        Atlas25Core.findFreePullbackFrame813(pixels,w,bottom-top,(badge.top+badge.bottom)/2-top,
+        Atlas25Core.findEarlyPullbackFrame814(pixels,w,bottom-top,(badge.top+badge.bottom)/2-top,
           (badge.right-w*.06f).toInt())
       }
     } else null
     mainHandler.post {
+      // SA814: do not dispatch the initial signal. A distinct actual image
+      // from the next polling cycle must independently prove the same L2,
+      // correct colour, retraction and zone guards, immediately before preflight.
+      val pending814=atlasPending814
+      if(pending814!=null){
+        val now814=android.os.SystemClock.elapsedRealtime()
+        val p=pending814.entry
+        val currentIdentity=p.instrument==pair && p.epoch==epoch && pending814.generation==generation &&
+            epoch==marketEpoch && generation==chartIdentityGeneration560 && pair==currentDwellPair549
+        if(!currentIdentity || now814-p.tick !in 0L..StructureCore808.RECHECK_WINDOW_814 ||
+            fxRotationNavigating || channelScanDeadline558<=0L){
+          atlasPending814=null
+          atlasSetup798=null
+          if(!autoDemoSessionConsumed)atlasStatus798="ATLAS L2 • REVERIFICARE EXPIRATĂ"
+          return@post
+        }
+        // Frames already queued when the signal was armed cannot confirm it.
+        if(tick<=p.tick || sourceStamp<=pending814.sourceStamp)return@post
+        atlasPending814=null
+        atlasSetup798=null
+        val verified=StructureCore808.recheckEarly814(p,pending814.body,pending814.sourceStamp,
+            body,sourceStamp,tick,now814)
+        if(verified==null || atlasBlocker812(pair,epoch,generation)!=null){
+          if(!autoDemoSessionConsumed)atlasStatus798="ATLAS L2 • FĂRĂ GEST • CULOARE/ZONĂ SCHIMBATĂ"
+          return@post
+        }
+        atlasStatus798="ATLAS L2 • CULOARE ȘI ZONĂ REVERIFICATE"
+        submitAtlas25Demo798(verified,generation)
+        return@post
+      }
       // Only count fresh captures for the current identity; a queued frame
       // from the previous pair must not overwrite the next scan's diagnosis.
       if(fxRotationNavigating || epoch!=marketEpoch || generation!=chartIdentityGeneration560 ||
@@ -7544,7 +7578,7 @@ class ScalpOverlayService : Service() {
       if(body==null || model==null) {
         atlasSetup798=null
         atlasTracker798.observe(pair,epoch,generation,tick,null)
-        if(!autoDemoSessionConsumed)atlasStatus798="ATLAS RL • "+
+        if(!autoDemoSessionConsumed)atlasStatus798="ATLAS L2 • "+
           (body?.structureReason812?.takeIf{it.isNotBlank()} ?: "LUMÂNARE / PREȚ NECITIT")
         return@post
       }
@@ -7553,7 +7587,7 @@ class ScalpOverlayService : Service() {
       if(blocker!=null) {
         atlasSetup798=null
         atlasTracker798.observe(pair,epoch,generation,tick,null)
-        if(!autoDemoSessionConsumed)atlasStatus798="ATLAS RL • "+blocker
+        if(!autoDemoSessionConsumed)atlasStatus798="ATLAS L2 • "+blocker
         return@post
       }
       val entry=atlasTracker798.observe(pair,epoch,generation,tick,body)
@@ -7563,12 +7597,15 @@ class ScalpOverlayService : Service() {
       atlasSetup798=if(atlasTracker798.waiting())
         AtlasSetup798(pair,epoch,generation,tick,side) else null
       atlasStatus798=when {
-        entry!=null -> "ATLAS RL • RETRAGERE "+side
-        !atlasTracker798.waiting() -> "ATLAS RL • "+atlasTracker798.reason()
-        !model.confirmable -> "ATLAS RL • "+body.structureReason812+" "+side
-        else -> "ATLAS RL • "+atlasTracker798.reason()+" "+side
+        entry!=null -> "ATLAS L2 • REVERIFIC CULOAREA "+side
+        !atlasTracker798.waiting() -> "ATLAS L2 • "+atlasTracker798.reason()
+        !model.confirmable -> "ATLAS L2 • "+body.structureReason812+" "+side
+        else -> "ATLAS L2 • "+atlasTracker798.reason()+" "+side
       }
-      if(entry!=null) submitAtlas25Demo798(entry,generation)
+      if(entry!=null && sourceStamp>0L){
+        atlasPending814=AtlasPending814(entry,generation,body,sourceStamp)
+        atlasSetup798=AtlasSetup798(pair,epoch,generation,tick,side)
+      }
     }
   }
 
@@ -7577,13 +7614,13 @@ class ScalpOverlayService : Service() {
   private fun submitAtlas25Demo798(entry:Atlas25Core.LiveEntry,generation:Long) {
     val pair=entry.instrument
     val side=entry.side
-    fun fresh()=android.os.SystemClock.elapsedRealtime()-entry.tick in 0L..Atlas25Core.MAX_FRAME_AGE_MS &&
+    fun fresh()=android.os.SystemClock.elapsedRealtime()-entry.tick in 0L..StructureCore808.FINAL_FRAME_AGE_814 &&
       atlasContext798(pair,entry.epoch,generation)
     if(side !in listOf("BUY","SELL") || !fresh()) return
     val preflight=TouchTestService.inspectBrokerDemoOrder488(pair,currentOverlayBounds488())
     val quote=TouchTestService.readBrokerDemoOrder476(pair)
     if(!preflight.startsWith("PREGĂTIT AUTO DEMO") || quote==null || quote.second!=92 || !fresh()) {
-      atlasStatus798="ATLAS RL • FĂRĂ GEST • "+preflight.take(55)
+      atlasStatus798="ATLAS L2 • FĂRĂ GEST • "+preflight.take(55)
       return
     }
     val pkg=TouchTestService.activeDemoExecutorPackageForReview() ?: return
@@ -7608,7 +7645,7 @@ class ScalpOverlayService : Service() {
     val result=try {
       // The unchanged SA797 executor independently validates exact broker
       // account, pair, payout, expiry, button geometry, cooldown and final Real veto.
-      if(android.os.SystemClock.elapsedRealtime()-entry.tick !in 0L..Atlas25Core.MAX_FRAME_AGE_MS)
+      if(android.os.SystemClock.elapsedRealtime()-entry.tick !in 0L..StructureCore808.FINAL_FRAME_AGE_814)
         "PRECHECK_NO_GESTURE: SEMNAL ATLAS EXPIRAT"
       else TouchTestService.pressVerifiedDemoStakeOnce429(side,pair,quote.first,quote.second)
     } catch(e:Exception){"GEST QT DEMO NECONFIRMAT: "+e.javaClass.simpleName.take(24)}
@@ -9010,7 +9047,7 @@ class ScalpOverlayService : Service() {
       val shockDisplay = if (shockObserved) percentFromCandle.toString() + "%" else "—%"
       qualityText?.text = shockDisplay
       compactStatusText?.text = when {
-        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA813 • ROTAȚIE" else "SA813 • ATLAS RL • DEMO"
+        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA814 • ROTAȚIE" else "SA814 • ATLAS L2 • DEMO"
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
           activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • BREAKOUT")
@@ -9392,7 +9429,7 @@ class ScalpOverlayService : Service() {
           autoDemoSessionConsumed ->
             "ORDIN: " + demoOrderVerificationStatus().take(72)
           MANUAL_ONLY_797 && autoDemoSessionRequested ->
-            "RL: " + atlasStatus798.removePrefix("ATLAS RL • ").take(65)
+            "L2: " + atlasStatus798.removePrefix("ATLAS L2 • ").take(65)
           demoDiagGestureChecks546 > 0 ->
             "ULTIMUL GEST: " + demoDiagLastGesture546.take(61)
           executorReject613.isNotBlank() && executorRejectLock613 == lockedAt &&
@@ -9414,7 +9451,7 @@ class ScalpOverlayService : Service() {
             accountRecheckPending || !demoAccountIdentified ||
             autoDemoSessionConsumed -> persistentRobotStatus513
           fxRotationNavigating -> "🤖 ARMAT • ROTAȚIE"
-          MANUAL_ONLY_797 && autoDemoSessionRequested -> "🤖 ARMAT • ANALIZĂ RL"
+          MANUAL_ONLY_797 && autoDemoSessionRequested -> "🤖 ARMAT • ANALIZĂ L2"
           autoDemoArmed -> "🤖 ARMAT • DEMO VERIFICAT"
           else -> "🤖 ARMAT • PREFLIGHT " + autoDemoLastPreflightReason.take(26)
         }
