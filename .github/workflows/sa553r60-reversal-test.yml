@@ -1,8 +1,8 @@
-name: SA813 ATLAS RETRAGERE LIBERĂ QT DEMO
+name: SA814 ATLAS L2 TIMPURIU QT DEMO
 
 on:
   push:
-    branches: [recovery/freepullback-813-demo]
+    branches: [recovery/early-814-demo]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -19,6 +19,7 @@ on:
       - '.github/scripts/ReversalCore807Test.java'
       - '.github/scripts/StructureCore808Test.java'
       - '.github/scripts/FreePullback813Test.java'
+      - '.github/scripts/EarlyPullback814Test.java'
       - '.github/scripts/ImpulseCore804Test.java'
       - '.github/native-overlay/AtlasIdentity801.java'
       - '.github/scripts/AtlasIdentity801Test.java'
@@ -32,7 +33,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa813-freepullback-demo
+  group: sa814-early-demo
   cancel-in-progress: true
 
 permissions:
@@ -88,10 +89,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.144'
+          expo['version']='3.3.145'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=813
+          expo['android']['versionCode']=814
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -156,28 +157,28 @@ jobs:
           assert auto.index('.putBoolean("attempted",true)')<auto.index('pressVerifiedDemoStakeOnce429(')
           assert 'quote.second!=92' in auto and 'startTradeDiagnosticRec618(pair,side,atlas798=true)' in auto
           assert 'tradePositionGate.uncertainResult()' in auto
-          assert 'StructureCore808.FreeTracker813()' in s and 'Atlas25Core.findFreePullbackFrame813' in s
+          assert 'StructureCore808.EarlyTracker814()' in s and 'Atlas25Core.findEarlyPullbackFrame814' in s
           assert 'body?.structure808' in s and 'StructureCore808.ANALYSIS_MS' in s
           observer=s.split('private fun observeAtlas25Frame798(',1)[1].split('private fun submitAtlas25Demo798(',1)[0]
           assert all(x not in observer for x in ('atlasClock803','two803','findEarlyCandleCross800','findImpulseFrame804','findScaritaFrame805','findReversalFrame807','body?.reversal807'))
           previous=subprocess.check_output(['git','show','70c202313b627a75a53db3bc006ffb81edb09e09:.github/native-overlay/ScalpOverlayService.kt'],text=True)
           def method(v,a,b):return v.split(a,1)[1].split(b,1)[0]
-          assert method(previous,'private fun submitAtlas25Demo798(','private fun verifyAtlas25Badge798(').replace('ATLAS INVERSARE','ATLAS RL') == auto
+          assert method(previous,'private fun submitAtlas25Demo798(','private fun verifyAtlas25Badge798(').replace('ATLAS INVERSARE','ATLAS L2').replace('Atlas25Core.MAX_FRAME_AGE_MS','StructureCore808.FINAL_FRAME_AGE_814') == auto
           assert method(previous,'private fun verifyAtlas25Badge798(','// 578:').replace('GEST TRANSMIS • ORDIN PE GRAFIC NECONFIRMAT','GEST TRANSMIS • INDICATOR ORDIN NECITIT')==method(s,'private fun verifyAtlas25Badge798(','// 578:')
           assert 'if (verifiedOpen || (orderMayBeActive && insideBound))' in s
           assert 'SCAN_MS=60_000L, ANALYSIS_MS=1_000L, FRESH_MS=2_500L, WATCH_MS=300_000L' in ' '.join(Path('.github/native-overlay/StructureCore808.java').read_text().split())
           assert 'atlasIdentity801.ready(pair,generation,android.os.SystemClock.elapsedRealtime())' in s
           cap=s.split('private fun processLatestImage(',1)[1].split('private fun observeAtlasPair801(',1)[0]
-          assert cap.index('observeAtlas25Frame798(fullFrame,now,tick801)')<cap.index('if(!legacyDue801){fullFrame.recycle();return}')
-          assert cap.index('observeAtlas25Frame798(fullFrame,now,tick801)')<cap.index('if (selectedTimeframe != "M5"')
+          assert cap.index('observeAtlas25Frame798(fullFrame,now,tick801,image.timestamp)')<cap.index('if(!legacyDue801){fullFrame.recycle();return}')
+          assert cap.index('observeAtlas25Frame798(fullFrame,now,tick801,image.timestamp)')<cap.index('if (selectedTimeframe != "M5"')
           assert 'observeAtlasPair801(pair,visiblePair,payout,now,elapsed,demo)' in s
           assert 'AtlasIdentity801.parseTimeframe(result.text)' in s
           assert 'val duration = 305_000L' in s
           # Upgrade over SA811; keep class-level broker executor and safety files byte-identical.
-          assert int(__import__('json').loads(Path('scalp-atlas-new/app.json').read_text())['expo']['android']['versionCode']) > 812
+          assert int(__import__('json').loads(Path('scalp-atlas-new/app.json').read_text())['expo']['android']['versionCode']) > 813
           previous811='66a57ccbdb8f8ac096854cae23184e8a48d1be1f'
           prev=subprocess.check_output(['git','show',previous811+':.github/native-overlay/ScalpOverlayService.kt'],text=True)
-          assert method(prev,'private fun submitAtlas25Demo798(','private fun verifyAtlas25Badge798(').replace('ATLAS IRC','ATLAS RL')==auto
+          assert method(prev,'private fun submitAtlas25Demo798(','private fun verifyAtlas25Badge798(').replace('ATLAS IRC','ATLAS L2').replace('Atlas25Core.MAX_FRAME_AGE_MS','StructureCore808.FINAL_FRAME_AGE_814')==auto
           for path in ['TouchTestService.kt','AtlasIdentity801.java','TradePositionGate.kt','BrokerAdapterRegistry.kt','DemoRecoveryLedger.kt']:
               full='.github/native-overlay/'+path
               assert Path(full).read_bytes()==subprocess.check_output(['git','show',previous811+':'+full]), path
@@ -191,20 +192,24 @@ jobs:
           assert 'structureReason812' in observer and 'atlasTracker798.reason()' in observer
           for guard in ['!tfAutomatic','!tfVerified','!pairReady(now)','!TouchTestService.ready()','TouchTestService.realFxAccountVisible()','readFxChartPayout(pair,false)!=92','TradePositionGate.State.READY','demoRecoveryLedger.verifiedOpenPositionId429()!=null','!atlasIdentity801.ready(']:
               assert guard in method(s,'private fun atlasBlocker812(','private fun observeAtlas25Frame798('), guard
-          assert 'SA813 • ATLAS RL • DEMO' in s
-          print('PASS RL-only active rotation and diagnostics; exact SA811 executor and safety files')
-          core=Path('.github/native-overlay/StructureCore808.java').read_text().split('static Inspection inspectFree813(',1)[1]
+          assert 'SA814 • ATLAS L2 • DEMO' in s
+          print('PASS L2-only active rotation and diagnostics; executor only tightened final frame age; same safety files')
+          core=Path('.github/native-overlay/StructureCore808.java').read_text().split('static Inspection inspectEarly814(',1)[1]
           assert all(x not in core for x in ('MIN_PULL','MAX_PULL','RECOVER','MAX_RECOVER'))
-          assert 'prev.side!=d' in core and 'shrink<1' in core and 'APROAPE DE SUPORT/REZISTENȚĂ' in core
-          assert 'findFreePullbackFrame813' in observer and 'CONTINUARE' not in observer
+          assert 'before.side!=-d' in core and 'shrink<noise' in core and 'TREND PREA ÎNDEPĂRTAT' in core and 'APROAPE DE SUPORT/REZISTENȚĂ' in core
+          assert 'findEarlyPullbackFrame814' in observer and 'CONTINUARE' not in observer
+          assert observer.count('submitAtlas25Demo798(')==1 and 'submitAtlas25Demo798(verified,generation)' in observer
+          assert 'recheckEarly814' in observer and 'sourceStamp<=pending814.sourceStamp' in observer and 'AtlasPending814(entry,generation,body,sourceStamp)' in observer
+          assert 'FINAL_FRAME_AGE_814' in auto and auto.count('FINAL_FRAME_AGE_814')==2
+          assert 'image.timestamp' in cap and 'atlasPending814!=null' in cap
           print('PASS exact SA797 TEST handler and gesture code (only expiry changes); strict Demo, one-position, five-minute expiry, 60-second scan, 1s analysis')
           PY796
 
-      - name: Test SA813 same-colour free pullback, zones, watch limit and legacy regressions
+      - name: Test SA814 L2, mature-trend guards, fresh final frame and legacy regressions
         run: |
           set -e
           mkdir -p /tmp/atlas808
-          javac -encoding UTF-8 -d /tmp/atlas808 .github/native-overlay/AtlasIdentity801.java .github/native-overlay/Atlas25Core.java .github/native-overlay/ImpulseCore804.java .github/native-overlay/ScaritaCore805.java .github/native-overlay/ReversalCore807.java .github/native-overlay/StructureCore808.java .github/scripts/StructureCore808Test.java .github/scripts/FreePullback813Test.java .github/scripts/ReversalCore807Test.java .github/scripts/Atlas25CoreTest.java .github/scripts/ImpulseCore804Test.java .github/scripts/ScaritaCore805Test.java .github/scripts/ScaritaCore806Test.java
+          javac -encoding UTF-8 -d /tmp/atlas808 .github/native-overlay/AtlasIdentity801.java .github/native-overlay/Atlas25Core.java .github/native-overlay/ImpulseCore804.java .github/native-overlay/ScaritaCore805.java .github/native-overlay/ReversalCore807.java .github/native-overlay/StructureCore808.java .github/scripts/StructureCore808Test.java .github/scripts/FreePullback813Test.java .github/scripts/EarlyPullback814Test.java .github/scripts/ReversalCore807Test.java .github/scripts/Atlas25CoreTest.java .github/scripts/ImpulseCore804Test.java .github/scripts/ScaritaCore805Test.java .github/scripts/ScaritaCore806Test.java
           java -cp /tmp/atlas808 com.scalpatlas.app.Atlas25CoreTest
           java -cp /tmp/atlas808 com.scalpatlas.app.ImpulseCore804Test
           java -cp /tmp/atlas808 com.scalpatlas.app.ScaritaCore805Test
@@ -212,6 +217,7 @@ jobs:
           java -cp /tmp/atlas808 com.scalpatlas.app.ReversalCore807Test
           java -cp /tmp/atlas808 com.scalpatlas.app.StructureCore808Test
           java -cp /tmp/atlas808 com.scalpatlas.app.FreePullback813Test
+          java -cp /tmp/atlas808 com.scalpatlas.app.EarlyPullback814Test
           javac -encoding UTF-8 -d /tmp/atlas808 .github/native-overlay/AtlasIdentity801.java .github/scripts/AtlasIdentity801Test.java
           java -cp /tmp/atlas808 com.scalpatlas.app.AtlasIdentity801Test
 
@@ -551,17 +557,17 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='813'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='814'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-813-RL-DEMO-G24.apk
-          sha256sum ScalpAtlas-813-RL-DEMO-G24.apk > ScalpAtlas-813-SHA256.txt
+          cp "$APK" ScalpAtlas-814-L2-DEMO-G24.apk
+          sha256sum ScalpAtlas-814-L2-DEMO-G24.apk > ScalpAtlas-814-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-813-RL-DEMO-G24
+          name: ScalpAtlas-814-L2-DEMO-G24
           path: |
-            ScalpAtlas-813-RL-DEMO-G24.apk
-            ScalpAtlas-813-SHA256.txt
+            ScalpAtlas-814-L2-DEMO-G24.apk
+            ScalpAtlas-814-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
