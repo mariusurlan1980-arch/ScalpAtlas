@@ -3,7 +3,7 @@ package com.scalpatlas.app;
 import java.util.Arrays;
 import java.util.List;
 
-/** SA811 ATLAS IRC EARLY: direction from price structure, not a candle-color sequence.
+/** SA812 ATLAS IRC EARLY: direction from price structure, not a candle-color sequence.
  * All quantities are optical chart pixels, normalized to the candidate direction.
  * No broker, stake, Android or order permissions. */
 public final class StructureCore808 {
@@ -36,23 +36,42 @@ public final class StructureCore808 {
             b.bodyTop<=b.bodyBottom&&b.bodyBottom<=b.bottom&&b.bottom-b.top<=h*.55;
     }
 
+    /** Read-only diagnostic: reports the furthest structural stage reached by
+     * any candidate, without changing entry thresholds or authorizing gestures. */
+    public static final class Inspection {
+        public final Setup setup;
+        public final String reason;
+        Inspection(Setup setup,String reason){this.setup=setup;this.reason=reason;}
+    }
+    private static final class Reject {
+        int stage=-1;
+        String reason="TREND NECONFIRMAT";
+        Setup note(int stage,String reason){
+            if(stage>this.stage){this.stage=stage;this.reason=reason;}
+            return null;
+        }
+    }
     static Setup detect(List<Atlas25Core.Bar> bars,Atlas25Core.Bar live,int height){
-        if(bars==null||bars.size()<5||height<100||!readable(live,height))return null;
+        return inspect(bars,live,height).setup;
+    }
+    static Inspection inspect(List<Atlas25Core.Bar> bars,Atlas25Core.Bar live,int height){
+        if(bars==null||bars.size()<5||height<100||!readable(live,height))
+            return new Inspection(null,"CADRE/LUMÂNĂRI INSUFICIENTE");
         int n=bars.size(),gap=live.x-bars.get(n-1).x;
-        if(gap<3)return null;
+        if(gap<3)return new Inspection(null,"DISTANȚĂ LUMÂNĂRI NECITITĂ");
         int first=n;
         Atlas25Core.Bar next=live;
         while(first>0&&n-first<16&&readable(bars.get(first-1),height)&&adjacent(bars.get(first-1),next,gap)){
             next=bars.get(--first);
         }
-        if(n-first<5)return null;
+        if(n-first<5)return new Inspection(null,"SERIE LUMÂNĂRI INCOMPLETĂ");
         int[] ranges=new int[Math.min(10,n-first)];
         for(int i=0;i<ranges.length;i++){
             Atlas25Core.Bar b=bars.get(n-1-i);ranges[i]=b.bottom-b.top+1;
         }
         Arrays.sort(ranges);
         double typical=Math.max(4,ranges[ranges.length/2]);
-        Setup best=null;
+        Setup best=null;Reject reject=new Reject();
         for(int d:new int[]{1,-1}){
             Setup candidate=null;
             // Impulse can be followed by one to three closed pullback bars,
@@ -60,15 +79,16 @@ public final class StructureCore808 {
             for(int pull=0;pull<=3;pull++){
                 int end=n-1-pull;
                 if(end-4<first)continue;
-                candidate=pattern(bars,live,d,end,typical);
+                candidate=pattern(bars,live,d,end,typical,reject);
                 if(candidate!=null)break;
             }
-            if(candidate!=null){if(best!=null)return null;best=candidate;}
+            if(candidate!=null){if(best!=null)return new Inspection(null,"DIRECȚIE AMBIGUĂ");best=candidate;}
         }
-        return best;
+        return new Inspection(best,best==null?reject.reason:
+            (best.confirmable?"ZONĂ RELUARE":"AȘTEPT RELUAREA")+" "+(best.side>0?"BUY":"SELL"));
     }
 
-    private static Setup pattern(List<Atlas25Core.Bar> bars,Atlas25Core.Bar live,int d,int end,double typical){
+    private static Setup pattern(List<Atlas25Core.Bar> bars,Atlas25Core.Bar live,int d,int end,double typical,Reject reject){
         int n=bars.size(),start=end-2;
         Atlas25Core.Bar a=bars.get(end-4),b=bars.get(end-3),
             c=bars.get(start),e=bars.get(end),prev=bars.get(end-1);
@@ -77,19 +97,19 @@ public final class StructureCore808 {
         // highs/lows, positive center slope, and non-choppy net progress.
         double earlyHi=Math.max(hi(d,a),hi(d,b)), earlyLo=Math.min(lo(d,a),lo(d,b));
         double lateHi=Math.max(hi(d,prev),hi(d,e)), lateLo=Math.min(lo(d,prev),lo(d,e));
-        if(lateHi-earlyHi<typical*.45||lateLo-earlyLo<typical*.25)return null;
+        if(lateHi-earlyHi<typical*.45||lateLo-earlyLo<typical*.25)return reject.note(1,"TREND NECONFIRMAT");
         double travel=0;int advances=0;
         for(int i=end-3;i<=end;i++){
             double delta=mid(d,bars.get(i))-mid(d,bars.get(i-1));
             travel+=Math.abs(delta);if(delta>eps)advances++;
         }
         double net=mid(d,e)-mid(d,a);
-        if(advances<2||net<typical*.75||travel<=0||net/travel<.50)return null;
+        if(advances<2||net<typical*.75||travel<=0||net/travel<.50)return reject.note(1,"TREND NECONFIRMAT");
         // A genuine recent impulse: directional highs/lows and close advance.
         double impulseStart=lo(d,c),peak=hi(d,e),amp=peak-impulseStart;
         if(amp<Math.max(8,typical*1.25)||hi(d,e)<hi(d,prev)||
             lo(d,e)<lo(d,prev)-eps||hi(d,prev)<hi(d,c)-eps||
-            mid(d,e)-mid(d,c)<typical*.65||peak-close(d,e)>typical*.65)return null;
+            mid(d,e)-mid(d,c)<typical*.65||peak-close(d,e)>typical*.65)return reject.note(2,"IMPULS NECONFIRMAT");
         double floor=lo(d,live),pullHigh=Double.NEGATIVE_INFINITY;
         for(int i=end+1;i<n;i++){
             Atlas25Core.Bar p=bars.get(i);
@@ -98,10 +118,11 @@ public final class StructureCore808 {
         double price=close(d,live),depth=peak-floor;
         // Allow a real 18–67% correction, including shallower pullbacks.
         // Noise, breaks of the impulse origin or prior peak still invalidate.
-        if(depth<Math.max(Math.max(4,typical*.25),amp*MIN_PULL)||depth>amp*MAX_PULL||floor<=impulseStart||
-            pullHigh>peak+eps||hi(d,live)>peak+eps)return null;
+        if(depth<Math.max(Math.max(4,typical*.25),amp*MIN_PULL))return reject.note(3,"RETRAGERE PREA MICĂ");
+        if(depth>amp*MAX_PULL||floor<=impulseStart)return reject.note(4,"RETRAGERE PREA ADÂNCĂ");
+        if(pullHigh>peak+eps||hi(d,live)>peak+eps)return reject.note(5,"IMPULS DEPĂȘIT");
         double level=floor+depth*RECOVER,room=Math.max(Math.max(2,typical*.30),depth*(1-MAX_RECOVER));
-        if(price>peak-room)return null; // leave meaningful room before the previous extreme
+        if(price>peak-room)return reject.note(6,"INTRARE TÂRZIE / APROAPE DE EXTREMĂ");
         boolean confirmable=price>=level+eps && price<=floor+depth*MAX_RECOVER;
         return new Setup(d,e.x,live.x,peak,floor,level,price,typical,confirmable);
     }
@@ -117,28 +138,32 @@ public final class StructureCore808 {
         private int issuedAnchor=-10000,issuedSide;
         private Setup previous;
         private boolean waiting;
+        private String reason="AȘTEPT CADRU";
         public synchronized boolean waiting(){return waiting;}
+        public synchronized String reason(){return reason;}
 
         public synchronized Atlas25Core.LiveEntry observe(String p,long e,long g,long tick,Atlas25Core.LiveBody b){
-            if(p==null||p.isEmpty()){reset();pair="";return null;}
+            if(p==null||p.isEmpty()){reset();pair="";reason="PERECHE NECONFIRMATĂ";return null;}
             if(!p.equals(pair)||epoch!=e||generation!=g){reset();pair=p;epoch=e;generation=g;}
             Setup s=b==null?null:b.structure808;
-            if(s==null){previous=null;previousAt=-1;waiting=false;return null;}
-            if(tick<=previousAt)return null;
+            if(s==null){previous=null;previousAt=-1;waiting=false;reason="FĂRĂ MODEL";return null;}
+            if(tick<=previousAt){reason="CADRU VECHI";return null;}
             if(issuedAt>=0&&tick>=issuedAt&&tick-issuedAt<WATCH_MS&&issuedSide==s.side&&
-                Math.abs(issuedAnchor-s.anchorX)<=3){waiting=false;return null;}
+                Math.abs(issuedAnchor-s.anchorX)<=3){waiting=false;reason="SEMNAL DEJA EVALUAT";return null;}
             Setup a=previous;long delta=tick-previousAt;
             previous=s;previousAt=tick;waiting=true;
-            if(a==null||delta<500||delta>FRESH_MS||!s.confirmable||a.side!=s.side||
-                Math.abs(a.anchorX-s.anchorX)>2||Math.abs(a.liveX-s.liveX)>2||
+            if(a==null||delta<500||delta>FRESH_MS){reason="AȘTEPT DOUĂ CADRE NOI";return null;}
+            if(!s.confirmable){reason="AȘTEPT RELUAREA";return null;}
+            if(a.side!=s.side||Math.abs(a.anchorX-s.anchorX)>2||Math.abs(a.liveX-s.liveX)>2||
                 Math.abs(a.peak-s.peak)>2||Math.abs(a.floor-s.floor)>2||
-                Math.abs(a.level-s.level)>2)return null;
+                Math.abs(a.level-s.level)>2){reason="STRUCTURĂ SCHIMBATĂ";return null;}
             double eps=Math.max(1,s.typical*.06);
             // Early recovery on two fresh frames. Accept a one-epsilon band
             // around the threshold to tolerate pixel rounding, not a late chase.
             // No signal if the prior frame was already confirmable or if price stalls.
-            if(a.confirmable||a.price>a.level+eps||s.price<s.level+eps||s.price-a.price<eps)return null;
-            issuedAt=tick;issuedAnchor=s.anchorX;issuedSide=s.side;waiting=false;
+            if(a.confirmable||a.price>a.level+eps){reason="RELUARE DEJA TRECUTĂ";return null;}
+            if(s.price<s.level+eps||s.price-a.price<eps){reason="RELUARE FĂRĂ AVANS";return null;}
+            issuedAt=tick;issuedAnchor=s.anchorX;issuedSide=s.side;waiting=false;reason="CONTINUARE CONFIRMATĂ";
             return new Atlas25Core.LiveEntry(p,s.side>0?"BUY":"SELL",e,tick);
         }
         private void reset(){previous=null;previousAt=issuedAt=-1;issuedAnchor=-10000;issuedSide=0;waiting=false;}
