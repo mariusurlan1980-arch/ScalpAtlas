@@ -79,6 +79,48 @@ public final class EarlyPullback814Test {
       tr=new StructureCore808.EarlyTracker814();obs(tr,1000,picA);
       check(obs(tr,2000,picB)!=null,side+" pixel frames produce L2 candidate");
     }
-    System.out.println("SA814 "+checks+" checks");
+    // A broad rising structure with a local correction. Last five alone
+    // are descending, but the original upward structure is intact.
+    var broad=new ArrayList<Atlas25Core.Bar>();
+    int[] mids={310,300,285,270,258,245,230,218,226,240,247,233};
+    for(int i=0;i<mids.length;i++){
+      int y=mids[i];int side=i==0||y<mids[i-1]?1:-1;
+      broad.add(bar(60+20*i,y-13,y+13,side,y+side*6,y-side*6));
+    }
+    check(StructureCore808.dominantDirection815(broad,0,broad.size(),27)==1,
+      "SA815 broad BUY remains BUY through local correction");
+    var ba=frame(broad,bar(300,210,230,1,227,213));
+    var bb=frame(broad,bar(300,210,230,1,227,219));
+    check(eligible(bb),"SA815 broad BUY permits a valid early L2 after local correction");
+    var bt=new StructureCore808.EarlyTracker814();obs(bt,1000,ba);
+    check(obs(bt,2000,bb)!=null,"SA815 broad trend L2 retracement generates a candidate");
+    var mirrorBroad=new ArrayList<Atlas25Core.Bar>();
+    for(var x:broad)mirrorBroad.add(mirror(x));
+    check(StructureCore808.dominantDirection815(mirrorBroad,0,mirrorBroad.size(),27)==-1,
+      "SA815 broad SELL mirrored");
+    var flat=new ArrayList<Atlas25Core.Bar>();
+    for(int i=0;i<12;i++){int y=280+i%2;flat.add(bar(40+20*i,y-13,y+13,i%2==0?1:-1,y+3,y-3));}
+    check(StructureCore808.dominantDirection815(flat,0,flat.size(),27)==0,"SA815 flat ambiguous blocked");
+    var broken=new ArrayList<>(broad);
+    for(int i=8;i<12;i++){int y=260+(i-8)*18;broken.set(i,bar(60+20*i,y-13,y+13,-1,y-6,y+6));}
+    check(StructureCore808.dominantDirection815(broken,0,broken.size(),27)==0,"SA815 deep broken trend blocked");
+    // Sequence starts after a true correction, not merely after a wick.
+    var opposite=new ArrayList<>(broad);
+    opposite.set(10,bar(260,230,258,1,250,236));
+    opposite.set(11,bar(280,226,250,-1,232,244));
+    var against=frame(opposite,bar(300,238,264,-1,244,258));
+    check(!eligible(against),"SA815 no SELL against broad BUY");
+    var proof=new StructureCore808.OrderObservation815();
+    check(proof.observe(100,1000,1000,300000,true,1).contains("1/2"),"SA815 one chart reading never confirms");
+    check(proof.observe(100,1000,1000,300000,true,1).contains("1/2"),"SA815 duplicated reading not counted");
+    check(proof.observe(100,3500,3500,300000,true,1).contains("2/2"),"SA815 independent readings verify visible counter only");
+    check(proof.observe(100,6000,6000,300000,true,0).contains("NU DUBLEZ"),"SA815 absent counter is not closed proof");
+    check(proof.observe(100,8500,8500,300000,false,1).contains("NECONFIRMAT"),"SA815 wrong identity invalidates proof");
+    check(proof.observe(200,11000,1000,300000,true,1).contains("1/2"),"SA815 new order resets evidence");
+    check(proof.observe(200,13500,301000,300000,true,null).contains("REZULTAT NEVERIFICAT"),"SA815 expiry is not verified settlement");
+    proof.clear();
+    check(proof.status().contains("AȘTEPT"),"SA815 reset removes stale evidence");
+    System.out.println("SA815 "+checks+" checks");
+
   }
 }
