@@ -7495,7 +7495,7 @@ class ScalpOverlayService : Service() {
       val body:Atlas25Core.LiveBody,val sourceStamp:Long)
   @Volatile private var atlasPending814:AtlasPending814?=null
   @Volatile private var atlasSetup798:AtlasSetup798?=null
-  @Volatile private var atlasStatus798="ATLAS L2 • AȘTEPT TREND"
+  @Volatile private var atlasStatus798="ATLAS L2 • AȘTEPT L1/L2"
 
   // SA812: identical fail-closed checks, with the first failed condition exposed.
   private fun atlasContext798(pair:String,epoch:Long,generation:Long):Boolean =
@@ -9071,7 +9071,7 @@ class ScalpOverlayService : Service() {
       val shockDisplay = if (shockObserved) percentFromCandle.toString() + "%" else "—%"
       qualityText?.text = shockDisplay
       compactStatusText?.text = when {
-        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA815 • ROTAȚIE" else "SA815 • ATLAS L2 • DEMO"
+        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA816 • ROTAȚIE" else "SA816 • ATLAS L2 • DEMO"
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
           activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • BREAKOUT")
