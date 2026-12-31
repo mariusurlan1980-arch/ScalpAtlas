@@ -62,7 +62,15 @@ public final class StructureCore808Test {
             check(confirms(shallowCross),side+" shallow recovery eligible");
             t=new StructureCore808.Tracker();
             check(t.observe("PAIR",1,1,1000,shallowPrior)==null&&t.observe("PAIR",1,1,2000,shallowCross)!=null,side+" fresh shallow recovery");
-            check(!has(picture(buy,bars,320,113,110,108,114)),side+" insufficient pullback");
+            var insufficient=picture(buy,bars,320,113,110,108,114);
+            check(!has(insufficient),side+" insufficient pullback");
+            check(insufficient!=null&&insufficient.structureReason812.equals("RETRAGERE PREA MICĂ"),side+" precise shallow rejection");
+            var excessive=picture(buy,bars,320,113,103,65,114);
+            check(excessive!=null&&excessive.structureReason812.equals("RETRAGERE PREA ADÂNCĂ"),side+" precise deep rejection");
+            check(late!=null&&!has(late)&&late.structureReason812.startsWith("INTRARE TÂRZIE"),side+" late entry rejection diagnosis");
+            t=new StructureCore808.Tracker();
+            check(t.observe("PAIR",1,1,1000,shallowPrior)==null&&t.reason().equals("AȘTEPT DOUĂ CADRE NOI"),side+" first frame diagnosis");
+            check(t.observe("PAIR",1,1,2000,shallowCross)!=null&&t.reason().equals("CONTINUARE CONFIRMATĂ"),side+" entry diagnosis");
             check(!has(picture(buy,bars,320,113,103,65,114)),side+" broken/deep structure");
             check(!has(picture(buy,bars,320,113,113,88,119)),side+" already at prior peak");
             check(!has(picture(buy,bars,350,113,103,88,114)),side+" missing candle");
@@ -75,6 +83,6 @@ public final class StructureCore808Test {
         check(!StructureCore808.keepWatching(300000,60000,299900,true),"bounded total dwell");
         check(!StructureCore808.keepWatching(60000,60000,50000,true),"stale watch rotates");
         check(!StructureCore808.keepWatching(60000,60000,59900,false),"different identity rotates");
-        System.out.println("TOTAL SA811 checks "+checks);
+        System.out.println("TOTAL SA812 checks "+checks);
     }
 }
