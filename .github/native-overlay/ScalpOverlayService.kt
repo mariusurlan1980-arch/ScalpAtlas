@@ -127,7 +127,7 @@ class ScalpOverlayService : Service() {
     // broker gesture lock remains aligned to the verified 5-minute DEMO
     // expiry; time alone never proves CLOSED and never triggers MG.
     private const val DEMO_TEST_EXPIRY_MS_465 = 5 * 60_000L // legacy attempts only
-    private const val MANUAL_ONLY_797 = true // keep legacy BREAKOUT disabled; ATLAS IRC has its own entry path
+    private const val MANUAL_ONLY_797 = true // IRC is the only active automatic strategy
     private const val MANUAL_EXPIRY_797 = 300_000L
     private const val TF_STALE_MS = 18000L
     private const val MARKET_STALE_MS = 12_000L
@@ -4709,6 +4709,8 @@ class ScalpOverlayService : Service() {
 
       fun beginNavigation() {
         atlasIdentity801.invalidate()
+        atlasSetup798=null
+        atlasStatus798="ATLAS IRC • SCHIMB PERECHE"
         clearChannelMarker555()
         chartIdentityGeneration560 += 1L
         clearChannelPhase558()
@@ -4855,6 +4857,7 @@ class ScalpOverlayService : Service() {
             atlasIdentity801.ready(pair,chartIdentityGeneration560,elapsed)) {
           // Keep the existing safety gate and full 60-second structure scan.
           chartDwellStartedAt549 = elapsed
+          atlasStatus798="ATLAS IRC • AȘTEPT CADRE"
           channelScanReason561 = "AȘTEPT CADRE"
           channelScanFrames561 = 0
           channelWatchDirection561 = ""
@@ -4890,8 +4893,10 @@ class ScalpOverlayService : Service() {
             if (payoutMissingSince559 == 0L) payoutMissingSince559 = payoutClock559
             // 569: a transient unreadable payout must not immediately abandon an
             // established WATCH. No entry is permitted while evidence is missing.
-            val sameWatch569 = channelWatchUntil558 > payoutClock559 &&
-              currentDwellPair549 == pair && !fxRotationNavigating
+            val sameWatch569 = StructureCore808.keepWatching(payoutClock559,deadline,
+              atlasSetup798?.tick?:0L,atlasSetup798?.pair==pair &&
+              atlasSetup798?.epoch==marketEpoch && atlasSetup798?.generation==chartIdentityGeneration560 &&
+              currentDwellPair549==pair && !fxRotationNavigating)
             val missingGrace569 = if (sameWatch569) 10_000L else 3_000L
             val knownMismatch569 = livePair559 != null && livePair559 != pair
             if (knownMismatch569 || livePayout559 != null ||
@@ -4913,7 +4918,7 @@ class ScalpOverlayService : Service() {
         // persisted attempt markers and TradePositionGate independently.
         val remaining = deadline - android.os.SystemClock.elapsedRealtime()
         if (payoutMissingSince559 != 0L && remaining > 0L) {
-          fxButton.text = if (channelWatchUntil558 > payoutClock559)
+          fxButton.text = if (sameAtlasWatch812(pair,payoutClock559,deadline))
             "PAYOUT? • PAUZĂ ORDINE • ${(remaining+999L)/1000L} S"
             else "$pair • VERIFIC PAYOUT 92%"
           after(minOf(remaining,1_000L)) { dwell(pair,deadline,retries) }
@@ -4933,84 +4938,23 @@ class ScalpOverlayService : Service() {
           after(250L){dwell(pair,deadline,retries)}
           return
         }
-        if (channelWatchUntil558 == 0L) {
-          val elapsed = android.os.SystemClock.elapsedRealtime()
-          if (channelScanQualified558 && elapsed <= channelScanDeadline558+250L &&
-              elapsed-channelScanLast558 in 0L..6000L &&
-              currentDwellPair549 == pair && currentPair(System.currentTimeMillis()) == pair &&
-              channelDisplayAllowed555()) {
-            channelWatchUntil558 = elapsed+300_000L
-            channelWatchDirection561 = when {
-              channelScanKey558.endsWith(":BUY") -> "ASC"
-              channelScanKey558.endsWith(":SELL") -> "DESC"
-              else -> "LOCAL"
-            }
-            channelLastScan561 = "$pair • " + (if (channelScanKey558.contains(":REVERSAL:")) "REVERSAL " else "BREAKOUT ") + channelWatchDirection561
-            resetChannelScan558()
-            dwell(pair, channelWatchUntil558, retries)
-            return
-          }
-          if (remaining > 0L) {
-            fxButton.text = "SCAN ${(remaining+999L)/1000L}S • $channelScanReason561"
-            after(minOf(remaining,250L)) { dwell(pair,deadline,retries) }
-            return
-          }
-          // No confirmed structure, including missing/ambiguous frames: skip.
-          channelLastScan561 = "$pair • $channelScanReason561 • F$channelScanFrames561"
-          beginNavigation()
-          openList(pair,false)
+        // SA812: only IRC decides whether to hold or rotate. No legacy
+        // breakout/channel qualification, contrary trend or SHOCK extension.
+        if(remaining>0L){
+          fxButton.text="SCAN ${(remaining+999L)/1000L}S • "+atlasStatus798.removePrefix("ATLAS IRC • ").take(46)
+          after(minOf(remaining,250L)){dwell(pair,deadline,retries)}
           return
         }
-        // 587: leave an invalidated WATCH early only on sustained, fresh opposite trend.
-        // No order or active-trade guard is relaxed; beginNavigation clears all evidence.
-        if (remaining > 0L && contraryStart587 > 0L &&
-            payoutClock559-contraryStart587 >= 10_000L &&
-            payoutClock559-contraryLast587 in 0L..2500L &&
-            !tradeBusy() && !winVisualHold553() &&
-            currentDwellPair549 == pair && TouchTestService.readVisibleFxPair(false) == pair &&
-            channelDisplayAllowed555()) {
-          channelLastScan561 = "$pair • TRENDURI OPUSE • SAR"
-          beginNavigation()
-          openList(pair,false)
-          return
-        }
-        if (remaining > 0L) {
-          val watchSeconds569 = (remaining + 999L) / 1000L
-          fxButton.text = "WATCH $channelWatchDirection561 • ${watchSeconds569 / 60}:${(watchSeconds569 % 60).toString().padStart(2,'0')} • $pair"
-          after(minOf(remaining, 1_000L)) { dwell(pair, deadline, retries) }
-          return
-        }
-        // 556: no unbounded extension after the five-minute observation.
-        // Allow a few seconds ONLY if an already confirmed fresh SHOCK or
-        // candidate is being verified, to avoid aborting order preflight.
-        val now = System.currentTimeMillis()
-        val recentSignal = lockedAt > 0L && now - lockedAt in 0L..5000L
-        val liveCandidate = candidateCount > 0 &&
-          now - candidateLastSeenAt in 0L..CANDIDATE_EVIDENCE_GRACE_MS &&
-          now - candidateStartedAt in 0L..CANDIDATE_MAX_AGE_MS
-        if ((recentSignal || liveCandidate) && remaining > -5_000L) {
-          fxButton.text = "$pair • CONFIRM ȘOC"
-          after(minOf(750L, 5_000L + remaining)) { dwell(pair, deadline, retries) }
-          return
-        }
-        // Visual-only dwell extension. Keep the existing trade/account guards above.
-        if (winVisualHold553()) {
-          after(250L) { dwell(pair, deadline, retries) }
-          return
-        }
-        // Snapshot the reason before navigation clears the old chart.
-        // Captured stats are for the previous pair, never trade permission.
-        val studiedSeconds549 = if (chartDwellStartedAt549 > 0L)
-          ((android.os.SystemClock.elapsedRealtime() - chartDwellStartedAt549)
-            .coerceAtLeast(0L) / 1000L) else 0L
-        lastCompletedPair549 = pair.take(17) + " • " +
-          pairAnalysisFrames549 + " cadre / " + studiedSeconds549 + "s" +
-          " • Ș:" + lastShockReject549.take(28) +
-          " • T:" + lastTrendReject549.take(28)
-        // The selector independently verifies the foreground account and pair.
-        // A missing chart payout must not prevent leaving this chart.
+        channelLastScan561="$pair • "+atlasStatus798.removePrefix("ATLAS IRC • ").take(45)+" • F"+channelScanFrames561
         beginNavigation()
-        openList(pair, false)
+        openList(pair,false)
+      }
+
+      fun sameAtlasWatch812(pair:String,tick:Long,deadline:Long):Boolean {
+        val setup=atlasSetup798
+        return StructureCore808.keepWatching(tick,deadline,setup?.tick?:0L,
+          setup!=null && setup.pair==pair && setup.epoch==marketEpoch &&
+            setup.generation==chartIdentityGeneration560 && !fxRotationNavigating)
       }
 
       fun recoverNavigation(previous: String?, reason: String) {
@@ -7532,29 +7476,42 @@ class ScalpOverlayService : Service() {
   @Volatile private var atlasSetup798:AtlasSetup798?=null
   @Volatile private var atlasStatus798="ATLAS IRC • AȘTEPT TREND"
 
-  private fun atlasContext798(pair:String,epoch:Long,generation:Long):Boolean {
+  // SA812: identical fail-closed checks, with the first failed condition exposed.
+  private fun atlasContext798(pair:String,epoch:Long,generation:Long):Boolean =
+    atlasBlocker812(pair,epoch,generation)==null
+
+  private fun atlasBlocker812(pair:String,epoch:Long,generation:Long):String? {
     val now=System.currentTimeMillis()
     if(shuttingDown || mediaProjection==null || !robotArmedContinuously513 ||
-      !autoDemoSessionRequested || autoDemoSessionConsumed || manualDemoDiagnosticActive552 ||
-      realAccountSafetyStop517 || accountRecheckPending || fxRotationNavigating ||
-      fxRotationTradePaused516 || historyPageVisible433 || closedHistoryInspectionInProgress ||
-      tradePositionGate.state()!=TradePositionGate.State.READY ||
+      !autoDemoSessionRequested) return "ROBOT INACTIV"
+    if(autoDemoSessionConsumed || manualDemoDiagnosticActive552) return "ORDIN/TEST ÎN CURS"
+    if(realAccountSafetyStop517 || accountRecheckPending) return "IDENTITATE DEMO NECONFIRMATĂ"
+    if(fxRotationNavigating || fxRotationTradePaused516 || historyPageVisible433 ||
+      closedHistoryInspectionInProgress) return "ROTAȚIE / ORDINE ÎN PAUZĂ"
+    if(tradePositionGate.state()!=TradePositionGate.State.READY ||
       demoRecoveryLedger.verifiedOpenPositionId429()!=null ||
       getSharedPreferences(autoShockAttemptPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false) ||
-      getSharedPreferences(sell404TestPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false) ||
-      selectedTimeframe!="M5" || manualTfConflict || !tfAutomatic || !tfVerified ||
-      now-confirmedTfAt !in 0L..TF_STALE_MS ||
-      epoch!=marketEpoch || generation!=chartIdentityGeneration560 ||
+      getSharedPreferences(sell404TestPrefs,Context.MODE_PRIVATE).getBoolean("attempted",false))
+      return "ORDIN ANTERIOR NECONFIRMAT"
+    if(selectedTimeframe!="M5" || manualTfConflict || !tfAutomatic || !tfVerified ||
+      now-confirmedTfAt !in 0L..TF_STALE_MS) return "M5 NECONFIRMAT"
+    if(epoch!=marketEpoch || generation!=chartIdentityGeneration560 ||
       currentDwellPair549!=pair || channelScanDeadline558<=0L ||
-      android.os.SystemClock.elapsedRealtime()-channelScanDeadline558 >= StructureCore808.WATCH_MS-StructureCore808.SCAN_MS ||
-      !atlasIdentity801.ready(pair,generation,android.os.SystemClock.elapsedRealtime()) ||
-      !pairReady(now) || currentPair(now)!=pair ||
-      overlayView?.visibility!=View.VISIBLE) return false
-    return TouchTestService.ready() && TouchTestService.demoFxAccountInForeground() &&
-      !TouchTestService.realFxAccountVisible() && !TouchTestService.fxListVisible(false) &&
-      TouchTestService.isPreferredFxPair517(pair) && TouchTestService.readVisibleDemoPair()==pair &&
-      TouchTestService.readFxChartPayout(pair,false)==92 &&
-      !TouchTestService.inspectVisibleDemoOpenBadgeReadOnly().startsWith("QT DEMO • INDICATOR")
+      android.os.SystemClock.elapsedRealtime()-channelScanDeadline558 >= StructureCore808.WATCH_MS-StructureCore808.SCAN_MS)
+      return "CADRU / PERECHE EXPIRATĂ"
+    if(!atlasIdentity801.ready(pair,generation,android.os.SystemClock.elapsedRealtime()) ||
+      !pairReady(now) || currentPair(now)!=pair) return "IDENTITATE PERECHE/M5 NECONFIRMATĂ"
+    if(overlayView?.visibility!=View.VISIBLE) return "OVERLAY INACTIV"
+    if(!TouchTestService.ready())return "ACCESIBILITATE NECONECTATĂ"
+    if(!TouchTestService.demoFxAccountInForeground() ||
+      TouchTestService.realFxAccountVisible() || TouchTestService.fxListVisible(false))
+      return "DEMO NECONFIRMAT / REAL BLOCAT"
+    if(!TouchTestService.isPreferredFxPair517(pair) || TouchTestService.readVisibleDemoPair()!=pair)
+      return "PERECHE NECONFIRMATĂ"
+    if(TouchTestService.readFxChartPayout(pair,false)!=92)return "PAYOUT 92% NECONFIRMAT"
+    if(TouchTestService.inspectVisibleDemoOpenBadgeReadOnly().startsWith("QT DEMO • INDICATOR"))
+      return "POZIȚIE DEMO ACTIVĂ"
+    return null
   }
 
   private fun observeAtlas25Frame798(frame:Bitmap,wall:Long,tick:Long) {
@@ -7578,21 +7535,25 @@ class ScalpOverlayService : Service() {
       }
     } else null
     mainHandler.post {
-      // IRC: detect trend, impulse and pullback geometrically, then require
-      // a fresh continuation cross. No candle-color sequence or legacy entry.
+      // Only count fresh captures for the current identity; a queued frame
+      // from the previous pair must not overwrite the next scan's diagnosis.
+      if(fxRotationNavigating || epoch!=marketEpoch || generation!=chartIdentityGeneration560 ||
+          pair!=currentDwellPair549 || channelScanDeadline558<=0L)return@post
+      channelScanFrames561+=1
       val model=body?.structure808
       if(body==null || model==null) {
         atlasSetup798=null
         atlasTracker798.observe(pair,epoch,generation,tick,null)
-        if(!autoDemoSessionConsumed) atlasStatus798=if(body==null)
-          "ATLAS IRC • LUMÂNARE NECITITĂ" else "ATLAS IRC • FĂRĂ MODEL"
+        if(!autoDemoSessionConsumed)atlasStatus798="ATLAS IRC • "+
+          (body?.structureReason812?.takeIf{it.isNotBlank()} ?: "LUMÂNARE / PREȚ NECITIT")
         return@post
       }
-      if(android.os.SystemClock.elapsedRealtime()-tick !in 0L..1250L ||
-          !atlasContext798(pair,epoch,generation)) {
+      val blocker=if(android.os.SystemClock.elapsedRealtime()-tick !in 0L..1250L)
+        "CADRU EXPIRAT" else atlasBlocker812(pair,epoch,generation)
+      if(blocker!=null) {
         atlasSetup798=null
         atlasTracker798.observe(pair,epoch,generation,tick,null)
-        if(!autoDemoSessionConsumed)atlasStatus798="ATLAS IRC • VERIFIC DEMO/M5"
+        if(!autoDemoSessionConsumed)atlasStatus798="ATLAS IRC • "+blocker
         return@post
       }
       val entry=atlasTracker798.observe(pair,epoch,generation,tick,body)
@@ -7603,9 +7564,9 @@ class ScalpOverlayService : Service() {
         AtlasSetup798(pair,epoch,generation,tick,side) else null
       atlasStatus798=when {
         entry!=null -> "ATLAS IRC • CONTINUARE "+side
-        !atlasTracker798.waiting() -> "ATLAS IRC • SEMNAL DEJA EVALUAT"
+        !atlasTracker798.waiting() -> "ATLAS IRC • "+atlasTracker798.reason()
         !model.confirmable -> "ATLAS IRC • RETRAGERE • AȘTEPT RELUAREA "+side
-        else -> "ATLAS IRC • CONFIRM CONTINUAREA "+side
+        else -> "ATLAS IRC • "+atlasTracker798.reason()+" "+side
       }
       if(entry!=null) submitAtlas25Demo798(entry,generation)
     }
@@ -7681,7 +7642,7 @@ class ScalpOverlayService : Service() {
           TouchTestService.realFxAccountVisible() || !prefs.getBoolean("attempted",false) ||
           prefs.getLong("attemptedWallAt454",-1L)!=wall)return
         if(checks++>=18){
-          atlasStatus798="GEST TRANSMIS • ORDIN PE GRAFIC NECONFIRMAT"
+          atlasStatus798="GEST TRANSMIS • INDICATOR ORDIN NECITIT"
           android.util.Log.i("Atlas25","BROKER_UNCONFIRMED")
           return
         }
@@ -7961,7 +7922,7 @@ class ScalpOverlayService : Service() {
     val reversalWatch595 = reversalScan595 && channelWatchActive558() &&
       channelWatchDirection561 == (if (reversalObservation594 == "BUY") "ASC" else "DESC")
     val scanStatus558 = channel557?.optString("status") ?: ""
-    if (!fxRotationNavigating && channelScanDeadline558 > 0L && channelWatchUntil558 == 0L && currentDwellPair549 == currentPair(now)) {
+    if (!MANUAL_ONLY_797 && !fxRotationNavigating && channelScanDeadline558 > 0L && channelWatchUntil558 == 0L && currentDwellPair549 == currentPair(now)) {
       channelScanFrames561 += 1
       channelScanReason561 = when {
         !channelDemo557 -> channelReject564 ?: "DEMO/PAYOUT NECONFIRMAT"
@@ -7974,7 +7935,7 @@ class ScalpOverlayService : Service() {
       }
     }
     val stairScanKey595 = if (scanValid558) currentPair(now)+":"+marketEpoch+":BREAKOUT" else ""
-    recordChannelScan558(
+    if(!MANUAL_ONLY_797) recordChannelScan558(
       stairScanKey595,
       result.optLong("frameId",-1L),android.os.SystemClock.elapsedRealtime())
     val rawSignal = if (!MANUAL_ONLY_797 && scanValid558 && breakoutSide601 in listOf("BUY","SELL")) breakoutSide601 else "NONE"
@@ -9049,7 +9010,7 @@ class ScalpOverlayService : Service() {
       val shockDisplay = if (shockObserved) percentFromCandle.toString() + "%" else "—%"
       qualityText?.text = shockDisplay
       compactStatusText?.text = when {
-        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA • ROTAȚIE" else "SA • ATLAS IRC • DEMO"
+        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA812 • ROTAȚIE" else "SA812 • ATLAS IRC • DEMO"
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
           activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • BREAKOUT")
@@ -9430,6 +9391,8 @@ class ScalpOverlayService : Service() {
             else "ROTAȚIE: " + lastFxRotationMismatch548.take(72)
           autoDemoSessionConsumed ->
             "ORDIN: " + demoOrderVerificationStatus().take(72)
+          MANUAL_ONLY_797 && autoDemoSessionRequested ->
+            "IRC: " + atlasStatus798.removePrefix("ATLAS IRC • ").take(65)
           demoDiagGestureChecks546 > 0 ->
             "ULTIMUL GEST: " + demoDiagLastGesture546.take(61)
           executorReject613.isNotBlank() && executorRejectLock613 == lockedAt &&
@@ -9451,6 +9414,7 @@ class ScalpOverlayService : Service() {
             accountRecheckPending || !demoAccountIdentified ||
             autoDemoSessionConsumed -> persistentRobotStatus513
           fxRotationNavigating -> "🤖 ARMAT • ROTAȚIE"
+          MANUAL_ONLY_797 && autoDemoSessionRequested -> "🤖 ARMAT • ANALIZĂ IRC"
           autoDemoArmed -> "🤖 ARMAT • DEMO VERIFICAT"
           else -> "🤖 ARMAT • PREFLIGHT " + autoDemoLastPreflightReason.take(26)
         }
@@ -9461,7 +9425,7 @@ class ScalpOverlayService : Service() {
           entryReasonFrame580 == frameCount && entryReasonEpoch580 == marketEpoch &&
           entryReasonPair580 == currentPair(now) && now-lastFrameAt in 0L..2500L &&
           !fxRotationNavigating
-        val compactReason580 = if (autoDemoSessionConsumed || activeSignal != "NONE" ||
+        val compactReason580 = if (MANUAL_ONLY_797 || autoDemoSessionConsumed || activeSignal != "NONE" ||
           !autoDemoArmed || fxRotationNavigating || !demoAccountIdentified ||
           realAccountIdentified || realAccountSafetyStop517 || accountRecheckPending)
           reason546 else if (freshReason580) entryReason580 else "AȘTEPT CADRU NOU"
