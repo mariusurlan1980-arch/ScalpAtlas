@@ -20,6 +20,7 @@ public final class Atlas25Core {
         public final ScaritaCore805.Setup scarita805;
         public final ReversalCore807.Setup reversal807;
         public final StructureCore808.Setup structure808;
+        public final String structureReason812;
         public final boolean referenceWatch799;
         // Scan only: signed count of consecutive closed bodies; MIN_VALUE = unreadable.
         public final int rotationRun744;
@@ -51,7 +52,10 @@ public final class Atlas25Core {
             this(side,x,width,open,close,chartHeight,dynamic,run,referenceWatch,continuation,two,impulse,scarita,reversal,null);
         }
         LiveBody(int side,int x,int width,int open,int close,int chartHeight,DynamicLevel dynamic,int run,boolean referenceWatch,DynamicLevel continuation,TwoCandle803 two,ImpulseCore804.Setup impulse,ScaritaCore805.Setup scarita,ReversalCore807.Setup reversal,StructureCore808.Setup structure) {
-            this.side=side;this.x=x;this.width=width;this.open=open;this.close=close;this.chartHeight=chartHeight;this.dynamic=dynamic;this.rotationRun744=run;this.referenceWatch799=referenceWatch;this.continuation802=continuation;this.two803=two;this.impulse804=impulse;this.scarita805=scarita;this.reversal807=reversal;this.structure808=structure;
+            this(side,x,width,open,close,chartHeight,dynamic,run,referenceWatch,continuation,two,impulse,scarita,reversal,structure,"");
+        }
+        LiveBody(int side,int x,int width,int open,int close,int chartHeight,DynamicLevel dynamic,int run,boolean referenceWatch,DynamicLevel continuation,TwoCandle803 two,ImpulseCore804.Setup impulse,ScaritaCore805.Setup scarita,ReversalCore807.Setup reversal,StructureCore808.Setup structure,String structureReason812) {
+            this.side=side;this.x=x;this.width=width;this.open=open;this.close=close;this.chartHeight=chartHeight;this.dynamic=dynamic;this.rotationRun744=run;this.referenceWatch799=referenceWatch;this.continuation802=continuation;this.two803=two;this.impulse804=impulse;this.scarita805=scarita;this.reversal807=reversal;this.structure808=structure;this.structureReason812=structureReason812;
         }
         double size(){return Math.abs(open-close)/(double)chartHeight;}
     }
@@ -485,7 +489,8 @@ public final class Atlas25Core {
         Bar live=readBar(px,w,h,lastStart,lastEnd,lastSide,2);
         if(mode==4){
             bars=recoverStairBars806(px,w,h,bars,live,width);
-            return new LiveBody(lastSide,x,width,open,close,h,null,rotationRun744(bars,live),false,null,null,null,null,null,StructureCore808.detect(bars,live,h));
+            StructureCore808.Inspection inspection=StructureCore808.inspect(bars,live,h);
+            return new LiveBody(lastSide,x,width,open,close,h,null,rotationRun744(bars,live),false,null,null,null,null,null,inspection.setup,inspection.reason);
         }
         if(mode==3){
             bars=recoverStairBars806(px,w,h,bars,live,width);
