@@ -273,8 +273,7 @@ public final class StructureCore808 {
         int n=bars.size(),d=live.side;
         Atlas25Core.Bar ref=bars.get(n-1),before=bars.get(n-2);
         int gap=live.x-ref.x;
-        if(gap<3||ref.side!=d)return new Inspection(null,"AȘTEPT L1/L2 ACEEAȘI CULOARE");
-        if(before.side!=-d)return new Inspection(null,"L3+ / SECVENȚĂ DEJA AVANSATĂ");
+        if(gap<3)return new Inspection(null,"DISTANȚĂ LUMÂNĂRI NECITITĂ");
         int first=n;
         Atlas25Core.Bar next=live;
         while(first>0&&n-first<12&&readable(bars.get(first-1),h)&&adjacent(bars.get(first-1),next,gap)){
@@ -285,17 +284,15 @@ public final class StructureCore808 {
         for(int i=first;i<n;i++)ranges[i-first]=bars.get(i).bottom-bars.get(i).top+1;
         Arrays.sort(ranges);
         double typical=Math.max(4,ranges[ranges.length/2]);
-        Atlas25Core.Bar a=bars.get(n-5),b=bars.get(n-4),c=bars.get(n-2);
-        double earlyHi=Math.max(hi(d,a),hi(d,b)),earlyLo=Math.min(lo(d,a),lo(d,b));
-        double lateHi=Math.max(hi(d,c),hi(d,ref)),lateLo=Math.min(lo(d,c),lo(d,ref));
-        double travel=0;int advances=0;
-        for(int i=n-4;i<n;i++){
-            double move=mid(d,bars.get(i))-mid(d,bars.get(i-1));
-            travel+=Math.abs(move);if(move>0)advances++;
-        }
-        double net=mid(d,ref)-mid(d,a);
-        if(lateHi<=earlyHi||lateLo<=earlyLo||advances<2||net<=0||travel<=0||net/travel<.45)
-            return new Inspection(null,"TREND NECONFIRMAT");
+        // SA815: determine the independent dominant direction across the
+        // complete readable 5–12 candle window, not the last five alone.
+        // A short counter-move must not become an opposing trade.
+        int direction=dominantDirection815(bars,first,n,typical);
+        if(direction==0)return new Inspection(null,"TREND NECONFIRMAT");
+        if(direction!=d)return new Inspection(null,
+            "TREND "+(direction>0?"BUY":"SELL")+" • CULOARE CONTRARĂ");
+        if(ref.side!=d)return new Inspection(null,"TREND "+(d>0?"BUY":"SELL")+" • AȘTEPT L1/L2 ACEEAȘI CULOARE");
+        if(before.side!=-d)return new Inspection(null,"L3+ / SECVENȚĂ DEJA AVANSATĂ");
         // Reject an already abnormally extended reference candle.
         if(Math.abs(ref.bodyBottom-ref.bodyTop)>2.5*typical)
             return new Inspection(null,"L1 IMPULS DEJA CONSUMAT");
@@ -332,6 +329,87 @@ public final class StructureCore808 {
         }
         return new Inspection(new Setup(d,ref.x,live.x,peak,close(d,ref),open,price,typical,blocked==null),
             blocked==null?"L2 • AȘTEPT RETRAGERE":blocked);
+    }
+    /** Grouped geometry: broad trend, local correction tolerated, no
+     * inference from candle colour. With >=8 candles use medians of early,
+     * middle and late structure, which reject individual wick outliers.
+     * With only 5–7 use the original conservative early/late geometry. */
+    static int dominantDirection815(List<Atlas25Core.Bar> bars,int first,int n,double typical){
+        int count=n-first;
+        if(count<5)return 0;
+        int result=0;
+        for(int d:new int[]{1,-1}){
+            double travel=0,net=mid(d,bars.get(n-1))-mid(d,bars.get(first));
+            int advances=0;
+            for(int i=first+1;i<n;i++){
+                double step=mid(d,bars.get(i))-mid(d,bars.get(i-1));
+                travel+=Math.abs(step);if(step>0)advances++;
+            }
+            if(net<=0||travel<=0||advances<2||net/travel<.35)continue;
+            boolean ok;
+            if(count<8){
+                double earlyHi=Math.max(hi(d,bars.get(first)),hi(d,bars.get(first+1)));
+                double earlyLo=Math.min(lo(d,bars.get(first)),lo(d,bars.get(first+1)));
+                double lateHi=Math.max(hi(d,bars.get(n-2)),hi(d,bars.get(n-1)));
+                double lateLo=Math.min(lo(d,bars.get(n-2)),lo(d,bars.get(n-1)));
+                ok=lateHi>earlyHi&&lateLo>earlyLo&&net/travel>=.45;
+            }else{
+                int k=count/3, midStart=first+k, lateStart=n-k;
+                double earlyHi=median815(bars,first,midStart,d,true);
+                double earlyLo=median815(bars,first,midStart,d,false);
+                double middleHi=median815(bars,midStart,lateStart,d,true);
+                double middleLo=median815(bars,midStart,lateStart,d,false);
+                double lateHi=median815(bars,lateStart,n,d,true);
+                double lateLo=median815(bars,lateStart,n,d,false);
+                double shift=Math.max(1,typical*.20);
+                // Both highs and lows must rise in the dominant direction
+                // over the broad window. Permit a moderate local pullback
+                // but not a broken middle swing / sustained opposite leg.
+                ok=middleHi>earlyHi+shift&&middleLo>earlyLo+shift&&
+                   lateHi>earlyHi+shift&&lateLo>earlyLo+shift&&
+                   lateHi>=middleHi-typical*.85&&lateLo>=middleLo-typical*.85&&
+                   lo(d,bars.get(n-1))>earlyLo&&
+                   close(d,bars.get(n-1))>=middleLo;
+            }
+            if(ok){if(result!=0)return 0;result=d;}
+        }
+        return result;
+    }
+    private static double median815(List<Atlas25Core.Bar> bars,int from,int to,int d,boolean highs){
+        double[] a=new double[to-from];
+        for(int i=from;i<to;i++)a[i-from]=highs?hi(d,bars.get(i)):lo(d,bars.get(i));
+        Arrays.sort(a);return (a[(a.length-1)/2]+a[a.length/2])*.5;
+    }
+
+    /** Read-only chart evidence for a durable Demo attempt. Never establishes
+     * an order ID, booked result or closure. Missing badge is not zero proof.
+     * Each new attempt starts with no proof; unrelated/old readings are ignored. */
+    public static final class OrderObservation815 {
+        private long attempt=-1,last=-1;
+        private int consecutive=0;
+        private boolean seen=false;
+        private String status="AȘTEPT CONFIRMARE ORDIN";
+        public synchronized void clear(){attempt=last=-1;consecutive=0;seen=false;status="AȘTEPT CONFIRMARE ORDIN";}
+        public synchronized String observe(long token,long tick,long age,long expiry,boolean chartVerified,Integer badge){
+            if(token<=0){clear();return status;}
+            if(token!=attempt){clear();attempt=token;}
+            if(tick<=last||last>=0&&tick-last<1000)return status;
+            if(last>=0&&tick-last>6500)consecutive=0;
+            last=tick;
+            if(age<0||!chartVerified){consecutive=0;status="ORDIN • GRAFIC DEMO NECONFIRMAT";return status;}
+            if(badge!=null&&badge>0){
+                consecutive=Math.min(2,consecutive+1);
+                if(consecutive>=2){seen=true;status="ORDIN DEMO VIZIBIL PE GRAFIC 2/2";}
+                else status="INDICATOR ORDIN • CITIRE 1/2";
+            }else{
+                consecutive=0;
+                if(age>=expiry)status="EXPIRARE ATINSĂ • REZULTAT NEVERIFICAT";
+                else if(seen)status="INDICATOR ORDIN NECITIT • NU DUBLEZ";
+                else status="AȘTEPT CONFIRMARE PE GRAFIC";
+            }
+            return status;
+        }
+        public synchronized String status(){return status;}
     }
     private static boolean sameEarly814(Setup a,Setup s){
         return a!=null&&s!=null&&a.side==s.side&&Math.abs(a.anchorX-s.anchorX)<=2&&
