@@ -1,8 +1,8 @@
-name: SA810 ATLAS IRC QT DEMO
+name: SA811 ATLAS IRC QT DEMO
 
 on:
   push:
-    branches: [recovery/irc-810-demo]
+    branches: [recovery/irc-811-demo]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -31,7 +31,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa810-irc-demo
+  group: sa811-irc-demo
   cancel-in-progress: true
 
 permissions:
@@ -87,10 +87,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.141'
+          expo['version']='3.3.142'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=810
+          expo['android']['versionCode']=811
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -172,9 +172,14 @@ jobs:
           assert 'observeAtlasPair801(pair,visiblePair,payout,now,elapsed,demo)' in s
           assert 'AtlasIdentity801.parseTimeframe(result.text)' in s
           assert 'val duration = 305_000L' in s
-          # Upgrade over the installed SA809 (3.3.140); strategy and gesture source identical to IRC SA808.
-          assert int(__import__('json').loads(Path('scalp-atlas-new/app.json').read_text())['expo']['android']['versionCode']) > 809
+          # Upgrade over SA810; overlay and execution source remain unchanged.
+          assert int(__import__('json').loads(Path('scalp-atlas-new/app.json').read_text())['expo']['android']['versionCode']) > 810
           assert s == subprocess.check_output(['git','show','2759cd77bf2aab80aaab78a9316ef33a55c8df85:.github/native-overlay/ScalpOverlayService.kt'],text=True)
+          previous810='6c46cb3d5d5aa82dcd192374ad1672f5c58c5a86'
+          for path in ['ScalpOverlayService.kt','TouchTestService.kt','Atlas25Core.java','AtlasIdentity801.java','TradePositionGate.kt','BrokerAdapterRegistry.kt','DemoRecoveryLedger.kt']:
+              full='.github/native-overlay/'+path
+              assert Path(full).read_bytes()==subprocess.check_output(['git','show',previous810+':'+full]), path
+          assert 'MIN_PULL=.18, MAX_PULL=.67, RECOVER=.30, MAX_RECOVER=.60' in Path('.github/native-overlay/StructureCore808.java').read_text()
           print('PASS exact SA797 TEST handler and gesture code (only expiry changes); strict Demo, one-position, five-minute expiry, 60-second scan, 1s analysis')
           PY796
 
@@ -528,17 +533,17 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='810'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='811'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-810-IRC-DEMO-G24.apk
-          sha256sum ScalpAtlas-810-IRC-DEMO-G24.apk > ScalpAtlas-810-SHA256.txt
+          cp "$APK" ScalpAtlas-811-IRC-DEMO-G24.apk
+          sha256sum ScalpAtlas-811-IRC-DEMO-G24.apk > ScalpAtlas-811-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-810-IRC-DEMO-G24
+          name: ScalpAtlas-811-IRC-DEMO-G24
           path: |
-            ScalpAtlas-810-IRC-DEMO-G24.apk
-            ScalpAtlas-810-SHA256.txt
+            ScalpAtlas-811-IRC-DEMO-G24.apk
+            ScalpAtlas-811-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
