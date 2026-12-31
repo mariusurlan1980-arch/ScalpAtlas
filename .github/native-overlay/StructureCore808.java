@@ -264,4 +264,124 @@ public final class StructureCore808 {
         }
         private void reset(){previous=null;previousAt=issuedAt=-1;issuedAnchor=-10000;issuedSide=0;waiting=false;}
     }
+
+    /** SA814: only L2 after a verified opposite-colour closed bar, never L3+.
+     * Absolute optical margins/structure-scale guards are not pullback-percent gates. */
+    static Inspection inspectEarly814(List<Atlas25Core.Bar> bars, Atlas25Core.Bar live, int h){
+        if(bars==null||bars.size()<5||h<100||!readable(live,h))
+            return new Inspection(null,"CADRE/LUMÂNĂRI INSUFICIENTE");
+        int n=bars.size(),d=live.side;
+        Atlas25Core.Bar ref=bars.get(n-1),before=bars.get(n-2);
+        int gap=live.x-ref.x;
+        if(gap<3||ref.side!=d)return new Inspection(null,"AȘTEPT L1/L2 ACEEAȘI CULOARE");
+        if(before.side!=-d)return new Inspection(null,"L3+ / SECVENȚĂ DEJA AVANSATĂ");
+        int first=n;
+        Atlas25Core.Bar next=live;
+        while(first>0&&n-first<12&&readable(bars.get(first-1),h)&&adjacent(bars.get(first-1),next,gap)){
+            next=bars.get(--first);
+        }
+        if(n-first<5)return new Inspection(null,"SERIE LUMÂNĂRI INCOMPLETĂ");
+        int[] ranges=new int[n-first];
+        for(int i=first;i<n;i++)ranges[i-first]=bars.get(i).bottom-bars.get(i).top+1;
+        Arrays.sort(ranges);
+        double typical=Math.max(4,ranges[ranges.length/2]);
+        Atlas25Core.Bar a=bars.get(n-5),b=bars.get(n-4),c=bars.get(n-2);
+        double earlyHi=Math.max(hi(d,a),hi(d,b)),earlyLo=Math.min(lo(d,a),lo(d,b));
+        double lateHi=Math.max(hi(d,c),hi(d,ref)),lateLo=Math.min(lo(d,c),lo(d,ref));
+        double travel=0;int advances=0;
+        for(int i=n-4;i<n;i++){
+            double move=mid(d,bars.get(i))-mid(d,bars.get(i-1));
+            travel+=Math.abs(move);if(move>0)advances++;
+        }
+        double net=mid(d,ref)-mid(d,a);
+        if(lateHi<=earlyHi||lateLo<=earlyLo||advances<2||net<=0||travel<=0||net/travel<.45)
+            return new Inspection(null,"TREND NECONFIRMAT");
+        // Reject an already abnormally extended reference candle.
+        if(Math.abs(ref.bodyBottom-ref.bodyTop)>2.5*typical)
+            return new Inspection(null,"L1 IMPULS DEJA CONSUMAT");
+        double price=close(d,live),open=q(d,d>0?live.bodyBottom:live.bodyTop),peak=hi(d,live);
+        if(price<=open)return new Inspection(null,"CULOARE ACTIVĂ NECONFIRMATĂ");
+        double highest=peak,lowest=lo(d,live),origin=lo(d,bars.get(first));
+        for(int i=first;i<n;i++){
+            highest=Math.max(highest,hi(d,bars.get(i)));
+            lowest=Math.min(lowest,lo(d,bars.get(i)));
+            origin=Math.min(origin,lo(d,bars.get(i)));
+        }
+        // A genuine recent swing correction may reset the distance guard;
+        // one opposite-colour pixel/candle at the end of a mature trend cannot.
+        for(int i=n-2;i>first;i--){
+            Atlas25Core.Bar l=bars.get(i-1),m=bars.get(i),r=bars.get(i+1);
+            double L=lo(d,m);
+            if(L<=lo(d,l)&&L<=lo(d,r)&&(L<lo(d,l)||L<lo(d,r))&&
+               hi(d,l)-L>=typical*.70){origin=L;break;}
+        }
+        if(price-origin>3.0*typical)return new Inspection(null,"TREND PREA ÎNDEPĂRTAT");
+        // Wider guard in chart pixels: both displayed extremes, confirmed
+        // recent swing levels, and a live body clearly separated from its open.
+        double margin=Math.max(3,Math.max(typical*.30,(highest-lowest)*.06));
+        String blocked=null;
+        if(highest-price<=margin||price-lowest<=margin)blocked="APROAPE DE MAXIM/MINIM";
+        if(price-open<=Math.max(2,typical*.12))blocked="CULOARE LA LIMITĂ / CORP PREA MIC";
+        for(int i=first+1;i<n-1&&blocked==null;i++){
+            Atlas25Core.Bar l=bars.get(i-1),m=bars.get(i),r=bars.get(i+1);
+            double H=hi(d,m),L=lo(d,m);
+            if(H>=hi(d,l)&&H>=hi(d,r)&&(H>hi(d,l)||H>hi(d,r))&&Math.abs(price-H)<=margin)
+                blocked="APROAPE DE SUPORT/REZISTENȚĂ";
+            if(L<=lo(d,l)&&L<=lo(d,r)&&(L<lo(d,l)||L<lo(d,r))&&Math.abs(price-L)<=margin)
+                blocked="APROAPE DE SUPORT/REZISTENȚĂ";
+        }
+        return new Inspection(new Setup(d,ref.x,live.x,peak,close(d,ref),open,price,typical,blocked==null),
+            blocked==null?"L2 • AȘTEPT RETRAGERE":blocked);
+    }
+    private static boolean sameEarly814(Setup a,Setup s){
+        return a!=null&&s!=null&&a.side==s.side&&Math.abs(a.anchorX-s.anchorX)<=2&&
+            Math.abs(a.liveX-s.liveX)<=2&&Math.abs(a.level-s.level)<=1&&
+            Math.abs(a.floor-s.floor)<=1&&Math.abs(a.typical-s.typical)<=1;
+    }
+    public static final long FINAL_FRAME_AGE_814=600L, RECHECK_WINDOW_814=1500L;
+    /** A different, newer optical frame must still show L2 in the correct
+     * colour and away from levels. Never send a stale or recovered signal. */
+    public static Atlas25Core.LiveEntry recheckEarly814(Atlas25Core.LiveEntry entry,Atlas25Core.LiveBody original,
+            long originalStamp,Atlas25Core.LiveBody latest,long latestStamp,long tick,long now){
+        if(entry==null||original==null||latest==null||originalStamp<=0||latestStamp<=originalStamp||
+            tick-entry.tick<=0||tick-entry.tick>RECHECK_WINDOW_814||now-tick<0||
+            now-tick>FINAL_FRAME_AGE_814)return null;
+        Setup a=original.structure808,s=latest.structure808;
+        if(!sameEarly814(a,s)||!s.confirmable||!a.confirmable||latest.side!=s.side||
+           !entry.side.equals(s.side>0?"BUY":"SELL")||s.price<=s.level||
+           (s.price-s.level)>(a.price-a.level)+1||s.peak<s.price+1)return null;
+        return new Atlas25Core.LiveEntry(entry.instrument,entry.side,entry.epoch,tick);
+    }
+    public static final class EarlyTracker814 {
+        private String pair="";
+        private long epoch=-1,generation=-1,previousAt=-1,issuedAt=-1;
+        private int issuedAnchor=-10000,issuedSide;
+        private Setup previous;
+        private boolean waiting;
+        private String reason="AȘTEPT CADRU";
+        public synchronized boolean waiting(){return waiting;}
+        public synchronized String reason(){return reason;}
+        public synchronized Atlas25Core.LiveEntry observe(String p,long e,long g,long tick,Atlas25Core.LiveBody b){
+            if(p==null||p.isEmpty()){reset();pair="";reason="PERECHE NECONFIRMATĂ";return null;}
+            if(!p.equals(pair)||epoch!=e||generation!=g){reset();pair=p;epoch=e;generation=g;}
+            Setup s=b==null?null:b.structure808;
+            if(s==null){previous=null;previousAt=-1;waiting=false;reason="FĂRĂ L2";return null;}
+            if(tick<=previousAt){reason="CADRU VECHI";return null;}
+            if(issuedAt>=0&&tick>=issuedAt&&tick-issuedAt<WATCH_MS&&issuedSide==s.side&&
+               Math.abs(issuedAnchor-s.anchorX)<=3){waiting=false;reason="L2 DEJA EVALUATĂ";return null;}
+            Setup a=previous;long delta=tick-previousAt;
+            previous=s;previousAt=tick;waiting=true;
+            if(!s.confirmable){reason=b.structureReason812;return null;}
+            if(a==null||delta<500||delta>FRESH_MS){reason="AȘTEPT DOUĂ CADRE NOI";return null;}
+            if(!sameEarly814(a,s)){reason="CADRU / LUMÂNARE SCHIMBATĂ";return null;}
+            // Two readable pixels, or a small optical noise guard depending on
+            // chart scale. No percentage of the live candle's retracement.
+            double shrink=(a.price-a.level)-(s.price-s.level),noise=Math.max(2,s.typical*.05);
+            if(shrink<noise||s.peak-s.price<noise||s.price<=s.level){reason="AȘTEPT RETRAGERE ACTIVĂ";return null;}
+            if(s.peak<a.peak-1){reason="SCARĂ GRAFIC SCHIMBATĂ";return null;}
+            issuedAt=tick;issuedAnchor=s.anchorX;issuedSide=s.side;waiting=false;reason="L2 • REVERIFIC CULOAREA";
+            return new Atlas25Core.LiveEntry(p,s.side>0?"BUY":"SELL",e,tick);
+        }
+        private void reset(){previous=null;previousAt=issuedAt=-1;issuedAnchor=-10000;issuedSide=0;waiting=false;}
+    }
 }
