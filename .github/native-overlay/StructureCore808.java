@@ -168,4 +168,100 @@ public final class StructureCore808 {
         }
         private void reset(){previous=null;previousAt=issuedAt=-1;issuedAnchor=-10000;issuedSide=0;waiting=false;}
     }
+
+    /** SA813: same-colour retracement while the live body still agrees with
+     * the closed-bar trend. No percentage threshold and no recovery trigger.
+     * The old IRC detector remains isolated for regression tests. */
+    static Inspection inspectFree813(List<Atlas25Core.Bar> bars, Atlas25Core.Bar live, int h) {
+        if(bars==null||bars.size()<5||h<100||!readable(live,h))
+            return new Inspection(null,"CADRE/LUMÂNĂRI INSUFICIENTE");
+        int n=bars.size(), d=live.side;
+        Atlas25Core.Bar prev=bars.get(n-1);
+        int gap=live.x-prev.x;
+        if(gap<3||prev.side!=d)return new Inspection(null,"AȘTEPT DOUĂ CULORI IDENTICE");
+        int first=n;
+        Atlas25Core.Bar next=live;
+        while(first>0&&n-first<10&&readable(bars.get(first-1),h)&&adjacent(bars.get(first-1),next,gap)){
+            next=bars.get(--first);
+        }
+        if(n-first<5)return new Inspection(null,"SERIE LUMÂNĂRI INCOMPLETĂ");
+        int[] ranges=new int[n-first];
+        for(int i=first;i<n;i++)ranges[i-first]=bars.get(i).bottom-bars.get(i).top+1;
+        Arrays.sort(ranges);
+        double typical=Math.max(4,ranges[ranges.length/2]);
+        Atlas25Core.Bar a=bars.get(n-5), b=bars.get(n-4), c=bars.get(n-2);
+        // Price geometry of the five closed bars, not just their colours.
+        double earlyHi=Math.max(hi(d,a),hi(d,b)), earlyLo=Math.min(lo(d,a),lo(d,b));
+        double lateHi=Math.max(hi(d,c),hi(d,prev)), lateLo=Math.min(lo(d,c),lo(d,prev));
+        double travel=0; int advances=0;
+        for(int i=n-4;i<n;i++){
+            double step=mid(d,bars.get(i))-mid(d,bars.get(i-1));
+            travel+=Math.abs(step);if(step>0)advances++;
+        }
+        double net=mid(d,prev)-mid(d,a);
+        if(lateHi<=earlyHi||lateLo<=earlyLo||advances<2||net<=0||travel<=0||net/travel<.5)
+            return new Inspection(null,"TREND NECONFIRMAT");
+        double price=close(d,live), open=q(d,d>0?live.bodyBottom:live.bodyTop);
+        if(price<=open)return new Inspection(null,"CULOARE ACTIVĂ NECONFIRMATĂ");
+        double peak=hi(d,live);
+        // Reject price near either recent extreme or an already formed local
+        // swing level. Margin is optical/chart-scale, NOT a retracement ratio.
+        double margin=Math.max(2,typical*.08);
+        double highest=peak,lowest=lo(d,live);
+        for(int i=first;i<n;i++){
+            highest=Math.max(highest,hi(d,bars.get(i)));
+            lowest=Math.min(lowest,lo(d,bars.get(i)));
+        }
+        String blocked=null;
+        if(highest-price<=margin||price-lowest<=margin)
+            blocked="APROAPE DE MAXIM/MINIM";
+        for(int i=first+1;i<n-1&&blocked==null;i++){
+            Atlas25Core.Bar l=bars.get(i-1),m=bars.get(i),r=bars.get(i+1);
+            double H=hi(d,m),L=lo(d,m);
+            if(H>=hi(d,l)&&H>=hi(d,r)&&(H>hi(d,l)||H>hi(d,r))&&Math.abs(price-H)<=margin)
+                blocked="APROAPE DE SUPORT/REZISTENȚĂ";
+            if(L<=lo(d,l)&&L<=lo(d,r)&&(L<lo(d,l)||L<lo(d,r))&&Math.abs(price-L)<=margin)
+                blocked="APROAPE DE SUPORT/REZISTENȚĂ";
+        }
+        // Last closed close is a stable reference for chart translation/zoom.
+        Setup candidate=new Setup(d,prev.x,live.x,peak,close(d,prev),open,price,typical,blocked==null);
+        return new Inspection(candidate,blocked==null?"AȘTEPT RETRAGERE":blocked);
+    }
+    public static final class FreeTracker813 {
+        private String pair="";
+        private long epoch=-1,generation=-1,previousAt=-1,issuedAt=-1;
+        private Setup previous;
+        private int issuedAnchor=-10000,issuedSide;
+        private boolean waiting;
+        private String reason="AȘTEPT CADRU";
+        public synchronized boolean waiting(){return waiting;}
+        public synchronized String reason(){return reason;}
+        public synchronized Atlas25Core.LiveEntry observe(String p,long e,long g,long tick,Atlas25Core.LiveBody b){
+            if(p==null||p.isEmpty()){reset();pair="";reason="PERECHE NECONFIRMATĂ";return null;}
+            if(!p.equals(pair)||epoch!=e||generation!=g){reset();pair=p;epoch=e;generation=g;}
+            Setup s=b==null?null:b.structure808;
+            if(s==null){previous=null;previousAt=-1;waiting=false;reason="FĂRĂ MODEL";return null;}
+            if(tick<=previousAt){reason="CADRU VECHI";return null;}
+            if(issuedAt>=0&&tick>=issuedAt&&tick-issuedAt<WATCH_MS&&issuedSide==s.side&&
+                Math.abs(issuedAnchor-s.anchorX)<=3){waiting=false;reason="SEMNAL DEJA EVALUAT";return null;}
+            Setup a=previous;long delta=tick-previousAt;
+            previous=s;previousAt=tick;waiting=true;
+            if(!s.confirmable){reason=b.structureReason812;return null;}
+            if(a==null||delta<500||delta>FRESH_MS){reason="AȘTEPT DOUĂ CADRE NOI";return null;}
+            if(a.side!=s.side||Math.abs(a.anchorX-s.anchorX)>2||Math.abs(a.liveX-s.liveX)>2||
+                Math.abs(a.level-s.level)>1||Math.abs(a.floor-s.floor)>1||Math.abs(a.typical-s.typical)>1){
+                reason="CADRU / LUMÂNARE SCHIMBATĂ";return null;
+            }
+            // A smaller same-colour body on a fresh frame is actual retracement.
+            // One readable pixel is enough; no fixed fraction of candle range.
+            double shrink=(a.price-a.level)-(s.price-s.level);
+            if(shrink<1||s.peak-s.price<1||s.price<=s.level){reason="AȘTEPT RETRAGERE ACTIVĂ";return null;}
+            // A simultaneously changing extreme suggests scale/identity change,
+            // not a verified retracement from a previously observed price.
+            if(s.peak<a.peak-1){reason="SCARĂ GRAFIC SCHIMBATĂ";return null;}
+            issuedAt=tick;issuedAnchor=s.anchorX;issuedSide=s.side;waiting=false;reason="RETRAGERE ACTIVĂ CONFIRMATĂ";
+            return new Atlas25Core.LiveEntry(p,s.side>0?"BUY":"SELL",e,tick);
+        }
+        private void reset(){previous=null;previousAt=issuedAt=-1;issuedAnchor=-10000;issuedSide=0;waiting=false;}
+    }
 }
