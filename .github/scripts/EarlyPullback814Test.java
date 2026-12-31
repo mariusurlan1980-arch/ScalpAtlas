@@ -108,8 +108,42 @@ public final class EarlyPullback814Test {
     var opposite=new ArrayList<>(broad);
     opposite.set(10,bar(260,230,258,1,250,236));
     opposite.set(11,bar(280,226,250,-1,232,244));
-    var against=frame(opposite,bar(300,238,264,-1,244,258));
-    check(!eligible(against),"SA815 no SELL against broad BUY");
+    check(StructureCore808.dominantDirection815(opposite,0,opposite.size(),27)==1,
+      "SA816 fixture has broad BUY trend");
+    check(!eligible(frame(opposite,bar(300,238,264,-1,244,258))),
+      "SA816 SELL near support/resistance still blocked");
+    for(boolean mirrored:new boolean[]{false,true}){
+      var list=new ArrayList<Atlas25Core.Bar>();
+      for(var c0:opposite)list.add(mirrored?mirror(c0):c0);
+      var liveA=bar(300,238,294,-1,244,280);
+      var liveB=bar(300,238,294,-1,244,272);
+      if(mirrored){liveA=mirror(liveA);liveB=mirror(liveB);}
+      var x=frame(list,liveA);var y=frame(list,liveB);
+      String side=mirrored?"BUY":"SELL";
+      check(eligible(y),"SA816 "+side+" against broad trend eligible away from levels");
+      var tr=new StructureCore808.EarlyTracker814();obs(tr,1000,x);
+      var e=obs(tr,2000,y);
+      check(e!=null&&side.equals(e.side),"SA816 "+side+" against trend only on confirmed L2 retreat");
+      check(StructureCore808.recheckEarly814(e,y,10,y,11,2450,2500)!=null,
+        "SA816 "+side+" countertrend L2 fresh final frame confirms");
+    }
+    var sideways=new ArrayList<Atlas25Core.Bar>();
+    int[] sidewaysMids={260,280,265,280,260,280,265,280,260,280,265,270};
+    for(int i=0;i<sidewaysMids.length;i++){
+      int y=sidewaysMids[i],side=i%2==0?1:-1;
+      sideways.add(bar(60+20*i,y-15,y+15,side,y+side*4,y-side*4));
+    }
+    check(StructureCore808.dominantDirection815(sideways,0,sideways.size(),31)==0,
+      "SA816 fixture has no dominant trend");
+    var sa=frame(sideways,bar(300,268,298,-1,274,284));
+    var sb=frame(sideways,bar(300,268,298,-1,274,280));
+    check(eligible(sb),"SA816 sideways L2 eligible without dominant trend");
+    var st=new StructureCore808.EarlyTracker814();obs(st,1000,sa);
+    check(obs(st,2000,sb)!=null,"SA816 sideways L2 actual retreat gives signal");
+    check(!eligible(frame(sideways,bar(300,268,298,-1,274,290))),
+      "SA816 sideways L2 near extreme still blocked");
+    check(!eligible(frame(sideways,bar(300,262,278,1,274,266))),
+      "SA816 mismatch of L1/L2 colours blocked independent of trend");
     var proof=new StructureCore808.OrderObservation815();
     check(proof.observe(100,1000,1000,300000,true,1).contains("1/2"),"SA815 one chart reading never confirms");
     check(proof.observe(100,1000,1000,300000,true,1).contains("1/2"),"SA815 duplicated reading not counted");
@@ -120,7 +154,7 @@ public final class EarlyPullback814Test {
     check(proof.observe(200,13500,301000,300000,true,null).contains("REZULTAT NEVERIFICAT"),"SA815 expiry is not verified settlement");
     proof.clear();
     check(proof.status().contains("AȘTEPT"),"SA815 reset removes stale evidence");
-    System.out.println("SA815 "+checks+" checks");
+    System.out.println("SA816 "+checks+" checks");
 
   }
 }
