@@ -27,8 +27,8 @@ public final class StructureCore808Test {
         for(boolean buy:new boolean[]{true,false}){
             String side=buy?"BUY":"SELL";int d=buy?1:-1;
             var bars=trend(buy);
-            var prior=picture(buy,bars,320,113,96,88,114);
-            var cross=picture(buy,bars,320,113,103,88,114);
+            var prior=picture(buy,bars,320,113,94,88,114);
+            var cross=picture(buy,bars,320,113,100,88,114);
             var late=picture(buy,bars,320,113,108,88,114);
             check(has(prior)&&!confirms(prior),side+" real optical trend + live pullback held");
             check(confirms(cross)&&cross.structure808.side==d,side+" optical recovery");
@@ -49,12 +49,20 @@ public final class StructureCore808Test {
             t=new StructureCore808.Tracker();
             check(t.observe("PAIR",1,1,1000,prior)==null&&t.observe("PAIR",1,1,2000,null)==null&&!t.waiting(),side+" unreadable clears watch");
             var closed=new ArrayList<>(bars);closed.add(bar(buy,320,113,94,88,114));
-            prior=picture(buy,closed,340,94,98,92,99);
-            cross=picture(buy,closed,340,94,103,92,104);
+            prior=picture(buy,closed,340,94,95,92,99);
+            cross=picture(buy,closed,340,94,100,92,104);
             check(has(prior)&&confirms(cross),side+" closed pullback alternative");
             t=new StructureCore808.Tracker();
             check(t.observe("PAIR",1,1,1000,prior)==null&&t.observe("PAIR",1,1,2000,cross)!=null,side+" closed pullback recovery cross");
-            check(!has(picture(buy,bars,320,113,105,104,114)),side+" insufficient pullback");
+            // Shallower correction (12 pixels of the 59-pixel impulse, about 20%).
+            // Two observed frames must show recovery, still leaving room to prior high.
+            var shallowPrior=picture(buy,bars,320,113,104,103,114);
+            var shallowCross=picture(buy,bars,320,113,108,103,114);
+            check(has(shallowPrior)&&!confirms(shallowPrior),side+" shallow correction watch");
+            check(confirms(shallowCross),side+" shallow recovery eligible");
+            t=new StructureCore808.Tracker();
+            check(t.observe("PAIR",1,1,1000,shallowPrior)==null&&t.observe("PAIR",1,1,2000,shallowCross)!=null,side+" fresh shallow recovery");
+            check(!has(picture(buy,bars,320,113,110,108,114)),side+" insufficient pullback");
             check(!has(picture(buy,bars,320,113,103,65,114)),side+" broken/deep structure");
             check(!has(picture(buy,bars,320,113,113,88,119)),side+" already at prior peak");
             check(!has(picture(buy,bars,350,113,103,88,114)),side+" missing candle");
@@ -67,6 +75,6 @@ public final class StructureCore808Test {
         check(!StructureCore808.keepWatching(300000,60000,299900,true),"bounded total dwell");
         check(!StructureCore808.keepWatching(60000,60000,50000,true),"stale watch rotates");
         check(!StructureCore808.keepWatching(60000,60000,59900,false),"different identity rotates");
-        System.out.println("TOTAL SA808 checks "+checks);
+        System.out.println("TOTAL SA811 checks "+checks);
     }
 }
