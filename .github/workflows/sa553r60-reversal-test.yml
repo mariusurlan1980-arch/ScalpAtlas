@@ -1,8 +1,8 @@
-name: SA820 ATLAS L2 DEMO AND MANUAL REAL
+name: SA821 ATLAS L2 REAL PREPARE LONG BIP
 
 on:
   push:
-    branches: [recovery/real-manual-820]
+    branches: [recovery/real-long-bip-821]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -36,7 +36,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa820-real-manual
+  group: sa821-real-long-bip
   cancel-in-progress: true
 
 permissions:
@@ -92,10 +92,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.151'
+          expo['version']='3.3.152'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=820
+          expo['android']['versionCode']=821
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -249,7 +249,7 @@ jobs:
           assert 'structureReason812' in observer and 'atlasTracker798.reason()' in observer
           for guard in ['!tfAutomatic','!tfVerified','!pairReady(now)','!TouchTestService.ready()','TouchTestService.realFxAccountVisible()','readFxChartPayout(pair,false)!=92','TradePositionGate.State.READY','demoRecoveryLedger.verifiedOpenPositionId429()!=null','!atlasIdentity801.ready(']:
               assert guard in method(s,'private fun atlasBlocker812(','private fun observeAtlas25Frame798('), guard
-          assert 'SA820 • ATLAS L2 • DEMO' in s
+          assert 'SA821 • ATLAS L2 • DEMO' in s
           print('PASS L2-only active rotation and diagnostics; executor only tightened final frame age; same safety files')
           core=Path('.github/native-overlay/StructureCore808.java').read_text().split('static Inspection inspectEarly814(',1)[1]
           assert all(x not in core for x in ('MIN_PULL','MAX_PULL','RECOVER','MAX_RECOVER'))
@@ -276,6 +276,16 @@ jobs:
           assert 'realFxAccountInForeground()' in nav820 and 'demoFxAccountInForeground()' in nav820 and 't.refresh()' in nav820
           assert 'if(realPanelMode820)' in cap and 'observeRealFrame820(fullFrame,now,tick801,image.timestamp)' in cap
           print('PASS REAL separate read-only adviser / exact semantic navigation; no order path; unchanged DEMO executor')
+          last820=subprocess.check_output(['git','show','240e3601244cbb1d31addebc85b31bd572e286bd:.github/native-overlay/ScalpOverlayService.kt'],text=True)
+          for a,b in [('private fun realConfirmed820():','private fun createRealPanel820('),('private fun startRealMonitor820(){','private fun observeRealFrame820('),('private fun playBip(direction: String)','  /**'),('private fun processLatestImage(', 'private fun observeAtlasPair801(')]:
+              assert method(s,a,b)==method(last820,a,b),a
+          for p in ['RealAdvisor820.java','RealNav820.kt','Atlas25Core.java','StructureCore808.java','TouchTestService.kt']:
+              full='.github/native-overlay/'+p
+              assert Path(full).read_bytes()==subprocess.check_output(['git','show','240e3601244cbb1d31addebc85b31bd572e286bd:'+full]),p
+          assert 'if(yellow&&!realYellow820&&bellEnabled)playRealPrepareBip821()' in s
+          assert 'R.raw.scalp_prepare_long_bip' in s
+          assert 'stopRealPrepareBip821();playBip(signal)' in s
+          print('PASS SA821 sound-only REAL change, same L2, same rotation, same DEMO engine and final BIP')
           PY796
 
       - name: Test SA819 parallel fast rotation with unreadable frames, candle size, mature-trend guards, fresh final frame and legacy regressions
@@ -498,6 +508,18 @@ jobs:
           mkdir -p scalp-atlas-new/android/app/src/main/res/raw
           cp scalp-atlas-new/assets/buy-alert.wav scalp-atlas-new/android/app/src/main/res/raw/scalp_buy_bip.wav
           cp scalp-atlas-new/assets/sell-alert.wav scalp-atlas-new/android/app/src/main/res/raw/scalp_sell_bip.wav
+          # SA821: original continuous 1.8-second alert, distinct from BUY/SELL.
+          python3 - <<'PY821'
+          import math, struct, wave
+          path='scalp-atlas-new/android/app/src/main/res/raw/scalp_prepare_long_bip.wav'
+          rate=16000
+          size=int(rate*1.8)
+          with wave.open(path,'wb') as f:
+              f.setparams((1,2,rate,size,'NONE','not compressed'))
+              f.writeframes(b''.join(struct.pack('<h',round(22000*min(1.0,i/160,(size-1-i)/160)*math.sin(2*math.pi*740*i/rate))) for i in range(size)))
+          with wave.open(path,'rb') as f:
+              assert f.getnframes()==28800 and f.getframerate()==16000 and f.getsampwidth()==2
+          PY821
 
           rm -rf /tmp/scalp-engine
           mkdir -p /tmp/scalp-engine
@@ -640,17 +662,17 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='820'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='821'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-820-L2-DEMO-G24.apk
-          sha256sum ScalpAtlas-820-L2-DEMO-G24.apk > ScalpAtlas-820-SHA256.txt
+          cp "$APK" ScalpAtlas-821-L2-DEMO-G24.apk
+          sha256sum ScalpAtlas-821-L2-DEMO-G24.apk > ScalpAtlas-821-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-820-L2-DEMO-G24
+          name: ScalpAtlas-821-L2-DEMO-G24
           path: |
-            ScalpAtlas-820-L2-DEMO-G24.apk
-            ScalpAtlas-820-SHA256.txt
+            ScalpAtlas-821-L2-DEMO-G24.apk
+            ScalpAtlas-821-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
