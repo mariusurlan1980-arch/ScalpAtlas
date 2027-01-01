@@ -4960,14 +4960,21 @@ class ScalpOverlayService : Service() {
         // SA812: only RL decides whether to hold or rotate. No legacy
         // breakout/channel qualification, contrary trend or SHOCK extension.
         // SA817 FAST ROTATION START
+        // SA818: independent navigation checks, not the stricter order preflight.
         if(remaining>0L && payoutMissingSince559==0L &&
             atlasSetup798==null && atlasPending814==null &&
             atlasRotation817.ready(pair,marketEpoch,chartIdentityGeneration560,atlasNow798) &&
-            atlasBlocker812(pair,marketEpoch,chartIdentityGeneration560)==null) {
+            atlasRotationGate818(pair,marketEpoch,chartIdentityGeneration560)) {
           channelLastScan561="$pair • L3+ CONFIRMAT • ROTAȚIE RAPIDĂ • F"+channelScanFrames561
           beginNavigation()
           fxButton.text="ROTAȚIE RAPIDĂ • L3+"
           openList(pair,false)
+          return
+        }
+        if(remaining>0L && atlasSetup798==null && atlasPending814==null &&
+            atlasRotation817.pending(pair,marketEpoch,chartIdentityGeneration560,atlasNow798)) {
+          fxButton.text="L3+ • VERIFIC ROTAȚIA RAPIDĂ"
+          after(minOf(remaining,250L)){dwell(pair,deadline,retries)}
           return
         }
         // SA817 FAST ROTATION END
@@ -7515,6 +7522,20 @@ class ScalpOverlayService : Service() {
   private fun atlasContext798(pair:String,epoch:Long,generation:Long):Boolean =
     atlasBlocker812(pair,epoch,generation)==null
 
+  // SA818: navigating a verified Demo chart cannot submit orders.
+  // dwell/openList retain stopOnReal517 and pauseForTrade516; selector
+  // rechecks the exact foreground pair immediately before any navigation.
+  private fun atlasRotationGate818(pair:String,epoch:Long,generation:Long):Boolean {
+    if(shuttingDown || mediaProjection==null || realAccountSafetyStop517 || accountRecheckPending ||
+        fxRotationNavigating || fxRotationTradePaused516 || historyPageVisible433 ||
+        closedHistoryInspectionInProgress || manualDemoDiagnosticActive552 ||
+        epoch!=marketEpoch || generation!=chartIdentityGeneration560 || currentDwellPair549!=pair ||
+        channelScanDeadline558<=0L || !TouchTestService.ready())return false
+    return TouchTestService.demoFxAccountInForeground() &&
+        !TouchTestService.realFxAccountVisible() && !TouchTestService.fxListVisible(false) &&
+        TouchTestService.readVisibleFxPair(false)==pair
+  }
+
   private fun atlasBlocker812(pair:String,epoch:Long,generation:Long):String? {
     val now=System.currentTimeMillis()
     if(shuttingDown || mediaProjection==null || !robotArmedContinuously513 ||
@@ -7607,12 +7628,16 @@ class ScalpOverlayService : Service() {
           pair!=currentDwellPair549 || channelScanDeadline558<=0L)return@post
       channelScanFrames561+=1
       val model=body?.structure808
-      // SA817: L3+ may accelerate rotation only on fresh independently verified frames.
+      // SA818 navigation proof: never authorize orders. Tolerate a brief
+      // unreadable image; any readable L1/L2 or contrary colour cancels proof.
       val now817=android.os.SystemClock.elapsedRealtime()
-      val advanced817=body!=null && model==null &&
-          body.structureReason812.startsWith("L3+") && now817-tick in 0L..1250L &&
-          atlasBlocker812(pair,epoch,generation)==null
-      atlasRotation817.observe(pair,epoch,generation,tick,sourceStamp,body?.side?:0,advanced817)
+      val advanced817=body!=null && model==null && body.structureReason812.startsWith("L3+")
+      val reason818=body?.structureReason812.orEmpty()
+      val unreadable818=body==null || reason818.startsWith("CADRE/") ||
+          reason818.startsWith("DISTANȚĂ LUMÂNĂRI") || reason818.startsWith("SERIE LUMÂNĂRI")
+      if(now817-tick in 0L..1250L) {
+        atlasRotation817.observe(pair,epoch,generation,tick,sourceStamp,body?.side?:0,advanced817,unreadable818)
+      }
       if(body==null || model==null) {
         atlasSetup798=null
         atlasTracker798.observe(pair,epoch,generation,tick,null)
@@ -9092,7 +9117,7 @@ class ScalpOverlayService : Service() {
       val shockDisplay = if (shockObserved) percentFromCandle.toString() + "%" else "—%"
       qualityText?.text = shockDisplay
       compactStatusText?.text = when {
-        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA817 • ROTAȚIE" else "SA817 • ATLAS L2 • DEMO"
+        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA818 • ROTAȚIE" else "SA818 • ATLAS L2 • DEMO"
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
           activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • BREAKOUT")
