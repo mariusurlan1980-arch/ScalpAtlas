@@ -1,13 +1,17 @@
 package com.scalpatlas.app
 
 import android.graphics.Rect
+import android.graphics.Path
+import android.accessibilityservice.GestureDescription
+import android.os.Handler
+import android.os.Looper
 import android.content.Context
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo as Node
 
-/** REAL selector only: semantic, bounded, fresh accessibility actions.
- * No raw taps, account changes, order actions, scrolling or stake edits. */
+/** REAL FX navigation only. Semantic action first; a single tap on a freshly verified
+ * pair label is the fallback. No fixed coordinates, account switches, orders or stake edits. */
 @Suppress("DEPRECATION")
 object RealNav820 {
   private val fx=Regex("""(?i)^(?:[^\p{L}\p{N}]{0,12})?([A-Z]{3})\s*/\s*([A-Z]{3})(?:\s*\(?\s*(OTC)\s*\)?)?\s*(?:\+?\s*\d{1,3}\s*%)?\s*[⌄▾▼]?\s*$""")
@@ -64,28 +68,8 @@ object RealNav820 {
         kotlin.math.abs(b.centerX()-tab.centerX())<m.widthPixels*.14&&
         b.centerY()>=tab.centerY()-m.heightPixels*.065&&b.centerY()<=tab.centerY()+m.heightPixels*.015}}
   }
-  fun open(pair:String,overlay:Rect,alternate:Boolean=false):Boolean {
-    val(s,r,labels)=snapshot()?:return fail("CONT REAL NECITIT")
-    val m=metrics(s)?:return fail("ECRAN NECITIT");val w=m.widthPixels;val h=m.heightPixels
-    if(!valid(s,r)||TouchTestService.readVisibleFxPair(true)!=pair||TouchTestService.fxListVisible(true)||hasOpenHint())return fail("GRAFIC NECONFIRMAT")
-    val accounts=labels.filter{(n,b)->b.centerY()<h*.19&&b.centerX()>w*.42&&b.width()<=w*.62&&b.height()<=h*.15&&values(n).any{it.contains("QT Real",true)}}
-    if(accounts.isEmpty())return fail("CONT REAL NECONFIRMAT")
-    val allowed=Rect((w*.03).toInt(),(h*.105).toInt(),(w*.53).toInt(),(h*.33).toInt())
-    val nodes=labels.filter{(n,b)->allowed.contains(b)&&b.height()<h*.075&&pairOf(n,b,labels,w,h)==pair}
-    val chosen=nodes.minByOrNull{(_,b)->b.width()*b.height()}?:return fail("ETICHETĂ PERECHE NECITITĂ")
-    if(nodes.any{(_,b)->!Rect.intersects(chosen.second,b)||kotlin.math.abs(b.centerY()-chosen.second.centerY())>h*.030})return fail("SELECTOR AMBIGUU")
-    val anchor=chosen.second
-    val candidates=targets(nodes,anchor,r,allowed,overlay,(w*.48).toInt(),(h*.065).toInt()).filter{t->
-      val b=bounds(t);accounts.all{(_,a)->b.top>=a.bottom+(h*.008).toInt()||b.right+(w*.025).toInt()<=a.left}
-    }
-    val t=candidates.getOrNull(if(alternate)1 else 0)?:return fail(if(alternate)"FĂRĂ AL DOILEA SELECTOR SIGUR" else "SELECTOR FĂRĂ ACȚIUNE SIGURĂ")
-    if(!click(s,r,t,allowed,overlay,anchor,(w*.48).toInt(),(h*.065).toInt(),false))return fail("ANDROID A REFUZAT SELECTORUL")
-    message824="SELECTOR TRIMIS • AȘTEPT LISTA";return true
-  }
-  fun select(previous:String,visited:Set<String>,overlay:Rect,onlyPair:String?=null,alternate:Boolean=false):String? {
-    val(s,r,labels)=snapshot()?:run{fail("CONT REAL NECITIT");return null}
-    val m=metrics(s)?:run{fail("ECRAN NECITIT");return null};val w=m.widthPixels;val h=m.heightPixels
-    if(!valid(s,r)||!TouchTestService.fxListVisible(true)||hasOpenHint()){fail("LISTĂ NECONFIRMATĂ");return null}
+  private data class ListProof825(val header:Rect,val bottom:Int,val rows:List<Triple<String,List<Pair<Node,Rect>>,Rect>>)
+  private fun listProof825(labels:List<Pair<Node,Rect>>,previous:String,w:Int,h:Int):ListProof825? {
     val headers=labels.filter{(n,b)->b.centerY() in (h*.15).toInt()..(h*.55).toInt()&&values(n).any{listHeader.matches(it)}}.map{it.second}
     val header=headers.minByOrNull{it.width()*it.height()}?:run{fail("ANTET VALUTE NECITIT");return null}
     if(headers.any{!Rect.intersects(header,it)}){fail("ANTET VALUTE AMBIGUU");return null}
@@ -101,14 +85,109 @@ object RealNav820 {
       val one=copies.minByOrNull{it.third.width()*it.third.height()}?:return@mapNotNull null
       if(copies.any{!Rect.intersects(it.third,one.third)})null else Triple(p,copies.map{it.second to it.third},one.third)
     }.sortedBy{it.third.centerY()}
+    return ListProof825(header,bottom,rows)
+  }
+  // Only receives queried, uniquely located FX label bounds. Reacquire the tree,
+  // verify the same Real account/same foreground chart or list, and rebuild proof.
+  private fun tapVerified825(s:TouchTestService,r:Node,previous:String,targetPair:String,
+      old:Rect,overlay:Rect,list:Boolean):Boolean {
+    val fresh=snapshot()?:return fail("SELECTOR NECONFIRMAT")
+    val (svc,root,labels)=fresh
+    val m=metrics(svc)?:return fail("ECRAN NECITIT")
+    val w=m.widthPixels;val h=m.heightPixels
+    if(svc!==s||root!=r||!valid(svc,root)||TouchTestService.fxListVisible(true)!=list||hasOpenHint())
+      return fail("CONT/GRAFIC SCHIMBAT")
+    val label:Pair<Node,Rect>
+    if(list){
+      val proof=listProof825(labels,previous,w,h)?:return false
+      val row=proof.rows.singleOrNull{it.first==targetPair}?:return fail("RÂND 92% NECONFIRMAT")
+      label=row.second.minByOrNull{(_,b)->b.width()*b.height()}?:return fail("RÂND NECITIT")
+      val b=label.second
+      if(b.centerY()<=proof.header.bottom||b.centerY()>=proof.bottom||
+         b.centerY() !in (h*.28).toInt()..(h*.70).toInt()||
+         b.centerX() !in (w*.15).toInt()..(w*.65).toInt())return fail("RÂND ÎN AFARA ZONEI SIGURE")
+    }else{
+      if(targetPair!=previous||TouchTestService.readVisibleFxPair(true)!=previous)return fail("PERECHE SCHIMBATĂ")
+      val proof=openProof825(labels,previous,w,h)?:return false
+      label=proof.first
+      val b=label.second
+      if(b.centerX() !in (w*.07).toInt()..(w*.50).toInt()||
+         b.centerY() !in (h*.12).toInt()..(h*.27).toInt()||
+         proof.second.any{(_,a)->b.top<a.bottom+(h*.014).toInt()})
+        return fail("SELECTOR ÎN AFARA ZONEI SIGURE")
+    }
+    val (n,b)=label
+    if(kotlin.math.abs(b.centerX()-old.centerX())>w*.015||
+       kotlin.math.abs(b.centerY()-old.centerY())>h*.012||
+       !n.refresh()||n.packageName!=root.packageName||!n.isVisibleToUser||!n.isEnabled||n.isEditable||
+       values(n).any{danger.containsMatchIn(it)}||
+       !bounds(n).contains(b.centerX(),b.centerY())||Rect.intersects(b,overlay))
+      return fail("ETICHETĂ INSTABILĂ")
+    val x=b.centerX();val y=b.centerY()
+    // Never dispatch inside the account tile, overlay or lower order controls.
+    // The verified pair label must remain unchanged after refreshing the node.
+    if(!valid(svc,root)||TouchTestService.fxListVisible(true)!=list||
+       bounds(n)!=b||pairOf(n,b,labels,w,h)!=targetPair)return fail("SELECTOR SCHIMBAT")
+    val path=Path().apply{moveTo(x.toFloat(),y.toFloat())}
+    val gesture=GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path,0L,75L)).build()
+    val accepted=try{valid(svc,root)&&svc.dispatchGesture(gesture,null,Handler(Looper.getMainLooper()))}
+      catch(_:Throwable){false}
+    if(!accepted)return fail("ANDROID A REFUZAT TAPUL")
+    return true
+  }
+  private fun openProof825(labels:List<Pair<Node,Rect>>,pair:String,w:Int,h:Int):
+      Triple<Pair<Node,Rect>,List<Pair<Node,Rect>>,List<Pair<Node,Rect>>>? {
+    val accounts=labels.filter{(n,b)->b.centerY()<h*.19&&b.centerX()>w*.42&&b.width()<=w*.62&&b.height()<=h*.15&&values(n).any{Regex("""(?i)\bQT\s*Real\b""").containsMatchIn(it)}}
+    if(accounts.isEmpty()){fail("CONT REAL NECONFIRMAT");return null}
+    val allowed=Rect((w*.03).toInt(),(h*.105).toInt(),(w*.53).toInt(),(h*.33).toInt())
+    val nodes=labels.filter{(n,b)->allowed.contains(b)&&b.height()<h*.075&&pairOf(n,b,labels,w,h)==pair}
+    val chosen=nodes.minByOrNull{(_,b)->b.width()*b.height()}?:run{fail("ETICHETĂ PERECHE NECITITĂ");return null}
+    if(nodes.any{(_,b)->!Rect.intersects(chosen.second,b)||kotlin.math.abs(b.centerY()-chosen.second.centerY())>h*.030}){
+      fail("SELECTOR AMBIGUU");return null
+    }
+    return Triple(chosen,accounts,nodes)
+  }
+  fun open(pair:String,overlay:Rect,alternate:Boolean=false):Boolean {
+    val(s,r,labels)=snapshot()?:return fail("CONT REAL NECITIT")
+    val m=metrics(s)?:return fail("ECRAN NECITIT");val w=m.widthPixels;val h=m.heightPixels
+    if(!valid(s,r)||TouchTestService.readVisibleFxPair(true)!=pair||TouchTestService.fxListVisible(true)||hasOpenHint())return fail("GRAFIC NECONFIRMAT")
+    val (chosen,accounts,nodes)=openProof825(labels,pair,w,h)?:return false
+    val allowed=Rect((w*.03).toInt(),(h*.105).toInt(),(w*.53).toInt(),(h*.33).toInt())
+    val anchor=chosen.second
+    val candidates=targets(nodes,anchor,r,allowed,overlay,(w*.48).toInt(),(h*.065).toInt()).filter{t->
+      val b=bounds(t);accounts.all{(_,a)->b.top>=a.bottom+(h*.008).toInt()||b.right+(w*.025).toInt()<=a.left}
+    }
+    val t=candidates.firstOrNull()
+    if(!alternate&&t!=null&&click(s,r,t,allowed,overlay,anchor,(w*.48).toInt(),(h*.065).toInt(),false)){
+      message824="SELECTOR TRIMIS • AȘTEPT LISTA";return true
+    }
+    // Confirmed SA824 failure: ACTION_CLICK returned true but the list never
+    // appeared, and there was no second clickable ancestor. Use a fresh,
+    // bounded instrument-label tap instead of requiring a second ancestor.
+    if(tapVerified825(s,r,pair,pair,anchor,overlay,false)){
+      message824="SELECTOR • TAP VERIFICAT";return true
+    }
+    return false
+  }
+  fun select(previous:String,visited:Set<String>,overlay:Rect,onlyPair:String?=null,alternate:Boolean=false):String? {
+    val(s,r,labels)=snapshot()?:run{fail("CONT REAL NECITIT");return null}
+    val m=metrics(s)?:run{fail("ECRAN NECITIT");return null};val w=m.widthPixels;val h=m.heightPixels
+    if(!valid(s,r)||!TouchTestService.fxListVisible(true)||hasOpenHint()){fail("LISTĂ NECONFIRMATĂ");return null}
+    val proof=listProof825(labels,previous,w,h)?:return null
+    val header=proof.header;val bottom=proof.bottom;val rows=proof.rows
     val row=if(onlyPair!=null)rows.firstOrNull{it.first==onlyPair} else (rows.firstOrNull{it.first !in visited}?:rows.firstOrNull())
     if(row==null){fail("NICIO PERECHE 92% VIZIBILĂ");return null}
     val (p,nodes,b)=row
     val dy=minOf((h*.030).toInt(),maxOf(b.height(),(h*.020).toInt()))
     val band=Rect((w*.02).toInt(),maxOf(header.bottom,b.top-dy),(w*.97).toInt(),minOf(bottom,b.bottom+dy))
     val ts=targets(nodes,b,r,band,overlay,(w*.95).toInt(),(h*.075).toInt())
-    val t=ts.getOrNull(if(alternate)1 else 0)?:run{fail("RÂND FĂRĂ ACȚIUNE SIGURĂ");return null}
-    if(!click(s,r,t,band,overlay,b,(w*.95).toInt(),(h*.075).toInt(),true)){fail("ANDROID A REFUZAT RÂNDUL");return null}
-    message824="PERECHE TRIMISĂ • VERIFIC GRAFIC";return p
+    val t=ts.firstOrNull()
+    if(!alternate&&t!=null&&click(s,r,t,band,overlay,b,(w*.95).toInt(),(h*.075).toInt(),true)){
+      message824="PERECHE TRIMISĂ • VERIFIC GRAFIC";return p
+    }
+    if(tapVerified825(s,r,previous,p,b,overlay,true)){
+      message824="RÂND • TAP VERIFICAT";return p
+    }
+    return null
   }
 }
