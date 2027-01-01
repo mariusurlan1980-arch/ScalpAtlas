@@ -1,8 +1,8 @@
-name: SA824 ATLAS L2 REAL ROTATION REC
+name: SA825 ATLAS L2 REAL SELECTOR FIX
 
 on:
   push:
-    branches: [recovery/real-rotation-rec-824]
+    branches: [recovery/real-selector-fix-825]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -36,7 +36,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa824-real-rotation-rec
+  group: sa825-real-selector-fix
   cancel-in-progress: true
 
 permissions:
@@ -92,10 +92,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.155'
+          expo['version']='3.3.156'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=824
+          expo['android']['versionCode']=825
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -250,7 +250,7 @@ jobs:
           assert 'structureReason812' in observer and 'atlasTracker798.reason()' in observer
           for guard in ['!tfAutomatic','!tfVerified','!pairReady(now)','!TouchTestService.ready()','TouchTestService.realFxAccountVisible()','readFxChartPayout(pair,false)!=92','TradePositionGate.State.READY','demoRecoveryLedger.verifiedOpenPositionId429()!=null','!atlasIdentity801.ready(']:
               assert guard in method(s,'private fun atlasBlocker812(','private fun observeAtlas25Frame798('), guard
-          assert 'SA824 • ATLAS L2 • DEMO' in s
+          assert 'SA825 • ATLAS L2 • DEMO' in s
           print('PASS L2-only active rotation and diagnostics; executor only tightened final frame age; same safety files')
           core=Path('.github/native-overlay/StructureCore808.java').read_text().split('static Inspection inspectEarly814(',1)[1]
           assert all(x not in core for x in ('MIN_PULL','MAX_PULL','RECOVER','MAX_RECOVER'))
@@ -270,13 +270,13 @@ jobs:
           for guard in ['TouchTestService.realFxAccountInForeground()','!TouchTestService.demoFxAccountInForeground()','realIdentity820.ready','!RealNav820.hasOpenHint()','realAdvisor820.alerted()','realStopDemo820?.invoke()','autoDemoArmed=false','realAccountSafetyStop517=true','realResetChart820','realArmed820=false']:
               assert guard in real,guard
           nav820=Path('.github/native-overlay/RealNav820.kt').read_text()
-          # Only verified accessibility actions in the independent REAL selector; never touch a screen coordinate or order.
+          # Only verified semantic actions and one fresh label-position fallback in the independent REAL selector.
           assert nav820.count('.performAction(')==1 and 't.performAction(Node.ACTION_CLICK)' in nav820
-          for forbidden in ('GestureDescription','dispatchGesture(','pressVerifiedDemoStakeOnce429','ACTION_SET_TEXT','ACTION_SCROLL','clickCalculator'):
+          for forbidden in ('pressVerifiedDemoStakeOnce429','ACTION_SET_TEXT','ACTION_SCROLL','clickCalculator','lineTo(','GLOBAL_ACTION','pressVerified','submitAtlas'):
               assert forbidden not in nav820,forbidden
           assert 'realFxAccountInForeground()' in nav820 and 'demoFxAccountInForeground()' in nav820 and 't.refresh()' in nav820
           assert 'if(realPanelMode820)' in cap and 'observeRealFrame820(fullFrame,now,tick801,image.timestamp)' in cap
-          print('PASS REAL separate read-only adviser / exact semantic navigation; no order path; unchanged DEMO executor')
+          print('PASS REAL separate read-only adviser / verified selector navigation; no order path; unchanged DEMO executor')
           last820=subprocess.check_output(['git','show','240e3601244cbb1d31addebc85b31bd572e286bd:.github/native-overlay/ScalpOverlayService.kt'],text=True)
           last823=subprocess.check_output(['git','show','a54206aeec421739f6ce812bb9571a321c3a0613:.github/native-overlay/ScalpOverlayService.kt'],text=True)
           for a,b in [('private fun realConfirmed820():','private fun createRealPanel820('),('private fun startRealMonitor820(){','private fun observeRealFrame820('),('private fun playBip(direction: String)','  /**'),('private fun processLatestImage(', 'private fun observeAtlasPair801(')]:
@@ -321,7 +321,7 @@ jobs:
           prefix='  // SA820: isolated REAL read-only advisor.'
           assert s.split(prefix,1)[0].replace('    stopRealRecord824()\n','')==last823.split(prefix,1)[0]
           suffix='private fun observeAtlasPair801('
-          assert s.split(suffix,1)[1].replace('SA824 •','SA823 •')==last823.split(suffix,1)[1]
+          assert s.split(suffix,1)[1].replace('SA825 •','SA823 •')==last823.split(suffix,1)[1]
           assert method(s,'private fun realMinimalPrepare823(compact:Boolean){','private fun realPaint820(now:Long){')==method(last823,'private fun realMinimalPrepare823(compact:Boolean){','private fun realPaint820(now:Long){')
           recHook='      try {\n        realRecording824?.offer(fullFrame){realRecordChart824(realRecordPair824)}\n      }catch(_:Throwable){ /* independent REAL diagnostic only */ }\n'
           assert method(s,'private fun processLatestImage(',suffix).replace(recHook,'')==method(last823,'private fun processLatestImage(',suffix)
@@ -334,6 +334,23 @@ jobs:
           for guard in ['realPanelMode820&&realConfirmed820()','TouchTestService.readVisibleFxPair(true)==pair','realRecording824!=null','realAdvisor820.freshPreparing(now)','SCHIMB ÎN','realToggle820?.isEnabled=rec==null','ROTAȚIE PAUZĂ']:
               assert guard in real,guard
           print('PASS SA824 REAL five-second dwell, preparation hold, separate five-minute diagnostic REC, manual resume and unchanged DEMO')
+          # SA825 is a selector-only repair; all other source must match SA824 exactly except display version.
+          last824=subprocess.check_output(['git','show','6e08d96a1ffd42a54be52fbbe481910c0dc52ded:.github/native-overlay/ScalpOverlayService.kt'],text=True)
+          assert s.replace('SA825 •','SA824 •')==last824
+          for p in ['RealAdvisor820.java','Atlas25Core.java','StructureCore808.java','TouchTestService.kt']:
+              full='.github/native-overlay/'+p
+              assert Path(full).read_bytes()==subprocess.check_output(['git','show','6e08d96a1ffd42a54be52fbbe481910c0dc52ded:'+full]),p
+          tap=method(nav820,'private fun tapVerified825(','private fun openProof825(')
+          assert nav820.count('dispatchGesture(')==1 and tap.count('dispatchGesture(')==1
+          assert nav820.count('tapVerified825(')==3
+          assert all(x in tap for x in ['val fresh=snapshot()','svc!==s||root!=r||!valid(svc,root)','TouchTestService.fxListVisible(true)!=list','hasOpenHint()','listProof825(labels,previous,w,h)','singleOrNull{it.first==targetPair}','openProof825(labels,previous,w,h)','TouchTestService.readVisibleFxPair(true)!=previous','b.centerY() !in (h*.28).toInt()..(h*.70).toInt()','b.centerY() !in (h*.12).toInt()..(h*.27).toInt()','b.top<a.bottom+(h*.014).toInt()','!n.refresh()','n.isEditable','danger.containsMatchIn(it)','Rect.intersects(b,overlay)','bounds(n)!=b','pairOf(n,b,labels,w,h)!=targetPair','valid(svc,root)&&svc.dispatchGesture','moveTo(x.toFloat(),y.toFloat())','0L,75L'])
+          assert 'if(!alternate&&t!=null&&click(' in nav820
+          assert 'tapVerified825(s,r,pair,pair,anchor,overlay,false)' in nav820
+          assert 'tapVerified825(s,r,previous,p,b,overlay,true)' in nav820
+          assert 'FĂRĂ AL DOILEA SELECTOR SIGUR' not in nav820
+          assert 'singleOrNull()!=92' in method(nav820,'private fun listProof825(','private fun tapVerified825(')
+          print('PASS SA825 verified label tap fallback after no selector response; strictly non-order navigation; SA824 signal, recording, and Demo unchanged')
+
 
           PY796
 
@@ -711,18 +728,18 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='824'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='825'"
           "$AAPT" dump permissions "$APK" | grep -F "android.permission.VIBRATE"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-824-L2-DEMO-G24.apk
-          sha256sum ScalpAtlas-824-L2-DEMO-G24.apk > ScalpAtlas-824-SHA256.txt
+          cp "$APK" ScalpAtlas-825-L2-DEMO-G24.apk
+          sha256sum ScalpAtlas-825-L2-DEMO-G24.apk > ScalpAtlas-825-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-824-L2-DEMO-G24
+          name: ScalpAtlas-825-L2-DEMO-G24
           path: |
-            ScalpAtlas-824-L2-DEMO-G24.apk
-            ScalpAtlas-824-SHA256.txt
+            ScalpAtlas-825-L2-DEMO-G24.apk
+            ScalpAtlas-825-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
