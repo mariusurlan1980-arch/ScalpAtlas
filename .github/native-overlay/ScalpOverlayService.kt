@@ -347,6 +347,9 @@ class ScalpOverlayService : Service() {
   }
   private fun clearChannelPhase558() {
     atlasRotation817.reset()
+    atlasNoL2826.reset()
+    atlasPreview826=null
+    atlasScanStamp826=0L
     rotationProbeStart819 = 0L
     contraryStart587 = 0L
     contraryLast587 = 0L
@@ -4779,6 +4782,25 @@ class ScalpOverlayService : Service() {
           lastFxRotationMismatch548 = if (chartPair548 == null)
             "AȘTEPT CITIREA PERECHII ÎN BROKER"
           else "CERUT: " + pair.take(18) + " • VĂZUT: " + chartPair548.take(18)
+          // SA826: do not wait nine seconds for a requested label if the broker
+          // has actually opened another unvisited eligible chart. Read twice;
+          // verifyChart then repeats the full identity and payout checks.
+          if(checks>0 && chartPair548!=null && chartPair548!=lastChartPair &&
+              chartPair548 !in visited && chartPair548 !in rejectedPairs &&
+              TouchTestService.demoFxAccountInForeground() &&
+              !TouchTestService.realFxAccountVisible() && !TouchTestService.fxListVisible(false) &&
+              TouchTestService.isPreferredFxPair517(chartPair548) &&
+              TouchTestService.readFxChartPayout(chartPair548,false)==92){
+            after(500L){
+              if(stopOnReal517() || pauseForTrade516())return@after
+              if(TouchTestService.readVisibleFxPair(false)==chartPair548 &&
+                  !TouchTestService.fxListVisible(false)){
+                rejectedPairs.add(pair)
+                verifyChart(chartPair548,4)
+              }else verifyChart(pair,checks-1)
+            }
+            return
+          }
           if (checks > 0) after(750L) { verifyChart(pair, checks - 1) }
           else {
             // 585: do not repeatedly select a target that never became the visible chart.
@@ -4891,12 +4913,25 @@ class ScalpOverlayService : Service() {
           openList(pair,false)
           return
         }
+        // SA826: five seconds from verified chart arrival, not after order settle.
+        if(rotationProbeStart819>0L && elapsed-rotationProbeStart819>=demoScanMs826 &&
+            visiblePair==pair && payout==92 && tfReady560 &&
+            atlasIdentity801.ready(pair,chartIdentityGeneration560,elapsed) &&
+            !freshAtlasL2826(pair,elapsed) && atlasPending814==null &&
+            atlasNoL2826.ready(pair,marketEpoch,chartIdentityGeneration560,elapsed) &&
+            atlasRotationGate818(pair,marketEpoch,chartIdentityGeneration560)){
+          channelLastScan561="$pair • FĂRĂ L2 • ROTAȚIE 5S"
+          beginNavigation()
+          fxButton.text="ROTAȚIE RAPIDĂ • FĂRĂ L2"
+          openList(pair,false)
+          return
+        }
         if (visiblePair == pair && payout == 92 && pairReady(now) &&
             currentPair(now) == pair && tfReady560 &&
             atlasIdentity801.ready(pair,chartIdentityGeneration560,elapsed)) {
-          // Keep the existing safety gate and full 60-second structure scan.
+          // The old 60-second deadline remains the safety/watch bound.
+          // Short navigation decision is separately measured from chart arrival.
           rotationProbeStart819 = 0L
-          chartDwellStartedAt549 = elapsed
           atlasStatus798="ATLAS L2 • AȘTEPT CADRE"
           channelScanReason561 = "AȘTEPT CADRE"
           channelScanFrames561 = 0
@@ -4999,8 +5034,28 @@ class ScalpOverlayService : Service() {
           return
         }
         // SA817 FAST ROTATION END
+        // SA826: fast navigation of no-L2 charts, never abandon a fresh L2
+        // or its final-frame verification. Unknown frames get bounded extra time.
+        val elapsed826=atlasNow798-chartDwellStartedAt549
+        val freshL2826=freshAtlasL2826(pair,atlasNow798)
+        if(remaining>0L && chartDwellStartedAt549>0L && payoutMissingSince559==0L &&
+            elapsed826>=demoScanMs826 && !freshL2826 && atlasPending814==null &&
+            (atlasNoL2826.ready(pair,marketEpoch,chartIdentityGeneration560,atlasNow798) ||
+              elapsed826>=demoUnreadableMs826) &&
+            atlasRotationGate818(pair,marketEpoch,chartIdentityGeneration560)){
+          channelLastScan561="$pair • "+atlasStatus798.removePrefix("ATLAS L2 • ").take(45)
+          beginNavigation()
+          fxButton.text="ROTAȚIE RAPIDĂ • FĂRĂ L2 ACTIV"
+          openList(pair,false)
+          return
+        }
         if(remaining>0L){
-          fxButton.text="SCAN ${(remaining+999L)/1000L}S • "+atlasStatus798.removePrefix("ATLAS L2 • ").take(46)
+          val label826=when{
+            freshL2826||atlasPending814!=null -> "WATCH L2"
+            elapsed826<demoScanMs826 -> "SCAN ${(demoScanMs826-elapsed826+999L)/1000L}S"
+            else -> "VERIFIC CADRE"
+          }
+          fxButton.text="$label826 • "+atlasStatus798.removePrefix("ATLAS L2 • ").take(46)
           after(minOf(remaining,250L)){dwell(pair,deadline,retries)}
           return
         }
@@ -7397,7 +7452,7 @@ class ScalpOverlayService : Service() {
     val panel=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(6),dp(2),dp(6),dp(3));visibility=View.GONE}
     val top=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;orientation=LinearLayout.HORIZONTAL}
     val close=TextView(this).apply{text="×";textSize=22f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);setOnClickListener{requestOverlayStop588()};contentDescription="Oprește LIVE"}
-    val header=TextView(this).apply{text="SA825 • REAL • MANUAL";textSize=12f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);setTypeface(null,android.graphics.Typeface.BOLD)}
+    val header=TextView(this).apply{text="SA826 • REAL • MANUAL";textSize=12f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);setTypeface(null,android.graphics.Typeface.BOLD)}
     val bell=TextView(this).apply{text=if(bellEnabled)"🔔" else "🔕";textSize=21f;gravity=Gravity.CENTER;contentDescription="Activează sau dezactivează sunetul";setOnClickListener{
       bellEnabled=!bellEnabled;getSharedPreferences(bellPrefsName,Context.MODE_PRIVATE).edit().putBoolean(bellPrefsKey,bellEnabled).apply();text=if(bellEnabled)"🔔" else "🔕";bellControl?.text=text;if(!bellEnabled)stopRealPrepareBip821()}}
     top.addView(close,LinearLayout.LayoutParams(dp(32),dp(22)));top.addView(header,LinearLayout.LayoutParams(0,dp(22),1f));top.addView(bell,LinearLayout.LayoutParams(dp(32),dp(22)));panel.addView(top)
@@ -7784,7 +7839,7 @@ class ScalpOverlayService : Service() {
   // SA798 — strategy-only integration. Legacy order paths remain disabled.
   // Observation is optical and never fabricates a broker receipt.
   private data class AtlasSetup798(val pair:String,val epoch:Long,val generation:Long,val tick:Long,val side:String)
-  private val atlasTracker798=StructureCore808.EarlyTracker814()
+  private var atlasTracker798=StructureCore808.EarlyTracker814()
   private val atlasIdentity801=AtlasIdentity801()
   @Volatile private var lastAtlasCaptureTick801=0L
   @Volatile private var lastAtlasTfAttempt801=0L
@@ -7834,6 +7889,42 @@ class ScalpOverlayService : Service() {
       val body:Atlas25Core.LiveBody,val sourceStamp:Long)
   @Volatile private var atlasPending814:AtlasPending814?=null
   private val atlasRotation817=StructureCore808.AdvancedRotation817()
+  // SA826: navigation-only proof. Two fresh readable frames without L2,
+  // or a bounded unreadable-chart timeout. Neither can authorize an order.
+  private val atlasNoL2826=StructureCore808.AdvancedRotation817()
+  private var atlasPreview826:AtlasSetup798?=null
+  private var atlasScanStamp826=0L
+  private val demoScanMs826=5_000L
+  private val demoUnreadableMs826=12_000L
+
+  private fun freshAtlasL2826(pair:String,tick:Long):Boolean {
+    fun fresh(setup:AtlasSetup798?)=setup!=null && setup.pair==pair &&
+      setup.epoch==marketEpoch && setup.generation==chartIdentityGeneration560 &&
+      tick-setup.tick in 0L..StructureCore808.FRESH_MS
+    return fresh(atlasPreview826)||fresh(atlasSetup798)
+  }
+
+  private fun observeScan826(pair:String,epoch:Long,generation:Long,tick:Long,
+      sourceStamp:Long,body:Atlas25Core.LiveBody?){
+    val now=android.os.SystemClock.elapsedRealtime()
+    if(sourceStamp<=atlasScanStamp826 || now-tick !in 0L..1250L || epoch!=marketEpoch ||
+        generation!=chartIdentityGeneration560 || pair!=currentDwellPair549 ||
+        !atlasIdentity801.pairReady(pair,generation,now) ||
+        !atlasRotationGate818(pair,epoch,generation))return
+    atlasScanStamp826=sourceStamp
+    val model=body?.structure808
+    val reason=body?.structureReason812.orEmpty()
+    val unreadable=body==null || reason.startsWith("CADRE/") ||
+      reason.startsWith("DISTANȚĂ LUMÂNĂRI") || reason.startsWith("SERIE LUMÂNĂRI") ||
+      reason.isBlank()
+    if(model!=null){
+      atlasPreview826=AtlasSetup798(pair,epoch,generation,tick,if(model.side>0)"BUY" else "SELL")
+    }else if(!unreadable){
+      atlasPreview826=null
+    }
+    atlasNoL2826.observe(pair,epoch,generation,tick,sourceStamp,body?.side?:0,
+      model==null&&!unreadable,unreadable)
+  }
   @Volatile private var atlasSetup798:AtlasSetup798?=null
   @Volatile private var atlasStatus798="ATLAS L2 • AȘTEPT L1/L2"
 
@@ -7913,6 +8004,7 @@ class ScalpOverlayService : Service() {
       // SA814: do not dispatch the initial signal. A distinct actual image
       // from the next polling cycle must independently prove the same L2,
       // correct colour, retraction and zone guards, immediately before preflight.
+      observeScan826(pair,epoch,generation,tick,sourceStamp,body)
       val pending814=atlasPending814
       if(pending814!=null){
         atlasRotation817.reset()
@@ -7924,6 +8016,9 @@ class ScalpOverlayService : Service() {
             fxRotationNavigating || channelScanDeadline558<=0L){
           atlasPending814=null
           atlasSetup798=null
+          // No execution was invoked. Require a completely new L2 observation
+          // and final-frame proof rather than suppress this candle for 5 minutes.
+          if(currentIdentity)atlasTracker798=StructureCore808.EarlyTracker814()
           if(!autoDemoSessionConsumed)atlasStatus798="ATLAS L2 • REVERIFICARE EXPIRATĂ"
           return@post
         }
@@ -7934,6 +8029,10 @@ class ScalpOverlayService : Service() {
         val verified=StructureCore808.recheckEarly814(p,pending814.body,pending814.sourceStamp,
             body,sourceStamp,tick,now814)
         if(verified==null || atlasBlocker812(pair,epoch,generation)!=null){
+          // Safe pre-gesture cancellation only. Never retry an attempted order.
+          // Reset the optical tracker; next attempt must prove two new frames
+          // and pass the same final-frame recheck and unchanged executor.
+          atlasTracker798=StructureCore808.EarlyTracker814()
           if(!autoDemoSessionConsumed)atlasStatus798="ATLAS L2 • FĂRĂ GEST • CULOARE/ZONĂ SCHIMBATĂ"
           return@post
         }
@@ -9453,7 +9552,7 @@ class ScalpOverlayService : Service() {
       val shockDisplay = if (shockObserved) percentFromCandle.toString() + "%" else "—%"
       qualityText?.text = shockDisplay
       compactStatusText?.text = when {
-        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA825 • ROTAȚIE" else "SA825 • ATLAS L2 • DEMO"
+        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA826 • ROTAȚIE" else "SA826 • ATLAS L2 • DEMO"
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
           activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • BREAKOUT")
