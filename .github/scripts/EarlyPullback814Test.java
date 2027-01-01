@@ -69,6 +69,31 @@ public final class EarlyPullback814Test {
       var extended=frame(longTrend,sell?mirror(far):far);
       check(!eligible(extended)&&extended.structureReason812.equals("TREND PREA ÎNDEPĂRTAT"),side+" extended trend after tiny opposite blocked");
       check(!eligible(sample(sell,223)),side+" body nearly neutral blocked");
+      // Candidate-body and wick outliers fail both directions; normal retracement remains valid.
+      var sizes=series(sell);
+      var smallL1=bar(300,218,252,1,226,224);
+      sizes.set(4,sell?mirror(smallL1):smallL1);
+      check(frame(sizes,live(sell,215)).structureReason812.equals("L1 • LUMÂNARE PREA MICĂ"),
+        side+" SA817 tiny L1 blocked");
+      var largeL1=bar(300,218,285,1,279,224);
+      sizes.set(4,sell?mirror(largeL1):largeL1);
+      check(frame(sizes,live(sell,215)).structureReason812.equals("L1 • LUMÂNARE PREA LUNGĂ"),
+        side+" SA817 oversized L1 body blocked");
+      var wickL1=bar(300,140,252,1,248,224);
+      sizes.set(4,sell?mirror(wickL1):wickL1);
+      check(frame(sizes,live(sell,215)).structureReason812.equals("L1 • LUMÂNARE PREA LUNGĂ"),
+        side+" SA817 oversized L1 wick blocked");
+      check(sample(sell,223).structureReason812.equals("L2 • LUMÂNARE PREA MICĂ"),
+        side+" SA817 tiny L2 blocked");
+      var longL2=bar(320,160,230,1,224,170);
+      check(frame(series(sell),sell?mirror(longL2):longL2).structureReason812.equals("L2 • LUMÂNARE PREA LUNGĂ"),
+        side+" SA817 oversized L2 body blocked");
+      var wickL2=bar(320,125,240,1,224,215);
+      check(frame(series(sell),sell?mirror(wickL2):wickL2).structureReason812.equals("L2 • LUMÂNARE PREA LUNGĂ"),
+        side+" SA817 oversized L2 wick blocked");
+      check(StructureCore808.recheckEarly814(e,b,10,sample(sell,223),11,2450,2500)==null,
+        side+" SA817 tiny final candle invalidates pending order");
+
       tr=new StructureCore808.EarlyTracker814();
       obs(tr,1000,sample(sell,214));
       check(obs(tr,2000,b)==null,side+" one-pixel noise not entry");
@@ -115,7 +140,7 @@ public final class EarlyPullback814Test {
     for(boolean mirrored:new boolean[]{false,true}){
       var list=new ArrayList<Atlas25Core.Bar>();
       for(var c0:opposite)list.add(mirrored?mirror(c0):c0);
-      var liveA=bar(300,238,294,-1,244,280);
+      var liveA=bar(300,238,294,-1,244,275);
       var liveB=bar(300,238,294,-1,244,272);
       if(mirrored){liveA=mirror(liveA);liveB=mirror(liveB);}
       var x=frame(list,liveA);var y=frame(list,liveB);
@@ -154,7 +179,34 @@ public final class EarlyPullback814Test {
     check(proof.observe(200,13500,301000,300000,true,null).contains("REZULTAT NEVERIFICAT"),"SA815 expiry is not verified settlement");
     proof.clear();
     check(proof.status().contains("AȘTEPT"),"SA815 reset removes stale evidence");
-    System.out.println("SA816 "+checks+" checks");
+    for(int dir:new int[]{1,-1}){
+      var fast=new StructureCore808.AdvancedRotation817();
+      fast.observe("EUR",1,2,1000,10,dir,true);
+      fast.observe("EUR",1,2,2000,11,dir,true);
+      fast.observe("EUR",1,2,3000,12,dir,true);
+      check(!fast.ready("EUR",1,2,3000),"SA817 wait for confirmed L3+ for at least 3s "+dir);
+      fast.observe("EUR",1,2,4000,12,dir,true);
+      check(!fast.ready("EUR",1,2,4000),"SA817 duplicate screenshot cannot rotate "+dir);
+      fast.observe("EUR",1,2,4000,13,dir,true);
+      check(fast.ready("EUR",1,2,4000),"SA817 four fresh L3+ frames over 3s permit rotation "+dir);
+      check(!fast.ready("GBP",1,2,4000)&&!fast.ready("EUR",1,3,4000)&&!fast.ready("EUR",2,2,4000),
+        "SA817 identity and generation isolation "+dir);
+      check(!fast.ready("EUR",1,2,6501),"SA817 stale evidence blocked "+dir);
+      fast.observe("EUR",1,2,4100,14,dir,false);
+      check(!fast.ready("EUR",1,2,4100),"SA817 L1/L2 or unknown frame cancels early rotation "+dir);
+      for(int i=0;i<4;i++)fast.observe("EUR",1,2,5000+i*1000,20+i,dir,true);
+      check(fast.ready("EUR",1,2,8000),"SA817 fresh sequence confirms again "+dir);
+      fast.observe("EUR",1,2,8100,24,-dir,true);
+      check(!fast.ready("EUR",1,2,8100),"SA817 colour change invalidates rotation proof "+dir);
+      fast.reset();
+      check(!fast.ready("EUR",1,2,8100),"SA817 navigation clears evidence "+dir);
+      fast.observe("EUR",1,2,9000,25,dir,true);
+      fast.observe("EUR",1,2,10000,26,dir,true);
+      fast.observe("EUR",1,2,13000,27,dir,true);
+      fast.observe("EUR",1,2,14000,28,dir,true);
+      check(!fast.ready("EUR",1,2,14000),"SA817 gap in confirmation resets timer "+dir);
+    }
+    System.out.println("SA817 "+checks+" checks");
 
   }
 }
