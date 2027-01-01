@@ -7295,22 +7295,46 @@ class ScalpOverlayService : Service() {
   private val realAdvisor820=RealAdvisor820()
   private var realYellow820=false
   private var realPreparePlayer821:MediaPlayer?=null
-  // One continuous preparation chime; never an order or confirmed signal.
-  private fun stopRealPrepareBip821(){
+  private var realPrepareVibrator822:Vibrator?=null
+  private var realPrepareVibrationUntil822=0L
+  // Release the audio independently: a sound error must not suppress the haptic cue.
+  private fun releaseRealPreparePlayer822(){
     val player=realPreparePlayer821?:return
     realPreparePlayer821=null
     try{player.release()}catch(_:Throwable){}
   }
+  private fun stopRealPrepareBip821(){
+    releaseRealPreparePlayer822()
+    val vibrator=realPrepareVibrator822
+    val wasActive=android.os.SystemClock.elapsedRealtime()<realPrepareVibrationUntil822
+    realPrepareVibrator822=null;realPrepareVibrationUntil822=0L
+    if(wasActive)try{vibrator?.cancel()}catch(_:Throwable){}
+  }
   private fun playRealPrepareBip821(){
-    if(!bellEnabled||!realPanelMode820||!realArmed820||shuttingDown||realPreparePlayer821!=null)return
+    val now=android.os.SystemClock.elapsedRealtime()
+    if(!bellEnabled||!realPanelMode820||!realArmed820||shuttingDown||realPreparePlayer821!=null||now<realPrepareVibrationUntil822)return
     try{
-      val player=MediaPlayer.create(this,R.raw.scalp_prepare_long_bip)?:return
-      realPreparePlayer821=player
-      player.setVolume(1f,1f)
-      player.setOnCompletionListener{if(realPreparePlayer821===it)stopRealPrepareBip821()}
-      player.setOnErrorListener{p,_,_->if(realPreparePlayer821===p)stopRealPrepareBip821();true}
-      player.start()
-    }catch(_:Throwable){stopRealPrepareBip821()}
+      val player=MediaPlayer.create(this,R.raw.scalp_prepare_long_bip)
+      if(player!=null){
+        realPreparePlayer821=player
+        player.setVolume(1f,1f)
+        player.setOnCompletionListener{if(realPreparePlayer821===it)releaseRealPreparePlayer822()}
+        player.setOnErrorListener{p,_,_->if(realPreparePlayer821===p)releaseRealPreparePlayer822();true}
+        player.start()
+      }
+    }catch(_:Throwable){releaseRealPreparePlayer822()}
+    // SA822: one continuous 1.8-second vibration with the yellow preparation chime.
+    try{
+      val vibrator=getSystemService(VIBRATOR_SERVICE) as? Vibrator
+      if(vibrator!=null&&vibrator.hasVibrator()){
+        val duration=1_800L
+        if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O){
+          vibrator.vibrate(VibrationEffect.createOneShot(duration,VibrationEffect.DEFAULT_AMPLITUDE))
+        }else vibrator.vibrate(duration)
+        realPrepareVibrator822=vibrator
+        realPrepareVibrationUntil822=android.os.SystemClock.elapsedRealtime()+duration
+      }
+    }catch(_:Throwable){}
   }
   private var realStatus820:TextView?=null
   private var realDetail820:TextView?=null
@@ -7340,7 +7364,7 @@ class ScalpOverlayService : Service() {
     val panel=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(6),dp(2),dp(6),dp(3));visibility=View.GONE}
     val top=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;orientation=LinearLayout.HORIZONTAL}
     val close=TextView(this).apply{text="×";textSize=22f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);setOnClickListener{requestOverlayStop588()};contentDescription="Oprește LIVE"}
-    val header=TextView(this).apply{text="SA821 • REAL • MANUAL";textSize=12f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);setTypeface(null,android.graphics.Typeface.BOLD)}
+    val header=TextView(this).apply{text="SA822 • REAL • MANUAL";textSize=12f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);setTypeface(null,android.graphics.Typeface.BOLD)}
     val bell=TextView(this).apply{text=if(bellEnabled)"🔔" else "🔕";textSize=21f;gravity=Gravity.CENTER;contentDescription="Activează sau dezactivează sunetul";setOnClickListener{
       bellEnabled=!bellEnabled;getSharedPreferences(bellPrefsName,Context.MODE_PRIVATE).edit().putBoolean(bellPrefsKey,bellEnabled).apply();text=if(bellEnabled)"🔔" else "🔕";bellControl?.text=text;if(!bellEnabled)stopRealPrepareBip821()}}
     top.addView(close,LinearLayout.LayoutParams(dp(32),dp(22)));top.addView(header,LinearLayout.LayoutParams(0,dp(22),1f));top.addView(bell,LinearLayout.LayoutParams(dp(32),dp(22)));panel.addView(top)
@@ -9352,7 +9376,7 @@ class ScalpOverlayService : Service() {
       val shockDisplay = if (shockObserved) percentFromCandle.toString() + "%" else "—%"
       qualityText?.text = shockDisplay
       compactStatusText?.text = when {
-        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA821 • ROTAȚIE" else "SA821 • ATLAS L2 • DEMO"
+        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA822 • ROTAȚIE" else "SA822 • ATLAS L2 • DEMO"
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
           activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • BREAKOUT")
