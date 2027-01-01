@@ -29,8 +29,18 @@ public final class RealAdvisor820Test {
       r.reset();r.observe("EUR",1,1,1000,10,1020,l,true);r.observe("EUR",1,1,2000,11,2020,l,true);
       check(!r.rotate("EUR",1,1,3000,0),side+" L3+ not before timing guard");
       r.observe("EUR",1,1,4000,12,4020,l,true);
-      check(r.rotate("EUR",1,1,4020,0),side+" L3+ quick scan only");
+      check(!r.rotate("EUR",1,1,4020,0),side+" L3+ waits for 5-second dwell");
+      check(r.rotate("EUR",1,1,5000,0),side+" L3+ rotates at 5 seconds");
     }
+    var idle=new RealAdvisor820();
+    idle.observe("EUR",1,1,1000,1,1050,null,true);
+    check(!idle.rotate("EUR",1,1,4999,0),"ordinary idle scan not before 5 sec");
+    check(idle.rotate("EUR",1,1,5000,0),"ordinary idle scan at 5 sec");
+    var candidate=new RealAdvisor820();
+    candidate.observe("EUR",1,1,1000,1,1050,EarlyPullback814Test.sample(false,207),true);
+    candidate.observe("EUR",1,1,2000,2,2050,EarlyPullback814Test.sample(false,215),true);
+    check(candidate.freshPreparing(2200)&&!candidate.rotate("EUR",1,1,2200,0),"fresh preparation suspends rotation");
+    check(!candidate.freshPreparing(5000),"stale preparation expires instead of holding a pair");
     System.out.println("SA820 REAL ADVISOR "+checks+" checks");
   }
 }
