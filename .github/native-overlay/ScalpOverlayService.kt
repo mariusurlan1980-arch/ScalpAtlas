@@ -7336,6 +7336,8 @@ class ScalpOverlayService : Service() {
       }
     }catch(_:Throwable){}
   }
+  private var realTop823:LinearLayout?=null
+  private var realCompact823=false
   private var realStatus820:TextView?=null
   private var realDetail820:TextView?=null
   private var realToggle820:TextView?=null
@@ -7364,11 +7366,18 @@ class ScalpOverlayService : Service() {
     val panel=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(6),dp(2),dp(6),dp(3));visibility=View.GONE}
     val top=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;orientation=LinearLayout.HORIZONTAL}
     val close=TextView(this).apply{text="×";textSize=22f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);setOnClickListener{requestOverlayStop588()};contentDescription="Oprește LIVE"}
-    val header=TextView(this).apply{text="SA822 • REAL • MANUAL";textSize=12f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);setTypeface(null,android.graphics.Typeface.BOLD)}
+    val header=TextView(this).apply{text="SA823 • REAL • MANUAL";textSize=12f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);setTypeface(null,android.graphics.Typeface.BOLD)}
     val bell=TextView(this).apply{text=if(bellEnabled)"🔔" else "🔕";textSize=21f;gravity=Gravity.CENTER;contentDescription="Activează sau dezactivează sunetul";setOnClickListener{
       bellEnabled=!bellEnabled;getSharedPreferences(bellPrefsName,Context.MODE_PRIVATE).edit().putBoolean(bellPrefsKey,bellEnabled).apply();text=if(bellEnabled)"🔔" else "🔕";bellControl?.text=text;if(!bellEnabled)stopRealPrepareBip821()}}
     top.addView(close,LinearLayout.LayoutParams(dp(32),dp(22)));top.addView(header,LinearLayout.LayoutParams(0,dp(22),1f));top.addView(bell,LinearLayout.LayoutParams(dp(32),dp(22)));panel.addView(top)
     realStatus820=TextView(this).apply{text="ANALIZĂ ÎN PAUZĂ";textSize=18f;gravity=Gravity.CENTER;setTypeface(null,android.graphics.Typeface.BOLD);setTextColor(Color.WHITE);maxLines=1}
+    realTop823=top
+    realCompact823=false
+    realStatus820?.setOnLongClickListener{
+      if(!realPanelMode820||!realCompact823||!realArmed820)false
+      else{realPause820("SCANARE OPRITĂ MANUAL");realPaint820(android.os.SystemClock.elapsedRealtime());true}
+    }
+    realStatus820?.isLongClickable=false
     panel.addView(realStatus820,LinearLayout.LayoutParams(-1,dp(28)))
     realDetail820=TextView(this).apply{textSize=10f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);maxLines=2}
     panel.addView(realDetail820,LinearLayout.LayoutParams(-1,dp(22)))
@@ -7398,6 +7407,21 @@ class ScalpOverlayService : Service() {
       realDemoChildren820.forEach{(view,visibility)->view.visibility=visibility};realDemoChildren820=emptyList();realPanelMode820=false
     }
   }
+  // SA823: presentation only; keep the exact overlay height and restore controls outside yellow.
+  private fun realMinimalPrepare823(compact:Boolean){
+    if(realCompact823==compact)return
+    realCompact823=compact
+    val visibility=if(compact)View.GONE else View.VISIBLE
+    realTop823?.visibility=visibility
+    realDetail820?.visibility=visibility
+    realToggle820?.visibility=visibility
+    realStatus820?.apply{
+      layoutParams=LinearLayout.LayoutParams(-1,dp(if(compact)92 else 28))
+      textSize=if(compact)24f else 18f
+      isLongClickable=compact
+      contentDescription=if(compact)"PREGĂTEȘTE-TE. Ține apăsat pentru pauză." else null
+    }
+  }
   private fun realPaint820(now:Long){
     val panel=realPanel820?:return
     if(!realPanelMode820)return
@@ -7406,6 +7430,7 @@ class ScalpOverlayService : Service() {
       realIdentity820.ready(realPair820,realGeneration820,now)&&!realAdvisor820.alerted()
     val color=when{signal.isNotEmpty()->Color.rgb(18,115,66);yellow->Color.rgb(154,108,8);else->Color.rgb(41,49,60)}
     panel.background=rounded(color,color)
+    realMinimalPrepare823(yellow&&signal.isEmpty())
     realStatus820?.text=when{signal.isNotEmpty()->signal;yellow->"PREGĂTEȘTE-TE";realAdvisor820.alerted()->"SEMNAL EXPIRAT • PAUZĂ";!realArmed820->"ANALIZĂ ÎN PAUZĂ";realNavPhase820!=0->"SCHIMB PERECHEA";else->"ANALIZĂ ÎN CURS"}
     realDetail820?.text=when{signal.isNotEmpty()->realPair820+" • L2 DETECTAT • DECIZIE MANUALĂ";yellow->realPair820+" • POSIBIL SEMNAL, NU ESTE CONFIRMAT";realAdvisor820.alerted()->"VERIFICĂ DACĂ AI TRADE ACTIV • FĂRĂ ORDINE AUTOMATE";!realArmed820->realNote820;realNavPhase820!=0->"SELECTOR SIGUR • FĂRĂ GESTURI PE COORDONATE";else->(realPair820+" • "+realAdvisor820.state()).take(95)}
     realToggle820?.text=if(realArmed820&&!realAdvisor820.alerted())"OPREȘTE SCANAREA" else "REIA DOAR FĂRĂ TRADE ACTIV"
@@ -9376,7 +9401,7 @@ class ScalpOverlayService : Service() {
       val shockDisplay = if (shockObserved) percentFromCandle.toString() + "%" else "—%"
       qualityText?.text = shockDisplay
       compactStatusText?.text = when {
-        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA822 • ROTAȚIE" else "SA822 • ATLAS L2 • DEMO"
+        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA823 • ROTAȚIE" else "SA823 • ATLAS L2 • DEMO"
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
           activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • BREAKOUT")
