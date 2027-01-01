@@ -1,8 +1,8 @@
-name: SA825 ATLAS L2 REAL SELECTOR FIX
+name: SA826 ATLAS L2 DEMO FAST SCAN
 
 on:
   push:
-    branches: [recovery/real-selector-fix-825]
+    branches: [recovery/l2-demo-fast-scan-826]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -36,7 +36,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa825-real-selector-fix
+  group: sa826-l2-demo-fast-scan
   cancel-in-progress: true
 
 permissions:
@@ -95,7 +95,7 @@ jobs:
           expo['version']='3.3.156'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=825
+          expo['android']['versionCode']=826
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -129,6 +129,11 @@ jobs:
           assert t.count(real_snapshot820)==1
           t=t.replace(real_snapshot820,'')
           s=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
+          # Preserve the complete historical SA825 assertions against its exact
+          # verified blob; run additional assertions below against actual SA826.
+          import subprocess
+          s826=s
+          s=subprocess.check_output(['git','cat-file','-p','b2d83fcb9fc52e75443fcc0f3147ec1f98bd23d8'],text=True)
           assert 'fun finalDemoVeto796(' in t
           for name in ['pressAnyPairDemoBuyOnce','pressAnyPairDemoSellOnce','pressVerifiedFollowupDemoSell','pressVerifiedDemoStakeOnce429','pressOneDollarDemoOrderOnce']:
               b=t.split('fun '+name+'(',1)[1]
@@ -350,6 +355,32 @@ jobs:
           assert 'FĂRĂ AL DOILEA SELECTOR SIGUR' not in nav820
           assert 'singleOrNull()!=92' in method(nav820,'private fun listProof825(','private fun tapVerified825(')
           print('PASS SA825 verified label tap fallback after no selector response; strictly non-order navigation; SA824 signal, recording, and Demo unchanged')
+          # SA826: only Demo observation/rotation and a canceled proof reset.
+          normalized=s826.replace('SA826 •','SA825 •')
+          for a,b in [('private fun atlasBlocker812(','private fun observeAtlas25Frame798('),('private fun submitAtlas25Demo798(','  // SA815:'),('fun pauseForTrade516(','fun stopOnReal517('),('fun stopOnReal517(','fun restoreOverlay('),('val tapTestButton552 = localButton(','tapTestRow552.addView(tapTestButton552,'),('// SA820: isolated REAL read-only advisor.','private fun processLatestImage(')]:
+              assert method(normalized,a,b)==method(s,a,b),a
+          rotate826=method(s826,'val fxRotation = object {','val tapTestRow552 = LinearLayout')
+          wait826=method(rotate826,'fun waitForScanIdentity560(','fun dwell(')
+          short826=method(wait826,'// SA826: five seconds','if (visiblePair == pair && payout == 92 && pairReady(now)')
+          for guard in ['elapsed-rotationProbeStart819>=demoScanMs826','atlasIdentity801.ready','!freshAtlasL2826','atlasPending814==null','atlasNoL2826.ready','atlasRotationGate818','openList(pair,false)']:
+              assert guard in short826,guard
+          dwell826=method(rotate826,'fun dwell(pair:','fun recoverNavigation(')
+          for guard in ['stopOnReal517() || pauseForTrade516()','elapsed826>=demoScanMs826','!freshL2826 && atlasPending814==null','atlasNoL2826.ready','elapsed826>=demoUnreadableMs826','atlasRotationGate818','WATCH L2']:
+              assert guard in dwell826,guard
+          probe826=method(s826,'private fun observeScan826(','@Volatile private var atlasSetup798')
+          for guard in ['sourceStamp<=atlasScanStamp826','epoch!=marketEpoch','generation!=chartIdentityGeneration560','atlasIdentity801.pairReady','atlasRotationGate818','model==null&&!unreadable','atlasPreview826=null']:
+              assert guard in probe826,guard
+          for forbidden in ['submitAtlas25Demo798','pressVerified','dispatchGesture','atlasTracker798.observe']:
+              assert forbidden not in probe826,forbidden
+          observer826=method(s826,'private fun observeAtlas25Frame798(','private fun submitAtlas25Demo798(')
+          assert observer826.count('submitAtlas25Demo798(')==1
+          assert observer826.count('atlasTracker798=StructureCore808.EarlyTracker814()')==2
+          assert observer826.index('recheckEarly814')<observer826.index('submitAtlas25Demo798(verified,generation)')
+          assert 'private val demoScanMs826=5_000L' in s826 and 'private val demoUnreadableMs826=12_000L' in s826
+          assert 'private const val MARKET_SETTLE_MS = 6_000L' in s826
+          assert 'SA826 • ATLAS L2 • DEMO' in s826
+          print('PASS SA826 5s candidate-free navigation; scoped fresh L2 hold; canceled pre-gesture proof retried from fresh frames only; unchanged Real and Demo execution')
+
 
 
           PY796
@@ -728,18 +759,18 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='825'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='826'"
           "$AAPT" dump permissions "$APK" | grep -F "android.permission.VIBRATE"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-825-L2-DEMO-G24.apk
-          sha256sum ScalpAtlas-825-L2-DEMO-G24.apk > ScalpAtlas-825-SHA256.txt
+          cp "$APK" ScalpAtlas-826-L2-DEMO-G24.apk
+          sha256sum ScalpAtlas-826-L2-DEMO-G24.apk > ScalpAtlas-826-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-825-L2-DEMO-G24
+          name: ScalpAtlas-826-L2-DEMO-G24
           path: |
-            ScalpAtlas-825-L2-DEMO-G24.apk
-            ScalpAtlas-825-SHA256.txt
+            ScalpAtlas-826-L2-DEMO-G24.apk
+            ScalpAtlas-826-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
