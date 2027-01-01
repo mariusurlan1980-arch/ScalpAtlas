@@ -265,6 +265,41 @@ public final class StructureCore808 {
         private void reset(){previous=null;previousAt=issuedAt=-1;issuedAnchor=-10000;issuedSide=0;waiting=false;}
     }
 
+    /** SA817: four independent, fresh frames over >=3s on the same
+     * verified chart identity; no timer alone can trigger early rotation. */
+    public static final class AdvancedRotation817 {
+        private String pair="";
+        private long epoch=-1,generation=-1,first=-1,last=-1,stamp=-1;
+        private int side,count;
+        public synchronized void reset(){
+            pair="";epoch=generation=first=last=stamp=-1;side=count=0;
+        }
+        public synchronized void observe(String p,long e,long g,long tick,long source,int color,boolean advanced){
+            if(!advanced||p==null||p.isEmpty()||tick<0||source<=0||Math.abs(color)!=1){reset();return;}
+            if(!p.equals(pair)||epoch!=e||generation!=g||side!=color||(last>=0&&tick-last>FRESH_MS)){
+                reset();pair=p;epoch=e;generation=g;side=color;
+            }
+            if(tick<=last||source<=stamp)return;
+            if(count==0)first=tick;
+            last=tick;stamp=source;count++;
+        }
+        public synchronized boolean ready(String p,long e,long g,long tick){
+            return pair.equals(p)&&epoch==e&&generation==g&&count>=4&&last-first>=3000L&&
+                tick>=last&&tick-last<=FRESH_MS;
+        }
+    }
+
+    /** Compare candidate bodies and entire candle ranges against preceding
+     * closed candles, excluding L1 and L2 so neither outlier moves its threshold. */
+    private static String sizeReason817(Atlas25Core.Bar b,double usualBody,double usualRange,String label){
+        double body=b.bodyBottom-b.bodyTop,range=b.bottom-b.top+1;
+        if(body<Math.max(3,usualBody*.22)||range<Math.max(4,usualRange*.25))
+            return label+" • LUMÂNARE PREA MICĂ";
+        if(body>usualBody*2.7||range>usualRange*3.0)
+            return label+" • LUMÂNARE PREA LUNGĂ";
+        return null;
+    }
+
     /** SA814: only L2 after a verified opposite-colour closed bar, never L3+.
      * Absolute optical margins/structure-scale guards are not pullback-percent gates. */
     static Inspection inspectEarly814(List<Atlas25Core.Bar> bars, Atlas25Core.Bar live, int h){
@@ -290,6 +325,19 @@ public final class StructureCore808 {
         // support/resistance and optical quality checks, not direction.
         if(ref.side!=d)return new Inspection(null,"AȘTEPT L1/L2 ACEEAȘI CULOARE");
         if(before.side!=-d)return new Inspection(null,"L3+ / SECVENȚĂ DEJA AVANSATĂ");
+        // SA817: robust recent baseline excludes both candidate candles.
+        int[] priorBody=new int[n-first-1],priorRange=new int[n-first-1];
+        for(int i=first;i<n-1;i++){
+            Atlas25Core.Bar b=bars.get(i);
+            priorBody[i-first]=b.bodyBottom-b.bodyTop;
+            priorRange[i-first]=b.bottom-b.top+1;
+        }
+        Arrays.sort(priorBody);Arrays.sort(priorRange);
+        double usualBody=Math.max(3,priorBody[priorBody.length/2]);
+        double usualRange=Math.max(4,priorRange[priorRange.length/2]);
+        String size=sizeReason817(ref,usualBody,usualRange,"L1");
+        if(size==null)size=sizeReason817(live,usualBody,usualRange,"L2");
+        if(size!=null)return new Inspection(null,size);
         // Reject an already abnormally extended reference candle.
         if(Math.abs(ref.bodyBottom-ref.bodyTop)>2.5*typical)
             return new Inspection(null,"L1 IMPULS DEJA CONSUMAT");
