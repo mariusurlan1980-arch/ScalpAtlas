@@ -1,8 +1,8 @@
-name: SA821 ATLAS L2 REAL PREPARE LONG BIP
+name: SA822 ATLAS L2 REAL PREPARE BIP AND VIBRATION
 
 on:
   push:
-    branches: [recovery/real-long-bip-821]
+    branches: [recovery/real-prepare-vibration-822]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -36,7 +36,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa821-real-long-bip
+  group: sa822-real-prepare-vibration
   cancel-in-progress: true
 
 permissions:
@@ -92,13 +92,14 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.152'
+          expo['version']='3.3.153'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=821
+          expo['android']['versionCode']=822
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
+          if 'android.permission.VIBRATE' not in permissions and 'VIBRATE' not in permissions: permissions.append('android.permission.VIBRATE')
           supported=['ro','en','de','es','fr','it','pt','nl','pl','uk','ru','tr','el','hu','cs','sk','bg','sr','hr','sl','ar','he','zh','ja','ko','hi']
           plugins=expo.setdefault('plugins',[])
           # This release analyzes the shared screen, never the camera.
@@ -249,7 +250,7 @@ jobs:
           assert 'structureReason812' in observer and 'atlasTracker798.reason()' in observer
           for guard in ['!tfAutomatic','!tfVerified','!pairReady(now)','!TouchTestService.ready()','TouchTestService.realFxAccountVisible()','readFxChartPayout(pair,false)!=92','TradePositionGate.State.READY','demoRecoveryLedger.verifiedOpenPositionId429()!=null','!atlasIdentity801.ready(']:
               assert guard in method(s,'private fun atlasBlocker812(','private fun observeAtlas25Frame798('), guard
-          assert 'SA821 • ATLAS L2 • DEMO' in s
+          assert 'SA822 • ATLAS L2 • DEMO' in s
           print('PASS L2-only active rotation and diagnostics; executor only tightened final frame age; same safety files')
           core=Path('.github/native-overlay/StructureCore808.java').read_text().split('static Inspection inspectEarly814(',1)[1]
           assert all(x not in core for x in ('MIN_PULL','MAX_PULL','RECOVER','MAX_RECOVER'))
@@ -286,6 +287,18 @@ jobs:
           assert 'R.raw.scalp_prepare_long_bip' in s
           assert 'stopRealPrepareBip821();playBip(signal)' in s
           print('PASS SA821 sound-only REAL change, same L2, same rotation, same DEMO engine and final BIP')
+          last821=subprocess.check_output(['git','show','81a35b0e8ca08f320e12e70fb2aef84b3084fbac:.github/native-overlay/ScalpOverlayService.kt'],text=True)
+          def mask_prepare(v):
+              a=v.index('  private var realPreparePlayer821:MediaPlayer?=null')
+              b=v.index('  private var realStatus820:TextView?=null',a)
+              return (v[:a]+v[b:]).replace('SA821 •','SA822 •')
+          assert mask_prepare(s)==mask_prepare(last821),'Only REAL warning haptic helper and version labels may change'
+          cue=method(s,'private fun playRealPrepareBip821(){','private var realStatus820:')
+          assert all(x in cue for x in ['!bellEnabled','!realPanelMode820','!realArmed820','shuttingDown','now<realPrepareVibrationUntil822','vibrator.hasVibrator()','val duration=1_800L','vibrator.vibrate(VibrationEffect.createOneShot(duration,VibrationEffect.DEFAULT_AMPLITUDE))'])
+          stop=method(s,'private fun stopRealPrepareBip821(){','private fun playRealPrepareBip821(){')
+          assert 'vibrator?.cancel()' in stop and 'wasActive' in stop
+          assert 'stopRealPrepareBip821();playBip(signal)' in s
+          print('PASS SA822 1.8s REAL preparation vibration; no changes to signal, DEMO or rotation')
           PY796
 
       - name: Test SA819 parallel fast rotation with unreadable frames, candle size, mature-trend guards, fresh final frame and legacy regressions
@@ -662,17 +675,18 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='821'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='822'"
+          "$AAPT" dump permissions "$APK" | grep -F "android.permission.VIBRATE"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-821-L2-DEMO-G24.apk
-          sha256sum ScalpAtlas-821-L2-DEMO-G24.apk > ScalpAtlas-821-SHA256.txt
+          cp "$APK" ScalpAtlas-822-L2-DEMO-G24.apk
+          sha256sum ScalpAtlas-822-L2-DEMO-G24.apk > ScalpAtlas-822-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-821-L2-DEMO-G24
+          name: ScalpAtlas-822-L2-DEMO-G24
           path: |
-            ScalpAtlas-821-L2-DEMO-G24.apk
-            ScalpAtlas-821-SHA256.txt
+            ScalpAtlas-822-L2-DEMO-G24.apk
+            ScalpAtlas-822-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
