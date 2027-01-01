@@ -1,8 +1,8 @@
-name: SA822 ATLAS L2 REAL PREPARE BIP AND VIBRATION
+name: SA823 ATLAS L2 REAL MINIMAL PREPARE
 
 on:
   push:
-    branches: [recovery/real-prepare-vibration-822]
+    branches: [recovery/real-minimal-prepare-823]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -36,7 +36,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa822-real-prepare-vibration
+  group: sa823-real-minimal-prepare
   cancel-in-progress: true
 
 permissions:
@@ -92,10 +92,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.153'
+          expo['version']='3.3.154'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=822
+          expo['android']['versionCode']=823
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -250,7 +250,7 @@ jobs:
           assert 'structureReason812' in observer and 'atlasTracker798.reason()' in observer
           for guard in ['!tfAutomatic','!tfVerified','!pairReady(now)','!TouchTestService.ready()','TouchTestService.realFxAccountVisible()','readFxChartPayout(pair,false)!=92','TradePositionGate.State.READY','demoRecoveryLedger.verifiedOpenPositionId429()!=null','!atlasIdentity801.ready(']:
               assert guard in method(s,'private fun atlasBlocker812(','private fun observeAtlas25Frame798('), guard
-          assert 'SA822 • ATLAS L2 • DEMO' in s
+          assert 'SA823 • ATLAS L2 • DEMO' in s
           print('PASS L2-only active rotation and diagnostics; executor only tightened final frame age; same safety files')
           core=Path('.github/native-overlay/StructureCore808.java').read_text().split('static Inspection inspectEarly814(',1)[1]
           assert all(x not in core for x in ('MIN_PULL','MAX_PULL','RECOVER','MAX_RECOVER'))
@@ -292,7 +292,24 @@ jobs:
               a=v.index('  private var realPreparePlayer821:MediaPlayer?=null')
               b=v.index('  private var realStatus820:TextView?=null',a)
               return (v[:a]+v[b:]).replace('SA821 •','SA822 •')
-          assert mask_prepare(s)==mask_prepare(last821),'Only REAL warning haptic helper and version labels may change'
+          last822=subprocess.check_output(['git','show','153593b987221ea3b9716a06f56c32abbc9daba0:.github/native-overlay/ScalpOverlayService.kt'],text=True)
+          assert mask_prepare(last822)==mask_prepare(last821),'Only REAL warning haptic helper and version labels may change'
+          visual=s.replace('SA823 •','SA822 •')
+          fields='  private var realTop823:LinearLayout?=null\n  private var realCompact823=false\n'
+          assert visual.count(fields)==1
+          visual=visual.replace(fields,'')
+          long_press=visual.split('    realTop823=top\n',1)[1].split('    panel.addView(realStatus820,',1)[0]
+          assert 'realPause820("SCANARE OPRITĂ MANUAL")' in long_press and 'realPaint820(' in long_press
+          visual=visual.replace('    realTop823=top\n'+long_press,'',1)
+          helper_start=visual.index('  // SA823: presentation only;')
+          helper_end=visual.index('  private fun realPaint820(now:Long){',helper_start)
+          visual=visual[:helper_start]+visual[helper_end:]
+          visual=visual.replace('    realMinimalPrepare823(yellow&&signal.isEmpty())\n','',1)
+          assert visual==last822,'SA823 changes only the yellow REAL presentation and version labels'
+          compact=method(s,'private fun realMinimalPrepare823(compact:Boolean){','private fun realPaint820(now:Long){')
+          assert all(x in compact for x in ['realTop823?.visibility=visibility','realDetail820?.visibility=visibility','realToggle820?.visibility=visibility','if(compact)View.GONE else View.VISIBLE','dp(if(compact)92 else 28)','isLongClickable=compact'])
+          assert 'realMinimalPrepare823(yellow&&signal.isEmpty())' in s
+          print('PASS SA823 yellow panel only, single large title, hidden controls restore on other states; sound and haptic unchanged')
           cue=method(s,'private fun playRealPrepareBip821(){','private var realStatus820:')
           assert all(x in cue for x in ['!bellEnabled','!realPanelMode820','!realArmed820','shuttingDown','now<realPrepareVibrationUntil822','vibrator.hasVibrator()','val duration=1_800L','vibrator.vibrate(VibrationEffect.createOneShot(duration,VibrationEffect.DEFAULT_AMPLITUDE))'])
           stop=method(s,'private fun stopRealPrepareBip821(){','private fun playRealPrepareBip821(){')
@@ -675,18 +692,18 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='822'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='823'"
           "$AAPT" dump permissions "$APK" | grep -F "android.permission.VIBRATE"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-822-L2-DEMO-G24.apk
-          sha256sum ScalpAtlas-822-L2-DEMO-G24.apk > ScalpAtlas-822-SHA256.txt
+          cp "$APK" ScalpAtlas-823-L2-DEMO-G24.apk
+          sha256sum ScalpAtlas-823-L2-DEMO-G24.apk > ScalpAtlas-823-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-822-L2-DEMO-G24
+          name: ScalpAtlas-823-L2-DEMO-G24
           path: |
-            ScalpAtlas-822-L2-DEMO-G24.apk
-            ScalpAtlas-822-SHA256.txt
+            ScalpAtlas-823-L2-DEMO-G24.apk
+            ScalpAtlas-823-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
