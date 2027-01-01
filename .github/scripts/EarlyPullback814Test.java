@@ -181,32 +181,36 @@ public final class EarlyPullback814Test {
     check(proof.status().contains("AȘTEPT"),"SA815 reset removes stale evidence");
     for(int dir:new int[]{1,-1}){
       var fast=new StructureCore808.AdvancedRotation817();
-      fast.observe("EUR",1,2,1000,10,dir,true);
-      fast.observe("EUR",1,2,2000,11,dir,true);
-      fast.observe("EUR",1,2,3000,12,dir,true);
-      check(!fast.ready("EUR",1,2,3000),"SA817 wait for confirmed L3+ for at least 3s "+dir);
-      fast.observe("EUR",1,2,4000,12,dir,true);
-      check(!fast.ready("EUR",1,2,4000),"SA817 duplicate screenshot cannot rotate "+dir);
-      fast.observe("EUR",1,2,4000,13,dir,true);
-      check(fast.ready("EUR",1,2,4000),"SA817 four fresh L3+ frames over 3s permit rotation "+dir);
+      fast.observe("EUR",1,2,1000,10,dir,true,false);
+      fast.observe("EUR",1,2,2000,11,dir,true,false);
+      check(!fast.ready("EUR",1,2,3000),"SA818 wait at least 3s "+dir);
+      fast.observe("EUR",1,2,3000,12,0,false,true);
+      check(fast.ready("EUR",1,2,4000),"SA818 two fresh L3+ captures and one unreadable permit rotation at 3s "+dir);
       check(!fast.ready("GBP",1,2,4000)&&!fast.ready("EUR",1,3,4000)&&!fast.ready("EUR",2,2,4000),
-        "SA817 identity and generation isolation "+dir);
-      check(!fast.ready("EUR",1,2,6501),"SA817 stale evidence blocked "+dir);
-      fast.observe("EUR",1,2,4100,14,dir,false);
-      check(!fast.ready("EUR",1,2,4100),"SA817 L1/L2 or unknown frame cancels early rotation "+dir);
-      for(int i=0;i<4;i++)fast.observe("EUR",1,2,5000+i*1000,20+i,dir,true);
-      check(fast.ready("EUR",1,2,8000),"SA817 fresh sequence confirms again "+dir);
-      fast.observe("EUR",1,2,8100,24,-dir,true);
-      check(!fast.ready("EUR",1,2,8100),"SA817 colour change invalidates rotation proof "+dir);
+        "SA818 identity and generation isolation "+dir);
+      check(!fast.ready("EUR",1,2,4501),"SA818 stale evidence blocked "+dir);
+      fast.observe("EUR",1,2,4100,14,dir,false,false);
+      check(!fast.ready("EUR",1,2,4100),"SA818 confirmed L1/L2 cancels early rotation "+dir);
+      fast.observe("EUR",1,2,5000,20,dir,true,false);
+      fast.observe("EUR",1,2,6000,20,dir,true,false);
+      fast.observe("EUR",1,2,7000,20,dir,true,false);
+      check(!fast.ready("EUR",1,2,8000),"SA818 duplicate screenshot cannot rotate "+dir);
+      fast.observe("EUR",1,2,8000,21,dir,true,false);
+      check(fast.ready("EUR",1,2,8000),"SA818 second independent image after short gap confirms "+dir);
+      fast.observe("EUR",1,2,8100,24,-dir,true,false);
+      check(!fast.ready("EUR",1,2,8100),"SA818 colour change invalidates rotation proof "+dir);
       fast.reset();
-      check(!fast.ready("EUR",1,2,8100),"SA817 navigation clears evidence "+dir);
-      fast.observe("EUR",1,2,9000,25,dir,true);
-      fast.observe("EUR",1,2,10000,26,dir,true);
-      fast.observe("EUR",1,2,13000,27,dir,true);
-      fast.observe("EUR",1,2,14000,28,dir,true);
-      check(!fast.ready("EUR",1,2,14000),"SA817 gap in confirmation resets timer "+dir);
+      check(!fast.ready("EUR",1,2,8100),"SA818 navigation clears evidence "+dir);
+      fast.observe("EUR",1,2,9000,25,dir,true,false);
+      fast.observe("EUR",1,2,14000,26,dir,true,false);
+      check(!fast.ready("EUR",1,2,14000),"SA818 long gap resets timer "+dir);
+      fast.observe("EUR",1,2,15000,27,0,false,true);
+      fast.observe("EUR",1,2,16000,28,dir,true,false);
+      check(fast.ready("EUR",1,2,17000),"SA818 alternating unreadable/valid captures permit rotation "+dir);
+      fast.observe("EUR",1,3,17100,29,0,false,true);
+      check(!fast.ready("EUR",1,2,17100),"SA818 unreadable new identity invalidates proof "+dir);
     }
-    System.out.println("SA817 "+checks+" checks");
+    System.out.println("SA818 "+checks+" checks");
 
   }
 }
