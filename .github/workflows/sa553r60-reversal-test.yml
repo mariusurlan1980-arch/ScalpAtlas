@@ -124,6 +124,9 @@ jobs:
           python3 - <<'PY796'
           from pathlib import Path
           t=Path('.github/native-overlay/TouchTestService.kt').read_text()
+          real_snapshot820='    // SA820: isolated foreground REAL snapshot; no account or order action.\n    internal fun realNavigationSnapshot820() = activeDemoHistoryNodes(false, true, true)\n\n'
+          assert t.count(real_snapshot820)==1
+          t=t.replace(real_snapshot820,'')
           s=Path('.github/native-overlay/ScalpOverlayService.kt').read_text()
           assert 'fun finalDemoVeto796(' in t
           for name in ['pressAnyPairDemoBuyOnce','pressAnyPairDemoSellOnce','pressVerifiedFollowupDemoSell','pressVerifiedDemoStakeOnce429','pressOneDollarDemoOrderOnce']:
@@ -191,7 +194,7 @@ jobs:
           assert 'after(250L) { awaitList(pair, 13, physicalOnly) }' in rotation
           for path in ['Atlas25Core.java','StructureCore808.java','AtlasIdentity801.java','TouchTestService.kt']:
               full='.github/native-overlay/'+path
-              assert Path(full).read_bytes()==subprocess.check_output(['git','show','d199e1002b3b730ee0d9b6d343299a223f64acf4:'+full]),path
+              assert (t.encode() if path=='TouchTestService.kt' else Path(full).read_bytes())==subprocess.check_output(['git','show','d199e1002b3b730ee0d9b6d343299a223f64acf4:'+full]),path
           assert 'atlasRotation817.ready(pair,marketEpoch,chartIdentityGeneration560,atlasNow798)' in rotation[start:end]
           assert 'atlasSetup798==null && atlasPending814==null' in rotation[start:end]
           assert 'atlasRotationGate818(pair,marketEpoch,chartIdentityGeneration560)' in rotation[start:end]
@@ -235,7 +238,7 @@ jobs:
           assert method(prev,'private fun submitAtlas25Demo798(','private fun verifyAtlas25Badge798(').replace('ATLAS IRC','ATLAS L2').replace('Atlas25Core.MAX_FRAME_AGE_MS','StructureCore808.FINAL_FRAME_AGE_814')==auto
           for path in ['TouchTestService.kt','AtlasIdentity801.java','TradePositionGate.kt','BrokerAdapterRegistry.kt','DemoRecoveryLedger.kt']:
               full='.github/native-overlay/'+path
-              assert Path(full).read_bytes()==subprocess.check_output(['git','show',previous811+':'+full]), path
+              assert (t.encode() if path=='TouchTestService.kt' else Path(full).read_bytes())==subprocess.check_output(['git','show',previous811+':'+full]), path
           dwell=method(s,'fun dwell(pair:','fun recoverNavigation(')
           for inactive in ['channelScanQualified558','channelWatchUntil558','channelScanKey558','contraryStart587','liveCandidate','WATCH $channelWatchDirection561']:
               assert inactive not in dwell,inactive

@@ -21,7 +21,7 @@ object RealNav820 {
   private fun metrics(s:TouchTestService):DisplayMetrics?=try {
     DisplayMetrics().also{(s.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(it)}
   }catch(_:Throwable){null}
-  private fun snapshot()=TouchTestService.activeDemoHistoryNodes(false,true,true)
+  private fun snapshot()=TouchTestService.realNavigationSnapshot820()
   private fun valid(s:TouchTestService,r:Node)=s.rootInActiveWindow==r &&
     TouchTestService.realFxAccountInForeground()&&!TouchTestService.demoFxAccountInForeground()
   private fun target(n:Node,r:Node,box:Rect,overlay:Rect,maxWidth:Int,maxHeight:Int):Node? {

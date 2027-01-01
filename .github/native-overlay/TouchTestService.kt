@@ -362,6 +362,9 @@ open class TouchTestService : AccessibilityService() {
         demoHistoryNavigationStatus + " • " + demoNavGestureFeedback456
       else demoHistoryNavigationStatus
 
+    // SA820: isolated foreground REAL snapshot; no account or order action.
+    internal fun realNavigationSnapshot820() = activeDemoHistoryNodes(false, true, true)
+
     private fun activeDemoHistoryNodes(
       cachedDemoVerifiedOnChart: Boolean, realAccount: Boolean = false,
       foregroundOnly: Boolean = false
