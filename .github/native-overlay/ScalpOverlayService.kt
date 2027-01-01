@@ -899,6 +899,7 @@ class ScalpOverlayService : Service() {
           startProjection(resultCode, data)
           retryDemoRotationAfterLiveRestart?.invoke()
           startBrokerAccountMonitor()
+          startRealMonitor820()
         } else {
           updateOverlay("AȘTEAPTĂ", "LIVE • Captură indisponibilă", "Deschide din nou modul SUPRAPUNERE")
         }
@@ -5791,6 +5792,8 @@ class ScalpOverlayService : Service() {
       root.post { positionSavedCorner498() }
     }
     applyCompactMode()
+    createRealPanel820(root)
+    realStopDemo820={fxRotation.stop("QT REAL • ORDINE DEMO BLOCATE")}
 
     val params = WindowManager.LayoutParams(
       horizontalOverlayWidth553(),
@@ -7277,6 +7280,175 @@ class ScalpOverlayService : Service() {
     return copy
   }
 
+  // SA820: isolated REAL read-only advisor. DEMO order motor is never used.
+  @Volatile private var realPanelMode820=false
+  @Volatile private var realArmed820=false
+  @Volatile private var realPair820=""
+  @Volatile private var realGeneration820=0L
+  private var realScanAt820=0L
+  private var realNavAt820=0L
+  private var realNavPhase820=0
+  private var realExpected820=""
+  private val realVisited820=mutableSetOf<String>()
+  private val realIdentity820=AtlasIdentity801()
+  private val realAdvisor820=RealAdvisor820()
+  private var realYellow820=false
+  private var realStatus820:TextView?=null
+  private var realDetail820:TextView?=null
+  private var realToggle820:TextView?=null
+  private var realPanel820:LinearLayout?=null
+  private var realDemoChildren820:List<Pair<View,Int>> = emptyList()
+  private var realStopDemo820:(()->Unit)?=null
+  private var realMonitorRunning820=false
+  private var realTfLast820=0L
+  private var realNote820="PORNEȘTE SCANAREA DOAR FĂRĂ POZIȚII ACTIVE"
+  private fun realResetChart820(pair:String=""){
+    realPair820=pair;realGeneration820+=1L;realIdentity820.invalidate();realAdvisor820.reset()
+    realScanAt820=android.os.SystemClock.elapsedRealtime();realYellow820=false
+  }
+  private fun realPause820(note:String){
+    realArmed820=false;realNavPhase820=0;realNote820=note
+    realResetChart820()
+  }
+  private fun realConfirmed820():Boolean = !shuttingDown && mediaProjection!=null &&
+    overlayView?.visibility==View.VISIBLE && TouchTestService.ready() &&
+    TouchTestService.realFxAccountInForeground()&&!TouchTestService.demoFxAccountInForeground()
+  private fun realChart820(pair:String):Boolean = realConfirmed820()&&pair.isNotBlank()&&
+    !TouchTestService.fxListVisible(true)&&TouchTestService.readVisibleFxPair(true)==pair&&
+    TouchTestService.isPreferredFxPair517(pair)&&TouchTestService.readFxChartPayout(pair,true)==92
+  private fun createRealPanel820(root:LinearLayout){
+    val panel=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(6),dp(2),dp(6),dp(3));visibility=View.GONE}
+    val top=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;orientation=LinearLayout.HORIZONTAL}
+    val close=TextView(this).apply{text="×";textSize=22f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);setOnClickListener{requestOverlayStop588()};contentDescription="Oprește LIVE"}
+    val header=TextView(this).apply{text="SA820 • REAL • MANUAL";textSize=12f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);setTypeface(null,android.graphics.Typeface.BOLD)}
+    val bell=TextView(this).apply{text=if(bellEnabled)"🔔" else "🔕";textSize=21f;gravity=Gravity.CENTER;contentDescription="Activează sau dezactivează sunetul";setOnClickListener{
+      bellEnabled=!bellEnabled;getSharedPreferences(bellPrefsName,Context.MODE_PRIVATE).edit().putBoolean(bellPrefsKey,bellEnabled).apply();text=if(bellEnabled)"🔔" else "🔕";bellControl?.text=text}}
+    top.addView(close,LinearLayout.LayoutParams(dp(32),dp(22)));top.addView(header,LinearLayout.LayoutParams(0,dp(22),1f));top.addView(bell,LinearLayout.LayoutParams(dp(32),dp(22)));panel.addView(top)
+    realStatus820=TextView(this).apply{text="ANALIZĂ ÎN PAUZĂ";textSize=18f;gravity=Gravity.CENTER;setTypeface(null,android.graphics.Typeface.BOLD);setTextColor(Color.WHITE);maxLines=1}
+    panel.addView(realStatus820,LinearLayout.LayoutParams(-1,dp(28)))
+    realDetail820=TextView(this).apply{textSize=10f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);maxLines=2}
+    panel.addView(realDetail820,LinearLayout.LayoutParams(-1,dp(22)))
+    realToggle820=TextView(this).apply{textSize=10f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);setTypeface(null,android.graphics.Typeface.BOLD);background=rounded(Color.rgb(38,51,67),Color.rgb(110,133,155));contentDescription="Pornește sau oprește scanarea, niciodată ordin";setOnClickListener{
+      if(!realPanelMode820||!realConfirmed820())return@setOnClickListener
+      if(realArmed820&&!realAdvisor820.alerted()){realPause820("SCANARE OPRITĂ MANUAL");return@setOnClickListener}
+      if(TouchTestService.fxListVisible(true)||RealNav820.hasOpenHint()){
+        realPause820("VERIFICĂ POZIȚIILE ȘI REVINO LA GRAFIC");return@setOnClickListener
+      }
+      realVisited820.clear();realNavPhase820=0;realResetChart820();realNote820="";realArmed820=true
+    }}
+    panel.addView(realToggle820,LinearLayout.LayoutParams(-1,dp(20)))
+    panel.background=rounded(Color.rgb(41,49,60),Color.rgb(100,111,125));root.addView(panel,LinearLayout.LayoutParams(-1,-2));realPanel820=panel
+  }
+  private fun realShow820(show:Boolean){
+    if(show==realPanelMode820)return
+    val root=overlayView as? LinearLayout?:return
+    val panel=realPanel820?:return
+    if(show){
+      realStopDemo820?.invoke();realAccountSafetyStop517=true;autoDemoArmed=false;autoDemoSessionRequested=false;autoDemoSessionConsumed=true
+      verifiedDemoAccountAt=0L;verifiedDemoAccountPackage=null
+      realDemoChildren820=(0 until root.childCount).map{root.getChildAt(it)}.filter{it!==panel}.map{it to it.visibility}
+      realDemoChildren820.forEach{(view,_)->view.visibility=View.GONE};panel.visibility=View.VISIBLE
+      realPanelMode820=true;realPause820("PORNEȘTE SCANAREA DOAR FĂRĂ POZIȚII ACTIVE")
+    }else{
+      realPause820("CONT SCHIMBAT");panel.visibility=View.GONE
+      realDemoChildren820.forEach{(view,visibility)->view.visibility=visibility};realDemoChildren820=emptyList();realPanelMode820=false
+    }
+  }
+  private fun realPaint820(now:Long){
+    val panel=realPanel820?:return
+    if(!realPanelMode820)return
+    val signal=if(realArmed820&&realConfirmed820()&&realIdentity820.ready(realPair820,realGeneration820,now))realAdvisor820.signal(now) else ""
+    val yellow=realArmed820&&realNavPhase820==0&&realAdvisor820.preparing()&&
+      realIdentity820.ready(realPair820,realGeneration820,now)&&!realAdvisor820.alerted()
+    val color=when{signal.isNotEmpty()->Color.rgb(18,115,66);yellow->Color.rgb(154,108,8);else->Color.rgb(41,49,60)}
+    panel.background=rounded(color,color)
+    realStatus820?.text=when{signal.isNotEmpty()->signal;yellow->"PREGĂTEȘTE-TE";realAdvisor820.alerted()->"SEMNAL EXPIRAT • PAUZĂ";!realArmed820->"ANALIZĂ ÎN PAUZĂ";realNavPhase820!=0->"SCHIMB PERECHEA";else->"ANALIZĂ ÎN CURS"}
+    realDetail820?.text=when{signal.isNotEmpty()->realPair820+" • L2 DETECTAT • DECIZIE MANUALĂ";yellow->realPair820+" • POSIBIL SEMNAL, NU ESTE CONFIRMAT";realAdvisor820.alerted()->"VERIFICĂ DACĂ AI TRADE ACTIV • FĂRĂ ORDINE AUTOMATE";!realArmed820->realNote820;realNavPhase820!=0->"SELECTOR SIGUR • FĂRĂ GESTURI PE COORDONATE";else->(realPair820+" • "+realAdvisor820.state()).take(95)}
+    realToggle820?.text=if(realArmed820&&!realAdvisor820.alerted())"OPREȘTE SCANAREA" else "REIA DOAR FĂRĂ TRADE ACTIV"
+    if(yellow&&!realYellow820&&bellEnabled){try{val tone=android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC,70);tone.startTone(android.media.ToneGenerator.TONE_PROP_BEEP,170);mainHandler.postDelayed({tone.release()},250L)}catch(_:Throwable){}}
+    realYellow820=yellow
+  }
+  private fun startRealMonitor820(){
+    if(realMonitorRunning820)return;realMonitorRunning820=true
+    mainHandler.post(object:Runnable{override fun run(){
+      if(shuttingDown||mediaProjection==null||overlayView==null){realMonitorRunning820=false;realPause820("CAPTURĂ OPRITĂ");realPaint820(android.os.SystemClock.elapsedRealtime());return}
+      val now=android.os.SystemClock.elapsedRealtime()
+      try{
+        val real=TouchTestService.realFxAccountInForeground()&&!TouchTestService.demoFxAccountInForeground()
+        if(real)realShow820(true) else if(realPanelMode820&&TouchTestService.demoFxAccountInForeground()&&!TouchTestService.realFxAccountVisible())realShow820(false)
+        if(realPanelMode820){
+          if(!realConfirmed820())realPause820("CONT/ECRAN NECONFIRMAT • REIA MANUAL")
+          else if(realArmed820){
+            // A positive hint can only STOP Real analysis. Its absence never proves settlement.
+            if(RealNav820.hasOpenHint())realPause820("POSIBILĂ POZIȚIE ACTIVĂ • ROTAȚIE PAUZĂ")
+            else if(realAdvisor820.alerted()){
+              if(!realChart820(realPair820))realPause820("SEMNAL ANULAT • VERIFICĂ POZIȚIILE")
+            }else if(realNavPhase820!=0){
+              if(now-realNavAt820>5_000L)realPause820("SELECTOR NECONFIRMAT • SCHIMBĂ MANUAL PERECHEA")
+              else if(realNavPhase820==1&&TouchTestService.fxListVisible(true)){
+                val next=RealNav820.select(realExpected820,realVisited820,currentOverlayBounds488())
+                if(next==null)realPause820("LISTĂ NECONFIRMATĂ • ALEGE MANUAL PERECHEA")
+                else{realExpected820=next;realNavPhase820=2;realNavAt820=now}
+              }else if(realNavPhase820==2&&!TouchTestService.fxListVisible(true)&&TouchTestService.readVisibleFxPair(true)==realExpected820){realNavPhase820=0;realResetChart820(realExpected820)}
+            }else if(!TouchTestService.fxListVisible(true)){
+              val p=TouchTestService.readVisibleFxPair(true)
+              if(p==null){if(realPair820.isNotBlank())realResetChart820();realNote820="PERECHE NECONFIRMATĂ"}
+              else{
+                if(p!=realPair820)realResetChart820(p)
+                val payout=TouchTestService.readFxChartPayout(p,true)
+                realIdentity820.observePair(p,p,realGeneration820,now,true,payout?:-1)
+                val elapsed=now-realScanAt820
+                val rotate=(payout!=null&&payout!=92&&elapsed>=5_000L)||
+                  (realIdentity820.ready(p,realGeneration820,now)&&realAdvisor820.rotate(p,realGeneration820,realGeneration820,now,realScanAt820))||
+                  (elapsed>=RealAdvisor820.SCAN_MS&&!realAdvisor820.preparing()&&!realAdvisor820.alerted())||elapsed>=RealAdvisor820.WATCH_MS
+                if(rotate&&realConfirmed820()&&!RealNav820.hasOpenHint()){
+                  realVisited820.add(p);realExpected820=p
+                  if(RealNav820.open(p,currentOverlayBounds488())){realNavPhase820=1;realNavAt820=now;realResetChart820()}
+                  else realPause820("SELECTOR NECONFIRMAT • SCHIMBĂ MANUAL PERECHEA")
+                }
+              }
+            }else {realPause820("SELECTOR MANUAL • ALEGE PERECHEA ȘI REIA")}
+          }
+          realPaint820(now)
+        }
+      }catch(_:Throwable){if(realPanelMode820){realPause820("CITIRE NECONFIRMATĂ • REIA MANUAL");realPaint820(now)}}
+      mainHandler.postDelayed(this,if(realPanelMode820)500L else 1500L)
+    }})
+  }
+  private fun observeRealFrame820(frame:Bitmap,wall:Long,tick:Long,source:Long){
+    if(!realPanelMode820||!realArmed820||realAdvisor820.alerted())return
+    val pair=realPair820;val gen=realGeneration820;val w=frame.width;val h=frame.height
+    if(pair.isBlank()||w<240||h<450||h<w)return
+    val x0=(w*.65f).toInt();val y0=(h*.135f).toInt();val y1=(h*.735f).toInt()
+    val rw=w-x0;val rh=y1-y0;val roi=IntArray(rw*rh);frame.getPixels(roi,0,rw,x0,y0,rw,rh)
+    val badge=Atlas25Core.findQuoteBadge(roi,rw,rh,x0,y0,w,h)
+    val body=if(!badge.found())null else{
+      if(!tfCropBusy&&wall-realTfLast820>=1200L){
+        val crop=AtlasIdentity801.crop(w,h,badge.right,(badge.top+badge.bottom)/2)
+        if(crop!=null){try{
+          val sw=crop[2]-crop[0];val sh=crop[3]-crop[1];val small=Bitmap.createBitmap(frame,crop[0],crop[1],sw,sh)
+          val enlarged=Bitmap.createScaledBitmap(small,sw*3,sh*3,true);if(enlarged!==small)small.recycle()
+          tfCropBusy=true;realTfLast820=wall
+          tfCropOcrRecognizer.process(InputImage.fromBitmap(enlarged,0)).addOnSuccessListener{result->
+            val tf=AtlasIdentity801.parseTimeframe(result.text)
+            if(tf!=null&&realPanelMode820&&realArmed820&&pair==realPair820&&gen==realGeneration820&&
+              android.os.SystemClock.elapsedRealtime()-tick in 0L..3000L&&realChart820(pair))realIdentity820.observeTf(pair,gen,tick,tf)
+          }.addOnCompleteListener{enlarged.recycle();tfCropBusy=false}
+        }catch(_:Throwable){tfCropBusy=false}}
+      }
+      val top=(h*.17f).toInt();val bot=(h*.68f).toInt();val pixels=IntArray(w*(bot-top));frame.getPixels(pixels,0,w,0,top,w,bot-top)
+      Atlas25Core.findEarlyPullbackFrame814(pixels,w,bot-top,(badge.top+badge.bottom)/2-top,(badge.right-w*.06f).toInt())
+    }
+    mainHandler.post{
+      if(!realPanelMode820||!realArmed820||realNavPhase820!=0||pair!=realPair820||gen!=realGeneration820||realAdvisor820.alerted())return@post
+      val now=android.os.SystemClock.elapsedRealtime()
+      val valid=realIdentity820.ready(pair,gen,now)&&realChart820(pair)&&!RealNav820.hasOpenHint()
+      val signal=realAdvisor820.observe(pair,gen,gen,tick,source,now,body,valid)
+      if(signal=="BUY"||signal=="SELL")playBip(signal) // advisory sound only, no order call
+      realPaint820(now)
+    }
+  }
+
   private fun processLatestImage(reader: ImageReader, width: Int, height: Int) {
     val image = reader.acquireLatestImage() ?: return
     try {
@@ -7316,6 +7488,10 @@ class ScalpOverlayService : Service() {
       // MediaProjection captures the floating panel as well as the broker.
       // Never let our BUY/SELL colors/text contaminate OCR or candle evidence.
       fullFrame = maskSelfOverlay(fullFrame, width, 0)
+      if(realPanelMode820){
+        if(atlasDue801)try{observeRealFrame820(fullFrame,now,tick801,image.timestamp)}catch(_:Throwable){}
+        fullFrame.recycle();return
+      }
 
       // OCR reads the BROKER SCREEN, not the reduced chart crop.
       // No signal is permitted in AUTO until timeframe is confirmed.
@@ -8612,7 +8788,7 @@ class ScalpOverlayService : Service() {
     signal: String, details: String, model: String, entryFrameId: Long = -1L
   ) {
     val update = Runnable {
-      if (shuttingDown) return@Runnable
+      if (shuttingDown || realPanelMode820) return@Runnable
       val now = System.currentTimeMillis()
       // The accessibility service can bind/unbind while LIVE is running.
       // Refresh only on state changes; never erase a SIM BUY/SELL test result.
@@ -9156,7 +9332,7 @@ class ScalpOverlayService : Service() {
       val shockDisplay = if (shockObserved) percentFromCandle.toString() + "%" else "—%"
       qualityText?.text = shockDisplay
       compactStatusText?.text = when {
-        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA819 • ROTAȚIE" else "SA819 • ATLAS L2 • DEMO"
+        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA820 • ROTAȚIE" else "SA820 • ATLAS L2 • DEMO"
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
           activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • BREAKOUT")

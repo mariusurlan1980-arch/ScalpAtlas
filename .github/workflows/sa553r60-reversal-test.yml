@@ -1,8 +1,8 @@
-name: SA819 ATLAS L2 PARALLEL NAVIGATION QT DEMO
+name: SA820 ATLAS L2 DEMO AND MANUAL REAL
 
 on:
   push:
-    branches: [recovery/early-819-demo]
+    branches: [recovery/real-manual-820]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -13,6 +13,9 @@ on:
       - '.github/native-overlay/ScaritaCore805.java'
       - '.github/native-overlay/ReversalCore807.java'
       - '.github/native-overlay/StructureCore808.java'
+      - '.github/native-overlay/RealAdvisor820.java'
+      - '.github/native-overlay/RealNav820.kt'
+      - '.github/scripts/RealAdvisor820Test.java'
       - '.github/native-overlay/TouchTestService.kt'
       - '.github/scripts/ScaritaCore805Test.java'
       - '.github/scripts/ScaritaCore806Test.java'
@@ -33,7 +36,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa819-early-demo
+  group: sa820-real-manual
   cancel-in-progress: true
 
 permissions:
@@ -89,10 +92,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.150'
+          expo['version']='3.3.151'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=819
+          expo['android']['versionCode']=820
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -243,7 +246,7 @@ jobs:
           assert 'structureReason812' in observer and 'atlasTracker798.reason()' in observer
           for guard in ['!tfAutomatic','!tfVerified','!pairReady(now)','!TouchTestService.ready()','TouchTestService.realFxAccountVisible()','readFxChartPayout(pair,false)!=92','TradePositionGate.State.READY','demoRecoveryLedger.verifiedOpenPositionId429()!=null','!atlasIdentity801.ready(']:
               assert guard in method(s,'private fun atlasBlocker812(','private fun observeAtlas25Frame798('), guard
-          assert 'SA819 • ATLAS L2 • DEMO' in s
+          assert 'SA820 • ATLAS L2 • DEMO' in s
           print('PASS L2-only active rotation and diagnostics; executor only tightened final frame age; same safety files')
           core=Path('.github/native-overlay/StructureCore808.java').read_text().split('static Inspection inspectEarly814(',1)[1]
           assert all(x not in core for x in ('MIN_PULL','MAX_PULL','RECOVER','MAX_RECOVER'))
@@ -254,6 +257,22 @@ jobs:
           assert 'FINAL_FRAME_AGE_814' in auto and auto.count('FINAL_FRAME_AGE_814')==2
           assert 'image.timestamp' in cap and 'atlasPending814!=null' in cap
           print('PASS exact SA797 TEST handler and gesture code (only expiry changes); strict Demo, one-position, five-minute expiry, 60-second scan, 1s analysis')
+          last819=subprocess.check_output(['git','show','a4adc4fdfd1d3b4e6efc93de3c06540eb921cd8a:.github/native-overlay/ScalpOverlayService.kt'],text=True)
+          assert method(last819,'val fxRotation = object {','val tapTestRow552 = LinearLayout')==rotation,'DEMO rotation unchanged'
+          assert method(last819,'private fun observeAtlas25Frame798(','private fun submitAtlas25Demo798(')==observer,'DEMO observer unchanged'
+          real=method(s,'// SA820: isolated REAL read-only advisor.','private fun processLatestImage(')
+          for forbidden in ('pressVerifiedDemoStakeOnce429','submitAtlas25Demo798','dispatchGesture','navigateOpenFxList','reopenFxList','DemoStakeEditor'):
+              assert forbidden not in real,forbidden
+          for guard in ['TouchTestService.realFxAccountInForeground()','!TouchTestService.demoFxAccountInForeground()','realIdentity820.ready','!RealNav820.hasOpenHint()','realAdvisor820.alerted()','realStopDemo820?.invoke()','autoDemoArmed=false','realAccountSafetyStop517=true','realResetChart820','realArmed820=false']:
+              assert guard in real,guard
+          nav820=Path('.github/native-overlay/RealNav820.kt').read_text()
+          # Only verified accessibility actions in the independent REAL selector; never touch a screen coordinate or order.
+          assert nav820.count('.performAction(')==1 and 't.performAction(Node.ACTION_CLICK)' in nav820
+          for forbidden in ('GestureDescription','dispatchGesture(','pressVerifiedDemoStakeOnce429','ACTION_SET_TEXT','ACTION_SCROLL','clickCalculator'):
+              assert forbidden not in nav820,forbidden
+          assert 'realFxAccountInForeground()' in nav820 and 'demoFxAccountInForeground()' in nav820 and 't.refresh()' in nav820
+          assert 'if(realPanelMode820)' in cap and 'observeRealFrame820(fullFrame,now,tick801,image.timestamp)' in cap
+          print('PASS REAL separate read-only adviser / exact semantic navigation; no order path; unchanged DEMO executor')
           PY796
 
       - name: Test SA819 parallel fast rotation with unreadable frames, candle size, mature-trend guards, fresh final frame and legacy regressions
@@ -271,6 +290,12 @@ jobs:
           java -cp /tmp/atlas808 com.scalpatlas.app.EarlyPullback814Test
           javac -encoding UTF-8 -d /tmp/atlas808 .github/native-overlay/AtlasIdentity801.java .github/scripts/AtlasIdentity801Test.java
           java -cp /tmp/atlas808 com.scalpatlas.app.AtlasIdentity801Test
+
+      - name: Test SA820 manual REAL advisory state and signal expiry
+        run: |
+          set -e
+          javac -encoding UTF-8 -cp /tmp/atlas808 -d /tmp/atlas808 .github/native-overlay/RealAdvisor820.java .github/scripts/RealAdvisor820Test.java
+          java -cp /tmp/atlas808 com.scalpatlas.app.RealAdvisor820Test
 
       - name: Install dependencies
         working-directory: scalp-atlas-new
@@ -352,6 +377,10 @@ jobs:
           cp .github/native-overlay/ScalpOverlayPackage.kt "$JAVA_DIR/ScalpOverlayPackage.kt"
           cp .github/native-overlay/ScalpOverlayModule.kt "$JAVA_DIR/ScalpOverlayModule.kt"
           cp .github/native-overlay/ScalpOverlayService.kt "$JAVA_DIR/ScalpOverlayService.kt"
+          cp .github/native-overlay/RealAdvisor820.java "$JAVA_DIR/RealAdvisor820.java"
+          sed -i 's/^package com.scalpatlas.app;$/package com.scalpatlas.livealerts;/' "$JAVA_DIR/RealAdvisor820.java"
+          cp .github/native-overlay/RealNav820.kt "$JAVA_DIR/RealNav820.kt"
+          sed -i 's/^package com.scalpatlas.app$/package com.scalpatlas.livealerts/' "$JAVA_DIR/RealNav820.kt"
           cp .github/native-overlay/Atlas25Core.java "$JAVA_DIR/Atlas25Core.java"
           cp .github/native-overlay/ImpulseCore804.java "$JAVA_DIR/ImpulseCore804.java"
           cp .github/native-overlay/ScaritaCore805.java "$JAVA_DIR/ScaritaCore805.java"
@@ -608,17 +637,17 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='819'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='820'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-819-L2-DEMO-G24.apk
-          sha256sum ScalpAtlas-819-L2-DEMO-G24.apk > ScalpAtlas-819-SHA256.txt
+          cp "$APK" ScalpAtlas-820-L2-DEMO-G24.apk
+          sha256sum ScalpAtlas-820-L2-DEMO-G24.apk > ScalpAtlas-820-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-819-L2-DEMO-G24
+          name: ScalpAtlas-820-L2-DEMO-G24
           path: |
-            ScalpAtlas-819-L2-DEMO-G24.apk
-            ScalpAtlas-819-SHA256.txt
+            ScalpAtlas-820-L2-DEMO-G24.apk
+            ScalpAtlas-820-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
