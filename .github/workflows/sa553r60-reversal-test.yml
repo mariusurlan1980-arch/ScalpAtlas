@@ -1,8 +1,8 @@
-name: SA817 ATLAS L2 SMART ROTATION QT DEMO
+name: SA818 ATLAS L2 FAST NAVIGATION QT DEMO
 
 on:
   push:
-    branches: [recovery/early-817-demo]
+    branches: [recovery/early-818-demo]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -33,7 +33,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa817-early-demo
+  group: sa818-early-demo
   cancel-in-progress: true
 
 permissions:
@@ -89,10 +89,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.148'
+          expo['version']='3.3.149'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=817
+          expo['android']['versionCode']=818
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -172,7 +172,7 @@ jobs:
           assert rotation[:start]+rotation[end:]==method(baseline,'val fxRotation = object {','val tapTestRow552 = LinearLayout'), 'Only early L3+ rotation may alter selector'
           assert 'atlasRotation817.ready(pair,marketEpoch,chartIdentityGeneration560,atlasNow798)' in rotation[start:end]
           assert 'atlasSetup798==null && atlasPending814==null' in rotation[start:end]
-          assert 'atlasBlocker812(pair,marketEpoch,chartIdentityGeneration560)==null' in rotation[start:end]
+          assert 'atlasRotationGate818(pair,marketEpoch,chartIdentityGeneration560)' in rotation[start:end]
           assert 'atlasRotation817.observe(pair,epoch,generation,tick,sourceStamp' in observer
           assert 'body.structureReason812.startsWith("L3+")' in observer
           assert 'atlasRotation817.reset()' in s
@@ -182,6 +182,16 @@ jobs:
           assert method(last816,'private fun submitAtlas25Demo798(','  // SA815:')==method(s,'private fun submitAtlas25Demo798(','  // SA815:')
           assert method(last816,'  // SA815:','  private fun verifyAtlas25Badge798(')==method(s,'  // SA815:','  private fun verifyAtlas25Badge798(')
           assert method(last816,'fun pauseForTrade516(', 'fun stopOnReal517(')==method(s,'fun pauseForTrade516(', 'fun stopOnReal517(')
+          last817=subprocess.check_output(['git','show','0e44cb30303d3a4df78f78b95b9d5343acfda05a:.github/native-overlay/ScalpOverlayService.kt'],text=True)
+          assert method(last817,'private fun atlasBlocker812(','private fun observeAtlas25Frame798(')==method(s,'private fun atlasBlocker812(','private fun observeAtlas25Frame798(')
+          assert method(last817,'private fun submitAtlas25Demo798(','  // SA815:')==method(s,'private fun submitAtlas25Demo798(','  // SA815:')
+          nav=method(s,'private fun atlasRotationGate818(','private fun atlasBlocker812(')
+          for guard in ['TouchTestService.demoFxAccountInForeground()','!TouchTestService.realFxAccountVisible()','TouchTestService.readVisibleFxPair(false)==pair','fxRotationTradePaused516','manualDemoDiagnosticActive552','currentDwellPair549!=pair']:
+              assert guard in nav, guard
+          assert 'atlasBlocker812' not in rotation[start:end]
+          assert 'unreadable818' in observer and 'advanced817,unreadable818' in observer
+          previous_core=subprocess.check_output(['git','show','0e44cb30303d3a4df78f78b95b9d5343acfda05a:.github/native-overlay/StructureCore808.java'],text=True)
+          assert previous_core.split('    /** Compare candidate bodies',1)[1]==Path('.github/native-overlay/StructureCore808.java').read_text().split('    /** Compare candidate bodies',1)[1], 'SA817 entry and size rules unchanged'
           active_core=Path('.github/native-overlay/StructureCore808.java').read_text().split('static Inspection inspectEarly814(',1)[1].split('static int dominantDirection815(',1)[0]
           assert all(x not in active_core for x in ('dominantDirection815(', 'TREND NECONFIRMAT', 'CULOARE CONTRARĂ'))
           assert 'ref.side!=d' in active_core and 'before.side!=-d' in active_core
@@ -214,7 +224,7 @@ jobs:
           assert 'structureReason812' in observer and 'atlasTracker798.reason()' in observer
           for guard in ['!tfAutomatic','!tfVerified','!pairReady(now)','!TouchTestService.ready()','TouchTestService.realFxAccountVisible()','readFxChartPayout(pair,false)!=92','TradePositionGate.State.READY','demoRecoveryLedger.verifiedOpenPositionId429()!=null','!atlasIdentity801.ready(']:
               assert guard in method(s,'private fun atlasBlocker812(','private fun observeAtlas25Frame798('), guard
-          assert 'SA817 • ATLAS L2 • DEMO' in s
+          assert 'SA818 • ATLAS L2 • DEMO' in s
           print('PASS L2-only active rotation and diagnostics; executor only tightened final frame age; same safety files')
           core=Path('.github/native-overlay/StructureCore808.java').read_text().split('static Inspection inspectEarly814(',1)[1]
           assert all(x not in core for x in ('MIN_PULL','MAX_PULL','RECOVER','MAX_RECOVER'))
@@ -227,7 +237,7 @@ jobs:
           print('PASS exact SA797 TEST handler and gesture code (only expiry changes); strict Demo, one-position, five-minute expiry, 60-second scan, 1s analysis')
           PY796
 
-      - name: Test SA817 smart rotation, candle size, mature-trend guards, fresh final frame and legacy regressions
+      - name: Test SA818 fast rotation with unreadable frames, candle size, mature-trend guards, fresh final frame and legacy regressions
         run: |
           set -e
           mkdir -p /tmp/atlas808
@@ -579,17 +589,17 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='817'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='818'"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-817-L2-DEMO-G24.apk
-          sha256sum ScalpAtlas-817-L2-DEMO-G24.apk > ScalpAtlas-817-SHA256.txt
+          cp "$APK" ScalpAtlas-818-L2-DEMO-G24.apk
+          sha256sum ScalpAtlas-818-L2-DEMO-G24.apk > ScalpAtlas-818-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-817-L2-DEMO-G24
+          name: ScalpAtlas-818-L2-DEMO-G24
           path: |
-            ScalpAtlas-817-L2-DEMO-G24.apk
-            ScalpAtlas-817-SHA256.txt
+            ScalpAtlas-818-L2-DEMO-G24.apk
+            ScalpAtlas-818-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
