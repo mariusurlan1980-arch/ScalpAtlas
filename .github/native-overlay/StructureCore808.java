@@ -265,27 +265,38 @@ public final class StructureCore808 {
         private void reset(){previous=null;previousAt=issuedAt=-1;issuedAnchor=-10000;issuedSide=0;waiting=false;}
     }
 
-    /** SA817: four independent, fresh frames over >=3s on the same
-     * verified chart identity; no timer alone can trigger early rotation. */
+    /** SA818: two distinct confirmations spanning >=1s, with at most a
+     * short unreadable gap. Timing is for navigation only, never order entry.
+     * A readable contrary/setup frame immediately invalidates the proof. */
     public static final class AdvancedRotation817 {
+        private static final long MIN_DWELL_MS=3000L, MAX_GAP_MS=4000L;
         private String pair="";
         private long epoch=-1,generation=-1,first=-1,last=-1,stamp=-1;
         private int side,count;
         public synchronized void reset(){
             pair="";epoch=generation=first=last=stamp=-1;side=count=0;
         }
-        public synchronized void observe(String p,long e,long g,long tick,long source,int color,boolean advanced){
-            if(!advanced||p==null||p.isEmpty()||tick<0||source<=0||Math.abs(color)!=1){reset();return;}
-            if(!p.equals(pair)||epoch!=e||generation!=g||side!=color||(last>=0&&tick-last>FRESH_MS)){
-                reset();pair=p;epoch=e;generation=g;side=color;
+        public synchronized void observe(String p,long e,long g,long tick,long source,int color,boolean advanced,boolean unreadable){
+            if(p==null||p.isEmpty()||tick<0||source<=0){reset();return;}
+            if(!p.equals(pair)||epoch!=e||generation!=g){reset();}
+            if(last>=0&&(tick<=last||source<=stamp))return;
+            if(last>=0&&tick-last>MAX_GAP_MS)reset();
+            if(!advanced){
+                if(!unreadable||(Math.abs(color)==1&&side!=0&&side!=color))reset();
+                return;
             }
-            if(tick<=last||source<=stamp)return;
+            if(Math.abs(color)!=1){reset();return;}
+            if(side!=0&&side!=color)reset();
+            pair=p;epoch=e;generation=g;side=color;
             if(count==0)first=tick;
             last=tick;stamp=source;count++;
         }
-        public synchronized boolean ready(String p,long e,long g,long tick){
-            return pair.equals(p)&&epoch==e&&generation==g&&count>=4&&last-first>=3000L&&
+        public synchronized boolean pending(String p,long e,long g,long tick){
+            return pair.equals(p)&&epoch==e&&generation==g&&count>0&&
                 tick>=last&&tick-last<=FRESH_MS;
+        }
+        public synchronized boolean ready(String p,long e,long g,long tick){
+            return pending(p,e,g,tick)&&count>=2&&last-first>=1000L&&tick-first>=MIN_DWELL_MS;
         }
     }
 
