@@ -345,6 +345,7 @@ class ScalpOverlayService : Service() {
     channelScanQualified558 = false
   }
   private fun clearChannelPhase558() {
+    atlasRotation817.reset()
     contraryStart587 = 0L
     contraryLast587 = 0L
     clearStaircase574()
@@ -4958,6 +4959,18 @@ class ScalpOverlayService : Service() {
         }
         // SA812: only RL decides whether to hold or rotate. No legacy
         // breakout/channel qualification, contrary trend or SHOCK extension.
+        // SA817 FAST ROTATION START
+        if(remaining>0L && payoutMissingSince559==0L &&
+            atlasSetup798==null && atlasPending814==null &&
+            atlasRotation817.ready(pair,marketEpoch,chartIdentityGeneration560,atlasNow798) &&
+            atlasBlocker812(pair,marketEpoch,chartIdentityGeneration560)==null) {
+          channelLastScan561="$pair • L3+ CONFIRMAT • ROTAȚIE RAPIDĂ • F"+channelScanFrames561
+          beginNavigation()
+          fxButton.text="ROTAȚIE RAPIDĂ • L3+"
+          openList(pair,false)
+          return
+        }
+        // SA817 FAST ROTATION END
         if(remaining>0L){
           fxButton.text="SCAN ${(remaining+999L)/1000L}S • "+atlasStatus798.removePrefix("ATLAS L2 • ").take(46)
           after(minOf(remaining,250L)){dwell(pair,deadline,retries)}
@@ -7494,6 +7507,7 @@ class ScalpOverlayService : Service() {
   private data class AtlasPending814(val entry:Atlas25Core.LiveEntry,val generation:Long,
       val body:Atlas25Core.LiveBody,val sourceStamp:Long)
   @Volatile private var atlasPending814:AtlasPending814?=null
+  private val atlasRotation817=StructureCore808.AdvancedRotation817()
   @Volatile private var atlasSetup798:AtlasSetup798?=null
   @Volatile private var atlasStatus798="ATLAS L2 • AȘTEPT L1/L2"
 
@@ -7561,6 +7575,7 @@ class ScalpOverlayService : Service() {
       // correct colour, retraction and zone guards, immediately before preflight.
       val pending814=atlasPending814
       if(pending814!=null){
+        atlasRotation817.reset()
         val now814=android.os.SystemClock.elapsedRealtime()
         val p=pending814.entry
         val currentIdentity=p.instrument==pair && p.epoch==epoch && pending814.generation==generation &&
@@ -7592,6 +7607,12 @@ class ScalpOverlayService : Service() {
           pair!=currentDwellPair549 || channelScanDeadline558<=0L)return@post
       channelScanFrames561+=1
       val model=body?.structure808
+      // SA817: L3+ may accelerate rotation only on fresh independently verified frames.
+      val now817=android.os.SystemClock.elapsedRealtime()
+      val advanced817=body!=null && model==null &&
+          body.structureReason812.startsWith("L3+") && now817-tick in 0L..1250L &&
+          atlasBlocker812(pair,epoch,generation)==null
+      atlasRotation817.observe(pair,epoch,generation,tick,sourceStamp,body?.side?:0,advanced817)
       if(body==null || model==null) {
         atlasSetup798=null
         atlasTracker798.observe(pair,epoch,generation,tick,null)
@@ -9071,7 +9092,7 @@ class ScalpOverlayService : Service() {
       val shockDisplay = if (shockObserved) percentFromCandle.toString() + "%" else "—%"
       qualityText?.text = shockDisplay
       compactStatusText?.text = when {
-        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA816 • ROTAȚIE" else "SA816 • ATLAS L2 • DEMO"
+        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA817 • ROTAȚIE" else "SA817 • ATLAS L2 • DEMO"
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
           activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • BREAKOUT")
