@@ -289,6 +289,7 @@ class ScalpOverlayService : Service() {
   private var currentDwellPair549 = ""
   private var channelScanDeadline558 = 0L
   private var chartIdentityGeneration560 = 0L
+  @Volatile private var rotationProbeStart819 = 0L
   private var channelScanReason561 = "AȘTEPT CADRE"
   private var staircaseLabel574 = ""
   private var staircaseDominant593 = "NEUTRAL"
@@ -346,6 +347,7 @@ class ScalpOverlayService : Service() {
   }
   private fun clearChannelPhase558() {
     atlasRotation817.reset()
+    rotationProbeStart819 = 0L
     contraryStart587 = 0L
     contraryLast587 = 0L
     clearStaircase574()
@@ -4844,7 +4846,8 @@ class ScalpOverlayService : Service() {
         payoutMissingSince559 = 0L
         clearChannelPhase558()
         chartIdentityGeneration560 += 1L
-        waitForScanIdentity560(pair,android.os.SystemClock.elapsedRealtime()+12_000L)
+        rotationProbeStart819 = android.os.SystemClock.elapsedRealtime()
+        waitForScanIdentity560(pair,rotationProbeStart819+12_000L)
       }
 
       fun waitForScanIdentity560(pair: String, identityDeadline: Long) {
@@ -4871,10 +4874,25 @@ class ScalpOverlayService : Service() {
         }
         val tfReady560 = selectedTimeframe == "M5" && !manualTfConflict &&
           (!tfAutomatic || (tfVerified && now-confirmedTfAt in 0L..TF_STALE_MS))
+        // SA819: classify L3+ while the order-only six-second settle runs.
+        // Two fresh optical frames plus independently verified pair/M5 are
+        // still required. This path can only leave the chart, never trade.
+        if (rotationProbeStart819>0L && visiblePair==pair && payout==92 &&
+            tfReady560 && atlasIdentity801.ready(pair,chartIdentityGeneration560,elapsed) &&
+            atlasSetup798==null && atlasPending814==null &&
+            atlasRotation817.ready(pair,marketEpoch,chartIdentityGeneration560,elapsed) &&
+            atlasRotationGate818(pair,marketEpoch,chartIdentityGeneration560)) {
+          channelLastScan561="$pair • L3+ CONFIRMAT • ROTAȚIE RAPIDĂ ÎN CONFIRMARE"
+          beginNavigation()
+          fxButton.text="ROTAȚIE RAPIDĂ • L3+"
+          openList(pair,false)
+          return
+        }
         if (visiblePair == pair && payout == 92 && pairReady(now) &&
             currentPair(now) == pair && tfReady560 &&
             atlasIdentity801.ready(pair,chartIdentityGeneration560,elapsed)) {
           // Keep the existing safety gate and full 60-second structure scan.
+          rotationProbeStart819 = 0L
           chartDwellStartedAt549 = elapsed
           atlasStatus798="ATLAS L2 • AȘTEPT CADRE"
           channelScanReason561 = "AȘTEPT CADRE"
@@ -5070,7 +5088,7 @@ class ScalpOverlayService : Service() {
           awaitList(pair, 0, physicalOnly)
           return
         }
-        after(500L) { awaitList(pair, 6, physicalOnly) }
+        after(250L) { awaitList(pair, 13, physicalOnly) }
       }
 
       fun awaitList(pair: String, checks: Int, physicalOnly: Boolean, verifiedTapTried: Boolean = false) {
@@ -5080,7 +5098,7 @@ class ScalpOverlayService : Service() {
           return
         }
         if (checks > 0) {
-          after(500L) { awaitList(pair, checks - 1, physicalOnly, verifiedTapTried) }
+          after(250L) { awaitList(pair, checks - 1, physicalOnly, verifiedTapTried) }
           return
         }
         // 519: The WebView sometimes reports ACTION_CLICK successful without
@@ -5091,7 +5109,7 @@ class ScalpOverlayService : Service() {
             TouchTestService.reopenFxList(pair, overlayBounds(),
               false, false, alternateClickable519 = true)) {
           fxButton.text = "ROTAȚIE • A DOUA ÎNCERCARE SELECTOR • VERIFIC"
-          after(700L) { awaitList(pair, 4, true) }
+          after(250L) { awaitList(pair, 10, true) }
           return
         }
         // WebView may expose the exact pair label without a working click action.
@@ -5099,7 +5117,7 @@ class ScalpOverlayService : Service() {
         if (!verifiedTapTried && !realAccount &&
             TouchTestService.tapVerifiedDemoFxSelector515(pair, overlayBounds())) {
           fxButton.text = "ROTAȚIE • VERIFIC LISTA VALUTE"
-          after(500L) { awaitList(pair, 6, true, verifiedTapTried = true) }
+          after(250L) { awaitList(pair, 13, true, verifiedTapTried = true) }
           return
         }
         // If the selector cannot be opened safely, do not remain in a
@@ -5135,17 +5153,21 @@ class ScalpOverlayService : Service() {
         return Rect(location[0], location[1], location[0] + root.width, location[1] + root.height)
       }
 
-      fun confirmSelection(pair: String, previous: String?, retryTap: Boolean) {
+      fun confirmSelection(pair: String, previous: String?, retryTap: Boolean, polls819: Int = 0) {
         if (stopOnReal517() || pauseForTrade516()) return
         if (!TouchTestService.fxListVisible(realAccount)) {
           restoreOverlay()
           verifyChart(pair, 12)
           return
         }
+        if (polls819>0) {
+          after(250L) { confirmSelection(pair, previous, retryTap, polls819-1) }
+          return
+        }
         val retry = if (retryTap) TouchTestService.navigateOpenFxList(
           emptySet(), false, forward, overlayBounds(), pair, realAccount = realAccount) else null
         if (retry?.pair == pair) {
-          after(1_250L) { confirmSelection(pair, previous, false) }
+          after(250L) { confirmSelection(pair, previous, false, 4) }
         } else {
           rejectedPairs.add(pair)
           fxButton.text = "ROTAȚIE • ÎNCERC ALTĂ PERECHE"
@@ -5219,7 +5241,7 @@ class ScalpOverlayService : Service() {
             pendingSearch506 = null
             searchChecks506 = 0
             fxButton.text = "ROTAȚIE • VERIFIC " + selectedPair
-            after(1_250L) { confirmSelection(selectedPair, previous, true) }
+            after(250L) { confirmSelection(selectedPair, previous, true, 4) }
           } else if (searchChecks506++ < 4) {
             after(750L) { select(previous) }
           } else {
@@ -5247,7 +5269,7 @@ class ScalpOverlayService : Service() {
         when {
           pair != null -> {
             fxButton.text = "ROTAȚIE • VERIFIC $pair"
-            after(1_250L) { confirmSelection(pair, previous, true) }
+            after(250L) { confirmSelection(pair, previous, true, 4) }
           }
           result.rejectedPair != null -> {
             rejectedPairs.add(result.rejectedPair)
@@ -5306,7 +5328,7 @@ class ScalpOverlayService : Service() {
             }
             if (current == null || current != previous || current in rejectedPairs)
               recoverNavigation(previous, "NICIO ALTĂ PERECHE EXACT 92%")
-            else after(1_250L) { confirmSelection(current, previous, false) }
+            else after(250L) { confirmSelection(current, previous, false, 4) }
           }
           else -> recoverNavigation(previous, result.message)
         }
@@ -7530,7 +7552,7 @@ class ScalpOverlayService : Service() {
         fxRotationNavigating || fxRotationTradePaused516 || historyPageVisible433 ||
         closedHistoryInspectionInProgress || manualDemoDiagnosticActive552 ||
         epoch!=marketEpoch || generation!=chartIdentityGeneration560 || currentDwellPair549!=pair ||
-        channelScanDeadline558<=0L || !TouchTestService.ready())return false
+        (channelScanDeadline558<=0L && rotationProbeStart819<=0L) || !TouchTestService.ready())return false
     return TouchTestService.demoFxAccountInForeground() &&
         !TouchTestService.realFxAccountVisible() && !TouchTestService.fxListVisible(false) &&
         TouchTestService.readVisibleFxPair(false)==pair
@@ -7620,6 +7642,23 @@ class ScalpOverlayService : Service() {
         }
         atlasStatus798="ATLAS L2 • CULOARE ȘI ZONĂ REVERIFICATE"
         submitAtlas25Demo798(verified,generation)
+        return@post
+      }
+      // SA819: read-only warm-up for navigation. Before full identity
+      // settles, never call the entry tracker or order executor. The semantic
+      // pair must already be confirmed twice; keep evidence generation scoped.
+      if(channelScanDeadline558<=0L && rotationProbeStart819>0L){
+        val now819=android.os.SystemClock.elapsedRealtime()
+        if(tick>=rotationProbeStart819 && now819-tick in 0L..1250L &&
+            pair==currentDwellPair549 && epoch==marketEpoch && generation==chartIdentityGeneration560 &&
+            atlasIdentity801.pairReady(pair,generation,now819) &&
+            atlasRotationGate818(pair,epoch,generation)){
+          val advanced819=body!=null && body.structure808==null && body.structureReason812.startsWith("L3+")
+          val reason819=body?.structureReason812.orEmpty()
+          val unreadable819=body==null || reason819.startsWith("CADRE/") ||
+            reason819.startsWith("DISTANȚĂ LUMÂNĂRI") || reason819.startsWith("SERIE LUMÂNĂRI")
+          atlasRotation817.observe(pair,epoch,generation,tick,sourceStamp,body?.side?:0,advanced819,unreadable819)
+        } else atlasRotation817.reset()
         return@post
       }
       // Only count fresh captures for the current identity; a queued frame
@@ -9117,7 +9156,7 @@ class ScalpOverlayService : Service() {
       val shockDisplay = if (shockObserved) percentFromCandle.toString() + "%" else "—%"
       qualityText?.text = shockDisplay
       compactStatusText?.text = when {
-        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA818 • ROTAȚIE" else "SA818 • ATLAS L2 • DEMO"
+        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA819 • ROTAȚIE" else "SA819 • ATLAS L2 • DEMO"
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
           activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • BREAKOUT")
