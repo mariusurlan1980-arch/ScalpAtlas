@@ -138,22 +138,10 @@ object RealNav820 {
     return Triple(chosen,accounts,nodes)
   }
   fun open(pair:String,overlay:Rect,alternate:Boolean=false):Boolean {
-    val(s,r,labels)=snapshot()?:return fail("CONT REAL NECITIT")
-    val m=metrics(s)?:return fail("ECRAN NECITIT");val w=m.widthPixels;val h=m.heightPixels
-    if(!valid(s,r)||TouchTestService.readVisibleFxPair(true)!=pair||TouchTestService.fxListVisible(true)||hasOpenHint())return fail("GRAFIC NECONFIRMAT")
-    val (chosen,accounts,nodes)=openProof825(labels,pair,w,h)?:return false
-    val allowed=Rect((w*.03).toInt(),(h*.105).toInt(),(w*.53).toInt(),(h*.33).toInt())
-    val anchor=chosen.second
-    val candidates=targets(nodes,anchor,r,allowed,overlay,(w*.48).toInt(),(h*.065).toInt()).filter{t->
-      val b=bounds(t);accounts.all{(_,a)->b.top>=a.bottom+(h*.008).toInt()}
-    }
-    val t=candidates.getOrNull(if(alternate)1 else 0)
-    if(t!=null&&click(s,r,t,allowed,overlay,anchor,(w*.48).toInt(),(h*.065).toInt(),false)){
-      message824="SELECTOR TRIMIS • AȘTEPT LISTA";return true
-    }
-    // SA827: no physical tap in the instrument/account header. If no
-    // independently verified semantic target responds, request manual selection.
-    return fail("SELECTOR SIGUR INDISPONIBIL • ALEGE MANUAL")
+    if(hasOpenHint())return fail("POZIȚIE/CONT NECONFIRMAT")
+    val accepted=TouchTestService.openFxSelector828(pair,overlay,true,alternate)
+    message824=TouchTestService.selectorDiagnostic828()
+    return accepted
   }
   fun select(previous:String,visited:Set<String>,overlay:Rect,onlyPair:String?=null,alternate:Boolean=false):String? {
     val(s,r,labels)=snapshot()?:run{fail("CONT REAL NECITIT");return null}
