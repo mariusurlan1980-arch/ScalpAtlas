@@ -801,6 +801,7 @@ class ScalpOverlayService : Service() {
   // Never clear the persisted broker order ledger or assume an in-flight order
   // has been cancelled by closing the overlay.
   private fun disarmAndDetach588() {
+    AccountSession827.shared().end()
     shuttingDown = true
     stopRealPrepareBip821()
     stopRealRecord824()
@@ -844,6 +845,13 @@ class ScalpOverlayService : Service() {
         }
 
         if (resultCode != 0 && data != null) {
+          // SA827: reset exclusively on a NEW Android-authorized LIVE capture,
+          // never on account/header changes or another intent during capture.
+          if(mediaProjection!=null)return START_NOT_STICKY
+          AccountSession827.shared().begin()
+          accountStopped827=false
+          accountRecheckPending=false
+          realAccountSafetyStop517=false
           // 400: Starting authorized LIVE capture automatically arms SHOCK-only
           // on a strictly verified QT DEMO. It never arms QT REAL.
           // One gesture maximum per capture because a broker close receipt
@@ -1708,6 +1716,10 @@ class ScalpOverlayService : Service() {
       override fun run() {
         if (shuttingDown || mediaProjection == null || overlayView == null) {
           brokerAccountMonitorRunning = false
+          return
+        }
+        if(AccountSession827.shared().mode()==AccountSession827.BLOCKED){
+          brokerAccountMonitorRunning=false
           return
         }
         // 496: On Moto G24 the movable pill can sit over QT Demo/balance
@@ -4569,40 +4581,14 @@ class ScalpOverlayService : Service() {
       }
 
       fun stopOnReal517(realVisible: Boolean = false): Boolean {
-        if (realAccountSafetyStop517) {
-          stop("ROBOT OPRIT • VERIFICĂ QT DEMO")
-          return true
-        }
-        if (accountRecheckPending) return true
-        if (!realVisible && !TouchTestService.realFxAccountInForeground()) return false
-
-        val projection = mediaProjection ?: return true
-        accountRecheckPending = true
-        autoDemoArmed = false
-        stop("CONT ÎN VERIFICARE • ROTAȚIE ÎN PAUZĂ")
-        mainHandler.postDelayed(object : Runnable {
-          override fun run() {
-            if (overlayView !== root || shuttingDown || mediaProjection !== projection) {
-              accountRecheckPending = false
-              return
-            }
-            if (TouchTestService.realFxAccountInForeground()) {
-              realAccountSafetyStop517 = true
-              autoDemoSessionRequested = false
-              autoDemoSessionConsumed = true
-              accountRecheckPending = false
-              stop("ROBOT OPRIT • VERIFICĂ QT DEMO")
-              retryDemoRotationAfterLiveRestart?.invoke()
-            } else if (TouchTestService.demoFxAccountInForeground() &&
-                !TouchTestService.realFxAccountVisible()) {
-              accountRecheckPending = false
-              autoDemoLockedAt = lockedAt
-              start()
-            } else {
-              mainHandler.postDelayed(this, 1_000L)
-            }
-          }
-        }, 1_000L)
+        val permitted=TouchTestService.rotationAllowed827(false)
+        val mode=AccountSession827.shared().mode()
+        if(mode==AccountSession827.BLOCKED){stopAccount827();return true}
+        if(permitted&&!realAccountSafetyStop517&&!accountRecheckPending&&!realVisible)return false
+        autoDemoArmed=false
+        stop(if(mode==AccountSession827.REAL)"QT REAL • ORDINE DEMO BLOCATE"
+          else if(mode==AccountSession827.UNKNOWN)"AȘTEPT CONFIRMAREA CONTULUI"
+          else "CONT DEMO NECONFIRMAT • REIA MANUAL")
         return true
       }
 
@@ -5170,32 +5156,10 @@ class ScalpOverlayService : Service() {
           after(250L) { awaitList(pair, 10, true) }
           return
         }
-        // WebView may expose the exact pair label without a working click action.
-        // The guarded fallback verifies that label below the Demo account tile.
-        if (!verifiedTapTried && !realAccount &&
-            TouchTestService.tapVerifiedDemoFxSelector515(pair, overlayBounds())) {
-          fxButton.text = "ROTAȚIE • VERIFIC LISTA VALUTE"
-          after(250L) { awaitList(pair, 13, true, verifiedTapTried = true) }
-          return
-        }
-        // If the selector cannot be opened safely, do not remain in a
-        // permanent navigation state that silences SHOCK analysis. A verified
-        // preferred QT Demo chart may continue receiving analysis; the next
-        // rotation attempt can only use the safe accessibility control.
-        val current = TouchTestService.readVisibleFxPair(false)
-        val currentPayout = current?.let {
-          TouchTestService.readFxChartPayout(it, false)
-        }
-        if (current == pair && TouchTestService.isPreferredFxPair517(pair) &&
-            currentPayout != null && currentPayout == 92 &&
-            !TouchTestService.realFxAccountVisible()) {
-          fxRotationNavigating = false
-          fxButton.text = "SELECTOR NEDISPONIBIL • SCANEZ $pair • REIAU ROTATIA"
-          verifyChart(pair, 12)
-        } else {
-          // Unknown or exotic chart: no order, no blind header tap.
-          recoverNavigation(pair, "SELECTOR NECONFIRMAT • FĂRĂ TAP LÂNGĂ CONT")
-        }
+        // SA827: no tap in the instrument/account header. Do not retry
+        // indefinitely or auto-arm if the selector cannot be opened safely.
+        autoDemoArmed=false
+        stop("SELECTOR SIGUR INDISPONIBIL • ALEGE MANUAL")
       }
 
       fun dockForSelector(): Boolean {
@@ -5397,6 +5361,15 @@ class ScalpOverlayService : Service() {
       // continuous scanning starts automatically with LIVE; tapping the bar
       // when already running must not turn rotation off during a drag.
       if (!fxRotation.running) {
+        if(AccountSession827.shared().mode()==AccountSession827.BLOCKED){
+          stopAccount827()
+          fxButton.text="CONT SCHIMBAT • REPORNEȘTE LIVE"
+          return@setOnClickListener
+        }
+        if(!TouchTestService.rotationAllowed827(false)){
+          fxButton.text="QT DEMO NECONFIRMAT • ALEGE MANUAL"
+          return@setOnClickListener
+        }
         // A deliberate scan restart exits the isolated manual diagnostic.
         manualDemoDiagnosticActive552 = false
         manualDemoTapStatus552 = null
@@ -5530,7 +5503,7 @@ class ScalpOverlayService : Service() {
         val rejection552 = when {
           mediaProjection == null || shuttingDown || !autoDemoSessionRequested ||
             autoDemoSessionConsumed -> "BLOCAT: SESIUNE DEMO FĂRĂ AUTORIZARE"
-          realAccountSafetyStop517 || accountRecheckPending ||
+          !TouchTestService.rotationAllowed827(false)||realAccountSafetyStop517 || accountRecheckPending ||
             TouchTestService.realFxAccountVisible() -> "BLOCAT: QT REAL / CONT NESIGUR"
           !TouchTestService.ready() -> "BLOCAT: ACCESIBILITATE ANDROID"
           !TouchTestService.demoFxAccountInForeground() ->
@@ -5851,6 +5824,7 @@ class ScalpOverlayService : Service() {
     applyCompactMode()
     createRealPanel820(root)
     realStopDemo820={fxRotation.stop("QT REAL • ORDINE DEMO BLOCATE")}
+    stopLockedDemo827={fxRotation.stop("CONT SCHIMBAT • ROBOT OPRIT")}
 
     val params = WindowManager.LayoutParams(
       horizontalOverlayWidth553(),
@@ -5900,39 +5874,14 @@ class ScalpOverlayService : Service() {
     root.post { positionSavedCorner498() }
     startNeonEdge434()
     retryDemoRotationAfterLiveRestart = retry@{
-      val projection = mediaProjection ?: return@retry
-      if (!realAccountSafetyStop517) return@retry
-
-      mainHandler.post(object : Runnable {
-
-        override fun run() {
-          if (overlayView !== root || shuttingDown || mediaProjection !== projection ||
-              !realAccountSafetyStop517 || fxRotation.running) return
-          // The app or Android's capture dialog can still own foreground focus
-          // when LIVE is started. Give the user time to return to the demo chart.
-          if (!TouchTestService.demoFxAccountInForeground() ||
-              TouchTestService.realFxAccountVisible() ||
-              TouchTestService.readVisibleFxPair(false) == null) {
-            mainHandler.postDelayed(this, 3_000L)
-            return
-          }
-          realAccountSafetyStop517 = false
-          try { fxRotation.start() }
-          catch (_: Exception) { fxRotation.stop("ROTAȚIE • VERIFICĂ ACCESIBILITATE") }
-        }
-      })
+      if(overlayView!==root||shuttingDown||mediaProjection==null||
+          AccountSession827.shared().mode()!=AccountSession827.DEMO||
+          !TouchTestService.rotationAllowed827(false)||fxRotation.running)return@retry
+      realAccountSafetyStop517=false
+      try{fxRotation.start()}
+      catch(_:Exception){fxRotation.stop("ROTAȚIE • VERIFICĂ ACCESIBILITATE")}
     }
-    // 495: The user already authorized LIVE screen capture and requested
-    // continuous 30-second QT Demo pair rotation, without a second ON press.
-    // Defer until the overlay is attached; seekChart retries transient focus
-    // gaps without a broker gesture and never unlocks unresolved orders.
-    mainHandler.postDelayed({
-      if (overlayView === root && !shuttingDown &&
-          mediaProjection != null && !realAccountSafetyStop517 && !fxRotation.running) {
-        try { fxRotation.start() }
-        catch (_: Exception) { fxRotation.stop("ROTAȚIE • VERIFICĂ ACCESIBILITATE") }
-      }
-    }, 1_200L)
+    // SA827: no automatic rotation until monitor locks the first verified account.
   }
 
   /**
@@ -7146,6 +7095,7 @@ class ScalpOverlayService : Service() {
         // so the user knows WHY LIVE vanished, but never auto-resume capture
         // or attempt trades without a new explicit user consent.
         if (shuttingDown) return
+        AccountSession827.shared().end()
         stopDiagnosticRec566()
         robotArmedContinuously513 = false
         mainHandler.post { clearMoneyBurst512() }
@@ -7405,6 +7355,32 @@ class ScalpOverlayService : Service() {
   private var realPanel820:LinearLayout?=null
   private var realDemoChildren820:List<Pair<View,Int>> = emptyList()
   private var realStopDemo820:(()->Unit)?=null
+  private var stopLockedDemo827:(()->Unit)?=null
+  private var accountStopped827=false
+  private fun stopAccount827(){
+    if(accountStopped827)return
+    accountStopped827=true
+    stopLockedDemo827?.invoke()
+    realAccountSafetyStop517=true
+    accountRecheckPending=true
+    robotArmedContinuously513=false
+    autoDemoSessionRequested=false
+    autoDemoSessionConsumed=true
+    autoDemoArmed=false
+    autoDemoMarket=null
+    autoDemoExpiry=0L
+    demoClickTestPending=false
+    atlasPending814=null
+    atlasSetup798=null
+    atlasIdentity801.invalidate()
+    atlasStatus798="CONT SCHIMBAT • ROBOT OPRIT"
+    stopDiagnosticRec566()
+    stopRealRecord824()
+    realPause820("CONT SCHIMBAT • REPORNEȘTE LIVE")
+    touchProbeStatus?.text="CONT SCHIMBAT • REPORNEȘTE LIVE"
+    signalGateNote?.text="CONT SCHIMBAT • ROBOT OPRIT"
+    Toast.makeText(applicationContext,"CONT SCHIMBAT • ROBOT OPRIT. Repornește LIVE pe contul ales.",Toast.LENGTH_LONG).show()
+  }
   private var realMonitorRunning820=false
   private var realTfLast820=0L
   private var realNote820="PORNEȘTE SCANAREA DOAR FĂRĂ POZIȚII ACTIVE"
@@ -7419,6 +7395,7 @@ class ScalpOverlayService : Service() {
   }
   private fun realConfirmed820():Boolean = !shuttingDown && mediaProjection!=null &&
     overlayView?.visibility==View.VISIBLE && TouchTestService.ready() &&
+    TouchTestService.rotationAllowed827(true)&&
     TouchTestService.realFxAccountInForeground()&&!TouchTestService.demoFxAccountInForeground()
   private fun realChart820(pair:String):Boolean = realConfirmed820()&&pair.isNotBlank()&&
     !TouchTestService.fxListVisible(true)&&TouchTestService.readVisibleFxPair(true)==pair&&
@@ -7452,7 +7429,7 @@ class ScalpOverlayService : Service() {
     val panel=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(6),dp(2),dp(6),dp(3));visibility=View.GONE}
     val top=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;orientation=LinearLayout.HORIZONTAL}
     val close=TextView(this).apply{text="×";textSize=22f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);setOnClickListener{requestOverlayStop588()};contentDescription="Oprește LIVE"}
-    val header=TextView(this).apply{text="SA826 • REAL • MANUAL";textSize=12f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);setTypeface(null,android.graphics.Typeface.BOLD)}
+    val header=TextView(this).apply{text="SA827 • REAL • MANUAL";textSize=12f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);setTypeface(null,android.graphics.Typeface.BOLD)}
     val bell=TextView(this).apply{text=if(bellEnabled)"🔔" else "🔕";textSize=21f;gravity=Gravity.CENTER;contentDescription="Activează sau dezactivează sunetul";setOnClickListener{
       bellEnabled=!bellEnabled;getSharedPreferences(bellPrefsName,Context.MODE_PRIVATE).edit().putBoolean(bellPrefsKey,bellEnabled).apply();text=if(bellEnabled)"🔔" else "🔕";bellControl?.text=text;if(!bellEnabled)stopRealPrepareBip821()}}
     top.addView(close,LinearLayout.LayoutParams(dp(32),dp(22)));top.addView(header,LinearLayout.LayoutParams(0,dp(22),1f));top.addView(bell,LinearLayout.LayoutParams(dp(32),dp(22)));panel.addView(top)
@@ -7517,14 +7494,14 @@ class ScalpOverlayService : Service() {
     val color=when{signal.isNotEmpty()->Color.rgb(18,115,66);yellow->Color.rgb(154,108,8);else->Color.rgb(41,49,60)}
     panel.background=rounded(color,color)
     realMinimalPrepare823(yellow&&signal.isEmpty())
-    realStatus820?.text=when{signal.isNotEmpty()->signal;yellow->"PREGĂTEȘTE-TE";realAdvisor820.alerted()->"SEMNAL EXPIRAT • PAUZĂ";!realArmed820->"ANALIZĂ ÎN PAUZĂ";realNavPhase820!=0->"SCHIMB PERECHEA";else->"ANALIZĂ ÎN CURS"}
+    realStatus820?.text=when{AccountSession827.shared().mode()==AccountSession827.BLOCKED->"CONT SCHIMBAT • ROBOT OPRIT";signal.isNotEmpty()->signal;yellow->"PREGĂTEȘTE-TE";realAdvisor820.alerted()->"SEMNAL EXPIRAT • PAUZĂ";!realArmed820->"ANALIZĂ ÎN PAUZĂ";realNavPhase820!=0->"SCHIMB PERECHEA";else->"ANALIZĂ ÎN CURS"}
     val rec=realRecording824
     val recInfo=if(rec!=null){if(rec.isAccepting())"● REC "+formatSeconds((rec.remainingMs618()+999L)/1000L) else "SALVEZ VIDEO"}else realRecordNote824
     val scanLeft=((RealAdvisor820.SCAN_MS-(now-realScanAt820)).coerceAtLeast(0L)+999L)/1000L
     val scanInfo=if(realPair820.isBlank())realNote820.ifBlank{"PERECHE NECONFIRMATĂ"} else "$realPair820 • SCHIMB ÎN ${scanLeft}S"
     realDetail820?.text=when{signal.isNotEmpty()->realPair820+" • DECIZIE MANUALĂ • "+recInfo;yellow->realPair820+" • POSIBIL SEMNAL, NU ESTE CONFIRMAT";rec!=null->realRecordPair824+" • "+recInfo+" • ROTAȚIE PAUZĂ";realAdvisor820.alerted()->("REIA DOAR FĂRĂ POZIȚII ACTIVE • "+realRecordNote824).take(100);!realArmed820->(realNote820+" "+realRecordNote824).take(100);realNavPhase820!=0->RealNav820.diagnostic824();else->(scanInfo+"\n"+realAdvisor820.state()).take(100)}
     realToggle820?.text=when{rec!=null->"ÎNREGISTRARE • ROTAȚIE PAUZĂ";realArmed820&&!realAdvisor820.alerted()->"OPREȘTE SCANAREA";else->"REIA DOAR FĂRĂ TRADE ACTIV"}
-    realToggle820?.isEnabled=rec==null
+    realToggle820?.isEnabled=rec==null&&AccountSession827.shared().mode()!=AccountSession827.BLOCKED
     if(yellow&&!realYellow820&&bellEnabled)playRealPrepareBip821()
     realYellow820=yellow
   }
@@ -7534,8 +7511,22 @@ class ScalpOverlayService : Service() {
       if(shuttingDown||mediaProjection==null||overlayView==null){stopRealRecord824();realMonitorRunning820=false;realPause820("CAPTURĂ OPRITĂ");realPaint820(android.os.SystemClock.elapsedRealtime());return}
       val now=android.os.SystemClock.elapsedRealtime()
       try{
-        val real=TouchTestService.realFxAccountInForeground()&&!TouchTestService.demoFxAccountInForeground()
-        if(real)realShow820(true) else if(realPanelMode820&&TouchTestService.demoFxAccountInForeground()&&!TouchTestService.realFxAccountVisible())realShow820(false)
+        val before=AccountSession827.shared().mode()
+        val observed=TouchTestService.rotationAccount827()
+        val mode=AccountSession827.shared().observe(observed,now)
+        if(mode==AccountSession827.BLOCKED){
+          stopAccount827()
+          if(realPanelMode820)realPaint820(now)
+          realMonitorRunning820=false
+          return // Permanent stop until a new explicit LIVE capture.
+        }
+        if(before==AccountSession827.UNKNOWN&&mode==AccountSession827.DEMO){
+          if(realPanelMode820)realShow820(false)
+          retryDemoRotationAfterLiveRestart?.invoke()
+        }else if(before==AccountSession827.UNKNOWN&&mode==AccountSession827.REAL){
+          realShow820(true)
+        }
+        // Never change panels or silently rearm when the account changes.
         if(realPanelMode820){
           val rec=realRecording824
           if(rec!=null&&(!realRecordChart824(realRecordPair824)||rec.remainingMs618()==0L))stopRealRecord824()
@@ -7585,7 +7576,7 @@ class ScalpOverlayService : Service() {
           realPaint820(now)
         }
       }catch(_:Throwable){if(realPanelMode820){realPause820("CITIRE NECONFIRMATĂ • REIA MANUAL");realPaint820(now)}}
-      mainHandler.postDelayed(this,if(realPanelMode820)500L else 1500L)
+      mainHandler.postDelayed(this,500L)
     }})
   }
   private fun observeRealFrame820(frame:Bitmap,wall:Long,tick:Long,source:Long){
@@ -7651,6 +7642,10 @@ class ScalpOverlayService : Service() {
 
       var fullFrame = Bitmap.createBitmap(raw, 0, 0, width, height)
       if (fullFrame !== raw) raw.recycle()
+      val accountMode827=AccountSession827.shared().mode()
+      if(accountMode827==AccountSession827.UNKNOWN||accountMode827==AccountSession827.BLOCKED){
+        fullFrame.recycle();return
+      }
       // REC taps the existing full frame before the analyzer masks its own UI.
       // Best-effort: a failure, busy encoder or unverified account drops only REC.
       try {
@@ -7936,7 +7931,7 @@ class ScalpOverlayService : Service() {
   // dwell/openList retain stopOnReal517 and pauseForTrade516; selector
   // rechecks the exact foreground pair immediately before any navigation.
   private fun atlasRotationGate818(pair:String,epoch:Long,generation:Long):Boolean {
-    if(shuttingDown || mediaProjection==null || realAccountSafetyStop517 || accountRecheckPending ||
+    if(!TouchTestService.rotationAllowed827(false)||shuttingDown || mediaProjection==null || realAccountSafetyStop517 || accountRecheckPending ||
         fxRotationNavigating || fxRotationTradePaused516 || historyPageVisible433 ||
         closedHistoryInspectionInProgress || manualDemoDiagnosticActive552 ||
         epoch!=marketEpoch || generation!=chartIdentityGeneration560 || currentDwellPair549!=pair ||
@@ -7951,7 +7946,8 @@ class ScalpOverlayService : Service() {
     if(shuttingDown || mediaProjection==null || !robotArmedContinuously513 ||
       !autoDemoSessionRequested) return "ROBOT INACTIV"
     if(autoDemoSessionConsumed || manualDemoDiagnosticActive552) return "ORDIN/TEST ÎN CURS"
-    if(realAccountSafetyStop517 || accountRecheckPending) return "IDENTITATE DEMO NECONFIRMATĂ"
+    if(!TouchTestService.rotationAllowed827(false)||realAccountSafetyStop517 || accountRecheckPending)
+      return "IDENTITATE DEMO NECONFIRMATĂ"
     if(fxRotationNavigating || fxRotationTradePaused516 || historyPageVisible433 ||
       closedHistoryInspectionInProgress) return "ROTAȚIE / ORDINE ÎN PAUZĂ"
     if(tradePositionGate.state()!=TradePositionGate.State.READY ||
@@ -9552,7 +9548,7 @@ class ScalpOverlayService : Service() {
       val shockDisplay = if (shockObserved) percentFromCandle.toString() + "%" else "—%"
       qualityText?.text = shockDisplay
       compactStatusText?.text = when {
-        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA826 • ROTAȚIE" else "SA826 • ATLAS L2 • DEMO"
+        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA827 • ROTAȚIE" else "SA827 • ATLAS L2 • DEMO"
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
           activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • BREAKOUT")
@@ -9738,7 +9734,8 @@ class ScalpOverlayService : Service() {
       val realAccountIdentified =
         lastBrokerAccountStatus.contains("QT REAL IDENTIFICAT")
       // Account safety has priority over rotation and order status.
-      val persistentRobotStatus513 = if (!robotArmedContinuously513 ||
+      val persistentRobotStatus513 = if(AccountSession827.shared().mode()==AccountSession827.BLOCKED)
+          "CONT SCHIMBAT • ROBOT OPRIT" else if (!robotArmedContinuously513 ||
           mediaProjection == null || shuttingDown) null else when {
         realAccountIdentified -> "🤖 OPRIT • QT REAL • ORDINE BLOCATE"
         realAccountSafetyStop517 -> "🤖 OPRIT • PORNEȘTE LIVE PE QT DEMO"
