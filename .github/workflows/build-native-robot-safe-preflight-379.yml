@@ -2,7 +2,7 @@ name: Test Scalp Atlas 553 original - rotation 60s QT Demo
 
 on:
   push:
-    branches: [test/sa553-original-rotation-60s]
+    branches: [test/sa553-original-rotation-60s, fix/sa829-demo-only-navigation-guard]
     paths:
       - '.github/workflows/build-native-robot-safe-preflight-379.yml'
       - '.github/native-overlay/TouchTestActivity.kt'
