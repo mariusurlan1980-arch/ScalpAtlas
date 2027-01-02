@@ -5132,7 +5132,7 @@ class ScalpOverlayService : Service() {
           awaitList(pair, 0, physicalOnly)
           return
         }
-        after(250L) { awaitList(pair, 13, physicalOnly) }
+        after(250L) { awaitList(pair, 6, physicalOnly) }
       }
 
       fun awaitList(pair: String, checks: Int, physicalOnly: Boolean, verifiedTapTried: Boolean = false) {
@@ -5153,13 +5153,13 @@ class ScalpOverlayService : Service() {
             TouchTestService.reopenFxList(pair, overlayBounds(),
               false, false, alternateClickable519 = true)) {
           fxButton.text = "ROTAȚIE • A DOUA ÎNCERCARE SELECTOR • VERIFIC"
-          after(250L) { awaitList(pair, 10, true) }
+          after(250L) { awaitList(pair, 6, true) }
           return
         }
         // SA827: no tap in the instrument/account header. Do not retry
         // indefinitely or auto-arm if the selector cannot be opened safely.
         autoDemoArmed=false
-        stop("SELECTOR SIGUR INDISPONIBIL • ALEGE MANUAL")
+        stop(TouchTestService.selectorDiagnostic828()+" • ALEGE MANUAL")
       }
 
       fun dockForSelector(): Boolean {
@@ -7429,7 +7429,7 @@ class ScalpOverlayService : Service() {
     val panel=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(6),dp(2),dp(6),dp(3));visibility=View.GONE}
     val top=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;orientation=LinearLayout.HORIZONTAL}
     val close=TextView(this).apply{text="×";textSize=22f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);setOnClickListener{requestOverlayStop588()};contentDescription="Oprește LIVE"}
-    val header=TextView(this).apply{text="SA827 • REAL • MANUAL";textSize=12f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);setTypeface(null,android.graphics.Typeface.BOLD)}
+    val header=TextView(this).apply{text="SA828 • REAL • MANUAL";textSize=12f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);setTypeface(null,android.graphics.Typeface.BOLD)}
     val bell=TextView(this).apply{text=if(bellEnabled)"🔔" else "🔕";textSize=21f;gravity=Gravity.CENTER;contentDescription="Activează sau dezactivează sunetul";setOnClickListener{
       bellEnabled=!bellEnabled;getSharedPreferences(bellPrefsName,Context.MODE_PRIVATE).edit().putBoolean(bellPrefsKey,bellEnabled).apply();text=if(bellEnabled)"🔔" else "🔕";bellControl?.text=text;if(!bellEnabled)stopRealPrepareBip821()}}
     top.addView(close,LinearLayout.LayoutParams(dp(32),dp(22)));top.addView(header,LinearLayout.LayoutParams(0,dp(22),1f));top.addView(bell,LinearLayout.LayoutParams(dp(32),dp(22)));panel.addView(top)
@@ -7567,7 +7567,7 @@ class ScalpOverlayService : Service() {
                   (elapsed>=RealAdvisor820.SCAN_MS&&!realAdvisor820.freshPreparing(now)&&!realAdvisor820.alerted())||elapsed>=RealAdvisor820.WATCH_MS
                 if(rotate&&realConfirmed820()&&!RealNav820.hasOpenHint()){
                   realVisited820.add(p);realExpected820=p;realPrevious824=p;realNavRetried824=false
-                  if(RealNav820.open(p,currentOverlayBounds488())){realNavPhase820=1;realNavAt820=now;realResetChart820()}
+                  if(RealNav820.open(p,currentOverlayBounds488())||RealNav820.open(p,currentOverlayBounds488(),true)){realNavPhase820=1;realNavAt820=now;realResetChart820()}
                   else realPause820(RealNav820.diagnostic824()+" • SCHIMBĂ MANUAL")
                 }
               }
@@ -9548,7 +9548,7 @@ class ScalpOverlayService : Service() {
       val shockDisplay = if (shockObserved) percentFromCandle.toString() + "%" else "—%"
       qualityText?.text = shockDisplay
       compactStatusText?.text = when {
-        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA827 • ROTAȚIE" else "SA827 • ATLAS L2 • DEMO"
+        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA828 • ROTAȚIE" else "SA828 • ATLAS L2 • DEMO"
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
           activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • BREAKOUT")
