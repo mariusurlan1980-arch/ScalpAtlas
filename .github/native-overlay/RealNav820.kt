@@ -41,6 +41,7 @@ object RealNav820 {
   }catch(_:Throwable){null}
   private fun snapshot()=TouchTestService.realNavigationSnapshot820()
   private fun valid(s:TouchTestService,r:Node)=s.rootInActiveWindow==r &&
+    TouchTestService.rotationAllowed827(true)&&
     TouchTestService.realFxAccountInForeground()&&!TouchTestService.demoFxAccountInForeground()
   private fun safe(t:Node,r:Node,box:Rect,overlay:Rect,maxWidth:Int,maxHeight:Int,anchor:Rect):Boolean{
     val b=bounds(t)
@@ -97,25 +98,14 @@ object RealNav820 {
     val w=m.widthPixels;val h=m.heightPixels
     if(svc!==s||root!=r||!valid(svc,root)||TouchTestService.fxListVisible(true)!=list||hasOpenHint())
       return fail("CONT/GRAFIC SCHIMBAT")
-    val label:Pair<Node,Rect>
-    if(list){
-      val proof=listProof825(labels,previous,w,h)?:return false
-      val row=proof.rows.singleOrNull{it.first==targetPair}?:return fail("RÂND 92% NECONFIRMAT")
-      label=row.second.minByOrNull{(_,b)->b.width()*b.height()}?:return fail("RÂND NECITIT")
-      val b=label.second
-      if(b.centerY()<=proof.header.bottom||b.centerY()>=proof.bottom||
-         b.centerY() !in (h*.28).toInt()..(h*.70).toInt()||
-         b.centerX() !in (w*.15).toInt()..(w*.65).toInt())return fail("RÂND ÎN AFARA ZONEI SIGURE")
-    }else{
-      if(targetPair!=previous||TouchTestService.readVisibleFxPair(true)!=previous)return fail("PERECHE SCHIMBATĂ")
-      val proof=openProof825(labels,previous,w,h)?:return false
-      label=proof.first
-      val b=label.second
-      if(b.centerX() !in (w*.07).toInt()..(w*.50).toInt()||
-         b.centerY() !in (h*.12).toInt()..(h*.27).toInt()||
-         proof.second.any{(_,a)->b.top<a.bottom+(h*.014).toInt()})
-        return fail("SELECTOR ÎN AFARA ZONEI SIGURE")
-    }
+    if(!list)return fail("TAP ANTET DEZACTIVAT • ALEGE MANUAL")
+    val proof=listProof825(labels,previous,w,h)?:return false
+    val row=proof.rows.singleOrNull{it.first==targetPair}?:return fail("RÂND 92% NECONFIRMAT")
+    val label=row.second.minByOrNull{(_,b)->b.width()*b.height()}?:return fail("RÂND NECITIT")
+    val rowBounds=label.second
+    if(rowBounds.centerY()<=proof.header.bottom||rowBounds.centerY()>=proof.bottom||
+       rowBounds.centerY() !in (h*.28).toInt()..(h*.70).toInt()||
+       rowBounds.centerX() !in (w*.15).toInt()..(w*.65).toInt())return fail("RÂND ÎN AFARA ZONEI SIGURE")
     val (n,b)=label
     if(kotlin.math.abs(b.centerX()-old.centerX())>w*.015||
        kotlin.math.abs(b.centerY()-old.centerY())>h*.012||
@@ -155,19 +145,15 @@ object RealNav820 {
     val allowed=Rect((w*.03).toInt(),(h*.105).toInt(),(w*.53).toInt(),(h*.33).toInt())
     val anchor=chosen.second
     val candidates=targets(nodes,anchor,r,allowed,overlay,(w*.48).toInt(),(h*.065).toInt()).filter{t->
-      val b=bounds(t);accounts.all{(_,a)->b.top>=a.bottom+(h*.008).toInt()||b.right+(w*.025).toInt()<=a.left}
+      val b=bounds(t);accounts.all{(_,a)->b.top>=a.bottom+(h*.008).toInt()}
     }
-    val t=candidates.firstOrNull()
-    if(!alternate&&t!=null&&click(s,r,t,allowed,overlay,anchor,(w*.48).toInt(),(h*.065).toInt(),false)){
+    val t=candidates.getOrNull(if(alternate)1 else 0)
+    if(t!=null&&click(s,r,t,allowed,overlay,anchor,(w*.48).toInt(),(h*.065).toInt(),false)){
       message824="SELECTOR TRIMIS • AȘTEPT LISTA";return true
     }
-    // Confirmed SA824 failure: ACTION_CLICK returned true but the list never
-    // appeared, and there was no second clickable ancestor. Use a fresh,
-    // bounded instrument-label tap instead of requiring a second ancestor.
-    if(tapVerified825(s,r,pair,pair,anchor,overlay,false)){
-      message824="SELECTOR • TAP VERIFICAT";return true
-    }
-    return false
+    // SA827: no physical tap in the instrument/account header. If no
+    // independently verified semantic target responds, request manual selection.
+    return fail("SELECTOR SIGUR INDISPONIBIL • ALEGE MANUAL")
   }
   fun select(previous:String,visited:Set<String>,overlay:Rect,onlyPair:String?=null,alternate:Boolean=false):String? {
     val(s,r,labels)=snapshot()?:run{fail("CONT REAL NECITIT");return null}
