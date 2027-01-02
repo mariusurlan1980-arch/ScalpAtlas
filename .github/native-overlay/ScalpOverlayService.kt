@@ -5126,13 +5126,14 @@ class ScalpOverlayService : Service() {
           return
         }
         fxButton.text = "ROTAȚIE • DESCHID VALUTE"
-        if (!TouchTestService.reopenFxList(pair, overlayBounds(), physicalOnly, realAccount)) {
-          // A rejected primary click still needs the same verified alternate
-          // and chart recovery as a click that did not open the currency list.
-          awaitList(pair, 0, physicalOnly)
+        // SA829: use one directly verified Demo selector tap. No duplicate
+        // semantic/physical opening attempts on the same list transition.
+        if (!TouchTestService.tapVerifiedDemoFxSelector515(pair, overlayBounds())) {
+          autoDemoArmed=false
+          stop(TouchTestService.selectorDiagnostic828()+" • ALEGE MANUAL")
           return
         }
-        after(250L) { awaitList(pair, 6, physicalOnly) }
+        after(250L) { awaitList(pair, 8, true) }
       }
 
       fun awaitList(pair: String, checks: Int, physicalOnly: Boolean, verifiedTapTried: Boolean = false) {
@@ -5145,21 +5146,10 @@ class ScalpOverlayService : Service() {
           after(250L) { awaitList(pair, checks - 1, physicalOnly, verifiedTapTried) }
           return
         }
-        // 519: The WebView sometimes reports ACTION_CLICK successful without
-        // opening Valute. Retry exactly ONE different, small Accessibility
-        // clickable ancestor of the SAME, independently confirmed instrument.
-        // No physical tap, no touching the account chooser.
-        if (!physicalOnly && !realAccount &&
-            TouchTestService.reopenFxList(pair, overlayBounds(),
-              false, false, alternateClickable519 = true)) {
-          fxButton.text = "ROTAȚIE • A DOUA ÎNCERCARE SELECTOR • VERIFIC"
-          after(250L) { awaitList(pair, 6, true) }
-          return
-        }
-        // SA827: no tap in the instrument/account header. Do not retry
-        // indefinitely or auto-arm if the selector cannot be opened safely.
+        // A dispatched gesture is not evidence that the broker opened its
+        // currency list. Never retry at another coordinate.
         autoDemoArmed=false
-        stop(TouchTestService.selectorDiagnostic828()+" • ALEGE MANUAL")
+        stop("LISTĂ NECONFIRMATĂ • ALEGE MANUAL")
       }
 
       fun dockForSelector(): Boolean {
@@ -7429,7 +7419,7 @@ class ScalpOverlayService : Service() {
     val panel=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(6),dp(2),dp(6),dp(3));visibility=View.GONE}
     val top=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;orientation=LinearLayout.HORIZONTAL}
     val close=TextView(this).apply{text="×";textSize=22f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);setOnClickListener{requestOverlayStop588()};contentDescription="Oprește LIVE"}
-    val header=TextView(this).apply{text="SA828 • REAL • MANUAL";textSize=12f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);setTypeface(null,android.graphics.Typeface.BOLD)}
+    val header=TextView(this).apply{text="SA829 • REAL • MANUAL";textSize=12f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);setTypeface(null,android.graphics.Typeface.BOLD)}
     val bell=TextView(this).apply{text=if(bellEnabled)"🔔" else "🔕";textSize=21f;gravity=Gravity.CENTER;contentDescription="Activează sau dezactivează sunetul";setOnClickListener{
       bellEnabled=!bellEnabled;getSharedPreferences(bellPrefsName,Context.MODE_PRIVATE).edit().putBoolean(bellPrefsKey,bellEnabled).apply();text=if(bellEnabled)"🔔" else "🔕";bellControl?.text=text;if(!bellEnabled)stopRealPrepareBip821()}}
     top.addView(close,LinearLayout.LayoutParams(dp(32),dp(22)));top.addView(header,LinearLayout.LayoutParams(0,dp(22),1f));top.addView(bell,LinearLayout.LayoutParams(dp(32),dp(22)));panel.addView(top)
@@ -9548,7 +9538,7 @@ class ScalpOverlayService : Service() {
       val shockDisplay = if (shockObserved) percentFromCandle.toString() + "%" else "—%"
       qualityText?.text = shockDisplay
       compactStatusText?.text = when {
-        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA828 • ROTAȚIE" else "SA828 • ATLAS L2 • DEMO"
+        MANUAL_ONLY_797 -> if(fxRotationNavigating) "SA829 • ROTAȚIE" else "SA829 • ATLAS L2 • DEMO"
         fxRotationNavigating -> "SA • ROTAȚIE"
         activeSignal == "BUY" || activeSignal == "SELL" ->
           activeSignal + (if (activeStrategy == "REVERSAL") " • REVERSAL" else " • BREAKOUT")
