@@ -1,8 +1,8 @@
-name: SA828 ATLAS L2 SAFE SELECTOR
+name: SA829 ATLAS L2 DEMO SELECTOR TAP
 
 on:
   push:
-    branches: [recovery/l2-selector-828]
+    branches: [recovery/l2-demo-selector-tap-829]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -40,7 +40,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa828-l2-selector
+  group: sa829-l2-demo-selector
   cancel-in-progress: true
 
 permissions:
@@ -96,10 +96,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.157'
+          expo['version']='3.3.158'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=828
+          expo['android']['versionCode']=829
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -129,7 +129,8 @@ jobs:
           python3 - <<'PY796'
           from pathlib import Path
           import subprocess
-          t828=Path('.github/native-overlay/TouchTestService.kt').read_text()
+          t829=Path('.github/native-overlay/TouchTestService.kt').read_text()
+          t828=subprocess.check_output(['git','cat-file','-p','18e9efdc99954363862ffb4922d1e4328f0664d5'],text=True)
           t827=subprocess.check_output(['git','cat-file','-p','42dd16e6331abd22e95ea6f007c7d0eeb61b0ca4'],text=True)
           tFull826=subprocess.check_output(['git','cat-file','-p','afc33b4ce963d2dd9178f84b86c62285db82503b'],text=True)
           t=tFull826
@@ -140,7 +141,8 @@ jobs:
           # Preserve the complete historical SA825 assertions against its exact
           # verified blob; run additional assertions below against actual SA826.
           import subprocess
-          s828=s
+          s829=s
+          s828=subprocess.check_output(['git','cat-file','-p','24902d2ae34f694cad580b96ce5b74f311590477'],text=True)
           s827=subprocess.check_output(['git','cat-file','-p','65749632230524263e8f8ca4b2a5711eee00b7a4'],text=True)
           s826=subprocess.check_output(['git','cat-file','-p','45931896a9ef8f1061b32da849ebb130e8d1a592'],text=True)
           s=subprocess.check_output(['git','cat-file','-p','b2d83fcb9fc52e75443fcc0f3147ec1f98bd23d8'],text=True)
@@ -443,6 +445,33 @@ jobs:
           expected=expected.replace('if(RealNav820.open(p,currentOverlayBounds488())){realNavPhase820=1;realNavAt820=now;realResetChart820()}','if(RealNav820.open(p,currentOverlayBounds488())||RealNav820.open(p,currentOverlayBounds488(),true)){realNavPhase820=1;realNavAt820=now;realResetChart820()}')
           assert s828==expected,'unexpected overlay change'
           print('PASS SA828 semantic selector only; order engine, L2, account lock and dwell unchanged')
+          # SA829: allow exactly one verified Demo FX tap; keep existing
+          # Real semantic navigation and every method outside the selector.
+          begin='    // SA828: Shared, semantic-only selector opening'
+          split1='    /**\n     * 506: If a two-way selector sweep'
+          tap='    fun tapVerifiedDemoFxSelector515('
+          tail='    /** 506: exit a verified broker currency selector'
+          assert t829.split(begin,1)[0]==t828.split(begin,1)[0]
+          assert method(t829,split1,tap)==method(t828,split1,tap)
+          assert t829.split(tail,1)[1]==t828.split(tail,1)[1]
+          assert method(t829,'    internal fun openFxSelector828(',split1)==method(t828,'    internal fun openFxSelector828(',split1)
+          body=method(t829,tap,tail)
+          for token in ['rotationAllowed827(false)','realFxAccountVisible()','readVisibleFxPair(false)!=pair','fxListVisible(false)','activeDemoHistoryNodes(false,false,true)','FxSelector828.physicalDemo829','FxSelector828.physicalAccountGap829','node.refresh()','proof.anchor!=old.anchor','svc.rootInActiveWindow!=root','proof.anchor.centerX()','proof.anchor.centerY()']:
+              assert token in body,token
+          assert body.count('dispatchGesture(')==1
+          assert 'dispatchGesture' not in method(t829,begin,split1)
+          old=s828.replace('SA828 • REAL • MANUAL','SA829 • REAL • MANUAL').replace('SA828 • ROTAȚIE','SA829 • ROTAȚIE').replace('SA828 • ATLAS L2 • DEMO','SA829 • ATLAS L2 • DEMO')
+          start='        fxButton.text = "ROTAȚIE • DESCHID VALUTE"'
+          end='      fun dockForSelector()'
+          assert s829.split(start,1)[0]==old.split(start,1)[0]
+          assert s829.split(end,1)[1]==old.split(end,1)[1]
+          changed=method(s829,start,end)
+          assert changed.count('TouchTestService.tapVerifiedDemoFxSelector515(')==1
+          assert 'TouchTestService.reopenFxList(' not in changed
+          assert 'if (stopOnReal517()) return' in changed and 'TouchTestService.fxListVisible(realAccount)' in changed
+          assert nav828==subprocess.check_output(['git','cat-file','-p','198b1158f3edfe65b507a703d3da46274447bc52'],text=True)
+          print('PASS SA829 single guarded Demo selector tap; same Real, order motor, L2, account lock and dwell')
+
 
 
 
@@ -478,7 +507,7 @@ jobs:
           javac -encoding UTF-8 -d /tmp/atlas827 .github/native-overlay/AccountSession827.java .github/scripts/AccountSession827Test.java
           java -cp /tmp/atlas827 com.scalpatlas.app.AccountSession827Test
 
-      - name: Test SA828 selector labels and geometry
+      - name: Test SA829 selector labels and Demo tap geometry
         run: |
           set -e
           javac -encoding UTF-8 -d /tmp/atlas828 .github/native-overlay/FxSelector828.java .github/scripts/FxSelector828Test.java
@@ -840,18 +869,18 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='828'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='829'"
           "$AAPT" dump permissions "$APK" | grep -F "android.permission.VIBRATE"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-828-L2-DEMO-G24.apk
-          sha256sum ScalpAtlas-828-L2-DEMO-G24.apk > ScalpAtlas-828-SHA256.txt
+          cp "$APK" ScalpAtlas-829-L2-DEMO-G24.apk
+          sha256sum ScalpAtlas-829-L2-DEMO-G24.apk > ScalpAtlas-829-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-828-L2-DEMO-G24
+          name: ScalpAtlas-829-L2-DEMO-G24
           path: |
-            ScalpAtlas-828-L2-DEMO-G24.apk
-            ScalpAtlas-828-SHA256.txt
+            ScalpAtlas-829-L2-DEMO-G24.apk
+            ScalpAtlas-829-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
