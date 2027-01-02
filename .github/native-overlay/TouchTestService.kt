@@ -573,14 +573,14 @@ open class TouchTestService : AccessibilityService() {
       return false
     }
     private data class SelectorProof828(
-      val anchor:Rect, val targets:List<AccessibilityNodeInfo>,
+      val anchor:Rect, val anchorNode:AccessibilityNodeInfo, val targets:List<AccessibilityNodeInfo>,
       val accounts:List<Rect>, val width:Int, val height:Int)
     private fun selectorValues828(n:AccessibilityNodeInfo)=
       listOfNotNull(n.text?.toString()?.trim(),n.contentDescription?.toString()?.trim()).distinct()
     private fun selectorBounds828(n:AccessibilityNodeInfo)=Rect().also{n.getBoundsInScreen(it)}
     private fun selectorBox828(r:Rect)=FxSelector828.Box(r.left,r.top,r.right,r.bottom)
     private fun selectorProof828(svc:TouchTestService,root:AccessibilityNodeInfo,
-      labels:List<Pair<AccessibilityNodeInfo,Rect>>,pair:String,real:Boolean,overlay:Rect):SelectorProof828? {
+      labels:List<Pair<AccessibilityNodeInfo,Rect>>,pair:String,real:Boolean,overlay:Rect,requireAction:Boolean=true):SelectorProof828? {
       fun fail(reason:String):SelectorProof828? {selectorFailure828(reason);return null}
       val d=android.util.DisplayMetrics()
       try {
@@ -608,8 +608,9 @@ open class TouchTestService : AccessibilityService() {
       val allPairNodes=inHeader.mapNotNull{(n,r)->pairOf(n,r)?.let{Triple(n,r,it)}}
       if(allPairNodes.any{it.third.removeSuffix(" OTC")!=base})return fail("ETICHETE VALUTARE AMBIGUE")
       val exact=allPairNodes.filter{it.third==pair}
-      val anchor=exact.minByOrNull{it.second.width().toLong()*it.second.height()}?.second
+      val exactLabel=exact.minByOrNull{it.second.width().toLong()*it.second.height()}
         ?:return fail("ETICHETĂ PERECHE NECITITĂ")
+      val anchor=exactLabel.second
       val related=allPairNodes.filter{it.third==pair||(pair.endsWith(" OTC")&&it.third==base&&Rect.intersects(anchor,it.second))}
       if(related.any{!Rect.intersects(anchor,it.second)})return fail("SELECTOR AMBIGUU")
       fun safe(n:AccessibilityNodeInfo):Boolean{
@@ -636,8 +637,8 @@ open class TouchTestService : AccessibilityService() {
         .distinct().filter{safe(it)}.sortedWith(compareBy<AccessibilityNodeInfo>{
           val r=selectorBounds828(it);r.width().toLong()*r.height()
         }.thenBy{if(it.isClickable)0 else 1})
-      if(targets.isEmpty())return fail("ACȚIUNE SELECTOR ABSENTĂ")
-      return SelectorProof828(anchor,targets,accounts,w,h)
+      if(requireAction&&targets.isEmpty())return fail("ACȚIUNE SELECTOR ABSENTĂ")
+      return SelectorProof828(anchor,exactLabel.first,targets,accounts,w,h)
     }
     internal fun openFxSelector828(pair:String,overlay:Rect,real:Boolean,alternate:Boolean=false):Boolean{
       if(!rotationAllowed827(real)||readVisibleFxPair(real)!=pair||fxListVisible(real))
@@ -751,7 +752,43 @@ open class TouchTestService : AccessibilityService() {
      * label, requires its non-overlapping QT Demo account header ABOVE it,
      * and rejects ambiguous bounds or QT Real. Visual navigation only.
      */
-    fun tapVerifiedDemoFxSelector515(pair: String, overlayBounds: Rect): Boolean = false
+    fun tapVerifiedDemoFxSelector515(pair: String, overlayBounds: Rect): Boolean {
+      // SA829: Demo-only, one real tap on the live instrument label.
+      // No static coordinates, no account tile, no blind fallback, no Real tap.
+      if(!rotationAllowed827(false)||realFxAccountVisible()||readVisibleFxPair(false)!=pair||fxListVisible(false))
+        return selectorFailure828("DEMO/GRAFIC NECONFIRMAT")
+      val(svc,root,labels)=activeDemoHistoryNodes(false,false,true)
+        ?:return selectorFailure828("CONT DEMO NECONFIRMAT")
+      if(svc.rootInActiveWindow!=root)return selectorFailure828("BROKER NEACTIV")
+      val old=selectorProof828(svc,root,labels,pair,false,overlayBounds,false)?:return false
+      fun safe(p:SelectorProof828):Boolean{
+        val a=selectorBox828(p.anchor)
+        return FxSelector828.physicalDemo829(a,selectorBox828(overlayBounds),p.width,p.height)&&
+          p.accounts.isNotEmpty()&&p.accounts.all{
+            FxSelector828.physicalAccountGap829(a,selectorBox828(it),p.width,p.height)
+          }
+      }
+      if(!safe(old))return selectorFailure828("SELECTOR ÎN AFARA ZONEI SIGURE")
+      val fresh=activeDemoHistoryNodes(false,false,true)?:return selectorFailure828("CONT DEMO NECONFIRMAT")
+      if(fresh.first!==svc||fresh.second!=root||!rotationAllowed827(false)||fxListVisible(false))
+        return selectorFailure828("CONT/GRAFIC SCHIMBAT")
+      val proof=selectorProof828(svc,fresh.second,fresh.third,pair,false,overlayBounds,false)?:return false
+      if(proof.anchor!=old.anchor||proof.width!=old.width||proof.height!=old.height||
+        proof.accounts!=old.accounts||!safe(proof))return selectorFailure828("SELECTOR INSTABIL")
+      val node=proof.anchorNode
+      if(!node.refresh()||node.packageName!=root.packageName||!node.isVisibleToUser||!node.isEnabled||node.isEditable||
+        selectorBounds828(node)!=proof.anchor||selectorValues828(node).any{FxSelector828.dangerous(it)}||
+        selectorValues828(node).mapNotNull{FxSelector828.pair(it)}.none{it.removeSuffix(" OTC")==pair.removeSuffix(" OTC")})
+        return selectorFailure828("ETICHETĂ PERECHE SCHIMBATĂ")
+      val path=Path().apply{moveTo(proof.anchor.centerX().toFloat(),proof.anchor.centerY().toFloat())}
+      val gesture=GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path,0L,75L)).build()
+      if(!rotationAllowed827(false)||realFxAccountVisible()||readVisibleFxPair(false)!=pair||
+        fxListVisible(false)||svc.rootInActiveWindow!=root||selectorBounds828(node)!=proof.anchor)
+        return selectorFailure828("CONT/GRAFIC SCHIMBAT")
+      return if(svc.dispatchGesture(gesture,null,Handler(Looper.getMainLooper()))){
+        selectorDiagnostic828="TAP DEMO TRIMIS • VERIFIC LISTA";true
+      }else selectorFailure828("ANDROID A REFUZAT TAPUL")
+    }
 
     /** 506: exit a verified broker currency selector without a broker trade. */
     fun closeVisibleFxList506(realAccount: Boolean): Boolean {
