@@ -1,8 +1,8 @@
-name: SA826 ATLAS L2 DEMO FAST SCAN
+name: SA827 ATLAS L2 ACCOUNT LOCK
 
 on:
   push:
-    branches: [recovery/l2-demo-fast-scan-826]
+    branches: [recovery/l2-account-lock-827]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -15,6 +15,8 @@ on:
       - '.github/native-overlay/StructureCore808.java'
       - '.github/native-overlay/RealAdvisor820.java'
       - '.github/native-overlay/RealNav820.kt'
+      - '.github/native-overlay/AccountSession827.java'
+      - '.github/scripts/AccountSession827Test.java'
       - '.github/scripts/RealAdvisor820Test.java'
       - '.github/native-overlay/TouchTestService.kt'
       - '.github/scripts/ScaritaCore805Test.java'
@@ -36,7 +38,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa826-l2-demo-fast-scan
+  group: sa827-l2-account-lock
   cancel-in-progress: true
 
 permissions:
@@ -95,7 +97,7 @@ jobs:
           expo['version']='3.3.156'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=826
+          expo['android']['versionCode']=827
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -124,7 +126,10 @@ jobs:
         run: |
           python3 - <<'PY796'
           from pathlib import Path
-          t=Path('.github/native-overlay/TouchTestService.kt').read_text()
+          import subprocess
+          t827=Path('.github/native-overlay/TouchTestService.kt').read_text()
+          tFull826=subprocess.check_output(['git','cat-file','-p','afc33b4ce963d2dd9178f84b86c62285db82503b'],text=True)
+          t=tFull826
           real_snapshot820='    // SA820: isolated foreground REAL snapshot; no account or order action.\n    internal fun realNavigationSnapshot820() = activeDemoHistoryNodes(false, true, true)\n\n'
           assert t.count(real_snapshot820)==1
           t=t.replace(real_snapshot820,'')
@@ -132,7 +137,8 @@ jobs:
           # Preserve the complete historical SA825 assertions against its exact
           # verified blob; run additional assertions below against actual SA826.
           import subprocess
-          s826=s
+          s827=s
+          s826=subprocess.check_output(['git','cat-file','-p','45931896a9ef8f1061b32da849ebb130e8d1a592'],text=True)
           s=subprocess.check_output(['git','cat-file','-p','b2d83fcb9fc52e75443fcc0f3147ec1f98bd23d8'],text=True)
           assert 'fun finalDemoVeto796(' in t
           for name in ['pressAnyPairDemoBuyOnce','pressAnyPairDemoSellOnce','pressVerifiedFollowupDemoSell','pressVerifiedDemoStakeOnce429','pressOneDollarDemoOrderOnce']:
@@ -274,7 +280,8 @@ jobs:
               assert forbidden not in real,forbidden
           for guard in ['TouchTestService.realFxAccountInForeground()','!TouchTestService.demoFxAccountInForeground()','realIdentity820.ready','!RealNav820.hasOpenHint()','realAdvisor820.alerted()','realStopDemo820?.invoke()','autoDemoArmed=false','realAccountSafetyStop517=true','realResetChart820','realArmed820=false']:
               assert guard in real,guard
-          nav820=Path('.github/native-overlay/RealNav820.kt').read_text()
+          nav827=Path('.github/native-overlay/RealNav820.kt').read_text()
+          nav820=subprocess.check_output(['git','cat-file','-p','788d3e88cf9e964339fd4c61fde13ce6a4107656'],text=True)
           # Only verified semantic actions and one fresh label-position fallback in the independent REAL selector.
           assert nav820.count('.performAction(')==1 and 't.performAction(Node.ACTION_CLICK)' in nav820
           for forbidden in ('pressVerifiedDemoStakeOnce429','ACTION_SET_TEXT','ACTION_SCROLL','clickCalculator','lineTo(','GLOBAL_ACTION','pressVerified','submitAtlas'):
@@ -288,7 +295,7 @@ jobs:
               assert method(last823,a,b)==method(last820,a,b),a
           for p in ['Atlas25Core.java','StructureCore808.java','TouchTestService.kt']:
               full='.github/native-overlay/'+p
-              assert Path(full).read_bytes()==subprocess.check_output(['git','show','240e3601244cbb1d31addebc85b31bd572e286bd:'+full]),p
+              assert (tFull826.encode() if p=='TouchTestService.kt' else Path(full).read_bytes())==subprocess.check_output(['git','show','240e3601244cbb1d31addebc85b31bd572e286bd:'+full]),p
           assert 'if(yellow&&!realYellow820&&bellEnabled)playRealPrepareBip821()' in s
           assert 'R.raw.scalp_prepare_long_bip' in s
           assert 'stopRealPrepareBip821();playBip(signal)' in s
@@ -344,7 +351,7 @@ jobs:
           assert s.replace('SA825 •','SA824 •')==last824
           for p in ['RealAdvisor820.java','Atlas25Core.java','StructureCore808.java','TouchTestService.kt']:
               full='.github/native-overlay/'+p
-              assert Path(full).read_bytes()==subprocess.check_output(['git','show','6e08d96a1ffd42a54be52fbbe481910c0dc52ded:'+full]),p
+              assert (tFull826.encode() if p=='TouchTestService.kt' else Path(full).read_bytes())==subprocess.check_output(['git','show','6e08d96a1ffd42a54be52fbbe481910c0dc52ded:'+full]),p
           tap=method(nav820,'private fun tapVerified825(','private fun openProof825(')
           assert nav820.count('dispatchGesture(')==1 and tap.count('dispatchGesture(')==1
           assert nav820.count('tapVerified825(')==3
@@ -380,6 +387,39 @@ jobs:
           assert 'private const val MARKET_SETTLE_MS = 6_000L' in s826
           assert 'SA826 • ATLAS L2 • DEMO' in s826
           print('PASS SA826 5s candidate-free navigation; scoped fresh L2 hold; canceled pre-gesture proof retried from fresh frames only; unchanged Real and Demo execution')
+          # SA827 actual source: unchanged strategy, physical order motor and
+          # all trade ledgers. Added preflight session gate, no header gestures.
+          assert method(s827,'private fun submitAtlas25Demo798(','  // SA815:')==method(s826,'private fun submitAtlas25Demo798(','  // SA815:')
+          assert method(s827,'private fun observeAtlas25Frame798(','private fun submitAtlas25Demo798(')==method(s826,'private fun observeAtlas25Frame798(','private fun submitAtlas25Demo798(')
+          assert method(s827,'fun dwell(pair:','fun recoverNavigation(')==method(s826,'fun dwell(pair:','fun recoverNavigation(')
+          assert method(s827,'fun pauseForTrade516(','fun stopOnReal517(')==method(s826,'fun pauseForTrade516(','fun stopOnReal517(')
+          assert manual_block(s827).replace('!TouchTestService.rotationAllowed827(false)||realAccountSafetyStop517','realAccountSafetyStop517')==manual_block(s826)
+          tNormalized=t827.replace('if (!rotationAllowed827(false)||!demoFxAccountInForeground()','if (!demoFxAccountInForeground()').replace('rotationAllowed827(false)&&demoFxAccountInForeground() && !realFxAccountVisible()','demoFxAccountInForeground() && !realFxAccountVisible()')
+          assert tNormalized.split('    // 454:',1)[1]==tFull826.split('    // 454:',1)[1],'order executor changed'
+          veto827=method(t827,'private fun finalDemoVeto796(','fun pressAnyPairDemoBuyOnce(')
+          assert veto827.count('rotationAllowed827(false)')==2
+          assert 'fun tapVerifiedDemoFxSelector515(pair: String, overlayBounds: Rect): Boolean = false' in t827
+          assert 'TouchTestService.tapVerifiedDemoFxSelector515(' not in s827
+          open827=method(t827,'fun reopenFxList(','fun searchVisibleFxPair506(')
+          assert 'dispatchGesture' not in open827 and 'rotationAllowed827(false)' in open827
+          assert 'candidateBounds.top >= accountBounds.bottom + accountGap' in open827 and 'target.refresh()' in open827
+          navOpen827=method(nav827,'fun open(pair:','fun select(previous:')
+          assert 'tapVerified825(' not in navOpen827 and 'SELECTOR SIGUR INDISPONIBIL' in navOpen827
+          assert 'if(!list)return fail("TAP ANTET DEZACTIVAT' in nav827
+          assert 'TouchTestService.rotationAllowed827(true)' in nav827
+          assert nav827.count('dispatchGesture(')==1
+          lock827=method(s827,'private fun stopAccount827(){','private var realMonitorRunning820')
+          for guard in ['stopLockedDemo827?.invoke()','realAccountSafetyStop517=true','accountRecheckPending=true','autoDemoSessionRequested=false','robotArmedContinuously513=false','stopRealRecord824()','realPause820("CONT SCHIMBAT']:
+              assert guard in lock827,guard
+          monitor827=method(s827,'private fun startRealMonitor820(){','private fun observeRealFrame820(')
+          for guard in ['AccountSession827.shared().observe(observed,now)','mode==AccountSession827.BLOCKED','stopAccount827()','before==AccountSession827.UNKNOWN&&mode==AccountSession827.DEMO','before==AccountSession827.UNKNOWN&&mode==AccountSession827.REAL']:
+              assert guard in monitor827,guard
+          assert 'if(real)realShow820(true)' not in monitor827
+          assert s827.count('AccountSession827.shared().begin()')==1
+          assert 'if(mediaProjection!=null)return START_NOT_STICKY' in s827
+          assert 'SA827 • ATLAS L2 • DEMO' in s827 and 'SA827 • REAL • MANUAL' in s827
+          print('PASS SA827 permanent account lock, strict no header taps, same order motor and strategy')
+
 
 
 
@@ -406,6 +446,12 @@ jobs:
           set -e
           javac -encoding UTF-8 -cp /tmp/atlas808 -d /tmp/atlas808 .github/native-overlay/RealAdvisor820.java .github/scripts/RealAdvisor820Test.java
           java -cp /tmp/atlas808 com.scalpatlas.app.RealAdvisor820Test
+
+      - name: Test SA827 sticky account session guard
+        run: |
+          set -e
+          javac -encoding UTF-8 -d /tmp/atlas827 .github/native-overlay/AccountSession827.java .github/scripts/AccountSession827Test.java
+          java -cp /tmp/atlas827 com.scalpatlas.app.AccountSession827Test
 
       - name: Install dependencies
         working-directory: scalp-atlas-new
@@ -487,6 +533,8 @@ jobs:
           cp .github/native-overlay/ScalpOverlayPackage.kt "$JAVA_DIR/ScalpOverlayPackage.kt"
           cp .github/native-overlay/ScalpOverlayModule.kt "$JAVA_DIR/ScalpOverlayModule.kt"
           cp .github/native-overlay/ScalpOverlayService.kt "$JAVA_DIR/ScalpOverlayService.kt"
+          cp .github/native-overlay/AccountSession827.java "$JAVA_DIR/AccountSession827.java"
+          sed -i 's/^package com.scalpatlas.app;$/package com.scalpatlas.livealerts;/' "$JAVA_DIR/AccountSession827.java"
           cp .github/native-overlay/RealAdvisor820.java "$JAVA_DIR/RealAdvisor820.java"
           sed -i 's/^package com.scalpatlas.app;$/package com.scalpatlas.livealerts;/' "$JAVA_DIR/RealAdvisor820.java"
           cp .github/native-overlay/RealNav820.kt "$JAVA_DIR/RealNav820.kt"
@@ -759,18 +807,18 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='826'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='827'"
           "$AAPT" dump permissions "$APK" | grep -F "android.permission.VIBRATE"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-826-L2-DEMO-G24.apk
-          sha256sum ScalpAtlas-826-L2-DEMO-G24.apk > ScalpAtlas-826-SHA256.txt
+          cp "$APK" ScalpAtlas-827-L2-DEMO-G24.apk
+          sha256sum ScalpAtlas-827-L2-DEMO-G24.apk > ScalpAtlas-827-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-826-L2-DEMO-G24
+          name: ScalpAtlas-827-L2-DEMO-G24
           path: |
-            ScalpAtlas-826-L2-DEMO-G24.apk
-            ScalpAtlas-826-SHA256.txt
+            ScalpAtlas-827-L2-DEMO-G24.apk
+            ScalpAtlas-827-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
