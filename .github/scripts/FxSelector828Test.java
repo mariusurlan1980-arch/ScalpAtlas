@@ -23,6 +23,15 @@ public class FxSelector828Test {
         ok(!FxSelector828.separated(selector,b(150,145,340,185),w,h));
         ok(!FxSelector828.target(selector,pair,b(45,133,225,171),w,h));
         ok(FxSelector828.separated(selector,b(265,130,375,166),w,h));
-        System.out.println("PASS selector labels and safe narrow semantic target geometry");
+        ok(FxSelector828.physicalDemo829(pair,overlay,w,h));
+        ok(FxSelector828.physicalDemo829(selector,overlay,w,h));
+        ok(FxSelector828.physicalAccountGap829(selector,account,w,h));
+        ok(!FxSelector828.physicalDemo829(account,overlay,w,h));
+        ok(!FxSelector828.physicalDemo829(b(101,143,300,158),overlay,w,h));
+        ok(!FxSelector828.physicalDemo829(pair,b(100,140,170,165),w,h));
+        ok(!FxSelector828.physicalAccountGap829(pair,b(150,145,340,185),w,h));
+        ok(!FxSelector828.physicalAccountGap829(selector,b(263,130,376,166),w,h));
+        ok(!FxSelector828.physicalAccountGap829(selector,b(207,50,376,101),w,h));
+        System.out.println("PASS selector labels, safe semantic and Demo physical geometry");
     }
 }
