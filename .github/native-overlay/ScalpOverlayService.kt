@@ -3796,6 +3796,14 @@ class ScalpOverlayService : Service() {
           if (!running || overlayView !== root || shuttingDown || mediaProjection == null)
             stop("ROTAȚIE OPRITĂ • LIVE INDISPONIBIL")
           else try {
+            // DEMO-ONLY fail-closed gate: no delayed rotation callback may
+            // touch the broker unless QT Demo is positively visible now.
+            if (stopOnReal517()) return@Runnable
+            if (!TouchTestService.demoFxAccountInForeground()) {
+              fxButton.text = "ROTAȚIE • AȘTEPT QT DEMO CONFIRMAT"
+              after(1_000L) { seekChart() }
+              return@Runnable
+            }
             work()
           } catch (_: Exception) {
             recoverNavigation(lastChartPair, "SELECTOR NECONFIRMAT")
@@ -3818,6 +3826,13 @@ class ScalpOverlayService : Service() {
         }
         realAccount = TouchTestService.realFxAccountInForeground()
         if (realAccount && stopOnReal517(realVisible = true)) return
+        // QT Real, an account chooser, or an unreadable account header must
+        // never be treated as Demo. Wait read-only until Demo is explicit.
+        if (!TouchTestService.demoFxAccountInForeground()) {
+          fxButton.text = "ROTAȚIE • AȘTEPT QT DEMO CONFIRMAT"
+          after(1_000L) { seekChart() }
+          return
+        }
         val pair = TouchTestService.readVisibleFxPair(false)
         val listOpen = TouchTestService.fxListVisible(false)
         if (pair == null && !listOpen) {
