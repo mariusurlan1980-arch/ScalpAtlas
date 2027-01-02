@@ -37,6 +37,18 @@ public final class FxSelector828 {
         return anchor(t,w,h)&&t.w()<=w*.52&&t.h()<=h*.075&&t.has(a.x(),a.y())
                 &&(overlay==null||!t.overlap(overlay));
     }
+    /** SA829: narrower than semantic navigation, limited to a live FX label.
+     * Its entire rectangle is outside the account tile and overlay. */
+    public static boolean physicalDemo829(Box a,Box overlay,int w,int h){
+        return anchor(a,w,h)&&a.w()>=w*.025&&a.h()>=h*.008&&
+                a.r<=w*.49&&a.x()>=w*.13&&a.x()<=w*.40&&
+                a.y()>=h*.12&&a.y()<=h*.23&&
+                overlay!=null&&!a.overlap(overlay);
+    }
+    public static boolean physicalAccountGap829(Box a,Box account,int w,int h){
+        return a.valid()&&account.valid()&&!a.overlap(account)&&
+                a.t>=account.b+h*.012&&a.r<=account.l-w*.025;
+    }
     public static boolean separated(Box t,Box account,int w,int h){
         if(!t.valid()||!account.valid()||t.overlap(account))return false;
         // The entire candidate must be below OR clearly left of the visible account tile.
