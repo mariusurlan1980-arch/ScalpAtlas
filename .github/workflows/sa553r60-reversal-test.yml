@@ -1,8 +1,8 @@
-name: SA827 ATLAS L2 ACCOUNT LOCK
+name: SA828 ATLAS L2 SAFE SELECTOR
 
 on:
   push:
-    branches: [recovery/l2-account-lock-827]
+    branches: [recovery/l2-selector-828]
     paths:
       - '.github/workflows/sa553r60-reversal-test.yml'
       - '.github/scripts/test_sa553r60_reversal.mjs'
@@ -16,6 +16,8 @@ on:
       - '.github/native-overlay/RealAdvisor820.java'
       - '.github/native-overlay/RealNav820.kt'
       - '.github/native-overlay/AccountSession827.java'
+      - '.github/native-overlay/FxSelector828.java'
+      - '.github/scripts/FxSelector828Test.java'
       - '.github/scripts/AccountSession827Test.java'
       - '.github/scripts/RealAdvisor820Test.java'
       - '.github/native-overlay/TouchTestService.kt'
@@ -38,7 +40,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: sa827-l2-account-lock
+  group: sa828-l2-selector
   cancel-in-progress: true
 
 permissions:
@@ -94,10 +96,10 @@ jobs:
           expo=cfg['expo']
           expo['name']='SCALP ATLAS LIVE'
           expo['slug']='scalp-atlas-live'
-          expo['version']='3.3.156'
+          expo['version']='3.3.157'
           expo['orientation']='default'
           expo['android']['package']='com.scalpatlas.livealerts'
-          expo['android']['versionCode']=827
+          expo['android']['versionCode']=828
           expo['ios']['bundleIdentifier']='com.scalpatlas.livealerts'
           permissions=expo['android'].setdefault('permissions',[])
           permissions[:]=[v for v in permissions if v!='CAMERA']
@@ -127,7 +129,8 @@ jobs:
           python3 - <<'PY796'
           from pathlib import Path
           import subprocess
-          t827=Path('.github/native-overlay/TouchTestService.kt').read_text()
+          t828=Path('.github/native-overlay/TouchTestService.kt').read_text()
+          t827=subprocess.check_output(['git','cat-file','-p','42dd16e6331abd22e95ea6f007c7d0eeb61b0ca4'],text=True)
           tFull826=subprocess.check_output(['git','cat-file','-p','afc33b4ce963d2dd9178f84b86c62285db82503b'],text=True)
           t=tFull826
           real_snapshot820='    // SA820: isolated foreground REAL snapshot; no account or order action.\n    internal fun realNavigationSnapshot820() = activeDemoHistoryNodes(false, true, true)\n\n'
@@ -137,7 +140,8 @@ jobs:
           # Preserve the complete historical SA825 assertions against its exact
           # verified blob; run additional assertions below against actual SA826.
           import subprocess
-          s827=s
+          s828=s
+          s827=subprocess.check_output(['git','cat-file','-p','65749632230524263e8f8ca4b2a5711eee00b7a4'],text=True)
           s826=subprocess.check_output(['git','cat-file','-p','45931896a9ef8f1061b32da849ebb130e8d1a592'],text=True)
           s=subprocess.check_output(['git','cat-file','-p','b2d83fcb9fc52e75443fcc0f3147ec1f98bd23d8'],text=True)
           assert 'fun finalDemoVeto796(' in t
@@ -280,7 +284,8 @@ jobs:
               assert forbidden not in real,forbidden
           for guard in ['TouchTestService.realFxAccountInForeground()','!TouchTestService.demoFxAccountInForeground()','realIdentity820.ready','!RealNav820.hasOpenHint()','realAdvisor820.alerted()','realStopDemo820?.invoke()','autoDemoArmed=false','realAccountSafetyStop517=true','realResetChart820','realArmed820=false']:
               assert guard in real,guard
-          nav827=Path('.github/native-overlay/RealNav820.kt').read_text()
+          nav828=Path('.github/native-overlay/RealNav820.kt').read_text()
+          nav827=subprocess.check_output(['git','cat-file','-p','61a6e42fbc0ef1b7ad35d1c55459f8e9e0e3114e'],text=True)
           nav820=subprocess.check_output(['git','cat-file','-p','788d3e88cf9e964339fd4c61fde13ce6a4107656'],text=True)
           # Only verified semantic actions and one fresh label-position fallback in the independent REAL selector.
           assert nav820.count('.performAction(')==1 and 't.performAction(Node.ACTION_CLICK)' in nav820
@@ -419,6 +424,26 @@ jobs:
           assert 'if(mediaProjection!=null)return START_NOT_STICKY' in s827
           assert 'SA827 • ATLAS L2 • DEMO' in s827 and 'SA827 • REAL • MANUAL' in s827
           print('PASS SA827 permanent account lock, strict no header taps, same order motor and strategy')
+          # SA828: verify exactly the affected selector code; all other
+          # actual TouchTest and RealNav methods remain byte-identical.
+          assert t828.split('    // SA828: Shared, semantic-only selector opening',1)[0]==t827.split('    /** Reopen the selector from the verified chart',1)[0]
+          anchor='    /**\n     * 506: If a two-way selector sweep'
+          assert t828.split(anchor,1)[1]==t827.split(anchor,1)[1]
+          assert nav828.split('  fun open(pair:',1)[0]==nav827.split('  fun open(pair:',1)[0]
+          assert nav828.split('  fun select(previous:',1)[1]==nav827.split('  fun select(previous:',1)[1]
+          changed=method(t828,'    // SA828: Shared, semantic-only selector opening',anchor)
+          for token in ['FxSelector828.adjacentOtc','FxSelector828.target','FxSelector828.separated','rotationAllowed827(real)','target.refresh()','target.performAction(AccessibilityNodeInfo.ACTION_CLICK)','target.actionList.none','svc.rootInActiveWindow!=root']:
+              assert token in changed,token
+          assert 'dispatchGesture' not in changed
+          assert nav828.count('dispatchGesture(')==nav827.count('dispatchGesture(')==1
+          assert 'TouchTestService.openFxSelector828(pair,overlay,true,alternate)' in nav828
+          expected=s827.replace('SA827 • REAL • MANUAL','SA828 • REAL • MANUAL').replace('SA827 • ROTAȚIE','SA828 • ROTAȚIE').replace('SA827 • ATLAS L2 • DEMO','SA828 • ATLAS L2 • DEMO')
+          expected=expected.replace('after(250L) { awaitList(pair, 13, physicalOnly) }','after(250L) { awaitList(pair, 6, physicalOnly) }').replace('after(250L) { awaitList(pair, 10, true) }','after(250L) { awaitList(pair, 6, true) }')
+          expected=expected.replace('stop("SELECTOR SIGUR INDISPONIBIL • ALEGE MANUAL")','stop(TouchTestService.selectorDiagnostic828()+" • ALEGE MANUAL")')
+          expected=expected.replace('if(RealNav820.open(p,currentOverlayBounds488())){realNavPhase820=1;realNavAt820=now;realResetChart820()}','if(RealNav820.open(p,currentOverlayBounds488())||RealNav820.open(p,currentOverlayBounds488(),true)){realNavPhase820=1;realNavAt820=now;realResetChart820()}')
+          assert s828==expected,'unexpected overlay change'
+          print('PASS SA828 semantic selector only; order engine, L2, account lock and dwell unchanged')
+
 
 
 
@@ -452,6 +477,12 @@ jobs:
           set -e
           javac -encoding UTF-8 -d /tmp/atlas827 .github/native-overlay/AccountSession827.java .github/scripts/AccountSession827Test.java
           java -cp /tmp/atlas827 com.scalpatlas.app.AccountSession827Test
+
+      - name: Test SA828 selector labels and geometry
+        run: |
+          set -e
+          javac -encoding UTF-8 -d /tmp/atlas828 .github/native-overlay/FxSelector828.java .github/scripts/FxSelector828Test.java
+          java -cp /tmp/atlas828 com.scalpatlas.app.FxSelector828Test
 
       - name: Install dependencies
         working-directory: scalp-atlas-new
@@ -533,6 +564,8 @@ jobs:
           cp .github/native-overlay/ScalpOverlayPackage.kt "$JAVA_DIR/ScalpOverlayPackage.kt"
           cp .github/native-overlay/ScalpOverlayModule.kt "$JAVA_DIR/ScalpOverlayModule.kt"
           cp .github/native-overlay/ScalpOverlayService.kt "$JAVA_DIR/ScalpOverlayService.kt"
+          cp .github/native-overlay/FxSelector828.java "$JAVA_DIR/FxSelector828.java"
+          sed -i 's/^package com.scalpatlas.app;$/package com.scalpatlas.livealerts;/' "$JAVA_DIR/FxSelector828.java"
           cp .github/native-overlay/AccountSession827.java "$JAVA_DIR/AccountSession827.java"
           sed -i 's/^package com.scalpatlas.app;$/package com.scalpatlas.livealerts;/' "$JAVA_DIR/AccountSession827.java"
           cp .github/native-overlay/RealAdvisor820.java "$JAVA_DIR/RealAdvisor820.java"
@@ -807,18 +840,18 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | tee signing.txt
           grep -Fiq 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' signing.txt
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='827'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.scalpatlas.livealerts'" | grep -F "versionCode='828'"
           "$AAPT" dump permissions "$APK" | grep -F "android.permission.VIBRATE"
           unzip -p "$APK" assets/analysis_engine.html > /tmp/sa601-engine.html
           grep -Fq 'breakout601' /tmp/sa601-engine.html
-          cp "$APK" ScalpAtlas-827-L2-DEMO-G24.apk
-          sha256sum ScalpAtlas-827-L2-DEMO-G24.apk > ScalpAtlas-827-SHA256.txt
+          cp "$APK" ScalpAtlas-828-L2-DEMO-G24.apk
+          sha256sum ScalpAtlas-828-L2-DEMO-G24.apk > ScalpAtlas-828-SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ScalpAtlas-827-L2-DEMO-G24
+          name: ScalpAtlas-828-L2-DEMO-G24
           path: |
-            ScalpAtlas-827-L2-DEMO-G24.apk
-            ScalpAtlas-827-SHA256.txt
+            ScalpAtlas-828-L2-DEMO-G24.apk
+            ScalpAtlas-828-SHA256.txt
             signing.txt
           if-no-files-found: error
           retention-days: 7
